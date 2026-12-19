@@ -172,16 +172,56 @@ item; se não houver padrão, 0. O valor padrão só vale entre `ativo de` e `at
 (meses, inclusive), quando informados — isso evita que um custo novo conte para meses
 passados.
 
-## Retornos — `urgency`, `followUpPanel`
+## Retornos — `urgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
 
 Status: Não agendado, Agendado, Compareceu, Desistiu. Os dois primeiros são "abertos".
+"Data prevista" é quando o paciente deve voltar; "Agendado" diz que a consulta já foi
+marcada com o responsável.
 
-- **Atrasado**: aberto e data prevista anterior a hoje.
+- **Atrasado**: aberto e data prevista anterior a hoje (no dia previsto ainda não).
 - **Sem data**: aberto e sem data prevista.
-- **Próximo**: aberto e data dentro da antecedência de alerta (padrão 15 dias).
-- **Concluído**: Compareceu ou Desistiu; a data deixa de importar.
-- Painel: contagem por status + contagem de atrasados.
-- "Hoje" é calculado no fuso da clínica.
+- **Próximo**: aberto e data de hoje até hoje + antecedência de alerta da clínica
+  (`followUpAlertDays`, padrão 15 dias), inclusive.
+- **Mais adiante**: aberto e data depois dessa janela.
+- **Concluído**: Compareceu ou Desistiu; a data deixa de importar e não há contagem
+  de dias (`daysRemaining` é `null`).
+- Dias restantes = data prevista − hoje; negativo quando atrasado (`daysRemaining`,
+  texto em `dueText`).
+- As abas da tela e suas contagens saem de `listFollowUps` (`groupByUrgency` sobre os
+  abertos + contagem dos concluídos); o Início usa `followUpAlerts` (contagens e os 5
+  primeiros atrasados e próximos); o selo do menu usa `countOverdueFollowUps` (a mesma
+  regra de "atrasado", contada no banco; um teste confere que as duas batem).
+  `followUpPanel` (contagem por status) continua no domínio, sem tela.
+- "Hoje" vem de `context.today` (fuso da clínica).
+
+Criar (`createFollowUp`):
+
+- a partir de um atendimento (`entryId`: o paciente é o do lançamento; contrato não
+  tem retorno) ou direto para um paciente (`patientId`); paciente e lançamento são
+  buscados com a clínica;
+- **paciente inativo é recusado** em retorno novo (os retornos que ele já tem
+  continuam podendo ser editados, concluídos e excluídos);
+- começa aberto: "Não agendado" por padrão, ou "Agendado";
+- **"Agendado" exige data prevista** (ao criar e ao editar); a data é opcional nos
+  demais casos e fica entre 01/01/2000 e hoje + 5 anos (`assertRecordDate`); ao
+  editar, uma data que não mudou não é conferida de novo;
+- idempotente pelo `id` enviado pela tela: repetir devolve o mesmo retorno; id de
+  outra clínica é recusado.
+
+Editar (`updateFollowUp`) muda data prevista, status e observações, com a `version`
+lida (conflito → "Este registro foi alterado em outra tela"); paciente e lançamento de
+origem não mudam. Excluir (`deleteFollowUp`) é sempre permitido e libera a exclusão do
+lançamento e do paciente. Criar, editar e excluir rodam em transação.
+
+- **Próximo retorno:** ao marcar "Compareceu" a tela oferece um novo retorno para o
+  mesmo paciente, sem lançamento de origem, com data em hoje + 6 meses
+  (`DEFAULT_NEXT_VISIT_MONTHS`) e atalhos de 3, 4 e 6 meses (`NEXT_VISIT_MONTHS`,
+  `dueDateAfter`: mesmo dia N meses depois, ou o último dia do mês quando ele não
+  existe). Nada é criado sem a pessoa confirmar.
+- **WhatsApp** (`whatsAppUrl`, `core/domain/whatsapp.ts`): `https://wa.me/<dígitos>`;
+  número guardado com 10 ou 11 dígitos recebe o 55 na frente, com 12 ou 13 já tem
+  código de país. O link nunca leva texto preenchido (nenhum dado de paciente em
+  endereço). Sem telefone, não há link.
 
 ## Relatório do parceiro — `partnerReport`
 

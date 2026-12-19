@@ -22,7 +22,7 @@ import { currentMonth } from "./shared.ts";
 
 /* Reading entries. Writing them is in `entry-commands.ts`. */
 
-type ReadRepos = Pick<Repositories, "entries" | "receipts">;
+type ReadRepos = Pick<Repositories, "entries" | "receipts" | "followUps">;
 
 export const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
 
@@ -205,7 +205,7 @@ export async function getEntry(
 	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
 	const [receipts, followUpCount] = await Promise.all([
 		repos.receipts.list(clinicId, { entryId: id }),
-		repos.entries.countFollowUps(clinicId, id),
+		repos.followUps.count(clinicId, { entryId: id }),
 	]);
 	return {
 		entry: entryView(entry),

@@ -411,6 +411,7 @@ export const followUps = sqliteTable(
 			enum: ["unscheduled", "scheduled", "attended", "dropped"],
 		}).notNull(),
 		notes: text("notes"),
+		version: version(),
 		...timestamps,
 	},
 	(table) => [

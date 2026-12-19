@@ -6,11 +6,11 @@ para celular.
 
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
-| 1 | Início | `/$clinic` | — | parcial (números do mês, lançamentos em aberto, atalhos; retornos: fase 5) |
-| 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito ("agendar retorno": fase 5) |
+| 1 | Início | `/$clinic` | — | feito (números do mês, lançamentos em aberto, atalhos, retornos) |
+| 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
-| 4 | Retornos | `/$clinic/retornos` | Retornos | fase 5 |
-| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito (histórico de retornos: fase 5) |
+| 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
+| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito |
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
 | 7 | Custos fixos | `/$clinic/custos-fixos` | Custos Fixos | fase 6 |
 | 8 | Resumo | `/$clinic/resumo` | Resumo Mensal | fase 6 |
@@ -23,7 +23,7 @@ Definida em `src/components/clinic-nav.tsx` (lista `NAV`). No celular, barra inf
 com os destinos principais (no máximo quatro) e o botão "Mais", que abre uma folha com
 os demais destinos e "Sair". Em telas largas, todos os destinos ficam em uma linha
 abaixo do cabeçalho. Cada fase acrescenta sua linha em `NAV`. Principais hoje: Início,
-Lançamentos, Recebimentos e Pacientes.
+Lançamentos, Recebimentos e Pacientes; Retornos fica em "Mais", com o selo de atrasados.
 
 Endereço que não existe dentro da clínica, ou registro excluído, mostra "Página não
 encontrada" sem perder o cabeçalho e a navegação: `notFoundComponent` da rota `$clinic`
@@ -35,7 +35,10 @@ Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais
 — e lucro líquido, "após material e custos fixos"), com a nota de que Recebido e Lucro
 seguem a data do pagamento; atalhos "Novo lançamento" e "Registrar recebimento" (abre
 Recebimentos com o diálogo aberto); os 10 lançamentos mais antigos com saldo a
-receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total. O bloco "Retornos" (atrasados e próximos) está marcado como espaço da fase 5.
+receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total. Depois,
+"Retornos atrasados" e "Próximos retornos": os 5 primeiros de cada (mais atrasado e
+mais próximo primeiro), com o link do WhatsApp, a contagem e o link para a tela de
+Retornos (as ações ficam lá).
 
 ## 2. Lançamentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
@@ -72,7 +75,9 @@ receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o
   recebimentos com imposto, comissão e lucro de cada um; ações "Registrar
   recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos ou
   retornos, um aviso diz de saída que não pode e por quê) e, em atendimentos,
-  "Agendar retorno" desativado até a fase 5.
+  "Agendar retorno" (abre o diálogo de retorno com o paciente e o atendimento de
+  origem). Em atendimentos, a seção "Retornos" lista os retornos criados a partir
+  dele, com as mesmas ações da tela de Retornos.
 
 ## 3. Recebimentos
 Lista por mês (data, paciente/pagador, valor, forma de pagamento em linha própria,
@@ -88,9 +93,38 @@ recebimento pode ser editado (data, valor, forma, observações; a linha já tra
 saldo, sem nova consulta) e excluído.
 
 ## 4. Retornos
-Abas: Atrasados, Próximos, Sem data, Concluídos, com as contagens do painel. Cada item
-mostra paciente, procedimento e observações do atendimento de origem, data prevista e
-dias restantes; ações: mudar status, mudar data, abrir WhatsApp do responsável.
+Abas: Atrasados, Próximos, Sem data, Mais adiante e Concluídos, cada uma com a sua
+contagem; a aba fica em `?tab=` (`-tabs.ts`) e responde na hora (`useSearchFilters`).
+Atrasados vêm do mais atrasado ao mais recente; Próximos e Mais adiante, do mais
+próximo ao mais distante; Concluídos, os 100 alterados por último (os demais ficam na
+ficha do paciente). Cada item (`components/follow-up-list.tsx`) mostra o paciente (link
+para a ficha), "Previsto para dd/mm/aaaa · em N dias / atrasado há N dias / hoje /
+amanhã" (em vermelho quando atrasado; concluídos ficam só com a data), o atendimento
+de origem (link, procedimento e observações dele), as observações do retorno e o selo
+de situação.
+
+Ações de cada item (`useFollowUpDialogs`, em `components/follow-up-dialogs.tsx`, usado
+também no detalhe do lançamento e na ficha do paciente):
+
+- um toque para "Agendado" (só em "Não agendado"), "Compareceu" e "Desistiu".
+  "Agendado" em retorno sem data abre o diálogo pedindo a data;
+- "Compareceu" (por um toque ou pelo diálogo de edição) oferece "Agendar o próximo
+  retorno?", com a data em hoje + 6 meses e os atalhos de 3, 4 e 6 meses; "Agora não"
+  dispensa;
+- editar (lápis): data prevista (com os atalhos e "Sem data"), situação (as quatro) e
+  observações; é por aqui que um concluído é reaberto;
+- excluir (lixeira), com confirmação;
+- "WhatsApp": abre `https://wa.me/<número>` do responsável em outra aba, sem texto
+  preenchido; só aparece quando o paciente tem telefone.
+
+"Novo retorno" (`components/follow-up-dialog.tsx`) escolhe o paciente com o
+`PatientPicker` (só ativos; dá para cadastrar na hora), data prevista opcional,
+situação (Não agendado / Agendado) e observações. A partir do lançamento ou da ficha, o
+paciente já vem fixo; a partir do lançamento os atalhos de meses contam da data do
+atendimento, nos outros casos de hoje.
+
+O menu mostra a quantidade de retornos atrasados ao lado de "Retornos" (e em "Mais",
+no celular), relida a cada carregamento de tela (`components/follow-up-badge.tsx`).
 
 ## 5. Pacientes
 - Lista: busca por nome ignorando maiúsculas e acentos, no máximo 50 nomes. O nome
@@ -106,7 +140,8 @@ dias restantes; ações: mudar status, mudar data, abrir WhatsApp do responsáve
 - Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar";
   "Excluir" só quando não há lançamentos nem retornos; histórico de lançamentos
   do paciente (mais novo primeiro) com o atalho "Novo lançamento"; histórico de
-  retornos (fase 5) ainda como "em breve".
+  retornos do paciente (mais novo primeiro, qualquer situação, com as ações da tela
+  de Retornos) e, com o paciente ativo, o atalho "Novo retorno".
 
 ## 6. Contratos e outras receitas
 Um cartão por pagador (nome, observações, ativar/desativar, edição) com os 5

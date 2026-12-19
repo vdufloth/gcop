@@ -1,0 +1,132 @@
+import { and, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import type {
+	FollowUpFilter,
+	FollowUpListItem,
+	FollowUpRecord,
+	FollowUpRepository,
+} from "../../../core/ports/follow-up.ts";
+import type { Db } from "../client.ts";
+import { rejecting } from "../errors.ts";
+import { entries, followUps, patients, procedures } from "../schema.ts";
+
+const columns = {
+	id: followUps.id,
+	patientId: followUps.patientId,
+	entryId: followUps.entryId,
+	dueDate: followUps.dueDate,
+	status: followUps.status,
+	notes: followUps.notes,
+	version: followUps.version,
+};
+
+/** The conditions of a filter, always starting with the clinic. */
+function conditionsOf(clinicId: string, filter: FollowUpFilter): SQL[] {
+	const conditions: SQL[] = [eq(followUps.clinicId, clinicId)];
+	if (filter.statuses !== undefined) {
+		conditions.push(inArray(followUps.status, [...filter.statuses]));
+	}
+	if (filter.patientId !== undefined) {
+		conditions.push(eq(followUps.patientId, filter.patientId));
+	}
+	if (filter.entryId !== undefined) {
+		conditions.push(eq(followUps.entryId, filter.entryId));
+	}
+	// A follow-up without a due date is never "before" anything (NULL < x is unknown).
+	if (filter.dueBefore !== undefined) {
+		conditions.push(lt(followUps.dueDate, filter.dueBefore));
+	}
+	return conditions;
+}
+
+/** Follow-ups with their patient and the appointment they came from, within the clinic. */
+function selectListItems(db: Db) {
+	return db
+		.select({
+			...columns,
+			patientName: patients.name,
+			guardianName: patients.guardianName,
+			guardianPhone: patients.guardianPhone,
+			originDate: entries.date,
+			originProcedureName: procedures.name,
+			originNotes: entries.notes,
+		})
+		.from(followUps)
+		.innerJoin(
+			patients,
+			and(
+				eq(patients.id, followUps.patientId),
+				eq(patients.clinicId, followUps.clinicId),
+			),
+		)
+		.leftJoin(
+			entries,
+			and(eq(entries.id, followUps.entryId), eq(entries.clinicId, followUps.clinicId)),
+		)
+		.leftJoin(
+			procedures,
+			and(
+				eq(procedures.id, entries.procedureId),
+				eq(procedures.clinicId, entries.clinicId),
+			),
+		);
+}
+
+type ListItemRow = Omit<FollowUpListItem, "origin"> & {
+	originDate: string | null;
+	originProcedureName: string | null;
+	originNotes: string | null;
+};
+
+function listItemOf(row: ListItemRow): FollowUpListItem {
+	const { originDate, originProcedureName, originNotes, ...followUp } = row;
+	const origin =
+		originDate === null
+			? null
+			: { date: originDate, procedureName: originProcedureName, notes: originNotes };
+	return { ...followUp, origin };
+}
+
+export function createFollowUpRepository(db: Db): FollowUpRepository {
+	const byId = (clinicId: string, followUpId: string) =>
+		and(eq(followUps.clinicId, clinicId), eq(followUps.id, followUpId));
+
+	return {
+		async insert(clinicId, followUp) {
+			await rejecting(
+				"unique",
+				"Este retorno já foi gravado. Recarregue a página para conferir.",
+				() => db.insert(followUps).values({ ...followUp, clinicId, version: 1 }),
+			);
+		},
+		async findById(clinicId, followUpId) {
+			const [row]: FollowUpRecord[] = await db
+				.select(columns)
+				.from(followUps)
+				.where(byId(clinicId, followUpId));
+			return row ?? null;
+		},
+		async list(clinicId, { order, limit, ...filter }) {
+			const newestFirst =
+				order === "created" ? followUps.createdAt : followUps.updatedAt;
+			const query = selectListItems(db)
+				.where(and(...conditionsOf(clinicId, filter)))
+				.orderBy(desc(newestFirst), desc(followUps.id));
+			const rows = await (limit === undefined ? query : query.limit(limit));
+			return rows.map(listItemOf);
+		},
+		async count(clinicId, filter) {
+			return db.$count(followUps, and(...conditionsOf(clinicId, filter)));
+		},
+		async update(clinicId, followUpId, changes, expectedVersion) {
+			const saved = await db
+				.update(followUps)
+				.set({ ...changes, version: expectedVersion + 1 })
+				.where(and(byId(clinicId, followUpId), eq(followUps.version, expectedVersion)))
+				.returning({ id: followUps.id });
+			return saved.length > 0;
+		},
+		async delete(clinicId, followUpId) {
+			await db.delete(followUps).where(byId(clinicId, followUpId));
+		},
+	};
+}

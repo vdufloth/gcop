@@ -7,6 +7,8 @@ import { ClinicNotFound } from "../../../components/clinic-not-found.tsx";
 import { ConfirmDialog } from "../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { EntryList } from "../../../components/entry-list.tsx";
+import { useFollowUpDialogs } from "../../../components/follow-up-dialogs.tsx";
+import { FollowUpList } from "../../../components/follow-up-list.tsx";
 import { failureOf, type SubmitOutcome } from "../../../components/form-dialog.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { PatientDialog } from "../../../components/patient-dialog.tsx";
@@ -15,6 +17,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { formatDate } from "../../../core/domain/dates.ts";
 import { formatPhone } from "../../../core/domain/phone.ts";
 import { getEntriesOf } from "../../../server/entries.functions.ts";
+import { getPatientFollowUps } from "../../../server/follow-ups.functions.ts";
 import {
 	getPatientRecord,
 	removePatient,
@@ -25,11 +28,12 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
 		const patientId = params.patientId;
-		const [patient, entries] = await Promise.all([
+		const [patient, entries, followUps] = await Promise.all([
 			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
 			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
+			getPatientFollowUps({ data: { clinicSlug, input: { patientId } } }),
 		]);
-		return { patient, entries };
+		return { patient, entries, followUps };
 	},
 	component: PatientDetail,
 	notFoundComponent: ClinicNotFound,
@@ -38,9 +42,10 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
 type PatientRecord = Awaited<ReturnType<typeof getPatientRecord>>;
 
 function PatientDetail() {
-	const { patient, entries } = Route.useLoaderData();
+	const { patient, entries, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const router = useRouter();
+	const followUpDialogs = useFollowUpDialogs(clinic);
 	const [editing, setEditing] = useState(false);
 
 	const fields = [
@@ -101,8 +106,32 @@ function PatientDetail() {
 			) : (
 				<EntryList clinic={clinic} entries={entries} hideWho />
 			)}
-			<h2 className="mt-6 mb-2 font-medium">Retornos</h2>
-			<EmptyState title="Em breve">Os retornos do paciente aparecerão aqui.</EmptyState>
+			<div className="mt-6 mb-2 flex items-center justify-between gap-3">
+				<h2 className="font-medium">Retornos</h2>
+				{patient.active ? (
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() =>
+							followUpDialogs.add({ patientId: patient.id, patientName: patient.name })
+						}
+					>
+						<Plus aria-hidden="true" />
+						Novo retorno
+					</Button>
+				) : null}
+			</div>
+			{followUps.length === 0 ? (
+				<EmptyState title="Nenhum retorno para este paciente." />
+			) : (
+				<FollowUpList
+					clinic={clinic}
+					followUps={followUps}
+					actions={followUpDialogs}
+					hidePatient
+				/>
+			)}
+			{followUpDialogs.dialogs}
 			<PatientDialog
 				clinic={clinic}
 				patient={patient}

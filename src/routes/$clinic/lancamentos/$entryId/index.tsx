@@ -7,6 +7,9 @@ import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { ConfirmDialog, NoticeDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
 import { entryWho, overpaidNote } from "../../../../components/entry-list.tsx";
+import type { FollowUpTarget } from "../../../../components/follow-up-dialog.tsx";
+import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx";
+import { FollowUpList } from "../../../../components/follow-up-list.tsx";
 import { ForecastSummary } from "../../../../components/forecast-summary.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
@@ -21,21 +24,30 @@ import { formatHours } from "../../../../core/domain/duration.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
+import { getEntryFollowUps } from "../../../../server/follow-ups.functions.ts";
 import { ENTRY_KIND_LABELS } from "../-entry-kinds.ts";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
-	loader: ({ params }) =>
-		getEntryDetail({
-			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
-		}),
+	loader: async ({ params }) => {
+		const clinicSlug = params.clinic;
+		const [detail, followUps] = await Promise.all([
+			getEntryDetail({ data: { clinicSlug, input: { id: params.entryId } } }),
+			getEntryFollowUps({ data: { clinicSlug, input: { entryId: params.entryId } } }),
+		]);
+		return { ...detail, followUps };
+	},
 	component: EntryDetail,
 	notFoundComponent: ClinicNotFound,
 });
 
 function EntryDetail() {
-	const { entry, forecast, receipts, followUpCount } = Route.useLoaderData();
+	const { entry, forecast, receipts, followUpCount, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const receiptDialogs = useReceiptDialogs(clinic);
+	const followUpDialogs = useFollowUpDialogs(clinic);
+	const planFollowUp = entry.patientId
+		? () => followUpDialogs.add(followUpTargetOf(entry))
+		: undefined;
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -58,6 +70,7 @@ function EntryDetail() {
 					entry={entry}
 					blockers={{ receipts: receipts.length, followUps: followUpCount }}
 					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
+					onPlanFollowUp={planFollowUp}
 				/>
 			</div>
 			<StatCards
@@ -90,7 +103,23 @@ function EntryDetail() {
 					onDelete={receiptDialogs.remove}
 				/>
 			)}
+			{entry.kind === "appointment" ? (
+				<>
+					<h2 className="font-medium">Retornos</h2>
+					{followUps.length === 0 ? (
+						<EmptyState title="Nenhum retorno a partir deste atendimento." />
+					) : (
+						<FollowUpList
+							clinic={clinic}
+							followUps={followUps}
+							actions={followUpDialogs}
+							hidePatient
+						/>
+					)}
+				</>
+			) : null}
 			{receiptDialogs.dialogs}
+			{followUpDialogs.dialogs}
 		</section>
 	);
 }
@@ -98,6 +127,15 @@ function EntryDetail() {
 /** The list opens on the entry's month when coming back. */
 function listSearchOf(entry: EntryView): { month: string } {
 	return { month: monthOf(entry.date) };
+}
+
+/** The entry as the origin of a new follow-up; only appointments have a patient. */
+function followUpTargetOf(entry: EntryView): FollowUpTarget {
+	return {
+		patientId: entry.patientId ?? "",
+		patientName: entry.patientName ?? "",
+		entry: { id: entry.id, date: entry.date, procedureName: entry.procedureName },
+	};
 }
 
 /** What keeps an entry from being deleted. */
@@ -126,11 +164,14 @@ function EntryActions({
 	entry,
 	blockers,
 	onReceive,
+	onPlanFollowUp,
 }: {
 	clinic: string;
 	entry: EntryView;
 	blockers: DeleteBlockers;
 	onReceive: () => void;
+	/** Absent for contracts: only appointments have follow-ups. */
+	onPlanFollowUp: (() => void) | undefined;
 }) {
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -148,11 +189,10 @@ function EntryActions({
 					Editar
 				</Link>
 			</Button>
-			{/* Phase 5 (retornos) wires this button; until then it is a placeholder. */}
-			{entry.kind === "appointment" ? (
-				<Button size="sm" variant="outline" disabled title="Disponível em breve">
+			{onPlanFollowUp ? (
+				<Button size="sm" variant="outline" onClick={onPlanFollowUp}>
 					<CalendarPlus aria-hidden="true" />
-					Agendar retorno (em breve)
+					Agendar retorno
 				</Button>
 			) : null}
 			<DeleteEntryButton clinic={clinic} entry={entry} blockers={blockers} />

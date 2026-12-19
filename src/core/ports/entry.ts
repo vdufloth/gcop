@@ -80,6 +80,4 @@ export interface EntryRepository {
 		expectedVersion: number,
 	): Promise<boolean>;
 	delete(clinicId: string, entryId: string): Promise<void>;
-	/** How many follow-ups point to the entry. */
-	countFollowUps(clinicId: string, entryId: string): Promise<number>;
 }

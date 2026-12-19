@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { daysRemaining, followUpPanel, urgency } from "./follow-up.ts";
+import {
+	daysRemaining,
+	dueDateAfter,
+	dueText,
+	type FollowUp,
+	followUpPanel,
+	groupByUrgency,
+	urgency,
+} from "./follow-up.ts";
 
 const today = "2027-03-10";
 
@@ -59,5 +67,65 @@ describe("follow-ups", () => {
 			attended: 1,
 			dropped: 1,
 		});
+	});
+});
+
+describe("groupByUrgency", () => {
+	const today = "2027-03-15";
+	const of = (dueDate: string | null, status: FollowUp["status"] = "unscheduled") => ({
+		dueDate,
+		status,
+	});
+
+	it("splits open follow-ups and orders the dated groups by due date", () => {
+		const groups = groupByUrgency(
+			[
+				of("2027-03-14"),
+				of("2027-01-10", "scheduled"),
+				of("2027-03-30"),
+				of("2027-03-15"),
+				of("2027-03-31"),
+				of(null),
+				of("2026-01-01", "attended"),
+				of(null, "dropped"),
+			],
+			today,
+			15,
+		);
+		expect(groups.overdue.map((item) => item.dueDate)).toEqual([
+			"2027-01-10",
+			"2027-03-14",
+		]);
+		// Today and the last day of the window are both "upcoming".
+		expect(groups.upcoming.map((item) => item.dueDate)).toEqual([
+			"2027-03-15",
+			"2027-03-30",
+		]);
+		expect(groups.later.map((item) => item.dueDate)).toEqual(["2027-03-31"]);
+		expect(groups.undated).toHaveLength(1);
+	});
+});
+
+describe("dueDateAfter", () => {
+	it("moves the date by whole months, across years", () => {
+		expect(dueDateAfter("2027-03-15", 3)).toBe("2027-06-15");
+		expect(dueDateAfter("2027-09-15", 4)).toBe("2028-01-15");
+		expect(dueDateAfter("2027-12-01", 6)).toBe("2028-06-01");
+	});
+
+	it("lands on the last day when the month is shorter", () => {
+		expect(dueDateAfter("2027-08-31", 6)).toBe("2028-02-29");
+		expect(dueDateAfter("2026-11-30", 3)).toBe("2027-02-28");
+		expect(dueDateAfter("2027-05-31", 4)).toBe("2027-09-30");
+	});
+});
+
+describe("dueText", () => {
+	it("says how far the due date is", () => {
+		expect(dueText(-64)).toBe("atrasado há 64 dias");
+		expect(dueText(-1)).toBe("atrasado há 1 dia");
+		expect(dueText(0)).toBe("hoje");
+		expect(dueText(1)).toBe("amanhã");
+		expect(dueText(15)).toBe("em 15 dias");
 	});
 });

@@ -22,7 +22,7 @@ export interface TestApp {
 	repos: Repositories;
 	/** Creates a clinic with one owner and returns that owner's context. */
 	seedClinic(slug: string, userId: string): Promise<ClinicContext>;
-	/** An unscheduled follow-up; there is no repository for follow-ups yet (phase 5). */
+	/** An unscheduled follow-up written straight to the table. */
 	seedFollowUp(
 		clinicId: string,
 		link: { patientId: string; entryId: string | null },
@@ -59,7 +59,7 @@ export function createTestApp(): TestApp {
 		async seedFollowUp(clinicId, link) {
 			await db
 				.insert(schema.followUps)
-				.values({ id: newId(), clinicId, ...link, status: "unscheduled" });
+				.values({ id: newId(), clinicId, ...link, status: "unscheduled", version: 1 });
 		},
 	};
 }

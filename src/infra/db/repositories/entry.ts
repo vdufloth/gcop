@@ -18,14 +18,7 @@ import type {
 } from "../../../core/ports/entry.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import {
-	entries,
-	followUps,
-	partners,
-	patients,
-	payers,
-	procedures,
-} from "../schema.ts";
+import { entries, partners, patients, payers, procedures } from "../schema.ts";
 import {
 	billedToLike,
 	entryJoins,
@@ -177,12 +170,6 @@ export function createEntryRepository(db: Db): EntryRepository {
 				"foreignKey",
 				"Este lançamento tem recebimentos ou retornos vinculados. Exclua-os antes de excluir o lançamento.",
 				() => db.delete(entries).where(byId(clinicId, entryId)),
-			);
-		},
-		async countFollowUps(clinicId, entryId) {
-			return db.$count(
-				followUps,
-				and(eq(followUps.clinicId, clinicId), eq(followUps.entryId, entryId)),
 			);
 		},
 	};
