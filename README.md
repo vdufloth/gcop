@@ -16,12 +16,17 @@ Disponível hoje:
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
   líquido), os lançamentos em aberto e atalhos para lançar e receber.
 - Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
-  por situação, parceiro e tipo, formulário com prévia de imposto, comissão, repasse e
-  lucro, detalhe, edição (mantendo os percentuais da época) e exclusão.
+  por situação, parceiro, tipo e nome, visão "Em aberto" de todos os meses,
+  formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
+  detalhe, edição (mantendo os percentuais da época) e exclusão.
 - Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um,
-  inclusão rápida a partir dos lançamentos em aberto, edição e exclusão.
-- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição e ficha
-  com o histórico de lançamentos, com aviso de nome repetido.
+  totais por forma de pagamento, inclusão rápida a partir dos lançamentos em aberto,
+  edição e exclusão. Cada recebimento guarda imposto, comissão e parceiro do momento
+  em que foi registrado: editar o lançamento depois não reescreve meses fechados.
+- Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
+  registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
+- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição, ficha
+  com o histórico de lançamentos, aviso de nome repetido, desativar e excluir.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
   lançamentos de cada um.
 - Configurações: nome da clínica, alíquota de nota fiscal, antecedência do alerta de
@@ -139,4 +144,4 @@ docs/ai       documentação de regras, telas, arquitetura e roadmap
 
 ## Licença
 
-A definir.
+[MIT](LICENSE).

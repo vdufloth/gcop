@@ -2,9 +2,9 @@
  * What the entry form keeps while it is filled and how it becomes the input of
  * the use cases. No React here: the form component only wires these.
  */
-import { readMoney } from "../../../components/money-input.tsx";
 import type { SelectOption } from "../../../components/option-select.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
+import { type Concern, entryConcerns } from "../../../core/domain/confirmation.ts";
 import type { IsoDate } from "../../../core/domain/dates.ts";
 import { parseHours } from "../../../core/domain/duration.ts";
 import {
@@ -17,8 +17,10 @@ import {
 	type BasisPoints,
 	type Cents,
 	parsePercent,
+	readMoney,
 } from "../../../core/domain/money.ts";
 import type { CreateEntryInput, EntryView } from "../../../core/use-cases/entries.ts";
+import type { EntryChoices } from "../../../lib/device-choices.ts";
 
 export interface Named {
 	id: string;
@@ -37,6 +39,7 @@ export interface EntryFormOptions {
 	partners: PartnerOption[];
 	procedures: Named[];
 	payers: Named[];
+	paymentMethods: Named[];
 }
 
 /** What a new entry starts with (shortcuts from other screens). */
@@ -46,9 +49,10 @@ export interface EntryFormStart {
 	patient?: PickedPatient;
 }
 
-/** The fields the preview depends on; the others are read on submit. */
+/** The fields the preview and the warnings depend on; the others are read on submit. */
 export interface EntryDraft {
 	kind: EntryKind;
+	date: IsoDate;
 	patient: PickedPatient | null;
 	partnerId: string;
 	amountCents: Cents | null;
@@ -56,9 +60,23 @@ export interface EntryDraft {
 	hasInvoice: boolean;
 	/** What was typed in the commission field; null while untouched. */
 	commissionText: string | null;
+	/** "Recebido agora": register a receipt together with the new entry. */
+	receivedNow: boolean;
+	/**
+	 * What was typed as received; undefined while untouched (it then follows the
+	 * entry's amount), null when it is not an amount.
+	 */
+	receivedCents: Cents | null | undefined;
+	paymentMethodId: string;
 }
 
 export type ReadResult<T> = { value: T } | { error: string };
+
+/** The fields of an entry as the use cases take them, without what identifies it. */
+export type EntryInputFields = DistributiveOmit<CreateEntryInput, "id">;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+	? Omit<T, K>
+	: never;
 
 /** Active records, plus the one the entry already points to. */
 export function pickable(
@@ -73,29 +91,77 @@ export function pickable(
 export function initialDraft(
 	entry: EntryView | undefined,
 	start: EntryFormStart,
+	today: IsoDate,
 ): EntryDraft {
 	const patient =
 		entry?.patientId && entry.patientName
-			? { id: entry.patientId, name: entry.patientName }
+			? {
+					id: entry.patientId,
+					name: entry.patientName,
+					guardianName: null,
+					birthDate: null,
+				}
 			: null;
 	return {
 		kind: entry?.kind ?? start.kind ?? "appointment",
+		date: entry?.date ?? today,
 		patient: patient ?? start.patient ?? null,
 		partnerId: entry?.partnerId ?? "",
 		amountCents: entry?.amountCents ?? null,
 		materialCents: entry?.materialCents ?? null,
 		hasInvoice: entry?.hasInvoice ?? false,
 		commissionText: null,
+		receivedNow: false,
+		receivedCents: undefined,
+		paymentMethodId: "",
 	};
 }
 
-/** The commission typed for this entry, or null when the field was left alone. */
-export function typedCommission(draft: EntryDraft): ReadResult<BasisPoints | null> {
-	const text = draft.commissionText?.trim() ?? "";
-	if (draft.partnerId === "" || text === "") return { value: null };
+/**
+ * The last choices made on this device, for a new entry to start with. A
+ * partner or payment method that is no longer offered is left out.
+ *
+ * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options)` →
+ * `{ partnerId: "p1", hasInvoice: true }` while "p1" is an active partner.
+ */
+export function rememberedStart(
+	choices: Partial<EntryChoices>,
+	options: Pick<EntryFormOptions, "partners" | "paymentMethods">,
+): Partial<Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice">> {
+	const offered = (items: Named[], id: string | undefined) =>
+		items.some((item) => item.active && item.id === id) ? id : undefined;
+	const start = {
+		partnerId: offered(options.partners, choices.partnerId),
+		paymentMethodId: offered(options.paymentMethods, choices.paymentMethodId),
+		hasInvoice: choices.hasInvoice,
+	};
+	return Object.fromEntries(
+		Object.entries(start).filter(([, value]) => value !== undefined),
+	);
+}
+
+/**
+ * The commission to send for this entry.
+ *
+ * - no partner, or the field untouched: null (the server keeps the frozen rate
+ *   or takes the partner's current one);
+ * - the field emptied: the partner's current rate, as the placeholder says;
+ * - anything else: what was typed, or an error when it is not a percentage.
+ *
+ * Example: `typedCommission({ ...draft, commissionText: "37,5" }, partner)` →
+ * `{ value: 3750 }`.
+ */
+export function typedCommission(
+	draft: Pick<EntryDraft, "commissionText">,
+	partner: PartnerOption | null,
+): ReadResult<BasisPoints | null> {
+	if (partner === null || draft.commissionText === null) return { value: null };
+	const text = draft.commissionText.trim();
+	if (text === "") return { value: partner.commissionRateBps };
 	const bps = parsePercent(text);
-	if (bps === null)
-		return { error: "Comissão inválida. Use um número como 40 ou 37,5." };
+	if (bps === null || bps > 10_000) {
+		return { error: "Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5." };
+	}
 	return { value: bps };
 }
 
@@ -112,34 +178,56 @@ function optionalMoney(value: FormDataEntryValue | null): ReadResult<Cents> {
 function optionalHours(value: FormDataEntryValue | null): ReadResult<number | null> {
 	if (typeof value !== "string" || value.trim() === "") return { value: null };
 	const minutes = parseHours(value);
-	if (minutes === null)
-		return { error: "Horas inválidas. Use um número como 20 ou 1,5." };
+	if (minutes === null) {
+		return { error: "Horas inválidas. Use 20, 1,5 ou 1:30 (no máximo 744 horas)." };
+	}
 	return { value: minutes };
+}
+
+/** What "recebido agora" will register: the amount typed, or the entry's own. */
+export function receivedNowCents(
+	draft: Pick<EntryDraft, "receivedNow" | "receivedCents" | "amountCents">,
+): Cents | null {
+	if (!draft.receivedNow) return null;
+	return draft.receivedCents === undefined ? draft.amountCents : draft.receivedCents;
+}
+
+function receivedNowOf(draft: EntryDraft): ReadResult<EntryInputFields["receivedNow"]> {
+	if (!draft.receivedNow) return { value: null };
+	const amountCents = receivedNowCents(draft);
+	if (amountCents === null) {
+		return { error: "Valor recebido inválido. Use um número como 150,00." };
+	}
+	return { value: { amountCents, paymentMethodId: draft.paymentMethodId } };
 }
 
 /** Turns the form into what the use case takes; field rules stay in the use case. */
 export function readEntryInput(
 	form: FormData,
 	draft: EntryDraft,
-): ReadResult<CreateEntryInput> {
+	partner: PartnerOption | null,
+): ReadResult<EntryInputFields> {
 	if (draft.amountCents === null) {
 		return { error: "Valor inválido. Use um número como 250,00." };
 	}
 	const material = optionalMoney(form.get("material"));
 	if ("error" in material) return material;
-	const commission = typedCommission(draft);
+	const commission = typedCommission(draft, partner);
 	if ("error" in commission) return commission;
 	const hours = optionalHours(form.get("hours"));
 	if ("error" in hours) return hours;
+	const received = receivedNowOf(draft);
+	if ("error" in received) return received;
 	const text = (name: string) => String(form.get(name) ?? "");
 	const common = {
-		date: text("date"),
+		date: draft.date,
 		partnerId: draft.partnerId,
 		amountCents: draft.amountCents,
 		hasInvoice: draft.hasInvoice,
 		materialCents: material.value,
 		commissionRateBps: commission.value,
 		notes: text("notes"),
+		receivedNow: received.value,
 	};
 	if (draft.kind === "appointment") {
 		const patientId = draft.patient?.id ?? "";
@@ -166,9 +254,14 @@ export function readEntryInput(
 export interface PreviewTerms {
 	/** The rate the server will freeze if the commission field is left alone. */
 	untouchedRateBps: BasisPoints;
-	commissionRateBps: BasisPoints;
+	/** The partner's rate today: what an emptied commission field means. */
+	partnerRateBps: BasisPoints | null;
+	/** Null while what is typed in the commission field is not a percentage. */
+	commissionRateBps: BasisPoints | null;
+	commissionError: string | null;
 	taxRateBps: BasisPoints;
-	preview: Forecast;
+	/** Null with an invalid commission: a number that will not be saved is not shown. */
+	preview: Forecast | null;
 }
 
 /**
@@ -182,14 +275,26 @@ export function previewTerms(
 	clinicTaxRateBps: BasisPoints,
 ): PreviewTerms {
 	const untouchedRateBps = commissionRateToFreeze({ partner, previous: entry });
-	const typed = typedCommission(draft);
-	const overrideBps = "value" in typed ? typed.value : null;
+	const taxRateBps = entry?.taxRateBps ?? clinicTaxRateBps;
+	const base = {
+		untouchedRateBps,
+		partnerRateBps: partner?.commissionRateBps ?? null,
+		taxRateBps,
+	};
+	const typed = typedCommission(draft, partner);
+	if ("error" in typed) {
+		return {
+			...base,
+			commissionRateBps: null,
+			commissionError: typed.error,
+			preview: null,
+		};
+	}
 	const commissionRateBps = commissionRateToFreeze({
 		partner,
 		previous: entry,
-		overrideBps,
+		overrideBps: typed.value,
 	});
-	const taxRateBps = entry?.taxRateBps ?? clinicTaxRateBps;
 	const preview = forecast({
 		amountCents: draft.amountCents ?? 0,
 		materialCents: draft.materialCents ?? 0,
@@ -197,5 +302,27 @@ export function previewTerms(
 		taxRateBps,
 		commissionRateBps,
 	});
-	return { untouchedRateBps, commissionRateBps, taxRateBps, preview };
+	return { ...base, commissionRateBps, commissionError: null, preview };
+}
+
+/**
+ * What the form must warn about before saving: an amount below what was
+ * received (already, or by "recebido agora") and a date far from today.
+ *
+ * Example: editing an entry with 300,00 received down to 250,00 → one
+ * "overpayment" of 50,00.
+ */
+export function draftConcerns(
+	draft: EntryDraft,
+	entry: EntryView | undefined,
+	today: IsoDate,
+): Concern[] {
+	if (draft.amountCents === null) return [];
+	const already = entry?.settlement.receivedCents ?? 0;
+	return entryConcerns({
+		amountCents: draft.amountCents,
+		receivedCents: already + (receivedNowCents(draft) ?? 0),
+		date: draft.date,
+		today,
+	});
 }

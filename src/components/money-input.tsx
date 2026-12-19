@@ -4,8 +4,8 @@ import { Input } from "./ui/input.tsx";
 
 /**
  * Text field for an amount in reais, typed the Brazilian way ("1.234,56",
- * "250"). Uncontrolled: read it from the form with `readMoney(form.get(name))`,
- * which gives integer cents; `onCentsChange` follows the typing (null while it
+ * "250"). Uncontrolled: read it from the form with `readMoney(form.get(name))`
+ * (`core/domain/money.ts`), which gives integer cents; `onCentsChange` follows the typing (null while it
  * is not a valid amount). To replace the value from outside, change `key`.
  *
  * Example: `<MoneyInput id="amount" name="amount" defaultCents={40_000} />`.
@@ -50,9 +50,4 @@ export function MoneyInput({
 			/>
 		</div>
 	);
-}
-
-/** Cents typed in a `MoneyInput`, or null when it is empty or not an amount. */
-export function readMoney(value: FormDataEntryValue | null): Cents | null {
-	return typeof value === "string" ? parseBRL(value) : null;
 }

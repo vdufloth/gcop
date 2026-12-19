@@ -1,7 +1,6 @@
 import type { IsoDate } from "../domain/dates.ts";
-import type { EntryKind } from "../domain/entry.ts";
-import type { BasisPoints, Cents } from "../domain/money.ts";
-import type { SummaryReceipt } from "../domain/summary.ts";
+import type { EntryKind, ReceiptTerms } from "../domain/entry.ts";
+import type { Cents } from "../domain/money.ts";
 
 export interface NewReceipt {
 	id: string;
@@ -10,29 +9,41 @@ export interface NewReceipt {
 	amountCents: Cents;
 	paymentMethodId: string | null;
 	notes: string | null;
+	/**
+	 * The entry's invoice flag, tax rate, commission rate and partner at the
+	 * moment the receipt was registered. Written once; no edit changes it.
+	 */
+	terms: ReceiptTerms;
 }
 
-/** What an edit may change; a receipt never moves to another entry. */
-export type ReceiptChanges = Omit<NewReceipt, "id" | "entryId">;
+/** A receipt as stored. `version` starts at 1 and grows by one on every edit. */
+export interface ReceiptRecord extends NewReceipt {
+	version: number;
+}
 
-/** The entry a receipt belongs to, as far as lists and breakdowns need it. */
+/** What an edit may change; a receipt never moves to another entry nor gets new terms. */
+export type ReceiptChanges = Pick<
+	NewReceipt,
+	"date" | "amountCents" | "paymentMethodId" | "notes"
+>;
+
+/** The entry a receipt belongs to, as far as lists and dialogs need it. */
 export interface ReceiptEntry {
 	kind: EntryKind;
 	date: IsoDate;
 	amountCents: Cents;
+	/** Everything received for the entry so far, this receipt included. */
+	receivedCents: Cents;
 	patientName: string | null;
 	payerName: string | null;
 	procedureName: string | null;
 	description: string | null;
-	partnerId: string | null;
-	partnerName: string | null;
-	hasInvoice: boolean;
-	taxRateBps: BasisPoints;
-	commissionRateBps: BasisPoints;
 }
 
-export interface ReceiptListItem extends NewReceipt {
+export interface ReceiptListItem extends ReceiptRecord {
 	paymentMethodName: string | null;
+	/** Name of the partner frozen on the receipt (`terms.partnerId`). */
+	partnerName: string | null;
 	entry: ReceiptEntry;
 }
 
@@ -44,17 +55,26 @@ export interface ReceiptFilter {
 }
 
 export interface ReceiptRepository {
+	/**
+	 * Stores a new receipt at version 1. An id already in use (by this clinic
+	 * or any other) is refused with a `DomainError`.
+	 */
 	insert(clinicId: string, receipt: NewReceipt): Promise<void>;
-	findById(clinicId: string, receiptId: string): Promise<NewReceipt | null>;
+	findById(clinicId: string, receiptId: string): Promise<ReceiptRecord | null>;
 	/** Oldest first. */
 	list(clinicId: string, filter: ReceiptFilter): Promise<ReceiptListItem[]>;
-	update(clinicId: string, receiptId: string, changes: ReceiptChanges): Promise<void>;
+	/**
+	 * Writes the changes only if the receipt is still at `expectedVersion`, and
+	 * moves it to the next one. False: nothing was written (someone else edited).
+	 */
+	update(
+		clinicId: string,
+		receiptId: string,
+		changes: ReceiptChanges,
+		expectedVersion: number,
+	): Promise<boolean>;
 	delete(clinicId: string, receiptId: string): Promise<void>;
 	receivedFor(clinicId: string, entryId: string): Promise<Cents>;
-	/** Receipts dated within [from, to], with the financial terms of their entry. */
-	listWithEntry(
-		clinicId: string,
-		from: IsoDate,
-		to: IsoDate,
-	): Promise<SummaryReceipt[]>;
+	/** How many receipts the entry has. */
+	countFor(clinicId: string, entryId: string): Promise<number>;
 }

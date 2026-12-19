@@ -23,8 +23,8 @@ describe("monthlySummary", () => {
 		entry({ id: "e2", date: "2027-04-02", partnerId: null, commissionRateBps: 0 }),
 	];
 	const receipts = [
-		{ date: "2027-03-10", amountCents: 20_000, entry: { partnerId: "p1", ...terms } },
-		{ date: "2027-04-05", amountCents: 20_000, entry: { partnerId: "p1", ...terms } },
+		{ date: "2027-03-10", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
+		{ date: "2027-04-05", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
 	];
 
 	it("books revenue and material by entry date, cash by receipt date", () => {
@@ -101,13 +101,15 @@ describe("partnerReport", () => {
 					receiptId: "r1",
 					date: "2027-04-05",
 					amountCents: 20_000,
-					entry: { id: "e1", date: "2027-03-10", partnerId: "p1", ...terms },
+					entry: { id: "e1", date: "2027-03-10" },
+					terms: { partnerId: "p1", ...terms },
 				},
 				{
 					receiptId: "r2",
 					date: "2027-04-06",
 					amountCents: 10_000,
-					entry: { id: "e9", date: "2027-04-06", partnerId: "p2", ...terms },
+					entry: { id: "e9", date: "2027-04-06" },
+					terms: { partnerId: "p2", ...terms },
 				},
 			],
 			entries: [

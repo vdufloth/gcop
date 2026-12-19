@@ -1,6 +1,10 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { listUserClinics } from "../core/use-cases/clinic-access.ts";
+import { listPartners } from "../core/use-cases/partners.ts";
+import { listPayers } from "../core/use-cases/payers.ts";
+import { listPaymentMethods } from "../core/use-cases/payment-methods.ts";
+import { listProcedures } from "../core/use-cases/procedures.ts";
 import { getMonthlySummary } from "../core/use-cases/summaries.ts";
 import { clinicOnly } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
@@ -24,7 +28,35 @@ export const getClinicShell = createServerFn({ method: "GET" })
 	.handler(async ({ context: { clinicContext: context } }) => ({
 		clinic: { slug: context.clinic.slug, name: context.clinic.name },
 		role: context.role,
+		/** Names what this user keeps on the device (see `lib/device-choices.ts`). */
+		userId: context.userId,
 	}));
+
+/**
+ * What forms and filters offer, with today's terms: loaded once by the clinic
+ * layout and kept for a few minutes, instead of on every list change. Inactive
+ * records come too (flagged): filters list them, pickers leave them out.
+ */
+export const getClinicOptions = createServerFn({ method: "GET" })
+	.middleware([withClinic])
+	.validator(clinicOnly)
+	.handler(async ({ context: { clinicContext: context } }) => {
+		const repos = repositories();
+		const [partners, procedures, payers, paymentMethods] = await Promise.all([
+			listPartners(repos, context),
+			listProcedures(repos, context),
+			listPayers(repos, context),
+			listPaymentMethods(repos, context),
+		]);
+		return {
+			today: context.today,
+			taxRateBps: context.clinic.taxRateBps,
+			partners,
+			procedures,
+			payers,
+			paymentMethods,
+		};
+	});
 
 export const getCurrentMonthSummary = createServerFn({ method: "GET" })
 	.middleware([withClinic])

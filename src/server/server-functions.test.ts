@@ -9,6 +9,12 @@ import { describe, expect, it } from "vitest";
  */
 const OUTSIDE_A_CLINIC = ["resolveHome"];
 
+/**
+ * Reads whose input is text a user typed about a person (part of a name). They
+ * go by POST: a GET would put the name in the address and in access logs.
+ */
+const CARRY_TYPED_NAMES = ["findOpenEntries", "findPatients"];
+
 const serverDir = import.meta.dirname;
 
 interface ServerFunctionSource {
@@ -70,5 +76,18 @@ describe("server functions", () => {
 			.filter((fn) => !fn.source.includes("withClinic"))
 			.map((fn) => fn.name);
 		expect(outside).toEqual(OUTSIDE_A_CLINIC);
+	});
+
+	it("that carry typed names never use GET", () => {
+		const byName = new Map(found.map((fn) => [fn.name, fn.source]));
+		for (const name of CARRY_TYPED_NAMES) {
+			expect(byName.get(name), name).toMatch(/createServerFn\(\{ method: "POST" \}\)/);
+		}
+		// Any input type named after a search must be in the list above.
+		const searches = found
+			.filter((fn) => /clinicRequest<(Search|ListOpen)\w*>/.test(fn.source))
+			.map((fn) => fn.name)
+			.sort();
+		expect(searches).toEqual(CARRY_TYPED_NAMES);
 	});
 });

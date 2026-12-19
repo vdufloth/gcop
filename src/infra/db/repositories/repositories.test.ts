@@ -32,6 +32,14 @@ async function seedPatient(clinicId: string): Promise<string> {
 	return id;
 }
 
+/** Terms of a receipt for an entry without invoice or partner. */
+const NO_TERMS = {
+	partnerId: null,
+	hasInvoice: false,
+	taxRateBps: 600,
+	commissionRateBps: 0,
+};
+
 function appointmentFor(patientId: string): NewEntry {
 	return {
 		id: newId(),
@@ -71,6 +79,7 @@ describe("clinic isolation in the database", () => {
 			amountCents: 1000,
 			paymentMethodId: null,
 			notes: null,
+			terms: NO_TERMS,
 		};
 		await expect(repos.receipts.insert(mine.clinic.id, receipt)).rejects.toThrow(
 			/FOREIGN KEY/,
@@ -87,6 +96,7 @@ describe("clinic isolation in the database", () => {
 			amountCents: 1000,
 			paymentMethodId: null,
 			notes: null,
+			terms: NO_TERMS,
 		});
 		await expect(repos.entries.delete(mine.clinic.id, entry.id)).rejects.toThrow(
 			DomainError,

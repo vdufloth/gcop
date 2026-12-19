@@ -45,10 +45,14 @@ Agregados hoje: `clinic`, `partner`, `procedure`, `payment-method`, `patient`, `
 sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions: `clinic` (casca e início),
-`settings`, `patients`, `payers`, `entries`, `receipts`. Casos de uso de lançamento
-ficam em `core/use-cases/entries.ts` (os esquemas de entrada, em `entry-inputs.ts`) e
-os de recebimento em `receipts.ts` (`entries` importa `receiptView` de `receipts`,
-nunca o contrário). Resumos em `summaries.ts`; clínicas e acesso em `clinic-access.ts`.
+`settings`, `patients`, `payers`, `entries`, `receipts`. Casos de uso de lançamento:
+`entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
+`entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
+recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário).
+Totais das listas em `core/domain/totals.ts`; a confirmação em dois passos em
+`core/domain/confirmation.ts`. No banco, os joins de lançamento/recebimento e a soma
+do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comuns em
+`src/test-support/revenue-fixtures.ts`. Resumos em `summaries.ts`; clínicas e acesso em `clinic-access.ts`.
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -69,16 +73,38 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 |---|---|
 | `MoneyInput` + `readMoney` | campo em reais digitado como `1.234,56`; valor em centavos |
 | `MonthPicker` + `monthFromSearch` | troca de mês das listas mensais; o mês fica em `?month=` |
+| `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa) |
+| `useClinicOptions`, `useEntryChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
+| `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
+| `NameFilter` + `billedToMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
 | `StatCards` | fileira de totais em dinheiro |
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de lançamento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
 | `EntryList`, `entryWho`, `entryWhat` | lançamentos como lista de links para o detalhe |
-| `ReceiptDialog`, `ReceiptList`, `DeleteReceiptDialog` | registrar, editar, listar e excluir recebimentos |
+| `useReceiptDialogs`, `ReceiptList` | registrar, editar, listar e excluir recebimentos numa tela (o hook cuida de estado, recarga e toast; `ReceiptDialog` e `receipt-target.tsx` por baixo) |
+| `ConcernWarnings` | avisos da confirmação em dois passos |
 | `ForecastSummary` | imposto, comissão, repasse e lucro previstos |
 | `SettlementBadge` | selo Em aberto / Parcial / Pago |
-| `ConfirmDialog` | confirmação de exclusão |
-| `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout |
+| `ConfirmDialog`, `NoticeDialog` | confirmação de exclusão; aviso de que algo não pode ser feito |
+| `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout (`notFoundComponent: ClinicNotFound`, direto) |
+
+Padrões de tela que as próximas fases devem repetir:
+
+- **Depois de gravar:** `await router.invalidate()` antes de navegar (ou logo depois,
+  quando a página atual deixou de existir). Rota de edição: `gcTime: 0`,
+  `preloadGcTime: 0`, `preload: false` e `key` do formulário com a `version`, para
+  nunca abrir sobre uma cópia velha.
+- **Criar:** o formulário gera o id com `newId()` ao montar e o envia; o caso de uso
+  devolve o registro existente se o id já foi gravado naquela clínica.
+- **Editar:** enviar a `version` carregada; `failureOf(result)` leva o erro (e o
+  "Recarregar" do conflito) ao `FormDialog`.
+- **Buscas com nome digitado** são server functions `POST` (o teste de guarda
+  confere) e o nome nunca vai para a URL.
+- **Carregador de detalhe:** `orNotFound(() => ...)` (`server/action.ts`) transforma id
+  malformado ou registro inexistente em 404 dentro do layout.
+- **Links de linhas de lista:** `preload={false}`.
+- **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte).
 
 Um formulário de página que contém um diálogo com formulário próprio (o
 `PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
@@ -209,8 +235,9 @@ Regras para a troca custar pouco:
 - dinheiro em inteiro (centavos), percentuais em inteiro (pontos-base);
 - nenhum default ou função no SQL; defaults ficam na aplicação;
 - `CHECK` só com comparações, `and`/`or` e `is null`;
-- consultas pelo query builder do Drizzle; o único SQL cru permitido é
-  `coalesce(sum(...), 0)`. O que depende do driver (abrir a conexão, transação, ping,
+- consultas pelo query builder do Drizzle (incluindo `count()` e `sum()`); o único
+  SQL cru permitido é `coalesce(sum(...), 0)`, em `revenue-sql.ts`. Edição com
+  versão usa `UPDATE ... WHERE version = ? RETURNING`. O que depende do driver (abrir a conexão, transação, ping,
   códigos de erro de restrição) fica em `infra/db/client.ts`, `errors.ts` e
   `migrate.ts`;
 - ao agrupar (`GROUP BY`) uma consulta com `JOIN`, agrupe também pela chave de cada

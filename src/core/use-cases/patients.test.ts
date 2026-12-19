@@ -50,6 +50,8 @@ describe("createPatient and getPatient", () => {
 			guardianPhone: "11987654321",
 			notes: "Observação inventada.",
 			active: true,
+			version: 1,
+			deletable: true,
 		});
 	});
 
@@ -155,6 +157,7 @@ describe("searchPatients", () => {
 		const id = await create("Paciente Antigo");
 		await updatePatient(app.repos, context, {
 			id,
+			version: 1,
 			name: "Paciente Renomeado",
 			guardianPhone: "11 3456-7890",
 		});
@@ -177,10 +180,10 @@ describe("tenant isolation", () => {
 			code: "not_found",
 		});
 		await expect(
-			updatePatient(app.repos, other, { id, name: "Invadido" }),
+			updatePatient(app.repos, other, { id, version: 1, name: "Invadido" }),
 		).rejects.toMatchObject({ code: "not_found" });
 		// Even calling the repository directly with the wrong clinic changes nothing.
-		await app.repos.patients.update(other.clinic.id, id, { name: "Invadido" });
+		await app.repos.patients.update(other.clinic.id, id, { name: "Invadido" }, 1);
 		expect(await getPatient(app.repos, context, { id })).toMatchObject({
 			name: "Paciente Teste",
 			notes: "Nota original.",

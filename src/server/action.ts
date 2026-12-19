@@ -1,3 +1,4 @@
+import { notFound } from "@tanstack/react-router";
 import { ZodError } from "zod";
 import { isClinicSlug } from "../core/domain/clinic.ts";
 import { DomainError } from "../core/use-cases/context.ts";
@@ -6,16 +7,38 @@ import { DomainError } from "../core/use-cases/context.ts";
  * What a mutation answers. Expected failures (validation, duplicate name,
  * record not found) come back as a message to show; anything else is thrown.
  */
-export type ActionResult<T> = { ok: true; value: T } | { ok: false; message: string };
+export type ActionResult<T> =
+	| { ok: true; value: T }
+	/** `code` is the `DomainError` code ("conflict": edited elsewhere), when there is one. */
+	| { ok: false; message: string; code?: DomainError["code"] };
 
 export async function runAction<T>(action: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
 		return { ok: true, value: await action() };
 	} catch (error) {
-		if (error instanceof DomainError) return { ok: false, message: error.message };
+		if (error instanceof DomainError) {
+			return { ok: false, message: error.message, code: error.code };
+		}
 		if (error instanceof ZodError) {
 			return { ok: false, message: error.issues[0]?.message ?? "Dados inválidos." };
 		}
+		throw error;
+	}
+}
+
+/**
+ * Runs the read behind a detail screen. A record that does not exist and an id
+ * that could never exist (malformed, too long) both answer "not found", so a
+ * mistyped address shows the clinic's not-found page instead of an error.
+ *
+ * Example: `orNotFound(() => getEntry(repositories(), context, data.input))`.
+ */
+export async function orNotFound<T>(read: () => Promise<T>): Promise<T> {
+	try {
+		return await read();
+	} catch (error) {
+		if (error instanceof ZodError) throw notFound();
+		if (error instanceof DomainError && error.code === "not_found") throw notFound();
 		throw error;
 	}
 }

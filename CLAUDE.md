@@ -62,7 +62,12 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
 - **Datas:** texto ISO `YYYY-MM-DD` e mês `YYYY-MM`; "hoje" via `todayIn(fuso da
   clínica)`. Não use `Date` para datas de calendário.
 - **Percentuais congelados:** o lançamento guarda alíquota e % de comissão do momento
-  da criação.
+  da criação, e cada recebimento guarda os termos do lançamento no momento do
+  registro (`receipt.terms`). Todo número realizado lê os termos do recebimento.
+- **Escrita segura:** criação com id gerado no formulário (repetir não duplica);
+  edição de lançamento, recebimento e paciente envia `version` (conflito vira
+  `DomainError("conflict")`). Busca que leva nome digitado é `POST`, e nome nunca vai
+  para a URL.
 - **Banco portável:** nada específico de SQLite no schema ou nas consultas (regras em
   `docs/ai/arquitetura.md`). Mudou o schema, gere a migration; não edite migration
   publicada.

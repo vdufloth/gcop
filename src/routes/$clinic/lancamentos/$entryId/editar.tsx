@@ -2,33 +2,32 @@ import { createFileRoute } from "@tanstack/react-router";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
-import {
-	getEntryDetail,
-	getEntryOptions,
-} from "../../../../server/entries.functions.ts";
+import { useClinicOptions } from "../../../../components/use-clinic.ts";
+import { getEntryDetail } from "../../../../server/entries.functions.ts";
 import { EntryForm } from "../-entry-form.tsx";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
 	loader: async ({ params }) => {
-		const clinicSlug = params.clinic;
-		const [detail, options] = await Promise.all([
-			getEntryDetail({ data: { clinicSlug, input: { id: params.entryId } } }),
-			getEntryOptions({ data: { clinicSlug } }),
-		]);
-		return { entry: detail.entry, options };
+		const detail = await getEntryDetail({
+			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
+		});
+		return { entry: detail.entry, receiptCount: detail.receipts.length };
 	},
+	// A form must never open on an old copy of the entry: nothing is kept after
+	// leaving (visited or preloaded), so every opening waits for a fresh read.
+	// Without this the router showed the cached entry while it reloaded, and
+	// the form's fields had already been filled from it.
+	gcTime: 0,
+	preloadGcTime: 0,
+	preload: false,
 	component: EditEntry,
-	notFoundComponent: RecordNotFound,
+	notFoundComponent: ClinicNotFound,
 });
 
-function RecordNotFound() {
-	const { clinic } = Route.useParams();
-	return <ClinicNotFound clinic={clinic} />;
-}
-
 function EditEntry() {
-	const { entry, options } = Route.useLoaderData();
+	const { entry, receiptCount } = Route.useLoaderData();
 	const { clinic, entryId } = Route.useParams();
+	const options = useClinicOptions();
 	return (
 		<section>
 			<BackLink to="/$clinic/lancamentos/$entryId" params={{ clinic, entryId }}>
@@ -38,8 +37,17 @@ function EditEntry() {
 				title="Editar lançamento"
 				description="A alíquota de imposto continua a da criação do lançamento."
 			/>
-			{/* The form keeps its own state: a different entry needs a fresh one. */}
-			<EntryForm key={entry.id} clinic={clinic} options={options} entry={entry} />
+			{/*
+			 * The form keeps its own state: another entry, or a newer version of
+			 * this one (reloaded after "alterado em outra tela"), needs a fresh one.
+			 */}
+			<EntryForm
+				key={`${entry.id}:${entry.version}`}
+				clinic={clinic}
+				options={options}
+				entry={entry}
+				receiptCount={receiptCount}
+			/>
 		</section>
 	);
 }

@@ -22,7 +22,8 @@ export type GetYearlySummaryInput = z.input<typeof getYearlySummaryInput>;
 
 /**
  * The statement of one month (default: the clinic's current month), reading
- * only that month's entries and receipts.
+ * only that month's entries and receipts. Realized figures come from the terms
+ * frozen on each receipt, so editing an entry never changes a past month.
  *
  * Example: `getMonthlySummary(repos, context, { month: "2027-03" })`.
  */
@@ -37,8 +38,8 @@ export async function getMonthlySummary(
 	const to = lastDayOf(month);
 
 	const [entries, receipts, fixedCosts] = await Promise.all([
-		repos.entries.listWithReceived(clinicId, from, to),
-		repos.receipts.listWithEntry(clinicId, from, to),
+		repos.entries.list(clinicId, { from, to, order: "oldest" }),
+		repos.receipts.list(clinicId, { from, to }),
 		repos.fixedCosts.list(clinicId),
 	]);
 
@@ -62,8 +63,8 @@ export async function getYearlySummary(
 	const to = `${year}-12-31`;
 
 	const [entries, receipts, fixedCosts] = await Promise.all([
-		repos.entries.listWithReceived(clinicId, from, to),
-		repos.receipts.listWithEntry(clinicId, from, to),
+		repos.entries.list(clinicId, { from, to, order: "oldest" }),
+		repos.receipts.list(clinicId, { from, to }),
 		repos.fixedCosts.list(clinicId),
 	]);
 

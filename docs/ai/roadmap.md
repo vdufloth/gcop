@@ -33,8 +33,9 @@ encaixe já marcados:
   e o bloco "Retornos" de `routes/$clinic/pacientes/$patientId.tsx`. A barra inferior
   do celular já tem quatro destinos principais; Retornos entra em "Mais" ou toma o
   lugar de um deles;
-- fases 6 e 7: reutilizam `MonthPicker`, `MoneyInput`, `StatCards` e `OptionSelect`
-  sem editá-los; a fase 6 mexe em `server/clinic.functions.ts` só se mudar o resumo
+- fases 6 e 7: reutilizam `MonthPicker` + `useSearchFilters`, `MoneyInput`,
+  `StatCards` e `OptionSelect` sem editá-los; o realizado sai de `receipt.terms`
+  (nunca do lançamento); a fase 6 mexe em `server/clinic.functions.ts` só se mudar o resumo
   da tela inicial.
 
 `docs/ai/*.md` e `README.md` são editados por todas as fases (conflitos de texto).
@@ -53,15 +54,17 @@ encaixe já marcados:
 - Nitro em *release candidate*.
 - Fora do reforço da base (fase 4.1), por decisão:
   - **papéis:** `owner` e `admin` não têm diferença de permissão; nenhum caso de uso
-    confere o papel;
+    confere o papel (qualquer membro exclui lançamento, recebimento e paciente);
   - **cabeçalhos de segurança / CSP:** nenhum é enviado pelo app (hoje dependeria do
     proxy);
   - **log estruturado:** não há log de aplicação (nem de auditoria de alterações);
   - **backup do volume** `gcop-data`: manual, sem rotina;
   - **dependências:** sem Dependabot/Renovate nem `pnpm audit` no CI;
   - **GitHub Actions** referenciadas por tag, não por SHA;
-  - **Playwright versionado:** as telas são conferidas com um roteiro descartável, fora
-    do repositório;
+  - **Playwright versionado:** as telas são conferidas com roteiros descartáveis, fora
+    do repositório (regressão das fases 3–4 e as conferências da rodada de correção:
+    edição sem dado velho, termos do recebimento, criação repetida, conflito entre
+    abas, formulário sujo). Versionar e rodar no CI;
   - **`bigint` nas somas do PostgreSQL:** `coalesce(sum(...), 0)` é lido com `Number`;
     conferir ao trocar de banco.
 - Conhecido depois do reforço:
@@ -77,17 +80,24 @@ encaixe já marcados:
   - não há tela para o usuário trocar a própria senha.
 - Fase 3, deixado para depois:
   - o histórico de retornos (fase 5) na ficha do paciente está como "em breve";
-  - pacientes não têm ação de desativar na tela (a coluna `active` existe e o selo
-    "Inativo" já aparece na lista); por isso o lançamento não recusa paciente inativo;
   - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
     para o fim; `sort_order` já existe);
   - a busca de pacientes mostra no máximo 50 nomes, sem paginação;
   - a importação (fase 8) deve gravar pelos casos de uso, que preenchem
     `patients.search_name` e `name_key`.
 - Fase 4, deixado para depois:
-  - a ficha do paciente, os lançamentos por pagador e a busca de lançamentos em
-    aberto carregam tudo, sem paginação (a busca de abertos filtra o nome na
-    aplicação, depois de trazer do banco só os que têm saldo);
-  - a lista de lançamentos filtra a situação na aplicação (o mês inteiro é lido);
+  - a ficha do paciente carrega todos os lançamentos do paciente, sem paginação;
+  - a lista de lançamentos filtra a situação na aplicação (o mês inteiro é lido), e
+    a busca por nome das listas mensais é feita no navegador, sobre o mês carregado;
+  - a visão "Em aberto" para em 500 lançamentos;
   - o tipo do lançamento não pode ser alterado na edição;
   - "Agendar retorno" no detalhe do lançamento é um botão desativado (fase 5).
+- Rodada de correção da fase 4 (feita): termos congelados no recebimento, "em aberto"
+  só com saldos positivos, criação idempotente, `version` em lançamentos,
+  recebimentos e pacientes, limites de data e valor, "recebido agora", visão "Em
+  aberto", excluir/desativar paciente. Ficou para depois:
+  - as escolhas lembradas no aparelho (parceiro, forma de pagamento, nota) valem
+    também para contratos abertos pelo atalho de Contratos;
+  - as opções de formulários e filtros ficam em cache por 5 minutos no layout da
+    clínica: uma mudança feita em outro aparelho demora isso para aparecer;
+  - **ideia:** preço padrão por procedimento, preenchendo o valor do lançamento.

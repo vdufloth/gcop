@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HandCoins, Plus } from "lucide-react";
 import { EmptyState } from "../../components/empty-state.tsx";
-import { EntryList } from "../../components/entry-list.tsx";
+import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
 import { StatCards } from "../../components/stat-cards.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { formatMonth } from "../../core/domain/dates.ts";
+import { formatBRL } from "../../core/domain/money.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
 
@@ -36,12 +37,21 @@ function Dashboard() {
 				cards={[
 					{ label: "Faturamento", valueCents: summary.revenueCents },
 					{ label: "Recebido", valueCents: summary.receivedCents },
-					{ label: "Em aberto", valueCents: summary.openCents },
-					{ label: "Lucro líquido", valueCents: summary.netProfitCents },
+					{
+						label: "Em aberto",
+						valueCents: summary.openCents,
+						note: overpaidNote(summary.overpaidCents),
+					},
+					{
+						label: "Lucro líquido",
+						valueCents: summary.netProfitCents,
+						note: "após material e custos fixos",
+					},
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{summary.entryCount} lançamento(s) no mês.
+				{summary.entryCount} lançamento(s) no mês. Recebido e Lucro líquido seguem a
+				data do pagamento; Faturamento e Em aberto, a data do lançamento.
 			</p>
 			<div className="flex flex-wrap gap-2">
 				<Button asChild>
@@ -64,18 +74,17 @@ function Dashboard() {
 			) : (
 				<EntryList clinic={clinic} entries={open.entries} />
 			)}
-			{open.hasMore ? (
+			{open.total.count > 0 ? (
 				<p className="text-sm text-muted-foreground">
-					Mostrando os {open.entries.length} mais antigos. Os demais estão em{" "}
+					{open.hasMore ? `Mostrando os ${open.entries.length} mais antigos. ` : null}
 					<Link
-						to="/$clinic/lancamentos"
+						to="/$clinic/lancamentos/em-aberto"
 						params={{ clinic }}
-						search={{ status: "open" }}
 						className="underline"
 					>
-						Lançamentos
-					</Link>
-					, mês a mês.
+						Ver os {open.total.count} em aberto de todos os meses
+					</Link>{" "}
+					({formatBRL(open.total.openCents)} a receber).
 				</p>
 			) : null}
 

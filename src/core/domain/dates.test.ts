@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
 	addMonths,
+	addYears,
 	daysBetween,
 	formatDate,
 	formatMonth,
+	isFarFromToday,
 	isIsoDate,
+	isRecordDate,
 	lastDayOf,
+	latestRecordDate,
 	monthOf,
 	monthsOfYear,
 	todayIn,
@@ -55,5 +59,29 @@ describe("addMonths and formatMonth", () => {
 	it("names the month in Portuguese", () => {
 		expect(formatMonth("2027-03")).toBe("março de 2027");
 		expect(formatMonth("2026-12")).toBe("dezembro de 2026");
+	});
+});
+
+describe("record dates", () => {
+	it("moves a date by whole years, landing on 28/02 when 29/02 does not exist", () => {
+		expect(addYears("2027-03-15", 5)).toBe("2032-03-15");
+		expect(addYears("2027-03-15", -1)).toBe("2026-03-15");
+		expect(addYears("2028-02-29", 1)).toBe("2029-02-28");
+		expect(addYears("2028-02-29", 4)).toBe("2032-02-29");
+	});
+
+	it("accepts entries and receipts from 2000 to five years ahead", () => {
+		expect(latestRecordDate("2027-03-15")).toBe("2032-03-15");
+		expect(isRecordDate("2000-01-01", "2027-03-15")).toBe(true);
+		expect(isRecordDate("1999-12-31", "2027-03-15")).toBe(false);
+		expect(isRecordDate("2032-03-15", "2027-03-15")).toBe(true);
+		expect(isRecordDate("2032-03-16", "2027-03-15")).toBe(false);
+	});
+
+	it("calls a date far when it is more than a year from today", () => {
+		expect(isFarFromToday("2027-03-15", "2027-03-15")).toBe(false);
+		expect(isFarFromToday("2026-03-15", "2027-03-15")).toBe(false);
+		expect(isFarFromToday("2026-03-14", "2027-03-15")).toBe(true);
+		expect(isFarFromToday("2028-03-16", "2027-03-15")).toBe(true);
 	});
 });

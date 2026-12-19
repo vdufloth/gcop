@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	commissionRateToFreeze,
 	forecast,
+	nettedBalanceCents,
 	overpaymentCents,
 	receiptBreakdown,
 	settlement,
@@ -45,6 +46,7 @@ describe("settlement", () => {
 		expect(settlement(40_000, 0)).toEqual({
 			receivedCents: 0,
 			openCents: 40_000,
+			overpaidCents: 0,
 			status: "open",
 		});
 	});
@@ -55,10 +57,14 @@ describe("settlement", () => {
 
 	it("is paid when fully or over paid", () => {
 		expect(settlement(40_000, 40_000).status).toBe("paid");
-		expect(settlement(40_000, 41_000)).toMatchObject({
-			openCents: -1000,
+		const overpaid = settlement(40_000, 41_000);
+		expect(overpaid).toMatchObject({
+			openCents: 0,
+			overpaidCents: 1000,
 			status: "paid",
 		});
+		expect(nettedBalanceCents(overpaid)).toBe(-1000);
+		expect(nettedBalanceCents(settlement(40_000, 15_000))).toBe(25_000);
 	});
 });
 

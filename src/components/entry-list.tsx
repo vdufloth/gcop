@@ -28,16 +28,29 @@ export function entryWhat(
 	return entry.procedureName ?? entry.description;
 }
 
-/** Received so far and, while something is missing, the balance. */
-function settlementText({ receivedCents, openCents }: Settlement): string {
+/**
+ * Received so far and what is missing, or what was paid beyond the amount.
+ *
+ * Example: `settlementText(settlement(10_000, 12_000))` →
+ * `"Recebido R$ 120,00 · pago a mais R$ 20,00"`.
+ */
+export function settlementText(settled: Settlement): string {
+	const { receivedCents, openCents, overpaidCents } = settled;
 	if (receivedCents <= 0) return "Nada recebido";
 	const received = `Recebido ${formatBRL(receivedCents)}`;
+	if (overpaidCents > 0) return `${received} · pago a mais ${formatBRL(overpaidCents)}`;
 	return openCents > 0 ? `${received} · falta ${formatBRL(openCents)}` : received;
+}
+
+/** The note under an "Em aberto" total when something was paid beyond the amount. */
+export function overpaidNote(overpaidCents: Cents): string | undefined {
+	return overpaidCents > 0 ? `pago a mais ${formatBRL(overpaidCents)}` : undefined;
 }
 
 /**
  * Entries as a list of links to their detail: date, patient or payer,
- * procedure or description, amount, received and the status badge.
+ * procedure or description, amount, received and the status badge. The rows do
+ * not preload the detail on hover or touch: a list has dozens of them.
  *
  * Example: `<EntryList clinic="exemplo" entries={month.entries} />`.
  */
@@ -58,6 +71,7 @@ export function EntryList({
 					<Link
 						to="/$clinic/lancamentos/$entryId"
 						params={{ clinic, entryId: entry.id }}
+						preload={false}
 						className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-accent"
 					>
 						<EntryRowText entry={entry} hideWho={hideWho} />
@@ -80,7 +94,7 @@ function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean })
 	const details = [formatDate(entry.date), hideWho ? null : what].filter(Boolean);
 	return (
 		<span className="flex min-w-0 flex-col gap-0.5">
-			<span className="truncate font-medium">{title}</span>
+			<span className="font-medium break-words">{title}</span>
 			<span className="text-sm break-words text-muted-foreground">
 				{details.join(" · ")}
 			</span>

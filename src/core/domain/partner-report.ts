@@ -1,15 +1,14 @@
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import { type Entry, receiptBreakdown } from "./entry.ts";
+import { type Entry, type ReceiptTerms, receiptBreakdown } from "./entry.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 
 export interface ReportReceipt {
 	receiptId: string;
 	date: IsoDate;
 	amountCents: Cents;
-	entry: Pick<
-		Entry,
-		"id" | "date" | "partnerId" | "hasInvoice" | "taxRateBps" | "commissionRateBps"
-	>;
+	entry: Pick<Entry, "id" | "date">;
+	/** Frozen on the receipt: the partner and the rate of when it was registered. */
+	terms: ReceiptTerms;
 }
 
 export interface CommissionLine {
@@ -40,7 +39,9 @@ export interface PartnerReport {
 
 /**
  * Commission statement for one partner and month: commissions follow the
- * receipt date, material follows the entry date.
+ * receipt date and the partner frozen on each receipt (changing the entry's
+ * partner later does not move past receipts); material follows the entry date
+ * and the entry's current partner.
  */
 export function partnerReport(input: {
 	partnerId: string;
@@ -52,7 +53,7 @@ export function partnerReport(input: {
 
 	const commissions: CommissionLine[] = [];
 	for (const receipt of input.receipts) {
-		if (receipt.entry.partnerId !== partnerId) continue;
+		if (receipt.terms.partnerId !== partnerId) continue;
 		if (!isInMonth(receipt.date, month)) continue;
 		commissions.push({
 			receiptId: receipt.receiptId,
@@ -60,8 +61,8 @@ export function partnerReport(input: {
 			receiptDate: receipt.date,
 			entryDate: receipt.entry.date,
 			receivedCents: receipt.amountCents,
-			commissionRateBps: receipt.entry.commissionRateBps,
-			commissionCents: receiptBreakdown(receipt.entry, receipt.amountCents)
+			commissionRateBps: receipt.terms.commissionRateBps,
+			commissionCents: receiptBreakdown(receipt.terms, receipt.amountCents)
 				.commissionCents,
 		});
 	}

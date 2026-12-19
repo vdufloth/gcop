@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "271209a4-bbba-4f23-848c-f1d5e669225c",
+  "id": "a81ba3ae-b31a-4296-9df5-d4e685611dc3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -323,6 +323,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
           "autoincrement": false
         },
         "created_at": {
@@ -1099,6 +1106,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1494,6 +1508,41 @@
           "notNull": false,
           "autoincrement": false
         },
+        "has_invoice": {
+          "name": "has_invoice",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tax_rate_bps": {
+          "name": "tax_rate_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "commission_rate_bps": {
+          "name": "commission_rate_bps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "partner_id": {
+          "name": "partner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1523,6 +1572,14 @@
           "columns": [
             "clinic_id",
             "entry_id"
+          ],
+          "isUnique": false
+        },
+        "receipts_partner_idx": {
+          "name": "receipts_partner_idx",
+          "columns": [
+            "clinic_id",
+            "partner_id"
           ],
           "isUnique": false
         }
@@ -1570,6 +1627,21 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "receipts_partner_fk": {
+          "name": "receipts_partner_fk",
+          "tableFrom": "receipts",
+          "tableTo": "partners",
+          "columnsFrom": [
+            "clinic_id",
+            "partner_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1578,6 +1650,14 @@
         "receipts_amount_check": {
           "name": "receipts_amount_check",
           "value": "\"receipts\".\"amount_cents\" >= 0"
+        },
+        "receipts_tax_rate_check": {
+          "name": "receipts_tax_rate_check",
+          "value": "\"receipts\".\"tax_rate_bps\" >= 0 and \"receipts\".\"tax_rate_bps\" <= 10000"
+        },
+        "receipts_commission_rate_check": {
+          "name": "receipts_commission_rate_check",
+          "value": "\"receipts\".\"commission_rate_bps\" >= 0 and \"receipts\".\"commission_rate_bps\" <= 10000"
         }
       }
     },

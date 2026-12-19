@@ -1,6 +1,4 @@
-import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { DomainError } from "../core/use-cases/context.ts";
 import {
 	type CreateEntryInput,
 	createEntry,
@@ -10,16 +8,15 @@ import {
 	type ListEntriesInput,
 	type ListEntriesOfInput,
 	type ListOpenEntriesInput,
+	type ListPayerEntriesInput,
 	listEntries,
 	listEntriesOf,
 	listOpenEntries,
+	listPayerEntries,
 	type UpdateEntryInput,
 	updateEntry,
 } from "../core/use-cases/entries.ts";
-import { listPartners } from "../core/use-cases/partners.ts";
-import { listPayers } from "../core/use-cases/payers.ts";
-import { listProcedures } from "../core/use-cases/procedures.ts";
-import { clinicOnly, clinicRequest, runAction } from "./action.ts";
+import { clinicRequest, orNotFound, runAction } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { repositories } from "./session.ts";
 
@@ -35,11 +32,23 @@ export const getEntriesOf = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicRequest<ListEntriesOfInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return listEntriesOf(repositories(), context, data.input);
+		return orNotFound(() => listEntriesOf(repositories(), context, data.input));
 	});
 
-/** Entries of any month with a balance to receive. */
-export const findOpenEntries = createServerFn({ method: "GET" })
+/** The latest entries of every payer (Contratos). */
+export const getPayerEntries = createServerFn({ method: "GET" })
+	.middleware([withClinic])
+	.validator(clinicRequest<ListPayerEntriesInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return listPayerEntries(repositories(), context, data.input);
+	});
+
+/**
+ * Entries of any month with a balance to receive. POST although it only
+ * reads: the search carries part of a patient's name, which must not end up
+ * in addresses and access logs.
+ */
+export const findOpenEntries = createServerFn({ method: "POST" })
 	.middleware([withClinic])
 	.validator(clinicRequest<ListOpenEntriesInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
@@ -50,35 +59,7 @@ export const getEntryDetail = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicRequest<EntryIdInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
-		try {
-			return await getEntry(repositories(), context, data.input);
-		} catch (error) {
-			if (error instanceof DomainError && error.code === "not_found") throw notFound();
-			throw error;
-		}
-	});
-
-/**
- * What the entry form and the list filters offer, with today's terms. Inactive
- * records come too (flagged): filters list them, pickers leave them out.
- */
-export const getEntryOptions = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicOnly)
-	.handler(async ({ context: { clinicContext: context } }) => {
-		const repos = repositories();
-		const [partners, procedures, payers] = await Promise.all([
-			listPartners(repos, context),
-			listProcedures(repos, context),
-			listPayers(repos, context),
-		]);
-		return {
-			today: context.today,
-			taxRateBps: context.clinic.taxRateBps,
-			partners,
-			procedures,
-			payers,
-		};
+		return orNotFound(() => getEntry(repositories(), context, data.input));
 	});
 
 export const addEntry = createServerFn({ method: "POST" })

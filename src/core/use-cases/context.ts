@@ -20,7 +20,8 @@ export interface ClinicContext {
 }
 
 export class DomainError extends Error {
-	readonly code: "not_found" | "forbidden" | "invalid";
+	/** "conflict": the record changed since the caller read it. */
+	readonly code: "not_found" | "forbidden" | "invalid" | "conflict";
 
 	constructor(code: DomainError["code"], message: string) {
 		super(message);

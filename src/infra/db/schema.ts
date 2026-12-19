@@ -164,6 +164,12 @@ const nameKey = () => text("name_key").notNull();
 const rateInRange = (name: string, column: AnyColumn) =>
 	check(name, sql`${column} >= 0 and ${column} <= 10000`);
 
+/**
+ * Optimistic concurrency: starts at 1 and grows by one on every edit; an
+ * update names the version it read (`WHERE version = ?`).
+ */
+const version = () => integer("version").notNull();
+
 const notNegative = (name: string, column: AnyColumn) =>
 	check(name, sql`${column} >= 0`);
 
@@ -243,6 +249,7 @@ export const patients = sqliteTable(
 		guardianPhone: text("guardian_phone"),
 		notes: text("notes"),
 		active: active(),
+		version: version(),
 		...timestamps,
 	},
 	(table) => [
@@ -297,6 +304,7 @@ export const entries = sqliteTable(
 		commissionRateBps: integer("commission_rate_bps").notNull(),
 		materialCents: integer("material_cents").notNull(),
 		notes: text("notes"),
+		version: version(),
 		...timestamps,
 	},
 	(table) => [
@@ -347,6 +355,16 @@ export const receipts = sqliteTable(
 		amountCents: integer("amount_cents").notNull(),
 		paymentMethodId: text("payment_method_id"),
 		notes: text("notes"),
+		/*
+		 * The entry's terms when the receipt was registered. Realized figures
+		 * (lists, summaries, partner report) read these, never the entry, so
+		 * editing the entry does not rewrite past months.
+		 */
+		hasInvoice: integer("has_invoice", { mode: "boolean" }).notNull(),
+		taxRateBps: integer("tax_rate_bps").notNull(),
+		commissionRateBps: integer("commission_rate_bps").notNull(),
+		partnerId: text("partner_id"),
+		version: version(),
 		...timestamps,
 	},
 	(table) => [
@@ -362,9 +380,17 @@ export const receipts = sqliteTable(
 			columns: [table.clinicId, table.paymentMethodId],
 			foreignColumns: [paymentMethods.clinicId, paymentMethods.id],
 		}).onDelete("restrict"),
+		foreignKey({
+			name: "receipts_partner_fk",
+			columns: [table.clinicId, table.partnerId],
+			foreignColumns: [partners.clinicId, partners.id],
+		}).onDelete("restrict"),
 		notNegative("receipts_amount_check", table.amountCents),
+		rateInRange("receipts_tax_rate_check", table.taxRateBps),
+		rateInRange("receipts_commission_rate_check", table.commissionRateBps),
 		index("receipts_clinic_date_idx").on(table.clinicId, table.date),
 		index("receipts_entry_idx").on(table.clinicId, table.entryId),
+		index("receipts_partner_idx").on(table.clinicId, table.partnerId),
 	],
 );
 

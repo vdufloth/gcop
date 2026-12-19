@@ -12,7 +12,14 @@ import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Toaster } from "../../components/ui/sonner.tsx";
 import { authClient } from "../../lib/auth-client.ts";
-import { getClinicShell } from "../../server/clinic.functions.ts";
+import { getClinicOptions, getClinicShell } from "../../server/clinic.functions.ts";
+
+/**
+ * How long the options of forms and filters are reused while moving between
+ * screens. A change saved in this browser reloads them at once
+ * (`router.invalidate()`); one made elsewhere shows up after this long.
+ */
+const OPTIONS_STALE_MS = 5 * 60 * 1000;
 
 export const Route = createFileRoute("/$clinic")({
 	beforeLoad: async ({ params }) => {
@@ -25,19 +32,16 @@ export const Route = createFileRoute("/$clinic")({
 			throw error;
 		}
 	},
+	// Partners, procedures, payers and payment methods, for every screen below
+	// (`useClinicOptions`), instead of one read per list change.
+	loader: ({ params }) => getClinicOptions({ data: { clinicSlug: params.clinic } }),
+	staleTime: OPTIONS_STALE_MS,
 	component: ClinicLayout,
-	notFoundComponent: NotFoundInClinic,
+	// An address under the clinic that matches no screen. (A record that does
+	// not exist is answered by the screen's own `notFoundComponent`, and a
+	// clinic the user cannot open by the root one.)
+	notFoundComponent: ClinicNotFound,
 });
-
-/**
- * An address under the clinic that matches no screen. (A record that does not
- * exist is answered by the screen's own `notFoundComponent`, and a clinic the
- * user cannot open by the root one.)
- */
-function NotFoundInClinic() {
-	const { clinic } = Route.useParams();
-	return <ClinicNotFound clinic={clinic} />;
-}
 
 /** The destinations are listed in `components/clinic-nav.tsx`. */
 function ClinicLayout() {
@@ -52,9 +56,9 @@ function ClinicLayout() {
 
 	return (
 		<div className="flex min-h-dvh flex-col">
-			<header className="flex items-center justify-between border-b px-4 py-3">
-				<span className="font-semibold">{shell.clinic.name}</span>
-				<Button variant="ghost" size="sm" onClick={signOut}>
+			<header className="flex items-center justify-between gap-3 border-b px-4 py-3">
+				<span className="min-w-0 truncate font-semibold">{shell.clinic.name}</span>
+				<Button variant="ghost" size="sm" className="shrink-0" onClick={signOut}>
 					<LogOut aria-hidden="true" />
 					Sair
 				</Button>

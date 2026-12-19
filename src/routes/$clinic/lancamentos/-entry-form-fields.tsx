@@ -13,10 +13,13 @@ import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { hoursInputValue } from "../../../core/domain/duration.ts";
+import { formatPercent } from "../../../core/domain/money.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
 import type { EntryDraft, PreviewTerms } from "./-entry-draft.ts";
 
 /** The groups of fields of the entry form (`-entry-form.tsx`). */
+
+type Change = (changes: Partial<EntryDraft>) => void;
 
 export function AppointmentFields({
 	clinic,
@@ -91,12 +94,12 @@ export function ContractFields({
 						autoComplete="off"
 					/>
 				</FormField>
-				<FormField label="Horas" htmlFor="entry-hours">
+				<FormField label="Horas" htmlFor="entry-hours" hint="Ex.: 20, 1,5 ou 1:30">
 					<Input
 						id="entry-hours"
 						name="hours"
 						type="text"
-						inputMode="decimal"
+						inputMode="text"
 						defaultValue={
 							durationMinutes === null ? "" : hoursInputValue(durationMinutes)
 						}
@@ -105,6 +108,56 @@ export function ContractFields({
 				</FormField>
 			</div>
 		</>
+	);
+}
+
+function commissionHint(hasPartner: boolean): string {
+	if (!hasPartner) return "Sem parceiro não há comissão.";
+	return "Percentual deste lançamento. Vazio = padrão do parceiro.";
+}
+
+function CommissionField({
+	draft,
+	change,
+	hasPartner,
+	terms,
+}: {
+	draft: EntryDraft;
+	change: Change;
+	hasPartner: boolean;
+	terms: PreviewTerms;
+}) {
+	const placeholder =
+		terms.partnerRateBps === null
+			? undefined
+			: `Padrão do parceiro (${formatPercent(terms.partnerRateBps)})`;
+	return (
+		<FormField
+			label="Comissão"
+			htmlFor="entry-commission"
+			hint={commissionHint(hasPartner)}
+		>
+			<PercentInput
+				// Another partner brings another rate: start the field over.
+				key={draft.partnerId}
+				id="entry-commission"
+				defaultBps={hasPartner ? terms.untouchedRateBps : undefined}
+				placeholder={placeholder}
+				disabled={!hasPartner}
+				aria-invalid={terms.commissionError !== null}
+				aria-describedby={terms.commissionError ? "entry-commission-error" : undefined}
+				onChange={(event) => change({ commissionText: event.currentTarget.value })}
+			/>
+			{terms.commissionError ? (
+				<p
+					id="entry-commission-error"
+					role="alert"
+					className="text-sm text-destructive"
+				>
+					{terms.commissionError}
+				</p>
+			) : null}
+		</FormField>
 	);
 }
 
@@ -119,7 +172,7 @@ export function MoneyTermsFields({
 }: {
 	entry: EntryView | undefined;
 	draft: EntryDraft;
-	change: (changes: Partial<EntryDraft>) => void;
+	change: Change;
 	partners: SelectOption[];
 	hasPartner: boolean;
 	terms: PreviewTerms;
@@ -161,24 +214,12 @@ export function MoneyTermsFields({
 						}
 					/>
 				</FormField>
-				<FormField
-					label="Comissão"
-					htmlFor="entry-commission"
-					hint={
-						hasPartner
-							? "Percentual deste lançamento. Mude só se for diferente do combinado."
-							: "Sem parceiro não há comissão."
-					}
-				>
-					<PercentInput
-						// Another partner brings another rate: start the field over.
-						key={draft.partnerId}
-						id="entry-commission"
-						defaultBps={hasPartner ? terms.untouchedRateBps : undefined}
-						disabled={!hasPartner}
-						onChange={(event) => change({ commissionText: event.currentTarget.value })}
-					/>
-				</FormField>
+				<CommissionField
+					draft={draft}
+					change={change}
+					hasPartner={hasPartner}
+					terms={terms}
+				/>
 			</div>
 			<div className="flex items-center gap-3">
 				<Switch
@@ -201,23 +242,102 @@ export function MoneyTermsFields({
 	);
 }
 
+/**
+ * "Recebido agora" of a new entry: a switch that reveals the payment method
+ * and the amount (the entry's own until something else is typed). The receipt
+ * is dated as the entry and saved together with it.
+ */
+export function ReceivedNowFields({
+	draft,
+	change,
+	paymentMethods,
+}: {
+	draft: EntryDraft;
+	change: Change;
+	paymentMethods: SelectOption[];
+}) {
+	return (
+		<section
+			aria-label="Recebido agora"
+			className="flex flex-col gap-4 rounded-lg border p-4"
+		>
+			<div className="flex items-center gap-3">
+				<Switch
+					id="entry-received-now"
+					checked={draft.receivedNow}
+					onCheckedChange={(receivedNow) =>
+						change({ receivedNow, receivedCents: undefined })
+					}
+				/>
+				<Label htmlFor="entry-received-now">Recebido agora</Label>
+			</div>
+			{draft.receivedNow ? (
+				<div className="grid gap-4 sm:grid-cols-2">
+					<FormField
+						label="Valor recebido"
+						htmlFor="entry-received-amount"
+						hint="O recebimento fica com a data do lançamento."
+					>
+						<MoneyInput
+							// Untouched, it follows the entry's amount.
+							key={
+								draft.receivedCents === undefined
+									? `follows-${draft.amountCents}`
+									: "typed"
+							}
+							id="entry-received-amount"
+							defaultCents={
+								draft.receivedCents === undefined
+									? draft.amountCents
+									: draft.receivedCents
+							}
+							onCentsChange={(receivedCents) => change({ receivedCents })}
+						/>
+					</FormField>
+					<FormField label="Forma de pagamento" htmlFor="entry-received-method">
+						<OptionSelect
+							id="entry-received-method"
+							value={draft.paymentMethodId}
+							emptyLabel="Não informada"
+							options={paymentMethods}
+							onChange={(event) =>
+								change({ paymentMethodId: event.currentTarget.value })
+							}
+						/>
+					</FormField>
+				</div>
+			) : null}
+		</section>
+	);
+}
+
 export function FormFooter({
 	clinic,
 	entry,
 	error,
+	onReload,
 	pending,
+	saveLabel,
 }: {
 	clinic: string;
 	entry: EntryView | undefined;
 	error: string | null;
+	/** Set when the error is "changed elsewhere": offers to load the current version. */
+	onReload: (() => void) | null;
 	pending: boolean;
+	saveLabel: string;
 }) {
 	return (
 		<>
 			{error ? (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
+				<div role="alert" className="flex flex-col items-start gap-2">
+					<p className="text-sm text-destructive">{error}</p>
+					{onReload ? (
+						<Button type="button" size="sm" variant="outline" onClick={onReload}>
+							Recarregar
+						</Button>
+					) : null}
+				</div>
 			) : null}
 			<div className="flex justify-end gap-2">
 				<Button variant="outline" disabled={pending} asChild>
@@ -235,7 +355,7 @@ export function FormFooter({
 					)}
 				</Button>
 				<Button type="submit" disabled={pending}>
-					{pending ? "Salvando…" : "Salvar"}
+					{pending ? "Salvando…" : saveLabel}
 				</Button>
 			</div>
 		</>

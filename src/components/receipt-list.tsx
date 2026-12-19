@@ -1,21 +1,25 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { formatDate } from "../core/domain/dates.ts";
+import { formatDate, type IsoDate } from "../core/domain/dates.ts";
 import type { ReceiptBreakdown } from "../core/domain/entry.ts";
-import { formatBRL } from "../core/domain/money.ts";
-import { removeReceipt } from "../server/receipts.functions.ts";
-import { ConfirmDialog } from "./confirm-dialog.tsx";
+import { type Cents, formatBRL } from "../core/domain/money.ts";
 import { entryWhat, entryWho } from "./entry-list.tsx";
-import type { SubmitOutcome } from "./form-dialog.tsx";
 import type { ReceiptFormValues } from "./receipt-dialog.tsx";
 import { Button } from "./ui/button.tsx";
 
-/** What the lists show of a receipt (a subset of the use cases' `ReceiptView`). */
+/**
+ * What the lists show of a receipt (a subset of the use cases' `ReceiptView`).
+ * It carries what the edit dialog needs of the entry, so opening it takes no
+ * round trip.
+ */
 export interface ReceiptRow extends ReceiptFormValues {
 	entryId: string;
 	breakdown: ReceiptBreakdown;
 	entry: {
+		date: IsoDate;
+		amountCents: Cents;
+		/** Everything received for the entry, this receipt included. */
+		receivedCents: Cents;
 		patientName: string | null;
 		payerName: string | null;
 		procedureName: string | null;
@@ -29,7 +33,7 @@ export interface ReceiptRow extends ReceiptFormValues {
  * monthly list); the entry's own page leaves it out.
  *
  * Example: `<ReceiptList clinic={clinic} receipts={month.receipts} showEntry
- * onEdit={setEditing} onDelete={setDeleting} />`.
+ * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
  */
 export function ReceiptList({
 	clinic,
@@ -84,24 +88,27 @@ function ReceiptHeadline({
 	const method = receipt.paymentMethodName ?? "Forma não informada";
 	if (!showEntry) {
 		return (
-			<span className="font-medium">
+			<span className="font-medium break-words">
 				{formatDate(receipt.date)} · {method}
 			</span>
 		);
 	}
-	const details = [formatDate(receipt.date), entryWhat(receipt.entry), method];
+	const details = [formatDate(receipt.date), entryWhat(receipt.entry)];
 	return (
 		<>
 			<Link
 				to="/$clinic/lancamentos/$entryId"
 				params={{ clinic, entryId: receipt.entryId }}
-				className="truncate font-medium underline-offset-4 hover:underline"
+				preload={false}
+				className="font-medium break-words underline-offset-4 hover:underline"
 			>
 				{entryWho(receipt.entry)}
 			</Link>
-			<span className="truncate text-sm text-muted-foreground">
+			<span className="text-sm break-words text-muted-foreground">
 				{details.filter(Boolean).join(" · ")}
 			</span>
+			{/* On its own line: the payment method is never cut on a phone. */}
+			<span className="text-sm break-words">{method}</span>
 		</>
 	);
 }
@@ -145,51 +152,5 @@ function ReceiptButtons({
 				<Trash2 aria-hidden="true" />
 			</Button>
 		</span>
-	);
-}
-
-/**
- * Confirms and deletes `receipt`; closed while it is null.
- *
- * Example: `<DeleteReceiptDialog clinic={clinic} receipt={deleting}
- * onClose={() => setDeleting(null)} onDeleted={() => router.invalidate()} />`.
- */
-export function DeleteReceiptDialog({
-	clinic,
-	receipt,
-	onClose,
-	onDeleted,
-}: {
-	clinic: string;
-	receipt: ReceiptRow | null;
-	onClose: () => void;
-	onDeleted: () => void | Promise<void>;
-}) {
-	async function remove(): Promise<SubmitOutcome> {
-		if (!receipt) return "done";
-		const result = await removeReceipt({
-			data: { clinicSlug: clinic, input: { id: receipt.id } },
-		});
-		if (!result.ok) return { error: result.message };
-		toast.success("Recebimento excluído.");
-		await onDeleted();
-		return "done";
-	}
-
-	return (
-		<ConfirmDialog
-			open={receipt !== null}
-			onOpenChange={(open) => {
-				if (!open) onClose();
-			}}
-			title="Excluir recebimento?"
-			description={
-				receipt
-					? `${formatBRL(receipt.amountCents)} em ${formatDate(receipt.date)}. O saldo do lançamento volta a subir nesse valor.`
-					: undefined
-			}
-			confirmLabel="Excluir"
-			onConfirm={remove}
-		/>
 	);
 }

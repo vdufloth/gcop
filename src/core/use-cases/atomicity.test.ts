@@ -74,7 +74,7 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 			amountCents: 10_000,
 		});
 		const { repos } = new FailingRepositories(app.repos, "receipts", "receivedFor");
-		const change = { id, date: "2027-03-12", amountCents: 5000 };
+		const change = { id, version: 1, date: "2027-03-12", amountCents: 5000 };
 		await expect(updateReceipt(repos, context, change)).rejects.toThrow("failed");
 		await expect(deleteReceipt(repos, context, { id })).rejects.toThrow("failed");
 		const detail = await getEntry(app.repos, context, { id: entryId });
@@ -102,6 +102,7 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 		await expect(
 			updateEntry(failing("update"), context, {
 				id: entryId,
+				version: 1,
 				...appointment(patientId),
 				amountCents: 1,
 			}),

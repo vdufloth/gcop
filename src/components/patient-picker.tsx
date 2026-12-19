@@ -1,20 +1,32 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { findPatients, getPatientRecord } from "../server/patients.functions.ts";
-import { PatientDialog } from "./patient-dialog.tsx";
+import { findPatients } from "../server/patients.functions.ts";
+import {
+	PatientDialog,
+	PatientHintLine,
+	type SavedPatient,
+} from "./patient-dialog.tsx";
 import { SearchPicker } from "./search-picker.tsx";
 import { Button } from "./ui/button.tsx";
 
-export interface PickedPatient {
-	id: string;
-	name: string;
+/** The patient chosen, with what tells it apart from a homonym. */
+export type PickedPatient = SavedPatient;
+
+function PatientOption({ patient }: { patient: PickedPatient }) {
+	return (
+		<span className="flex flex-col">
+			<span className="font-medium break-words">{patient.name}</span>
+			<PatientHintLine patient={patient} />
+		</span>
+	);
 }
 
 /**
- * Picks a patient by typing part of the name, or registers a new one on the
- * spot. Inside a `<form>`, that form must ignore submit events whose target is
- * not itself: the registration dialog has its own form and React bubbles its
- * submit through the portal.
+ * Picks an active patient by typing part of the name, or registers a new one
+ * on the spot, starting from what was typed. Homonyms are told apart by the
+ * guardian's name or the birth date on a second line. Inside a `<form>`, that
+ * form must ignore submit events whose target is not itself: the registration
+ * dialog has its own form and React bubbles its submit through the portal.
  *
  * Example: `<PatientPicker clinic={clinic} id="entry-patient" selected={patient}
  * onSelect={setPatient} />`.
@@ -30,20 +42,14 @@ export function PatientPicker({
 	selected: PickedPatient | null;
 	onSelect: (patient: PickedPatient | null) => void;
 }) {
-	const [creating, setCreating] = useState(false);
+	/** The name to start the registration with; null while the dialog is closed. */
+	const [creatingName, setCreatingName] = useState<string | null>(null);
 
 	async function search(query: string): Promise<PickedPatient[]> {
 		const found = await findPatients({
 			data: { clinicSlug: clinic, input: { query } },
 		});
 		return found.patients.slice(0, 8);
-	}
-
-	async function selectCreated(patientId: string) {
-		const patient = await getPatientRecord({
-			data: { clinicSlug: clinic, input: { id: patientId } },
-		});
-		onSelect({ id: patient.id, name: patient.name });
 	}
 
 	return (
@@ -55,27 +61,32 @@ export function PatientPicker({
 				onSelect={onSelect}
 				search={search}
 				itemKey={(patient) => patient.id}
-				renderItem={(patient) => patient.name}
+				renderItem={(patient) => <PatientOption patient={patient} />}
 				emptyText="Nenhum paciente encontrado."
-				footer={
+				footer={(query) => (
 					<Button
 						type="button"
 						variant="outline"
 						size="sm"
 						className="self-start"
-						onClick={() => setCreating(true)}
+						onClick={() => setCreatingName(query.trim())}
 					>
 						<Plus aria-hidden="true" />
 						Cadastrar novo paciente
 					</Button>
-				}
+				)}
 			/>
-			<PatientDialog
-				clinic={clinic}
-				open={creating}
-				onOpenChange={setCreating}
-				onSaved={selectCreated}
-			/>
+			{creatingName === null ? null : (
+				<PatientDialog
+					clinic={clinic}
+					initialName={creatingName}
+					open
+					onOpenChange={(open) => {
+						if (!open) setCreatingName(null);
+					}}
+					onSaved={onSelect}
+				/>
+			)}
 		</>
 	);
 }

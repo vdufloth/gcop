@@ -73,16 +73,43 @@ export type SettlementStatus = "open" | "partial" | "paid";
 
 export interface Settlement {
 	receivedCents: Cents;
-	/** Negative when the entry was overpaid. */
+	/** Still to receive; never negative (see `overpaidCents`). */
 	openCents: Cents;
+	/** Received beyond the amount; 0 unless the entry was overpaid. */
+	overpaidCents: Cents;
 	status: SettlementStatus;
 }
 
+/**
+ * Where an entry stands. An overpaid entry is "paid" with `openCents` 0 and
+ * the excess in `overpaidCents`, so sums of open balances never shrink because
+ * of someone else's overpayment.
+ *
+ * Example: `settlement(10_000, 12_000)` → `{ receivedCents: 12_000, openCents: 0,
+ * overpaidCents: 2000, status: "paid" }`.
+ */
 export function settlement(amountCents: Cents, receivedCents: Cents): Settlement {
-	const openCents = amountCents - receivedCents;
+	const balanceCents = amountCents - receivedCents;
 	const status: SettlementStatus =
-		receivedCents <= 0 ? "open" : openCents <= 0 ? "paid" : "partial";
-	return { receivedCents, openCents, status };
+		receivedCents <= 0 ? "open" : balanceCents <= 0 ? "paid" : "partial";
+	return {
+		receivedCents,
+		openCents: Math.max(0, balanceCents),
+		overpaidCents: Math.max(0, -balanceCents),
+		status,
+	};
+}
+
+/**
+ * Amount minus received, negative when overpaid: the spreadsheet's "em aberto"
+ * of one entry.
+ *
+ * Example: `nettedBalanceCents(settlement(10_000, 12_000))` → `-2000`.
+ */
+export function nettedBalanceCents(
+	settled: Pick<Settlement, "openCents" | "overpaidCents">,
+): Cents {
+	return settled.openCents - settled.overpaidCents;
 }
 
 /**
@@ -96,6 +123,32 @@ export function overpaymentCents(openCents: Cents, amountCents: Cents): Cents {
 	return Math.max(0, amountCents - Math.max(0, openCents));
 }
 
+/**
+ * The financial terms a receipt is computed with. They are copied from the
+ * entry when the receipt is registered and never change afterwards, so editing
+ * the entry later does not rewrite what was already realized.
+ */
+export interface ReceiptTerms {
+	partnerId: string | null;
+	hasInvoice: boolean;
+	taxRateBps: BasisPoints;
+	commissionRateBps: BasisPoints;
+}
+
+/**
+ * The terms a receipt registered now would freeze: the entry's current ones.
+ *
+ * Example: `receiptTermsOf(entry)` → `{ partnerId, hasInvoice, taxRateBps, commissionRateBps }`.
+ */
+export function receiptTermsOf(entry: ReceiptTerms): ReceiptTerms {
+	return {
+		partnerId: entry.partnerId,
+		hasInvoice: entry.hasInvoice,
+		taxRateBps: entry.taxRateBps,
+		commissionRateBps: entry.commissionRateBps,
+	};
+}
+
 export interface ReceiptBreakdown {
 	taxCents: Cents;
 	commissionCents: Cents;
@@ -103,16 +156,16 @@ export interface ReceiptBreakdown {
 }
 
 /**
- * Cash-basis result of one receipt. Tax and commission apply to the amount
- * actually received; material is not deducted here (it belongs to the month of
- * the entry, see the monthly summary).
+ * Cash-basis result of one receipt, from the terms frozen on it. Tax and
+ * commission apply to the amount actually received; material is not deducted
+ * here (it belongs to the month of the entry, see the monthly summary).
  */
 export function receiptBreakdown(
-	entry: Pick<EntryFinancials, "hasInvoice" | "taxRateBps" | "commissionRateBps">,
+	terms: Pick<ReceiptTerms, "hasInvoice" | "taxRateBps" | "commissionRateBps">,
 	receivedCents: Cents,
 ): ReceiptBreakdown {
-	const taxCents = entry.hasInvoice ? applyRate(receivedCents, entry.taxRateBps) : 0;
-	const commissionCents = applyRate(receivedCents, entry.commissionRateBps);
+	const taxCents = terms.hasInvoice ? applyRate(receivedCents, terms.taxRateBps) : 0;
+	const commissionCents = applyRate(receivedCents, terms.commissionRateBps);
 	return {
 		taxCents,
 		commissionCents,

@@ -1,20 +1,26 @@
-import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { DomainError } from "../core/use-cases/context.ts";
 import {
 	type CreatePatientInput,
 	createPatient,
+	type DeletePatientInput,
+	deletePatient,
 	getPatient,
 	type SearchPatientsInput,
+	type SetPatientActiveInput,
 	searchPatients,
+	setPatientActive,
 	type UpdatePatientInput,
 	updatePatient,
 } from "../core/use-cases/patients.ts";
-import { clinicRequest, runAction } from "./action.ts";
+import { clinicRequest, orNotFound, runAction } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { repositories } from "./session.ts";
 
-export const findPatients = createServerFn({ method: "GET" })
+/**
+ * POST although it only reads: the search is part of a patient's name, which
+ * must not end up in addresses and access logs.
+ */
+export const findPatients = createServerFn({ method: "POST" })
 	.middleware([withClinic])
 	.validator(clinicRequest<SearchPatientsInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
@@ -25,12 +31,7 @@ export const getPatientRecord = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicRequest<{ id: string }>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
-		try {
-			return await getPatient(repositories(), context, data.input);
-		} catch (error) {
-			if (error instanceof DomainError && error.code === "not_found") throw notFound();
-			throw error;
-		}
+		return orNotFound(() => getPatient(repositories(), context, data.input));
 	});
 
 export const addPatient = createServerFn({ method: "POST" })
@@ -45,4 +46,18 @@ export const savePatient = createServerFn({ method: "POST" })
 	.validator(clinicRequest<UpdatePatientInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updatePatient(repositories(), context, data.input));
+	});
+
+export const togglePatient = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicRequest<SetPatientActiveInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return runAction(() => setPatientActive(repositories(), context, data.input));
+	});
+
+export const removePatient = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicRequest<DeletePatientInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return runAction(() => deletePatient(repositories(), context, data.input));
 	});

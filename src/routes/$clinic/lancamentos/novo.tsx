@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, isNotFound } from "@tanstack/react-router";
 import { BackLink } from "../../../components/back-link.tsx";
-import { ClinicNotFound } from "../../../components/clinic-not-found.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
+import type { PickedPatient } from "../../../components/patient-picker.tsx";
+import { useClinicOptions } from "../../../components/use-clinic.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
-import { getEntryOptions } from "../../../server/entries.functions.ts";
 import { getPatientRecord } from "../../../server/patients.functions.ts";
 import { EntryForm } from "./-entry-form.tsx";
 
@@ -27,32 +27,38 @@ function validateSearch(search: Record<string, unknown>): NewEntrySearch {
 	};
 }
 
+/**
+ * The patient a shortcut preselects. One that does not exist or is inactive is
+ * left out: the form then opens with the patient still to pick.
+ */
+async function preselectedPatient(
+	clinicSlug: string,
+	id: string | undefined,
+): Promise<PickedPatient | null> {
+	if (!id) return null;
+	try {
+		const patient = await getPatientRecord({ data: { clinicSlug, input: { id } } });
+		if (!patient.active) return null;
+		const { name, guardianName, birthDate } = patient;
+		return { id: patient.id, name, guardianName, birthDate };
+	} catch (error) {
+		if (isNotFound(error)) return null;
+		throw error;
+	}
+}
+
 export const Route = createFileRoute("/$clinic/lancamentos/novo")({
 	validateSearch,
 	loaderDeps: ({ search }) => ({ patient: search.patient }),
-	loader: async ({ params, deps }) => {
-		const clinicSlug = params.clinic;
-		const [options, patient] = await Promise.all([
-			getEntryOptions({ data: { clinicSlug } }),
-			deps.patient
-				? getPatientRecord({ data: { clinicSlug, input: { id: deps.patient } } })
-				: null,
-		]);
-		return { options, patient: patient && { id: patient.id, name: patient.name } };
-	},
+	loader: ({ params, deps }) => preselectedPatient(params.clinic, deps.patient),
 	component: NewEntry,
-	notFoundComponent: RecordNotFound,
 });
 
-function RecordNotFound() {
-	const { clinic } = Route.useParams();
-	return <ClinicNotFound clinic={clinic} />;
-}
-
 function NewEntry() {
-	const { options, patient } = Route.useLoaderData();
+	const patient = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
+	const options = useClinicOptions();
 	return (
 		<section>
 			<BackLink to="/$clinic/lancamentos" params={{ clinic }}>

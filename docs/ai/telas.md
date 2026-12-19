@@ -7,7 +7,7 @@ para celular.
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
 | 1 | Início | `/$clinic` | — | parcial (números do mês, lançamentos em aberto, atalhos; retornos: fase 5) |
-| 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito ("agendar retorno": fase 5) |
+| 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito ("agendar retorno": fase 5) |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | fase 5 |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito (histórico de retornos: fase 5) |
@@ -31,18 +31,26 @@ para endereços sem tela e `ClinicNotFound` em cada tela cujo carregamento pode
 responder "não encontrado". Clínica inexistente ou sem acesso cai na página da raiz.
 
 ## 1. Início
-Números do mês corrente (faturamento, recebido, em aberto, lucro líquido); atalhos
-"Novo lançamento" e "Registrar recebimento" (abre Recebimentos com o diálogo aberto);
-os 10 lançamentos mais antigos com saldo a receber, de qualquer mês, com link para o
-detalhe. O bloco "Retornos" (atrasados e próximos) está marcado como espaço da fase 5.
+Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais" à parte
+— e lucro líquido, "após material e custos fixos"), com a nota de que Recebido e Lucro
+seguem a data do pagamento; atalhos "Novo lançamento" e "Registrar recebimento" (abre
+Recebimentos com o diálogo aberto); os 10 lançamentos mais antigos com saldo a
+receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total. O bloco "Retornos" (atrasados e próximos) está marcado como espaço da fase 5.
 
 ## 2. Lançamentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
-  com mês anterior/próximo e "Mês atual" (`MonthPicker`). Filtros por situação
-  (`status`), parceiro (`partner`) e tipo (`kind`), também na URL. Cada linha: data,
-  paciente ou pagador, procedimento ou descrição, valor, recebido e o selo de situação
-  (Em aberto / Parcial / Pago). Totais do que está listado: faturado, recebido (tudo
-  que já entrou desses lançamentos, em qualquer mês) e em aberto.
+  com mês anterior/próximo, um campo para ir a qualquer mês e "Mês atual"
+  (`MonthPicker`). Filtros por situação (`status`), parceiro (`partner`) e tipo
+  (`kind`), também na URL; os controles respondem na hora e cliques seguidos se somam
+  (`useSearchFilters`). Mês ou parceiro desconhecido na URL cai no padrão, e os
+  controles mostram o valor aplicado. "Filtrar por nome" (paciente ou pagador)
+  estreita o mês carregado sem ir para a URL. Cada linha: data, paciente ou pagador,
+  procedimento ou descrição, valor, recebido ("falta" ou "pago a mais") e o selo de
+  situação. Totais do que está listado: faturado, "recebido destes lançamentos" (tudo
+  que já entrou deles, em qualquer mês) e em aberto.
+- Em aberto (`/em-aberto`): lançamentos de qualquer mês com saldo (em aberto e
+  parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
+  mais" (`?show=`), até 500. Ligada do Início e da lista.
 - Formulário (`/novo` e `/$entryId/editar`, `-entry-form.tsx`): data, tipo
   (atendimento / contrato), paciente (busca enquanto digita, com "Cadastrar novo
   paciente" abrindo o `PatientDialog`) ou pagador, procedimento, valor, material a
@@ -50,20 +58,34 @@ detalhe. O bloco "Retornos" (atrasados e próximos) está marcado como espaço d
   contratos, descrição e horas. A prévia de imposto, comissão, repasse e lucro usa
   `forecast` e `commissionRateToFreeze` do domínio. Só registros ativos aparecem para
   escolher (mais o que o lançamento já usa). `/novo` aceita `?kind=`, `?payer=` e
-  `?patient=` para os atalhos das outras telas.
+  `?patient=` para os atalhos das outras telas (paciente inexistente ou inativo é
+  ignorado). Um lançamento novo começa com o último parceiro, forma de pagamento e
+  nota fiscal usados naquele aparelho (`lib/device-choices.ts`, por clínica e
+  usuário; nada de paciente é guardado) e tem "Recebido agora": revela valor (o do
+  lançamento) e forma de pagamento e grava o recebimento junto. Comissão inválida
+  mostra o erro na hora e a prévia fica sem números; campo vazio = padrão do parceiro.
+  Valor abaixo do já recebido e data a mais de 1 ano pedem "Salvar mesmo assim". Na
+  edição, um aviso lembra que os recebimentos já registrados mantêm imposto e
+  comissão; a rota não guarda cache (`gcTime: 0`) e o formulário é refeito a cada
+  versão do lançamento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
 - Detalhe (`/$entryId`): dados, previsto, situação (valor, recebido, em aberto),
   recebimentos com imposto, comissão e lucro de cada um; ações "Registrar
-  recebimento", "Editar", "Excluir" (com confirmação) e, em atendimentos, "Agendar
-  retorno" desativado até a fase 5.
+  recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos ou
+  retornos, um aviso diz de saída que não pode e por quê) e, em atendimentos,
+  "Agendar retorno" desativado até a fase 5.
 
 ## 3. Recebimentos
-Lista por mês (data, paciente/pagador, valor, forma de pagamento, imposto, comissão,
-lucro), com link para o lançamento, e os totais do mês. "Registrar recebimento"
-(`components/receipt-dialog.tsx`, também usado no detalhe do lançamento): escolhe um
-lançamento com saldo, de qualquer mês, buscando por paciente ou pagador; o valor
-sugerido é o saldo, a data é hoje. Valor acima do saldo mostra um aviso e exige
-"Salvar mesmo assim". Cada recebimento pode ser editado (data, valor, forma,
-observações) e excluído.
+Lista por mês (data, paciente/pagador, valor, forma de pagamento em linha própria,
+imposto, comissão, lucro), com link para o lançamento; totais do mês ("Lucro dos
+recebimentos", antes de material e custos fixos) e o total por forma de pagamento;
+filtros por nome e por forma de pagamento, no navegador. "Registrar recebimento"
+(`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
+`useReceiptDialogs`, também no detalhe do lançamento): escolhe um lançamento com
+saldo, de qualquer mês, buscando por paciente ou pagador; o valor sugerido é o saldo,
+a data é hoje, a forma de pagamento é a última usada no aparelho. Valor acima do saldo
+ou data a mais de 1 ano mostram um aviso e exigem "Salvar mesmo assim". Cada
+recebimento pode ser editado (data, valor, forma, observações; a linha já traz o
+saldo, sem nova consulta) e excluído.
 
 ## 4. Retornos
 Abas: Atrasados, Próximos, Sem data, Concluídos, com as contagens do painel. Cada item
@@ -71,18 +93,25 @@ mostra paciente, procedimento e observações do atendimento de origem, data pre
 dias restantes; ações: mudar status, mudar data, abrir WhatsApp do responsável.
 
 ## 5. Pacientes
-- Lista: busca por nome ignorando maiúsculas e acentos (`?q=`), no máximo 50 nomes;
-  botão "Novo paciente".
+- Lista: busca por nome ignorando maiúsculas e acentos, no máximo 50 nomes. O nome
+  buscado não vai para a URL (a busca é um POST, `-patient-search.ts`). "Mostrar
+  inativos" inclui os desativados. "Novo paciente" cadastra e fica na lista, com um
+  toast que leva à ficha.
 - Cadastro e edição em diálogo (`components/patient-dialog.tsx`, reutilizável no
   formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. Nome
-  repetido gera um aviso com link para os homônimos e a opção "Cadastrar mesmo assim".
-- Ficha (`/$clinic/pacientes/$patientId`): dados e edição; histórico de lançamentos
+  repetido (no cadastro ou ao renomear) gera um aviso com link para os homônimos, o
+  responsável ou o nascimento de cada um, e a opção "Cadastrar/Salvar mesmo assim".
+  Diálogos com algo digitado perguntam "Descartar alterações?" antes de fechar por
+  Esc ou toque fora.
+- Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar";
+  "Excluir" só quando não há lançamentos nem retornos; histórico de lançamentos
   do paciente (mais novo primeiro) com o atalho "Novo lançamento"; histórico de
   retornos (fase 5) ainda como "em breve".
 
 ## 6. Contratos e outras receitas
-Um cartão por pagador (nome, observações, ativar/desativar, edição) com os lançamentos
-do tipo contrato daquele pagador, cada um com link para o detalhe, e o atalho "Novo
+Um cartão por pagador (nome, observações, ativar/desativar, edição) com os 5
+lançamentos mais recentes daquele pagador ("Ver todos" carrega o resto), cada um com
+link para o detalhe, e o atalho "Novo
 lançamento", que abre o formulário já com o tipo contrato e o pagador escolhidos.
 
 ## 7. Custos fixos

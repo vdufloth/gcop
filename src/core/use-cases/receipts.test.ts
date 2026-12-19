@@ -60,6 +60,7 @@ describe("registerReceipt", () => {
 		expect(first.settlement).toEqual({
 			receivedCents: 15_000,
 			openCents: 25_000,
+			overpaidCents: 0,
 			status: "partial",
 		});
 		const second = await registerReceipt(app.repos, context, {
@@ -78,7 +79,8 @@ describe("registerReceipt", () => {
 		});
 		expect(result.settlement).toEqual({
 			receivedCents: 41_000,
-			openCents: -1000,
+			openCents: 0,
+			overpaidCents: 1000,
 			status: "paid",
 		});
 	});
@@ -127,6 +129,7 @@ describe("updateReceipt and deleteReceipt", () => {
 	it("changes date, amount, payment method and notes", async () => {
 		const result = await updateReceipt(app.repos, context, {
 			id: receiptId,
+			version: 1,
 			date: "2027-03-12",
 			amountCents: 40_000,
 			paymentMethodId: null,
@@ -150,6 +153,7 @@ describe("updateReceipt and deleteReceipt", () => {
 		await expect(
 			updateReceipt(app.repos, context, {
 				id: receiptId,
+				version: 1,
 				date: "2027-03-10",
 				amountCents: 0,
 			}),
@@ -160,6 +164,7 @@ describe("updateReceipt and deleteReceipt", () => {
 		await setPaymentMethodActive(app.repos, context, { id: pixId, active: false });
 		await updateReceipt(app.repos, context, {
 			id: receiptId,
+			version: 1,
 			date: "2027-03-10",
 			amountCents: 16_000,
 			paymentMethodId: pixId,
@@ -173,6 +178,7 @@ describe("updateReceipt and deleteReceipt", () => {
 		expect(result.settlement).toEqual({
 			receivedCents: 0,
 			openCents: 40_000,
+			overpaidCents: 0,
 			status: "open",
 		});
 		await expect(
@@ -207,7 +213,8 @@ describe("listReceipts", () => {
 				date: "2027-03-10",
 				amountCents: 15_000,
 				paymentMethodName: "Pix",
-				entry: { patientName: "Paciente Teste", partnerName: "Parceira A" },
+				partnerName: "Parceira A",
+				entry: { patientName: "Paciente Teste", receivedCents: 40_000 },
 				breakdown: { taxCents: 900, commissionCents: 6000, profitCents: 8100 },
 			},
 		]);
@@ -252,7 +259,12 @@ describe("tenant isolation", () => {
 		expect(await app.repos.receipts.findById(other.clinic.id, receiptId)).toBeNull();
 		expect(await app.repos.receipts.list(other.clinic.id, { entryId })).toEqual([]);
 		expect(await app.repos.receipts.receivedFor(other.clinic.id, entryId)).toBe(0);
-		const foreignEdit = { id: receiptId, date: "2027-03-10", amountCents: 1 };
+		const foreignEdit = {
+			id: receiptId,
+			version: 1,
+			date: "2027-03-10",
+			amountCents: 1,
+		};
 		await expect(updateReceipt(app.repos, other, foreignEdit)).rejects.toMatchObject({
 			code: "not_found",
 		});
@@ -261,12 +273,13 @@ describe("tenant isolation", () => {
 		).rejects.toMatchObject({ code: "not_found" });
 		// The repository itself filters by clinic too.
 		await app.repos.receipts.delete(other.clinic.id, receiptId);
-		await app.repos.receipts.update(other.clinic.id, receiptId, {
+		const foreignChanges = {
 			date: "2027-03-10",
 			amountCents: 1,
 			paymentMethodId: null,
 			notes: null,
-		});
+		};
+		await app.repos.receipts.update(other.clinic.id, receiptId, foreignChanges, 1);
 		const { receipts } = await getEntry(app.repos, context, { id: entryId });
 		expect(receipts).toMatchObject([{ id: receiptId, amountCents: 15_000 }]);
 	});
@@ -284,6 +297,7 @@ describe("tenant isolation", () => {
 		await expect(
 			updateReceipt(app.repos, context, {
 				id: receiptId,
+				version: 1,
 				date: "2027-03-10",
 				amountCents: 100,
 				paymentMethodId: foreignMethodId,

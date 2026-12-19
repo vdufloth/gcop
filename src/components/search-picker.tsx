@@ -61,8 +61,8 @@ interface SearchPickerProps<Item> {
 	/** One line (or a small block) describing the item, in the list and once chosen. */
 	renderItem: (item: Item) => ReactNode;
 	emptyText: string;
-	/** Shown under the results, e.g. a "create new" button. */
-	footer?: ReactNode;
+	/** Shown under the results, e.g. a "create new" button; gets what was typed. */
+	footer?: (query: string) => ReactNode;
 }
 
 /**
@@ -135,7 +135,7 @@ function SearchPickerList<Item>({
 					))}
 				</ul>
 			)}
-			{footer}
+			{footer?.(query)}
 		</div>
 	);
 }

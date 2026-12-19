@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { patientHint } from "../core/domain/patient.ts";
 import { formatPhone } from "../core/domain/phone.ts";
 import { addPatient, savePatient } from "../server/patients.functions.ts";
-import { FormDialog, type SubmitOutcome } from "./form-dialog.tsx";
+import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
 import { Input } from "./ui/input.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
 export interface PatientFormValues {
 	id: string;
+	/** The version the screen loaded; the edit is refused if it moved on. */
+	version: number;
 	name: string;
 	birthDate: string | null;
 	guardianName: string | null;
@@ -16,83 +19,112 @@ export interface PatientFormValues {
 	notes: string | null;
 }
 
+/** What the dialog hands back: enough to show or pick the patient without another read. */
+export interface SavedPatient {
+	id: string;
+	name: string;
+	birthDate: string | null;
+	guardianName: string | null;
+}
+
+interface Homonym extends SavedPatient {}
+
+function fieldsOf(form: FormData) {
+	const text = (name: string) => String(form.get(name) ?? "");
+	return {
+		name: text("name"),
+		birthDate: text("birthDate"),
+		guardianName: text("guardianName"),
+		guardianPhone: text("guardianPhone"),
+		notes: text("notes"),
+	};
+}
+
 /**
- * Creates a patient, or edits `patient` when it is given. On create, a
- * patient with the same name triggers a warning that can be confirmed.
+ * Creates a patient, or edits `patient` when it is given. A name another
+ * patient already has (on create, or after a rename) triggers a warning that
+ * can be confirmed. `initialName` prefills a new patient, e.g. with what was
+ * just searched for.
  */
 export function PatientDialog({
 	clinic,
 	patient,
+	initialName = "",
 	open,
 	onOpenChange,
 	onSaved,
 }: {
 	clinic: string;
 	patient?: PatientFormValues;
+	initialName?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	onSaved: (patientId: string) => void | Promise<void>;
+	onSaved: (patient: SavedPatient) => void | Promise<void>;
 }) {
-	const [duplicates, setDuplicates] = useState<{ id: string; name: string }[]>([]);
+	const [duplicates, setDuplicates] = useState<Homonym[]>([]);
+	const allowDuplicate = duplicates.length > 0;
 
 	function changeOpen(next: boolean) {
 		setDuplicates([]);
 		onOpenChange(next);
 	}
 
-	async function submit(form: FormData): Promise<SubmitOutcome> {
-		const fields = {
-			name: String(form.get("name") ?? ""),
-			birthDate: String(form.get("birthDate") ?? ""),
-			guardianName: String(form.get("guardianName") ?? ""),
-			guardianPhone: String(form.get("guardianPhone") ?? ""),
-			notes: String(form.get("notes") ?? ""),
-		};
-
-		if (patient) {
-			const result = await savePatient({
-				data: { clinicSlug: clinic, input: { id: patient.id, ...fields } },
-			});
-			if (!result.ok) return { error: result.message };
-			await onSaved(patient.id);
-			return "done";
-		}
-
-		const result = await addPatient({
-			data: {
-				clinicSlug: clinic,
-				input: { ...fields, allowDuplicate: duplicates.length > 0 },
-			},
+	async function update(
+		current: PatientFormValues,
+		fields: ReturnType<typeof fieldsOf>,
+	): Promise<SubmitOutcome> {
+		const { id, version } = current;
+		const result = await savePatient({
+			data: { clinicSlug: clinic, input: { id, version, ...fields, allowDuplicate } },
 		});
-		if (!result.ok) return { error: result.message };
+		if (!result.ok) return failureOf(result);
 		if (result.value.status === "duplicate") {
-			setDuplicates(result.value.matches.map(({ id, name }) => ({ id, name })));
+			setDuplicates(result.value.matches);
 			return "stay";
 		}
-		setDuplicates([]);
-		await onSaved(result.value.id);
+		await onSaved({
+			id,
+			name: fields.name.trim(),
+			birthDate: fields.birthDate || null,
+			guardianName: fields.guardianName.trim() || null,
+		});
 		return "done";
 	}
 
+	async function create(fields: ReturnType<typeof fieldsOf>): Promise<SubmitOutcome> {
+		const result = await addPatient({
+			data: { clinicSlug: clinic, input: { ...fields, allowDuplicate } },
+		});
+		if (!result.ok) return failureOf(result);
+		if (result.value.status === "duplicate") {
+			setDuplicates(result.value.matches);
+			return "stay";
+		}
+		await onSaved(result.value.patient);
+		return "done";
+	}
+
+	async function submit(form: FormData): Promise<SubmitOutcome> {
+		const fields = fieldsOf(form);
+		const outcome = patient ? await update(patient, fields) : await create(fields);
+		if (outcome === "done") setDuplicates([]);
+		return outcome;
+	}
+
+	const saveLabel = patient ? "Salvar" : "Cadastrar";
 	return (
 		<FormDialog
 			open={open}
 			onOpenChange={changeOpen}
 			title={patient ? "Editar paciente" : "Novo paciente"}
-			submitLabel={
-				patient
-					? "Salvar"
-					: duplicates.length > 0
-						? "Cadastrar mesmo assim"
-						: "Cadastrar"
-			}
+			submitLabel={allowDuplicate ? `${saveLabel} mesmo assim` : saveLabel}
 			onSubmit={submit}
 		>
 			<FormField label="Nome" htmlFor="patient-name">
 				<Input
 					id="patient-name"
 					name="name"
-					defaultValue={patient?.name ?? ""}
+					defaultValue={patient?.name ?? initialName}
 					maxLength={120}
 					autoComplete="off"
 					required
@@ -100,26 +132,8 @@ export function PatientDialog({
 					onChange={() => setDuplicates([])}
 				/>
 			</FormField>
-			{duplicates.length > 0 ? (
-				<div role="alert" className="rounded-md border border-amber-500/50 p-3 text-sm">
-					<p className="font-medium">Já existe paciente com esse nome:</p>
-					<ul className="mt-1 list-disc pl-5">
-						{duplicates.map((duplicate) => (
-							<li key={duplicate.id}>
-								<Link
-									to="/$clinic/pacientes/$patientId"
-									params={{ clinic, patientId: duplicate.id }}
-									className="underline"
-								>
-									{duplicate.name}
-								</Link>
-							</li>
-						))}
-					</ul>
-					<p className="mt-2 text-muted-foreground">
-						Se for outra pessoa, confirme em “Cadastrar mesmo assim”.
-					</p>
-				</div>
+			{allowDuplicate ? (
+				<HomonymWarning clinic={clinic} homonyms={duplicates} saveLabel={saveLabel} />
 			) : null}
 			<FormField label="Data de nascimento" htmlFor="patient-birth-date">
 				<Input
@@ -165,4 +179,49 @@ export function PatientDialog({
 			</FormField>
 		</FormDialog>
 	);
+}
+
+function HomonymWarning({
+	clinic,
+	homonyms,
+	saveLabel,
+}: {
+	clinic: string;
+	homonyms: Homonym[];
+	saveLabel: string;
+}) {
+	return (
+		<div role="alert" className="rounded-md border border-amber-500/50 p-3 text-sm">
+			<p className="font-medium">Já existe paciente com esse nome:</p>
+			<ul className="mt-1 list-disc pl-5">
+				{homonyms.map((homonym) => (
+					<li key={homonym.id} className="break-words">
+						<Link
+							to="/$clinic/pacientes/$patientId"
+							params={{ clinic, patientId: homonym.id }}
+							className="underline"
+						>
+							{homonym.name}
+						</Link>
+						<PatientHintLine patient={homonym} />
+					</li>
+				))}
+			</ul>
+			<p className="mt-2 text-muted-foreground">
+				Se for outra pessoa, confirme em “{saveLabel} mesmo assim”.
+			</p>
+		</div>
+	);
+}
+
+/** The guardian or birth date of a patient, as a muted second line; nothing without either. */
+export function PatientHintLine({
+	patient,
+}: {
+	patient: Omit<SavedPatient, "id" | "name">;
+}) {
+	const hint = patientHint(patient);
+	return hint ? (
+		<span className="block text-muted-foreground break-words">{hint}</span>
+	) : null;
 }

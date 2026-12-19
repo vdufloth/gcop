@@ -47,6 +47,7 @@ CREATE TABLE `entries` (
 	`commission_rate_bps` integer NOT NULL,
 	`material_cents` integer NOT NULL,
 	`notes` text,
+	`version` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -152,6 +153,7 @@ CREATE TABLE `patients` (
 	`guardian_phone` text,
 	`notes` text,
 	`active` integer NOT NULL,
+	`version` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade
@@ -209,16 +211,25 @@ CREATE TABLE `receipts` (
 	`amount_cents` integer NOT NULL,
 	`payment_method_id` text,
 	`notes` text,
+	`has_invoice` integer NOT NULL,
+	`tax_rate_bps` integer NOT NULL,
+	`commission_rate_bps` integer NOT NULL,
+	`partner_id` text,
+	`version` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`clinic_id`,`entry_id`) REFERENCES `entries`(`clinic_id`,`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`clinic_id`,`payment_method_id`) REFERENCES `payment_methods`(`clinic_id`,`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "receipts_amount_check" CHECK("receipts"."amount_cents" >= 0)
+	FOREIGN KEY (`clinic_id`,`partner_id`) REFERENCES `partners`(`clinic_id`,`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "receipts_amount_check" CHECK("receipts"."amount_cents" >= 0),
+	CONSTRAINT "receipts_tax_rate_check" CHECK("receipts"."tax_rate_bps" >= 0 and "receipts"."tax_rate_bps" <= 10000),
+	CONSTRAINT "receipts_commission_rate_check" CHECK("receipts"."commission_rate_bps" >= 0 and "receipts"."commission_rate_bps" <= 10000)
 );
 --> statement-breakpoint
 CREATE INDEX `receipts_clinic_date_idx` ON `receipts` (`clinic_id`,`date`);--> statement-breakpoint
 CREATE INDEX `receipts_entry_idx` ON `receipts` (`clinic_id`,`entry_id`);--> statement-breakpoint
+CREATE INDEX `receipts_partner_idx` ON `receipts` (`clinic_id`,`partner_id`);--> statement-breakpoint
 CREATE TABLE `session` (
 	`id` text PRIMARY KEY NOT NULL,
 	`expires_at` integer NOT NULL,

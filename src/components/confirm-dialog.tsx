@@ -6,7 +6,7 @@ import { FormDialog, type SubmitOutcome } from "./form-dialog.tsx";
  * submit: "done" closes, an error stays open and is shown.
  *
  * Example: `<ConfirmDialog open={asking} onOpenChange={setAsking} title="Excluir
- * recebimento?" confirmLabel="Excluir" onConfirm={remove} />`.
+ * recebimento?" confirmLabel="Excluir" pendingLabel="Excluindo…" onConfirm={remove} />`.
  */
 export function ConfirmDialog({
 	open,
@@ -14,6 +14,7 @@ export function ConfirmDialog({
 	title,
 	description,
 	confirmLabel,
+	pendingLabel = "Aguarde…",
 	onConfirm,
 }: {
 	open: boolean;
@@ -21,6 +22,8 @@ export function ConfirmDialog({
 	title: string;
 	description?: ReactNode;
 	confirmLabel: string;
+	/** On the confirm button while it runs ("Excluindo…"). */
+	pendingLabel?: string;
 	onConfirm: () => Promise<SubmitOutcome>;
 }) {
 	return (
@@ -30,7 +33,41 @@ export function ConfirmDialog({
 			title={title}
 			description={description}
 			submitLabel={confirmLabel}
+			pendingLabel={pendingLabel}
+			failureMessage="Não foi possível concluir. Tente de novo."
 			onSubmit={onConfirm}
+		>
+			{null}
+		</FormDialog>
+	);
+}
+
+/**
+ * Says why something cannot be done, with nothing to confirm: only "Fechar".
+ *
+ * Example: `<NoticeDialog open={blocked} onOpenChange={setBlocked} title="Este
+ * lançamento não pode ser excluído" description="Ele tem 2 recebimentos." />`.
+ */
+export function NoticeDialog({
+	open,
+	onOpenChange,
+	title,
+	description,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	title: string;
+	description: ReactNode;
+}) {
+	return (
+		<FormDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title={title}
+			description={description}
+			hideSubmit
+			cancelLabel="Fechar"
+			onSubmit={async () => "done"}
 		>
 			{null}
 		</FormDialog>

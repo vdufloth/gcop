@@ -1,11 +1,19 @@
 import { z } from "zod";
-import { isIsoDate } from "../domain/dates.ts";
+import { EARLIEST_BIRTH_DATE, isIsoDate } from "../domain/dates.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
 import { searchKey } from "../domain/text.ts";
 import type { Patient, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
-import { optionalText, recordId, recordName } from "./shared.ts";
+import {
+	activeFlag,
+	assertSameVersion,
+	assertSaved,
+	optionalText,
+	recordId,
+	recordName,
+	recordVersion,
+} from "./shared.ts";
 
 type Repos = Pick<Repositories, "patients">;
 type WriteRepos = Pick<Repositories, "transaction">;
@@ -56,60 +64,98 @@ export const searchPatientsInput = z.object({
 		.string({ error: "Busca inválida." })
 		.max(120, "Busca longa demais.")
 		.default(""),
+	/** The registry screen may list deactivated patients; pickers never do. */
+	includeInactive: z.boolean({ error: "Filtro inválido." }).default(false),
 });
 export const getPatientInput = z.object({ id: recordId });
-export const createPatientInput = z.object({
+/** Set after the user saw the duplicate warning and chose to go on. */
+const allowDuplicate = z.boolean({ error: "Confirmação inválida." }).default(false);
+export const createPatientInput = z.object({ ...patientFields, allowDuplicate });
+export const updatePatientInput = z.object({
+	id: recordId,
+	version: recordVersion,
 	...patientFields,
-	/** Set after the user saw the duplicate warning and chose to go on. */
-	allowDuplicate: z.boolean({ error: "Confirmação inválida." }).default(false),
+	allowDuplicate,
 });
-export const updatePatientInput = z.object({ id: recordId, ...patientFields });
+export const setPatientActiveInput = z.object({ id: recordId, active: activeFlag });
+export const deletePatientInput = z.object({ id: recordId });
 
 export type SearchPatientsInput = z.input<typeof searchPatientsInput>;
 export type CreatePatientInput = z.input<typeof createPatientInput>;
 export type UpdatePatientInput = z.input<typeof updatePatientInput>;
+export type SetPatientActiveInput = z.input<typeof setPatientActiveInput>;
+export type DeletePatientInput = z.input<typeof deletePatientInput>;
 
 export type CreatePatientResult =
-	| { status: "created"; id: string }
+	| { status: "created"; id: string; patient: Patient }
 	/** Nothing was saved: same-name patients exist and the caller did not confirm. */
 	| { status: "duplicate"; matches: Patient[] };
 
-function assertNotInFuture(birthDate: string | null, context: ClinicContext): void {
-	if (birthDate && birthDate > context.today) {
+export type UpdatePatientResult =
+	| { status: "updated" }
+	/** Nothing was saved: the new name is another patient's and the caller did not confirm. */
+	| { status: "duplicate"; matches: Patient[] };
+
+/** A patient as its own page shows it. */
+export interface PatientDetail extends Patient {
+	/** No entry and no follow-up points to it: it may be deleted, not only deactivated. */
+	deletable: boolean;
+}
+
+function assertBirthDate(birthDate: string | null, context: ClinicContext): void {
+	if (birthDate === null) return;
+	if (birthDate > context.today) {
 		throw new DomainError("invalid", "A data de nascimento não pode estar no futuro.");
+	}
+	if (birthDate < EARLIEST_BIRTH_DATE) {
+		throw new DomainError(
+			"invalid",
+			"A data de nascimento não pode ser anterior a 1900.",
+		);
 	}
 }
 
 /**
  * Patients whose name contains the query, ignoring case and accents. An empty
- * query lists the first patients by name. `hasMore` tells the list was cut.
+ * query lists the first patients by name. Deactivated patients are left out
+ * unless `includeInactive`. `hasMore` tells the list was cut.
  */
 export async function searchPatients(
 	repos: Repos,
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<{ patients: Patient[]; hasMore: boolean }> {
-	const { query } = searchPatientsInput.parse(rawInput);
-	const found = await repos.patients.search(
-		context.clinic.id,
-		searchKey(query),
-		PATIENT_SEARCH_LIMIT + 1,
-	);
+	const { query, includeInactive } = searchPatientsInput.parse(rawInput);
+	const found = await repos.patients.search(context.clinic.id, {
+		searchTerm: searchKey(query),
+		includeInactive,
+		limit: PATIENT_SEARCH_LIMIT + 1,
+	});
 	return {
 		patients: found.slice(0, PATIENT_SEARCH_LIMIT),
 		hasMore: found.length > PATIENT_SEARCH_LIMIT,
 	};
 }
 
+async function isDeletable(
+	repos: Repos,
+	clinicId: string,
+	id: string,
+): Promise<boolean> {
+	const links = await repos.patients.countLinks(clinicId, id);
+	return links.entries === 0 && links.followUps === 0;
+}
+
 export async function getPatient(
 	repos: Repos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<Patient> {
+): Promise<PatientDetail> {
 	const { id } = getPatientInput.parse(rawInput);
-	const patient = await repos.patients.findById(context.clinic.id, id);
+	const clinicId = context.clinic.id;
+	const patient = await repos.patients.findById(clinicId, id);
 	if (!patient) throw new DomainError("not_found", NOT_FOUND);
-	return patient;
+	return { ...patient, deletable: await isDeletable(repos, clinicId, id) };
 }
 
 /**
@@ -124,7 +170,7 @@ export async function createPatient(
 	rawInput: unknown,
 ): Promise<CreatePatientResult> {
 	const { allowDuplicate, ...input } = createPatientInput.parse(rawInput);
-	assertNotInFuture(input.birthDate, context);
+	assertBirthDate(input.birthDate, context);
 	const clinicId = context.clinic.id;
 	const searchName = searchKey(input.name);
 
@@ -134,25 +180,85 @@ export async function createPatient(
 			if (matches.length > 0) return { status: "duplicate", matches };
 		}
 		const id = newId();
-		await tx.patients.insert(clinicId, { id, ...input, searchName, active: true });
-		return { status: "created", id };
+		const patient = { id, ...input, active: true };
+		await tx.patients.insert(clinicId, { ...patient, searchName });
+		return { status: "created", id, patient: { ...patient, version: 1 } };
 	});
 }
 
+/**
+ * Edits a patient. Renaming onto another patient's name warns like a create
+ * does (`duplicate`, nothing saved) until repeated with `allowDuplicate`;
+ * keeping the name never warns. `version` must be the one the caller loaded.
+ */
 export async function updatePatient(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
+): Promise<UpdatePatientResult> {
+	const { id, version, allowDuplicate, ...changes } =
+		updatePatientInput.parse(rawInput);
+	assertBirthDate(changes.birthDate, context);
+	const clinicId = context.clinic.id;
+	const searchName = searchKey(changes.name);
+	return repos.transaction(async (tx): Promise<UpdatePatientResult> => {
+		const patient = await tx.patients.findById(clinicId, id);
+		if (!patient) throw new DomainError("not_found", NOT_FOUND);
+		assertSameVersion(patient.version, version);
+		if (!allowDuplicate && searchName !== searchKey(patient.name)) {
+			const found = await tx.patients.findBySearchName(clinicId, searchName);
+			const matches = found.filter((match) => match.id !== id);
+			if (matches.length > 0) return { status: "duplicate", matches };
+		}
+		const saved = await tx.patients.update(
+			clinicId,
+			id,
+			{ ...changes, searchName },
+			version,
+		);
+		assertSaved(saved);
+		return { status: "updated" };
+	});
+}
+
+/**
+ * Deactivates or reactivates a patient. Inactive patients leave the pickers
+ * and the default list, and stay on their entries.
+ */
+export async function setPatientActive(
+	repos: WriteRepos,
+	context: ClinicContext,
+	rawInput: unknown,
 ): Promise<void> {
-	const { id, ...changes } = updatePatientInput.parse(rawInput);
-	assertNotInFuture(changes.birthDate, context);
+	const { id, active } = setPatientActiveInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
 		const patient = await tx.patients.findById(clinicId, id);
 		if (!patient) throw new DomainError("not_found", NOT_FOUND);
-		await tx.patients.update(clinicId, id, {
-			...changes,
-			searchName: searchKey(changes.name),
-		});
+		assertSaved(await tx.patients.update(clinicId, id, { active }, patient.version));
+	});
+}
+
+/**
+ * Deletes a patient that has no entries and no follow-ups (a registration made
+ * by mistake). With either, the patient can only be deactivated.
+ */
+export async function deletePatient(
+	repos: WriteRepos,
+	context: ClinicContext,
+	rawInput: unknown,
+): Promise<void> {
+	const { id } = deletePatientInput.parse(rawInput);
+	const clinicId = context.clinic.id;
+	await repos.transaction(async (tx) => {
+		const patient = await tx.patients.findById(clinicId, id);
+		if (!patient) throw new DomainError("not_found", NOT_FOUND);
+		if (!(await isDeletable(tx, clinicId, id))) {
+			throw new DomainError(
+				"invalid",
+				"Este paciente tem lançamentos ou retornos. Desative-o em vez de excluir.",
+			);
+		}
+		await tx.patients.delete(clinicId, id);
 	});
 }

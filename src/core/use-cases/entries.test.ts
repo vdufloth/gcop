@@ -206,7 +206,12 @@ describe("updateEntry: frozen rates", () => {
 
 	/** The entry as an edit form would send it back, plus the changes. */
 	async function edit(changes: Partial<AppointmentInput>): Promise<void> {
-		await updateEntry(app.repos, context, { id: entryId, ...appointment(changes) });
+		const { version } = await stored(entryId);
+		await updateEntry(app.repos, context, {
+			id: entryId,
+			version,
+			...appointment(changes),
+		});
 	}
 
 	beforeEach(async () => {
@@ -310,7 +315,7 @@ describe("updateEntry: frozen rates", () => {
 
 	it("does not change the kind", async () => {
 		await expect(
-			updateEntry(app.repos, context, { id: entryId, ...contract() }),
+			updateEntry(app.repos, context, { id: entryId, version: 1, ...contract() }),
 		).rejects.toThrow("O tipo do lançamento não pode ser alterado.");
 		expect((await stored(entryId)).kind).toBe("appointment");
 	});
@@ -326,7 +331,12 @@ describe("contract entries", () => {
 		const { id } = await createEntry(app.repos, context, input);
 		expect(await stored(id)).toMatchObject({ durationMinutes: 1200, patientId: null });
 		await setPayerActive(app.repos, context, { id: mine.payerId, active: false });
-		await updateEntry(app.repos, context, { id, ...input, durationMinutes: null });
+		await updateEntry(app.repos, context, {
+			id,
+			version: 1,
+			...input,
+			durationMinutes: null,
+		});
 		const detail = await getEntry(app.repos, context, { id });
 		expect(detail.entry).toMatchObject({
 			kind: "contract",
@@ -390,6 +400,7 @@ describe("listing", () => {
 			billedCents: 170_000,
 			receivedCents: 110_000,
 			openCents: 60_000,
+			overpaidCents: 0,
 		});
 	});
 
@@ -458,6 +469,7 @@ describe("listing", () => {
 		expect(detail.entry.settlement).toEqual({
 			receivedCents: 10_000,
 			openCents: 20_000,
+			overpaidCents: 0,
 			status: "partial",
 		});
 		expect(detail.forecast).toEqual({
@@ -540,6 +552,7 @@ describe("tenant isolation", () => {
 	it("does not let another clinic edit or delete an entry", async () => {
 		const foreignEdit: UpdateEntryInput = {
 			id: entryId,
+			version: 1,
 			...appointment({ patientId: theirs.patientId, partnerId: null, amountCents: 1 }),
 		};
 		await expect(updateEntry(app.repos, other, foreignEdit)).rejects.toMatchObject({
@@ -584,7 +597,11 @@ describe("tenant isolation", () => {
 
 	it("refuses records of another clinic when editing", async () => {
 		const edit = (overrides: Partial<AppointmentInput>) =>
-			updateEntry(app.repos, context, { id: entryId, ...appointment(overrides) });
+			updateEntry(app.repos, context, {
+				id: entryId,
+				version: 1,
+				...appointment(overrides),
+			});
 		await expect(edit({ patientId: theirs.patientId })).rejects.toThrow(
 			"Paciente não encontrado.",
 		);
@@ -597,6 +614,7 @@ describe("tenant isolation", () => {
 		await expect(
 			updateEntry(app.repos, context, {
 				id: contractId,
+				version: 1,
 				...contract({ payerId: theirs.payerId }),
 			}),
 		).rejects.toThrow("Pagador não encontrado.");

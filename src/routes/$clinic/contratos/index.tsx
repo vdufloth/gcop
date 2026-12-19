@@ -4,7 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { EntryList, type EntryRow } from "../../../components/entry-list.tsx";
-import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import {
+	FormDialog,
+	failureOf,
+	type SubmitOutcome,
+} from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
@@ -12,7 +16,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
-import { getEntriesOf } from "../../../server/entries.functions.ts";
+import { getEntriesOf, getPayerEntries } from "../../../server/entries.functions.ts";
 import {
 	addPayer,
 	getPayers,
@@ -25,7 +29,7 @@ export const Route = createFileRoute("/$clinic/contratos/")({
 		const clinicSlug = params.clinic;
 		const [payers, entries] = await Promise.all([
 			getPayers({ data: { clinicSlug } }),
-			getEntriesOf({ data: { clinicSlug, input: { kind: "contract" } } }),
+			getPayerEntries({ data: { clinicSlug, input: {} } }),
 		]);
 		return { payers, entries };
 	},
@@ -33,6 +37,7 @@ export const Route = createFileRoute("/$clinic/contratos/")({
 });
 
 type PayerRow = Awaited<ReturnType<typeof getPayers>>[number];
+type LatestEntries = Awaited<ReturnType<typeof getPayerEntries>>[number];
 
 function Payers() {
 	const { payers, entries } = Route.useLoaderData();
@@ -52,7 +57,7 @@ function Payers() {
 					data: { clinicSlug: clinic, input: { id: current.id, ...fields } },
 				})
 			: await addPayer({ data: { clinicSlug: clinic, input: fields } });
-		if (!result.ok) return { error: result.message };
+		if (!result.ok) return failureOf(result);
 		toast.success(current ? "Pagador salvo." : "Pagador cadastrado.");
 		await router.invalidate();
 		return "done";
@@ -86,7 +91,7 @@ function Payers() {
 							key={payer.id}
 							clinic={clinic}
 							payer={payer}
-							entries={entries.filter((entry) => entry.payerId === payer.id)}
+							latest={entries.find((row) => row.payerId === payer.id)}
 							onEdit={() => setEditing(payer)}
 							onToggle={(active) => toggle(payer, active)}
 						/>
@@ -125,25 +130,62 @@ function Payers() {
 	);
 }
 
-/** One payer with its contract entries and the shortcut to add another. */
+/**
+ * The entries of a payer's card: the latest ones as loaded, and all of them
+ * once "ver todos" was asked.
+ */
+function usePayerEntries(
+	clinic: string,
+	payerId: string,
+	latest: LatestEntries | undefined,
+) {
+	const [all, setAll] = useState<EntryRow[] | null>(null);
+	const [loading, setLoading] = useState(false);
+
+	async function showAll() {
+		if (loading) return;
+		setLoading(true);
+		try {
+			setAll(await getEntriesOf({ data: { clinicSlug: clinic, input: { payerId } } }));
+		} catch {
+			toast.error("Não foi possível carregar os lançamentos. Tente de novo.");
+		} finally {
+			setLoading(false);
+		}
+	}
+
+	return {
+		entries: all ?? latest?.entries ?? [],
+		hasMore: all === null && (latest?.hasMore ?? false),
+		loading,
+		showAll,
+	};
+}
+
+/** One payer with its latest contract entries and the shortcut to add another. */
 function PayerCard({
 	clinic,
 	payer,
-	entries,
+	latest,
 	onEdit,
 	onToggle,
 }: {
 	clinic: string;
 	payer: PayerRow;
-	entries: EntryRow[];
+	latest: LatestEntries | undefined;
 	onEdit: () => void;
 	onToggle: (active: boolean) => void;
 }) {
+	const { entries, hasMore, loading, showAll } = usePayerEntries(
+		clinic,
+		payer.id,
+		latest,
+	);
 	return (
 		<li className="flex flex-col gap-3 rounded-lg border p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<h2 className="flex flex-wrap items-center gap-2 font-medium">
+					<h2 className="flex flex-wrap items-center gap-2 font-medium break-words">
 						{payer.name}
 						<InactiveBadge active={payer.active} />
 					</h2>
@@ -174,18 +216,25 @@ function PayerCard({
 			) : (
 				<EntryList clinic={clinic} entries={entries} hideWho />
 			)}
-			{payer.active ? (
-				<Button size="sm" variant="outline" className="self-start" asChild>
-					<Link
-						to="/$clinic/lancamentos/novo"
-						params={{ clinic }}
-						search={{ kind: "contract", payer: payer.id }}
-					>
-						<Plus aria-hidden="true" />
-						Novo lançamento
-					</Link>
-				</Button>
-			) : null}
+			<div className="flex flex-wrap gap-2">
+				{payer.active ? (
+					<Button size="sm" variant="outline" asChild>
+						<Link
+							to="/$clinic/lancamentos/novo"
+							params={{ clinic }}
+							search={{ kind: "contract", payer: payer.id }}
+						>
+							<Plus aria-hidden="true" />
+							Novo lançamento
+						</Link>
+					</Button>
+				) : null}
+				{hasMore ? (
+					<Button size="sm" variant="ghost" disabled={loading} onClick={showAll}>
+						{loading ? "Carregando…" : "Ver todos"}
+					</Button>
+				) : null}
+			</div>
 		</li>
 	);
 }

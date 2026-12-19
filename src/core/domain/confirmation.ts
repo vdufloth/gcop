@@ -1,0 +1,92 @@
+import { type IsoDate, isFarFromToday, isRecordDate } from "./dates.ts";
+import { overpaymentCents } from "./entry.ts";
+import type { Cents } from "./money.ts";
+
+/**
+ * Two-step confirmation of the forms: something allowed but probably a mistake
+ * (paying more than the balance, a date years away) is shown as a warning and
+ * saved only when the user submits the very same thing again.
+ */
+export type Concern =
+	/** More was (or would be) received than the entry's amount. */
+	| { kind: "overpayment"; excessCents: Cents; balanceCents: Cents }
+	/** The date is more than a year from today. */
+	| { kind: "far-date"; date: IsoDate };
+
+/**
+ * A date outside what is accepted at all is not a question to confirm: the
+ * save refuses it with its own message, so asking first would only add a step.
+ */
+function farDateConcern(date: IsoDate, today: IsoDate): Concern[] {
+	const askable = isRecordDate(date, today) && isFarFromToday(date, today);
+	return askable ? [{ kind: "far-date", date }] : [];
+}
+
+/**
+ * What to warn about before saving a receipt of `amountCents` on an entry with
+ * `balanceCents` still to receive (the receipt being edited not counted).
+ *
+ * Example: `receiptConcerns({ balanceCents: 10_000, amountCents: 12_000,
+ * date: "2027-03-10", today: "2027-03-15" })` → one "overpayment" of 2000.
+ */
+export function receiptConcerns(input: {
+	balanceCents: Cents;
+	amountCents: Cents;
+	date: IsoDate;
+	today: IsoDate;
+}): Concern[] {
+	const excessCents = overpaymentCents(input.balanceCents, input.amountCents);
+	const balanceCents = Math.max(0, input.balanceCents);
+	const overpayment: Concern[] =
+		excessCents > 0 ? [{ kind: "overpayment", excessCents, balanceCents }] : [];
+	return [...overpayment, ...farDateConcern(input.date, input.today)];
+}
+
+/**
+ * What to warn about before saving an entry: an amount below what was already
+ * received for it, and a date far from today.
+ *
+ * Example: `entryConcerns({ amountCents: 10_000, receivedCents: 15_000,
+ * date: "2027-03-10", today: "2027-03-15" })` → one "overpayment" of 5000.
+ */
+export function entryConcerns(input: {
+	amountCents: Cents;
+	receivedCents: Cents;
+	date: IsoDate;
+	today: IsoDate;
+}): Concern[] {
+	const excessCents = Math.max(0, input.receivedCents - input.amountCents);
+	const overpayment: Concern[] =
+		excessCents > 0 ? [{ kind: "overpayment", excessCents, balanceCents: 0 }] : [];
+	return [...overpayment, ...farDateConcern(input.date, input.today)];
+}
+
+/**
+ * Identifies exactly what was warned about, so agreeing to one thing never
+ * confirms another: change the amount or the date and the question comes back.
+ * Null when there is nothing to confirm.
+ *
+ * Example: `concernsKey([{ kind: "far-date", date: "2031-01-01" }])` → `"far-date:2031-01-01"`.
+ */
+export function concernsKey(concerns: Concern[]): string | null {
+	if (concerns.length === 0) return null;
+	return concerns
+		.map((concern) =>
+			concern.kind === "overpayment"
+				? `overpayment:${concern.excessCents}`
+				: `far-date:${concern.date}`,
+		)
+		.join("|");
+}
+
+/**
+ * Whether the form must stop and ask: there is something to warn about and it
+ * is not what the user already confirmed (`confirmedKey`, from `concernsKey`).
+ *
+ * Example: `mustConfirm(concerns, null)` → `true`; after the user confirms,
+ * `mustConfirm(concerns, concernsKey(concerns))` → `false`.
+ */
+export function mustConfirm(concerns: Concern[], confirmedKey: string | null): boolean {
+	const key = concernsKey(concerns);
+	return key !== null && key !== confirmedKey;
+}

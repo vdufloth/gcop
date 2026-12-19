@@ -1,6 +1,17 @@
 import { z } from "zod";
 import { pt } from "zod/locales";
-import { isIsoDate, isYearMonth, monthOf, type YearMonth } from "../domain/dates.ts";
+import {
+	EARLIEST_RECORD_DATE,
+	formatDate,
+	type IsoDate,
+	isIsoDate,
+	isRecordDate,
+	isYearMonth,
+	latestRecordDate,
+	monthOf,
+	type YearMonth,
+} from "../domain/dates.ts";
+import { formatBRL, MAX_MONEY_CENTS } from "../domain/money.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 
 /*
@@ -12,10 +23,49 @@ z.config(pt());
 
 /** Zod pieces and checks shared by the registry use cases. */
 
-export const recordId = z
+/**
+ * The id of a record the input must point to; `message` is what the user reads
+ * when it is missing ("Escolha o paciente.").
+ *
+ * Example: `patientId: requiredId("Escolha o paciente.")`.
+ */
+export function requiredId(message: string) {
+	return z.string({ error: message }).min(1, message).max(64, "Registro inválido.");
+}
+
+export const recordId = requiredId("Registro inválido.");
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Id chosen by the caller for a record it is creating (a UUID, `newId()`), so
+ * sending the same create twice gives one record. Absent: the use case makes one.
+ */
+export const clientId = z
 	.string({ error: "Registro inválido." })
-	.min(1, "Registro inválido.")
-	.max(64, "Registro inválido.");
+	.regex(UUID, "Registro inválido.")
+	.optional();
+
+/** The version of the record the caller read; an edit is refused if it moved on. */
+export const recordVersion = z
+	.number({ error: "Recarregue a página e tente de novo." })
+	.int("Recarregue a página e tente de novo.")
+	.min(1, "Recarregue a página e tente de novo.");
+
+const ABOVE_MAX_MONEY = `O valor máximo é ${formatBRL(MAX_MONEY_CENTS)}.`;
+
+/**
+ * An amount in cents, up to `MAX_MONEY_CENTS`. Callers add `.positive(...)` or
+ * `.nonnegative(...)` with their own message.
+ *
+ * Example: `amountCents: moneyCents("Informe o valor.").positive("...")`.
+ */
+export function moneyCents(missing: string) {
+	return z
+		.number({ error: missing })
+		.int("Valor inválido.")
+		.max(MAX_MONEY_CENTS, ABOVE_MAX_MONEY);
+}
 
 export const recordName = z
 	.string({ error: "Informe o nome." })
@@ -64,6 +114,41 @@ export const optionalId = z
 	.max(64, "Registro inválido.")
 	.nullish()
 	.transform((value) => value || null);
+
+/**
+ * Entries and receipts are dated between 2000 and five years after today (in
+ * the clinic's time zone): anything else is a typo, and it would land in a
+ * month nobody looks at.
+ *
+ * Example: `assertRecordDate("1999-12-31", context)` throws "A data deve ficar entre…".
+ */
+export function assertRecordDate(date: IsoDate, context: ClinicContext): void {
+	if (isRecordDate(date, context.today)) return;
+	const latest = formatDate(latestRecordDate(context.today));
+	throw new DomainError(
+		"invalid",
+		`A data deve ficar entre ${formatDate(EARLIEST_RECORD_DATE)} e ${latest}.`,
+	);
+}
+
+/** What an edit answers when the record changed after the screen loaded it. */
+export const CHANGED_ELSEWHERE =
+	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
+
+/**
+ * Refuses an edit made over an old copy of the record. `saved` is what the
+ * versioned update answered (false: no row had that version).
+ *
+ * Example: `assertSameVersion(entry.version, input.version)` before writing and
+ * `assertSaved(await tx.entries.update(...))` after.
+ */
+export function assertSameVersion(current: number, sent: number): void {
+	if (current !== sent) throw new DomainError("conflict", CHANGED_ELSEWHERE);
+}
+
+export function assertSaved(saved: boolean): void {
+	if (!saved) throw new DomainError("conflict", CHANGED_ELSEWHERE);
+}
 
 /** The clinic's current month, in its own time zone. */
 export function currentMonth(context: ClinicContext): YearMonth {

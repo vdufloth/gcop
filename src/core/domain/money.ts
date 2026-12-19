@@ -11,6 +11,9 @@ export function assertCents(value: number, label = "amount"): Cents {
 	return value;
 }
 
+/** The largest single amount the app accepts: R$ 10.000.000,00. */
+export const MAX_MONEY_CENTS: Cents = 1_000_000_000;
+
 /** Applies a rate to an amount, rounding half away from zero to the cent. */
 export function applyRate(amount: Cents, rate: BasisPoints): Cents {
 	const raw = (amount * rate) / 10_000;
@@ -52,6 +55,16 @@ export function parseBRL(input: string): Cents | null {
 		: cleaned;
 	if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return null;
 	return Math.round(Number(normalized) * 100);
+}
+
+/**
+ * Cents typed in a money field of a form, or null when it is empty or not an
+ * amount. Takes whatever `FormData.get` gives.
+ *
+ * Example: `readMoney(form.get("amount"))` → `25000` for "250,00".
+ */
+export function readMoney(value: unknown): Cents | null {
+	return typeof value === "string" ? parseBRL(value) : null;
 }
 
 /** Cents as the text a money field shows, without the currency: 123456 → "1.234,56". */

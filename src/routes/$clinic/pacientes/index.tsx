@@ -4,40 +4,55 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
-import { PatientDialog } from "../../../components/patient-dialog.tsx";
+import {
+	PatientDialog,
+	type SavedPatient,
+} from "../../../components/patient-dialog.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
+import { Label } from "../../../components/ui/label.tsx";
+import { Switch } from "../../../components/ui/switch.tsx";
 import { formatPhone } from "../../../core/domain/phone.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
+import { usePatientSearch } from "./-patient-search.ts";
 
 export const Route = createFileRoute("/$clinic/pacientes/")({
-	validateSearch: (search: Record<string, unknown>): { q?: string } =>
-		typeof search.q === "string" && search.q.trim() !== ""
-			? { q: search.q.slice(0, 120) }
-			: {},
-	loaderDeps: ({ search }) => ({ q: search.q ?? "" }),
-	loader: ({ params, deps }) =>
-		findPatients({ data: { clinicSlug: params.clinic, input: { query: deps.q } } }),
+	// The first page of active patients. Searches run from the page itself
+	// (`usePatientSearch`), so no name ever goes to the address.
+	loader: ({ params }) =>
+		findPatients({ data: { clinicSlug: params.clinic, input: {} } }),
 	component: Patients,
 });
 
-function Patients() {
-	const { patients, hasMore } = Route.useLoaderData();
-	const { clinic } = Route.useParams();
-	const { q } = Route.useSearch();
-	const navigate = useNavigate();
-	const [creating, setCreating] = useState(false);
+type PatientRow = Awaited<ReturnType<typeof findPatients>>["patients"][number];
 
-	async function search(event: FormEvent<HTMLFormElement>) {
+function Patients() {
+	const { clinic } = Route.useParams();
+	const navigate = useNavigate();
+	const list = usePatientSearch(clinic, Route.useLoaderData());
+	const [creating, setCreating] = useState(false);
+	const searching = list.criteria.query !== "";
+
+	function search(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-		await navigate({
-			to: "/$clinic/pacientes",
-			params: { clinic },
-			search: query ? { q: query } : {},
-			replace: true,
+		void list.search({ query });
+	}
+
+	/** Stays on the list: the next patient is usually registered right after. */
+	async function created(patient: SavedPatient) {
+		toast.success("Paciente cadastrado.", {
+			action: {
+				label: "Abrir ficha",
+				onClick: () =>
+					navigate({
+						to: "/$clinic/pacientes/$patientId",
+						params: { clinic, patientId: patient.id },
+					}),
+			},
 		});
+		await list.refresh();
 	}
 
 	return (
@@ -49,12 +64,10 @@ function Patients() {
 				</Button>
 			</PageHeader>
 			{/* biome-ignore lint/a11y/useSemanticElements: <search> lacks support in older browsers */}
-			<form role="search" className="mb-4 flex gap-2" onSubmit={search}>
+			<form role="search" className="mb-3 flex gap-2" onSubmit={search}>
 				<Input
-					key={q ?? ""}
 					name="q"
 					type="search"
-					defaultValue={q ?? ""}
 					placeholder="Buscar por nome"
 					aria-label="Buscar paciente por nome"
 					maxLength={120}
@@ -65,43 +78,37 @@ function Patients() {
 					Buscar
 				</Button>
 			</form>
-			{patients.length === 0 ? (
+			<div className="mb-4 flex items-center gap-3">
+				<Switch
+					id="patients-inactive"
+					checked={list.criteria.includeInactive}
+					onCheckedChange={(includeInactive) => void list.search({ includeInactive })}
+				/>
+				<Label htmlFor="patients-inactive">Mostrar inativos</Label>
+			</div>
+			{list.failed ? (
+				<p role="alert" className="mb-3 text-sm text-destructive">
+					Não foi possível buscar. Tente de novo.
+				</p>
+			) : null}
+			{list.patients.length === 0 ? (
 				<EmptyState
-					title={q ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado."}
+					title={
+						searching ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado."
+					}
 				>
-					{q ? "Confira o nome ou cadastre um novo paciente." : null}
+					{searching ? "Confira o nome ou cadastre um novo paciente." : null}
 				</EmptyState>
 			) : (
 				<ul className="divide-y rounded-lg border">
-					{patients.map((patient) => (
-						<li key={patient.id}>
-							<Link
-								to="/$clinic/pacientes/$patientId"
-								params={{ clinic, patientId: patient.id }}
-								className="flex min-h-14 flex-col justify-center gap-0.5 px-4 py-2 hover:bg-accent"
-							>
-								<span className="flex items-center gap-2 font-medium">
-									{patient.name}
-									<InactiveBadge active={patient.active} />
-								</span>
-								{patient.guardianName || patient.guardianPhone ? (
-									<span className="text-sm text-muted-foreground">
-										{[
-											patient.guardianName,
-											patient.guardianPhone && formatPhone(patient.guardianPhone),
-										]
-											.filter(Boolean)
-											.join(" · ")}
-									</span>
-								) : null}
-							</Link>
-						</li>
+					{list.patients.map((patient) => (
+						<PatientItem key={patient.id} clinic={clinic} patient={patient} />
 					))}
 				</ul>
 			)}
-			{hasMore ? (
+			{list.hasMore ? (
 				<p className="mt-3 text-sm text-muted-foreground">
-					Mostrando os primeiros {patients.length} pacientes. Busque pelo nome para
+					Mostrando os primeiros {list.patients.length} pacientes. Busque pelo nome para
 					encontrar os demais.
 				</p>
 			) : null}
@@ -109,14 +116,35 @@ function Patients() {
 				clinic={clinic}
 				open={creating}
 				onOpenChange={setCreating}
-				onSaved={async (patientId) => {
-					toast.success("Paciente cadastrado.");
-					await navigate({
-						to: "/$clinic/pacientes/$patientId",
-						params: { clinic, patientId },
-					});
-				}}
+				onSaved={created}
 			/>
 		</section>
+	);
+}
+
+function PatientItem({ clinic, patient }: { clinic: string; patient: PatientRow }) {
+	const guardian = [
+		patient.guardianName,
+		patient.guardianPhone && formatPhone(patient.guardianPhone),
+	].filter(Boolean);
+	return (
+		<li>
+			<Link
+				to="/$clinic/pacientes/$patientId"
+				params={{ clinic, patientId: patient.id }}
+				preload={false}
+				className="flex min-h-14 flex-col justify-center gap-0.5 px-4 py-2 hover:bg-accent"
+			>
+				<span className="flex min-w-0 flex-wrap items-center gap-2 font-medium break-words">
+					{patient.name}
+					<InactiveBadge active={patient.active} />
+				</span>
+				{guardian.length > 0 ? (
+					<span className="text-sm break-words text-muted-foreground">
+						{guardian.join(" · ")}
+					</span>
+				) : null}
+			</Link>
+		</li>
 	);
 }

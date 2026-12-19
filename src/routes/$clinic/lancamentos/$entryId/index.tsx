@@ -4,21 +4,15 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
-import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
+import { ConfirmDialog, NoticeDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
-import { entryWho } from "../../../../components/entry-list.tsx";
+import { entryWho, overpaidNote } from "../../../../components/entry-list.tsx";
 import { ForecastSummary } from "../../../../components/forecast-summary.tsx";
-import type { SubmitOutcome } from "../../../../components/form-dialog.tsx";
+import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
-import {
-	ReceiptDialog,
-	receiptTargetOf,
-} from "../../../../components/receipt-dialog.tsx";
-import {
-	DeleteReceiptDialog,
-	ReceiptList,
-	type ReceiptRow,
-} from "../../../../components/receipt-list.tsx";
+import { useReceiptDialogs } from "../../../../components/receipt-dialogs.tsx";
+import { ReceiptList } from "../../../../components/receipt-list.tsx";
+import { receiptTargetOf } from "../../../../components/receipt-target.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { SettlementBadge } from "../../../../components/status-badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
@@ -27,38 +21,21 @@ import { formatHours } from "../../../../core/domain/duration.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
-import { getReceiptOptions } from "../../../../server/receipts.functions.ts";
 import { ENTRY_KIND_LABELS } from "../-entry-kinds.ts";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
-	loader: async ({ params }) => {
-		const clinicSlug = params.clinic;
-		const [detail, receiptOptions] = await Promise.all([
-			getEntryDetail({ data: { clinicSlug, input: { id: params.entryId } } }),
-			getReceiptOptions({ data: { clinicSlug } }),
-		]);
-		return { ...detail, receiptOptions };
-	},
+	loader: ({ params }) =>
+		getEntryDetail({
+			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
+		}),
 	component: EntryDetail,
-	notFoundComponent: RecordNotFound,
+	notFoundComponent: ClinicNotFound,
 });
 
-function RecordNotFound() {
-	const { clinic } = Route.useParams();
-	return <ClinicNotFound clinic={clinic} />;
-}
-
-/** Which dialog is open: a new receipt, one being edited, or none. */
-type ReceiptEditing = "new" | ReceiptRow | null;
-
 function EntryDetail() {
-	const { entry, forecast, receipts, receiptOptions } = Route.useLoaderData();
+	const { entry, forecast, receipts, followUpCount } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
-	const router = useRouter();
-	const [editing, setEditing] = useState<ReceiptEditing>(null);
-	const [deletingReceipt, setDeletingReceipt] = useState<ReceiptRow | null>(null);
-	const editedReceipt = editing === "new" ? null : editing;
-	const target = receiptTargetOf(entry);
+	const receiptDialogs = useReceiptDialogs(clinic);
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -79,14 +56,19 @@ function EntryDetail() {
 				<EntryActions
 					clinic={clinic}
 					entry={entry}
-					onReceive={() => setEditing("new")}
+					blockers={{ receipts: receipts.length, followUps: followUpCount }}
+					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
 				/>
 			</div>
 			<StatCards
 				cards={[
 					{ label: "Valor", valueCents: entry.amountCents },
 					{ label: "Recebido", valueCents: entry.settlement.receivedCents },
-					{ label: "Em aberto", valueCents: entry.settlement.openCents },
+					{
+						label: "Em aberto",
+						valueCents: entry.settlement.openCents,
+						note: overpaidNote(entry.settlement.overpaidCents),
+					},
 				]}
 			/>
 			<EntryData clinic={clinic} entry={entry} />
@@ -104,35 +86,11 @@ function EntryDetail() {
 				<ReceiptList
 					clinic={clinic}
 					receipts={receipts}
-					onEdit={setEditing}
-					onDelete={setDeletingReceipt}
+					onEdit={receiptDialogs.edit}
+					onDelete={receiptDialogs.remove}
 				/>
 			)}
-			{editing ? (
-				<ReceiptDialog
-					clinic={clinic}
-					options={receiptOptions}
-					entry={{
-						...target,
-						// Editing: the receipt's own amount goes back into the balance.
-						balanceCents: target.balanceCents + (editedReceipt?.amountCents ?? 0),
-					}}
-					receipt={editedReceipt ?? undefined}
-					onClose={() => setEditing(null)}
-					onSaved={async () => {
-						toast.success(
-							editedReceipt ? "Recebimento salvo." : "Recebimento registrado.",
-						);
-						await router.invalidate();
-					}}
-				/>
-			) : null}
-			<DeleteReceiptDialog
-				clinic={clinic}
-				receipt={deletingReceipt}
-				onClose={() => setDeletingReceipt(null)}
-				onDeleted={() => router.invalidate()}
-			/>
+			{receiptDialogs.dialogs}
 		</section>
 	);
 }
@@ -142,32 +100,38 @@ function listSearchOf(entry: EntryView): { month: string } {
 	return { month: monthOf(entry.date) };
 }
 
+/** What keeps an entry from being deleted. */
+interface DeleteBlockers {
+	receipts: number;
+	followUps: number;
+}
+
+/**
+ * Why the entry cannot be deleted, or null when it can.
+ *
+ * Example: `{ receipts: 2, followUps: 0 }` → "Ele tem 2 recebimento(s). Exclua-os
+ * antes, ou edite o lançamento."
+ */
+function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
+	const links = [
+		blockers.receipts > 0 ? `${blockers.receipts} recebimento(s)` : null,
+		blockers.followUps > 0 ? `${blockers.followUps} retorno(s)` : null,
+	].filter(Boolean);
+	if (links.length === 0) return null;
+	return `Ele tem ${links.join(" e ")}. Exclua-os antes, ou edite o lançamento.`;
+}
+
 function EntryActions({
 	clinic,
 	entry,
+	blockers,
 	onReceive,
 }: {
 	clinic: string;
 	entry: EntryView;
+	blockers: DeleteBlockers;
 	onReceive: () => void;
 }) {
-	const navigate = useNavigate();
-	const [deleting, setDeleting] = useState(false);
-
-	async function remove(): Promise<SubmitOutcome> {
-		const result = await removeEntry({
-			data: { clinicSlug: clinic, input: { id: entry.id } },
-		});
-		if (!result.ok) return { error: result.message };
-		toast.success("Lançamento excluído.");
-		await navigate({
-			to: "/$clinic/lancamentos",
-			params: { clinic },
-			search: listSearchOf(entry),
-		});
-		return "done";
-	}
-
 	return (
 		<div className="flex flex-wrap gap-2">
 			<Button size="sm" onClick={onReceive}>
@@ -178,6 +142,7 @@ function EntryActions({
 				<Link
 					to="/$clinic/lancamentos/$entryId/editar"
 					params={{ clinic, entryId: entry.id }}
+					preload={false}
 				>
 					<Pencil aria-hidden="true" />
 					Editar
@@ -190,19 +155,67 @@ function EntryActions({
 					Agendar retorno (em breve)
 				</Button>
 			) : null}
-			<Button size="sm" variant="outline" onClick={() => setDeleting(true)}>
+			<DeleteEntryButton clinic={clinic} entry={entry} blockers={blockers} />
+		</div>
+	);
+}
+
+/** "Excluir": asks to confirm, or says up front why the entry cannot be deleted. */
+function DeleteEntryButton({
+	clinic,
+	entry,
+	blockers,
+}: {
+	clinic: string;
+	entry: EntryView;
+	blockers: DeleteBlockers;
+}) {
+	const navigate = useNavigate();
+	const router = useRouter();
+	const [open, setOpen] = useState(false);
+	const blocked = deleteBlockedBecause(blockers);
+
+	async function remove(): Promise<SubmitOutcome> {
+		const result = await removeEntry({
+			data: { clinicSlug: clinic, input: { id: entry.id } },
+		});
+		if (!result.ok) return failureOf(result);
+		toast.success("Lançamento excluído.");
+		await navigate({
+			to: "/$clinic/lancamentos",
+			params: { clinic },
+			search: listSearchOf(entry),
+		});
+		// After leaving: reloading this page first would answer "not found".
+		await router.invalidate();
+		return "done";
+	}
+
+	return (
+		<>
+			<Button size="sm" variant="outline" onClick={() => setOpen(true)}>
 				<Trash2 aria-hidden="true" />
 				Excluir
 			</Button>
-			<ConfirmDialog
-				open={deleting}
-				onOpenChange={setDeleting}
-				title="Excluir lançamento?"
-				description="Só é possível excluir um lançamento sem recebimentos e sem retornos. A exclusão não pode ser desfeita."
-				confirmLabel="Excluir"
-				onConfirm={remove}
-			/>
-		</div>
+			{blocked ? (
+				<NoticeDialog
+					open={open}
+					onOpenChange={setOpen}
+					title="Este lançamento não pode ser excluído"
+					description={blocked}
+				/>
+			) : (
+				<ConfirmDialog
+					open={open}
+					onOpenChange={setOpen}
+					title="Excluir lançamento?"
+					description="A exclusão não pode ser desfeita."
+					confirmLabel="Excluir"
+					pendingLabel="Excluindo…"
+					onConfirm={remove}
+				/>
+			)}
+		</>
 	);
 }
 

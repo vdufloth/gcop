@@ -1,26 +1,27 @@
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
+import { NameFilter } from "../../../components/name-filter.tsx";
+import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
-import {
-	ReceiptDialog,
-	type ReceiptTarget,
-	receiptTargetOf,
-} from "../../../components/receipt-dialog.tsx";
-import {
-	DeleteReceiptDialog,
-	ReceiptList,
-	type ReceiptRow,
-} from "../../../components/receipt-list.tsx";
+import { useReceiptDialogs } from "../../../components/receipt-dialogs.tsx";
+import { ReceiptList } from "../../../components/receipt-list.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { useClinicOptions } from "../../../components/use-clinic.ts";
+import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
-import { getEntryDetail } from "../../../server/entries.functions.ts";
-import { getReceiptOptions, getReceipts } from "../../../server/receipts.functions.ts";
+import { formatBRL } from "../../../core/domain/money.ts";
+import {
+	billedToMatches,
+	type MethodTotal,
+	receiptTotals,
+	totalsByMethod,
+} from "../../../core/domain/totals.ts";
+import { getReceipts } from "../../../server/receipts.functions.ts";
 
 interface ReceiptsSearch {
 	month?: string;
@@ -34,122 +35,148 @@ export const Route = createFileRoute("/$clinic/recebimentos/")({
 		new: search.new === true || search.new === "true" || undefined,
 	}),
 	loaderDeps: ({ search }) => ({ month: search.month }),
-	loader: async ({ params, deps }) => {
-		const clinicSlug = params.clinic;
-		const [list, options] = await Promise.all([
-			getReceipts({ data: { clinicSlug, input: deps } }),
-			getReceiptOptions({ data: { clinicSlug } }),
-		]);
-		return { list, options };
-	},
+	loader: ({ params, deps }) =>
+		getReceipts({ data: { clinicSlug: params.clinic, input: deps } }),
 	component: Receipts,
 });
 
-/** A receipt being edited, with the entry's balance loaded for the warning. */
-interface EditedReceipt {
-	receipt: ReceiptRow;
-	target: ReceiptTarget;
+/** The value of the payment method filter for receipts without one. */
+const NO_METHOD = "none";
+
+function methodKey(paymentMethodId: string | null): string {
+	return paymentMethodId ?? NO_METHOD;
 }
 
 function Receipts() {
-	const { list, options } = Route.useLoaderData();
+	const list = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
+	const options = useClinicOptions();
 	const navigate = useNavigate();
-	const router = useRouter();
-	const [edited, setEdited] = useState<EditedReceipt | null>(null);
-	const [deleting, setDeleting] = useState<ReceiptRow | null>(null);
+	const [name, setName] = useState("");
+	const [method, setMethod] = useState("");
+	const { shown, show } = useSearchFilters<ReceiptsSearch>(
+		{ month: list.month },
+		(next) =>
+			navigate({
+				to: "/$clinic/recebimentos",
+				params: { clinic },
+				search: next,
+				replace: true,
+			}),
+	);
+	const receiptDialogs = useReceiptDialogs(clinic, {
+		startAdding: search.new === true,
+		// Drops `?new=true`, so a reload does not open the dialog again.
+		onClosed: () => {
+			if (search.new) show({ new: undefined });
+		},
+	});
 
-	function show(changes: ReceiptsSearch) {
-		return navigate({
-			to: "/$clinic/recebimentos",
-			params: { clinic },
-			search: { month: list.month, ...changes },
-			replace: true,
-		});
-	}
+	const named = list.receipts.filter((receipt) => billedToMatches(receipt.entry, name));
+	const byMethod = totalsByMethod(named);
+	// A method that left the list (another month, another name) stops filtering.
+	const methodShown = byMethod.some((row) => methodKey(row.paymentMethodId) === method)
+		? method
+		: "";
+	const receipts = named.filter(
+		(receipt) =>
+			methodShown === "" || methodKey(receipt.paymentMethodId) === methodShown,
+	);
+	const narrowed = name.trim() !== "" || methodShown !== "";
+	const totals = narrowed ? receiptTotals(receipts) : list.totals;
 
-	/** The balance is not in the list: fetch the entry before opening the dialog. */
-	async function startEditing(receipt: ReceiptRow) {
-		try {
-			const { entry } = await getEntryDetail({
-				data: { clinicSlug: clinic, input: { id: receipt.entryId } },
-			});
-			const target = receiptTargetOf(entry);
-			const balanceCents = target.balanceCents + receipt.amountCents;
-			setEdited({ receipt, target: { ...target, balanceCents } });
-		} catch {
-			toast.error("Não foi possível abrir o recebimento. Tente de novo.");
-		}
-	}
-
-	const { totals } = list;
 	return (
 		<section className="flex flex-col gap-4">
 			<PageHeader title="Recebimentos">
-				<Button size="sm" onClick={() => show({ new: true })}>
+				<Button size="sm" onClick={() => receiptDialogs.add()}>
 					<Plus aria-hidden="true" />
 					Registrar recebimento
 				</Button>
 			</PageHeader>
 			<MonthPicker
-				month={list.month}
+				month={shown.month ?? list.month}
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
+			<div className="grid gap-2 sm:grid-cols-2">
+				<NameFilter value={name} onChange={setName} />
+				<OptionSelect
+					aria-label="Filtrar por forma de pagamento"
+					value={methodShown}
+					emptyLabel="Todas as formas de pagamento"
+					options={byMethod.map((row) => ({
+						value: methodKey(row.paymentMethodId),
+						label: methodLabel(row),
+					}))}
+					onChange={(event) => setMethod(event.currentTarget.value)}
+				/>
+			</div>
 			<StatCards
 				cards={[
 					{ label: "Recebido", valueCents: totals.receivedCents },
 					{ label: "Imposto", valueCents: totals.taxCents },
 					{ label: "Comissão", valueCents: totals.commissionCents },
-					{ label: "Lucro", valueCents: totals.profitCents },
+					{
+						label: "Lucro dos recebimentos",
+						valueCents: totals.profitCents,
+						note: "antes de material e custos fixos",
+					},
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{totals.count} recebimento(s) no mês. O lucro aqui não desconta material nem
-				custos fixos.
+				{totals.count} recebimento(s){narrowed ? " no filtro" : " no mês"}. O “Lucro
+				líquido” do Início ainda desconta material e custos fixos.
 			</p>
-			{list.receipts.length === 0 ? (
-				<EmptyState title="Nenhum recebimento no mês." />
+			<MethodTotals rows={byMethod} />
+			{receipts.length === 0 ? (
+				<EmptyState
+					title={
+						narrowed
+							? "Nenhum recebimento com esses filtros."
+							: "Nenhum recebimento no mês."
+					}
+				/>
 			) : (
 				<ReceiptList
 					clinic={clinic}
-					receipts={list.receipts}
+					receipts={receipts}
 					showEntry
-					onEdit={startEditing}
-					onDelete={setDeleting}
+					onEdit={receiptDialogs.edit}
+					onDelete={receiptDialogs.remove}
 				/>
 			)}
-			{search.new ? (
-				<ReceiptDialog
-					clinic={clinic}
-					options={options}
-					onClose={() => show({})}
-					onSaved={async () => {
-						toast.success("Recebimento registrado.");
-						await router.invalidate();
-					}}
-				/>
-			) : null}
-			{edited ? (
-				<ReceiptDialog
-					clinic={clinic}
-					options={options}
-					entry={edited.target}
-					receipt={edited.receipt}
-					onClose={() => setEdited(null)}
-					onSaved={async () => {
-						toast.success("Recebimento salvo.");
-						await router.invalidate();
-					}}
-				/>
-			) : null}
-			<DeleteReceiptDialog
-				clinic={clinic}
-				receipt={deleting}
-				onClose={() => setDeleting(null)}
-				onDeleted={() => router.invalidate()}
-			/>
+			{receiptDialogs.dialogs}
+		</section>
+	);
+}
+
+function methodLabel(row: MethodTotal): string {
+	return row.paymentMethodName ?? "Forma não informada";
+}
+
+/** What came in by each payment method, largest first. */
+function MethodTotals({ rows }: { rows: MethodTotal[] }) {
+	if (rows.length === 0) return null;
+	return (
+		<section aria-label="Por forma de pagamento">
+			<h2 className="mb-2 text-sm font-medium">Por forma de pagamento</h2>
+			<ul className="divide-y rounded-lg border text-sm">
+				{rows.map((row) => (
+					<li
+						key={methodKey(row.paymentMethodId)}
+						className="flex items-center justify-between gap-3 px-4 py-2"
+					>
+						<span className="min-w-0 break-words">
+							{methodLabel(row)}{" "}
+							<span className="text-muted-foreground">({row.count})</span>
+						</span>
+						<span className="shrink-0 font-medium tabular-nums">
+							{formatBRL(row.receivedCents)}
+						</span>
+					</li>
+				))}
+			</ul>
 		</section>
 	);
 }

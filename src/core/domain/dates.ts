@@ -105,3 +105,48 @@ export function formatMonth(month: YearMonth): string {
 	const [year, monthNumber] = month.split("-");
 	return `${MONTH_NAMES[Number(monthNumber) - 1]} de ${year}`;
 }
+
+/**
+ * The same day `count` years later (or earlier); 29/02 lands on 28/02 when the
+ * target year is not a leap year.
+ *
+ * Example: `addYears("2027-03-15", 5)` → `"2032-03-15"`.
+ */
+export function addYears(date: IsoDate, count: number): IsoDate {
+	const [year, month, day] = date.split("-") as [string, string, string];
+	const moved = `${String(Number(year) + count).padStart(4, "0")}-${month}-${day}`;
+	const exists: boolean = isIsoDate(moved);
+	return exists ? moved : `${moved.slice(0, 8)}28`;
+}
+
+/** The oldest date an entry or a receipt may carry. */
+export const EARLIEST_RECORD_DATE: IsoDate = "2000-01-01";
+/** How many years ahead of today an entry or a receipt may be dated. */
+export const RECORD_DATE_YEARS_AHEAD = 5;
+/** The oldest birth date a patient may have. */
+export const EARLIEST_BIRTH_DATE: IsoDate = "1900-01-01";
+
+/** The last date an entry or a receipt may carry, seen from `today`. */
+export function latestRecordDate(today: IsoDate): IsoDate {
+	return addYears(today, RECORD_DATE_YEARS_AHEAD);
+}
+
+/**
+ * Whether a date is within what an entry or a receipt accepts: from 2000 to
+ * five years after today.
+ *
+ * Example: `isRecordDate("1999-12-31", "2027-03-15")` → `false`.
+ */
+export function isRecordDate(date: IsoDate, today: IsoDate): boolean {
+	return date >= EARLIEST_RECORD_DATE && date <= latestRecordDate(today);
+}
+
+/**
+ * Whether a date is more than a year away from today, either way: probably a
+ * typo in the year, so the screens ask before saving.
+ *
+ * Example: `isFarFromToday("2025-03-14", "2027-03-15")` → `true`.
+ */
+export function isFarFromToday(date: IsoDate, today: IsoDate): boolean {
+	return date < addYears(today, -1) || date > addYears(today, 1);
+}

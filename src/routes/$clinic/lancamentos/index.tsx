@@ -1,17 +1,22 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { EntryList } from "../../../components/entry-list.tsx";
+import { EntryList, overpaidNote } from "../../../components/entry-list.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
+import { NameFilter } from "../../../components/name-filter.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { SETTLEMENT_OPTIONS } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { useClinicOptions } from "../../../components/use-clinic.ts";
+import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
 import type { EntryKind, SettlementStatus } from "../../../core/domain/entry.ts";
-import { getEntries, getEntryOptions } from "../../../server/entries.functions.ts";
+import { billedToMatches, entryTotals } from "../../../core/domain/totals.ts";
+import { getEntries } from "../../../server/entries.functions.ts";
 import { ENTRY_KIND_OPTIONS } from "./-entry-kinds.ts";
 
 interface EntriesSearch {
@@ -37,39 +42,41 @@ function validateSearch(search: Record<string, unknown>): EntriesSearch {
 export const Route = createFileRoute("/$clinic/lancamentos/")({
 	validateSearch,
 	loaderDeps: ({ search }) => search,
-	loader: async ({ params, deps }) => {
+	loader: ({ params, deps }) => {
 		const { partner: partnerId, ...filter } = deps;
-		const [list, options] = await Promise.all([
-			getEntries({
-				data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
-			}),
-			getEntryOptions({ data: { clinicSlug: params.clinic } }),
-		]);
-		return { list, options };
+		return getEntries({
+			data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
+		});
 	},
 	component: Entries,
 });
 
 function Entries() {
-	const { list, options } = Route.useLoaderData();
+	const list = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
+	const options = useClinicOptions();
 	const navigate = useNavigate();
-	const filtered = Boolean(search.status || search.kind || search.partner);
-
-	function show(changes: Partial<EntriesSearch>) {
-		return navigate({
+	const [name, setName] = useState("");
+	// What the server applied, not what the address asked: an unknown month or
+	// partner falls back, and the controls show where it fell to.
+	const applied: EntriesSearch = {
+		month: list.month,
+		status: search.status,
+		kind: search.kind,
+		partner: list.partnerId ?? undefined,
+	};
+	const { shown, show } = useSearchFilters(applied, (next) =>
+		navigate({
 			to: "/$clinic/lancamentos",
 			params: { clinic },
-			// From the latest URL, not from this render: two quick changes must add up.
-			search: (latest) => ({
-				...latest,
-				month: latest.month ?? list.month,
-				...changes,
-			}),
+			search: next,
 			replace: true,
-		});
-	}
+		}),
+	);
+	const entries = list.entries.filter((entry) => billedToMatches(entry, name));
+	const totals = name.trim() === "" ? list.totals : entryTotals(entries);
+	const filtered = Boolean(shown.status || shown.kind || shown.partner || name.trim());
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -82,23 +89,41 @@ function Entries() {
 				</Button>
 			</PageHeader>
 			<MonthPicker
-				month={list.month}
+				month={shown.month ?? list.month}
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
-			<EntryFilters search={search} partners={options.partners} onChange={show} />
+			<EntryFilters shown={shown} partners={options.partners} onChange={show} />
+			{search.partner && !list.partnerId ? (
+				<p role="status" className="text-sm text-muted-foreground">
+					O parceiro do endereço não existe nesta clínica; mostrando todos.
+				</p>
+			) : null}
+			<NameFilter value={name} onChange={setName} />
 			<StatCards
 				cards={[
-					{ label: "Faturado", valueCents: list.totals.billedCents },
-					{ label: "Recebido", valueCents: list.totals.receivedCents },
-					{ label: "Em aberto", valueCents: list.totals.openCents },
+					{ label: "Faturado", valueCents: totals.billedCents },
+					{ label: "Recebido destes lançamentos", valueCents: totals.receivedCents },
+					{
+						label: "Em aberto",
+						valueCents: totals.openCents,
+						note: overpaidNote(totals.overpaidCents),
+					},
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{list.totals.count} lançamento(s){filtered ? " no filtro" : " no mês"}.
-				“Recebido” soma o que já entrou desses lançamentos, em qualquer mês.
+				{totals.count} lançamento(s){filtered ? " no filtro" : " no mês"}. “Recebido
+				destes lançamentos” soma o que já entrou deles, em qualquer mês.{" "}
+				<Link
+					to="/$clinic/lancamentos/em-aberto"
+					params={{ clinic }}
+					className="underline"
+				>
+					Ver os em aberto de todos os meses
+				</Link>
+				.
 			</p>
-			{list.entries.length === 0 ? (
+			{entries.length === 0 ? (
 				<EmptyState
 					title={
 						filtered
@@ -107,18 +132,18 @@ function Entries() {
 					}
 				/>
 			) : (
-				<EntryList clinic={clinic} entries={list.entries} />
+				<EntryList clinic={clinic} entries={entries} />
 			)}
 		</section>
 	);
 }
 
 function EntryFilters({
-	search,
+	shown,
 	partners,
 	onChange,
 }: {
-	search: EntriesSearch;
+	shown: EntriesSearch;
 	partners: { id: string; name: string }[];
 	onChange: (changes: Partial<EntriesSearch>) => void;
 }) {
@@ -126,7 +151,7 @@ function EntryFilters({
 		<div className="grid gap-2 sm:grid-cols-3">
 			<OptionSelect
 				aria-label="Situação"
-				value={search.status ?? ""}
+				value={shown.status ?? ""}
 				emptyLabel="Todas as situações"
 				options={SETTLEMENT_OPTIONS}
 				onChange={(event) =>
@@ -137,7 +162,7 @@ function EntryFilters({
 			/>
 			<OptionSelect
 				aria-label="Parceiro"
-				value={search.partner ?? ""}
+				value={shown.partner ?? ""}
 				emptyLabel="Todos os parceiros"
 				options={partners.map(({ id, name }) => ({ value: id, label: name }))}
 				onChange={(event) =>
@@ -146,7 +171,7 @@ function EntryFilters({
 			/>
 			<OptionSelect
 				aria-label="Tipo"
-				value={search.kind ?? ""}
+				value={shown.kind ?? ""}
 				emptyLabel="Todos os tipos"
 				options={ENTRY_KIND_OPTIONS}
 				onChange={(event) =>

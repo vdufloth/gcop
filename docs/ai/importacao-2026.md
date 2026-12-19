@@ -37,6 +37,9 @@ número serial do Excel. Colunas calculadas são ignoradas (o sistema recalcula)
   tipo `contract` com um pagador, e não um paciente.
 - Custos fixos: célula de mês com número digitado → valor do mês; célula com a fórmula
   do padrão ou vazia → nada.
+- Recebimentos: cada um guarda os próprios termos (nota, alíquota, comissão,
+  parceiro). Importando pelos casos de uso (`createEntry`, depois `registerReceipt`),
+  eles saem do lançamento já gravado com os valores da aba Parâmetros.
 - Status do retorno vazio → Não agendado.
 - Valores em reais → centavos com arredondamento.
 
@@ -55,6 +58,12 @@ Depois de importar, comparar com os valores calculados que a própria planilha g
   parceiro, material, lucro antes dos custos, custos fixos, lucro líquido, nº de
   atendimentos;
 - painel da aba Retornos: contagens por status (atrasados dependem do dia).
+
+**Em aberto:** a planilha soma saldos negativos (lançamento pago a mais reduz o total);
+o sistema mostra só saldos positivos (`MonthlySummary.openCents`) e o pago a mais à
+parte (`overpaidCents`). A paridade compara a coluna da planilha com
+`MonthlySummary.nettedOpenCents` (= `openCents − overpaidCents`); por lançamento, com
+`nettedBalanceCents(settlement)`.
 
 Tolerância: a planilha não arredonda imposto e comissão por linha, o sistema sim.
 Aceitar diferença de até 1 centavo por recebimento nas colunas de imposto, comissão e

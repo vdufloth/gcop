@@ -1,13 +1,15 @@
 import {
-	type AnyColumn,
 	and,
 	asc,
 	between,
+	count,
 	desc,
 	eq,
 	gt,
+	isNull,
+	or,
 	type SQL,
-	sql,
+	sum,
 } from "drizzle-orm";
 import type {
 	EntryFilter,
@@ -23,8 +25,13 @@ import {
 	patients,
 	payers,
 	procedures,
-	receipts,
 } from "../schema.ts";
+import {
+	billedToLike,
+	entryJoins,
+	entryNameColumns,
+	receivedPerEntry,
+} from "./revenue-sql.ts";
 
 const columns = {
 	id: entries.id,
@@ -42,24 +49,23 @@ const columns = {
 	commissionRateBps: entries.commissionRateBps,
 	materialCents: entries.materialCents,
 	notes: entries.notes,
+	version: entries.version,
 };
 
-const receivedCents = sql<number>`coalesce(sum(${receipts.amountCents}), 0)`.mapWith(
-	Number,
-);
+type Received = ReturnType<typeof receivedPerEntry>;
 
-const listItemColumns = {
-	...columns,
-	patientName: patients.name,
-	payerName: payers.name,
-	procedureName: procedures.name,
-	partnerName: partners.name,
-	receivedCents,
-};
+/** Amount above what was received; an entry without receipts has no sum at all. */
+function hasBalance(received: Received): SQL | undefined {
+	return or(isNull(received.totalCents), gt(entries.amountCents, received.totalCents));
+}
 
 /** The conditions of a filter, always starting with the clinic. */
-function conditionsOf(clinicId: string, filter: Omit<EntryFilter, "order">): SQL[] {
-	const conditions: SQL[] = [eq(entries.clinicId, clinicId)];
+function conditionsOf(
+	clinicId: string,
+	filter: Omit<EntryFilter, "order" | "limit">,
+	received: Received,
+): (SQL | undefined)[] {
+	const conditions: (SQL | undefined)[] = [eq(entries.clinicId, clinicId)];
 	if (filter.from !== undefined && filter.to !== undefined) {
 		conditions.push(between(entries.date, filter.from, filter.to));
 	}
@@ -72,30 +78,37 @@ function conditionsOf(clinicId: string, filter: Omit<EntryFilter, "order">): SQL
 	}
 	if (filter.payerId !== undefined)
 		conditions.push(eq(entries.payerId, filter.payerId));
+	if (filter.withBalance) conditions.push(hasBalance(received));
+	conditions.push(billedToLike(filter.nameTerm));
 	return conditions;
 }
 
 /**
- * Entries with the names they point to and the sum of their receipts. Every
- * joined table is matched on the clinic too, and grouped by its key so the
- * query is valid on databases stricter than SQLite.
+ * Entries with the names they point to and the total of their receipts. Every
+ * joined table is matched on the clinic too.
  */
-function selectListItems(db: Db, conditions: SQL[]) {
-	const sameClinic = (table: { clinicId: AnyColumn }) =>
-		eq(table.clinicId, entries.clinicId);
+function selectListItems(db: Db, received: Received) {
 	return db
-		.select(listItemColumns)
+		.select({
+			...columns,
+			...entryNameColumns,
+			partnerName: partners.name,
+			receivedCents: received.totalCents,
+		})
 		.from(entries)
-		.leftJoin(patients, and(eq(patients.id, entries.patientId), sameClinic(patients)))
-		.leftJoin(payers, and(eq(payers.id, entries.payerId), sameClinic(payers)))
-		.leftJoin(
-			procedures,
-			and(eq(procedures.id, entries.procedureId), sameClinic(procedures)),
-		)
-		.leftJoin(partners, and(eq(partners.id, entries.partnerId), sameClinic(partners)))
-		.leftJoin(receipts, and(eq(receipts.entryId, entries.id), sameClinic(receipts)))
-		.where(and(...conditions))
-		.groupBy(entries.id, patients.id, payers.id, procedures.id, partners.id);
+		.leftJoin(patients, entryJoins.patient)
+		.leftJoin(payers, entryJoins.payer)
+		.leftJoin(procedures, entryJoins.procedure)
+		.leftJoin(partners, entryJoins.partner)
+		.leftJoin(received, eq(received.entryId, entries.id));
+}
+
+type ListItemRow = Omit<EntryListItem, "receivedCents"> & {
+	receivedCents: number | null;
+};
+
+function listItemOf(row: ListItemRow): EntryListItem {
+	return { ...row, receivedCents: Number(row.receivedCents ?? 0) };
 }
 
 export function createEntryRepository(db: Db): EntryRepository {
@@ -104,7 +117,11 @@ export function createEntryRepository(db: Db): EntryRepository {
 
 	return {
 		async insert(clinicId, entry) {
-			await db.insert(entries).values({ ...entry, clinicId });
+			await rejecting(
+				"unique",
+				"Este lançamento já foi gravado. Recarregue a página para conferir.",
+				() => db.insert(entries).values({ ...entry, clinicId, version: 1 }),
+			);
 		},
 		async findById(clinicId, entryId) {
 			const [row] = await db
@@ -114,20 +131,46 @@ export function createEntryRepository(db: Db): EntryRepository {
 			return row ?? null;
 		},
 		async findListItem(clinicId, entryId) {
-			const conditions = [...conditionsOf(clinicId, {}), eq(entries.id, entryId)];
-			const [row]: EntryListItem[] = await selectListItems(db, conditions);
-			return row ?? null;
+			const received = receivedPerEntry(db, clinicId);
+			const [row] = await selectListItems(db, received).where(byId(clinicId, entryId));
+			return row ? listItemOf(row) : null;
 		},
-		async list(clinicId, filter) {
-			const direction = filter.order === "newest" ? desc : asc;
-			const query = selectListItems(db, conditionsOf(clinicId, filter));
-			const filtered = filter.withBalance
-				? query.having(gt(entries.amountCents, receivedCents))
-				: query;
-			return filtered.orderBy(direction(entries.date), direction(entries.id));
+		async list(clinicId, { order, limit, ...filter }) {
+			const direction = order === "newest" ? desc : asc;
+			const received = receivedPerEntry(db, clinicId);
+			const query = selectListItems(db, received)
+				.where(and(...conditionsOf(clinicId, filter, received)))
+				.orderBy(direction(entries.date), direction(entries.id));
+			const rows = await (limit === undefined ? query : query.limit(limit));
+			return rows.map(listItemOf);
 		},
-		async update(clinicId, entryId, changes) {
-			await db.update(entries).set(changes).where(byId(clinicId, entryId));
+		async openBalance(clinicId, nameTerm) {
+			const received = receivedPerEntry(db, clinicId);
+			const filter = { withBalance: true, nameTerm };
+			const [row] = await db
+				.select({
+					count: count(),
+					billedCents: sum(entries.amountCents),
+					receivedCents: sum(received.totalCents),
+				})
+				.from(entries)
+				.leftJoin(patients, entryJoins.patient)
+				.leftJoin(payers, entryJoins.payer)
+				.leftJoin(received, eq(received.entryId, entries.id))
+				.where(and(...conditionsOf(clinicId, filter, received)));
+			const billedCents = Number(row?.billedCents ?? 0);
+			return {
+				count: row?.count ?? 0,
+				openCents: billedCents - Number(row?.receivedCents ?? 0),
+			};
+		},
+		async update(clinicId, entryId, changes, expectedVersion) {
+			const saved = await db
+				.update(entries)
+				.set({ ...changes, version: expectedVersion + 1 })
+				.where(and(byId(clinicId, entryId), eq(entries.version, expectedVersion)))
+				.returning({ id: entries.id });
+			return saved.length > 0;
 		},
 		async delete(clinicId, entryId) {
 			await rejecting(
@@ -141,31 +184,6 @@ export function createEntryRepository(db: Db): EntryRepository {
 				followUps,
 				and(eq(followUps.clinicId, clinicId), eq(followUps.entryId, entryId)),
 			);
-		},
-		async listWithReceived(clinicId, from, to) {
-			return db
-				.select({
-					id: entries.id,
-					kind: entries.kind,
-					date: entries.date,
-					partnerId: entries.partnerId,
-					amountCents: entries.amountCents,
-					hasInvoice: entries.hasInvoice,
-					taxRateBps: entries.taxRateBps,
-					commissionRateBps: entries.commissionRateBps,
-					materialCents: entries.materialCents,
-					receivedCents,
-				})
-				.from(entries)
-				.leftJoin(
-					receipts,
-					and(
-						eq(receipts.entryId, entries.id),
-						eq(receipts.clinicId, entries.clinicId),
-					),
-				)
-				.where(and(eq(entries.clinicId, clinicId), between(entries.date, from, to)))
-				.groupBy(entries.id);
 		},
 	};
 }

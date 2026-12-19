@@ -1,5 +1,10 @@
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import { type Entry, receiptBreakdown } from "./entry.ts";
+import {
+	type Entry,
+	type ReceiptTerms,
+	receiptBreakdown,
+	settlement,
+} from "./entry.ts";
 import type { Cents } from "./money.ts";
 
 export interface SummaryEntry extends Entry {
@@ -10,7 +15,8 @@ export interface SummaryEntry extends Entry {
 export interface SummaryReceipt {
 	date: IsoDate;
 	amountCents: Cents;
-	entry: Pick<Entry, "partnerId" | "hasInvoice" | "taxRateBps" | "commissionRateBps">;
+	/** Frozen on the receipt when it was registered; never the entry's current terms. */
+	terms: ReceiptTerms;
 }
 
 export interface PartnerTransfer {
@@ -24,7 +30,16 @@ export interface MonthlySummary {
 	month: YearMonth;
 	/** By entry date. */
 	revenueCents: Cents;
+	/** Sum of the balances still to receive; overpaid entries count as zero. */
 	openCents: Cents;
+	/** Sum of what was received beyond the amount of overpaid entries. */
+	overpaidCents: Cents;
+	/**
+	 * Billed minus received with overpayments subtracted (`openCents -
+	 * overpaidCents`): the spreadsheet's "em aberto", kept for the 2026 parity
+	 * check (docs/ai/importacao-2026.md). Screens show `openCents`.
+	 */
+	nettedOpenCents: Cents;
 	entryCount: number;
 	materialCents: Cents;
 	/** By receipt date (cash basis). */
@@ -40,7 +55,7 @@ export interface MonthlySummary {
 /**
  * Monthly statement. Revenue, open balance, entry count and material follow
  * the entry date; received, tax, commission and profit follow the receipt
- * date. The inputs may contain other months; they are filtered here.
+ * date and the terms frozen on each receipt. The inputs may contain other months; they are filtered here.
  */
 export function monthlySummary(input: {
 	month: YearMonth;
@@ -61,12 +76,15 @@ export function monthlySummary(input: {
 
 	let revenueCents = 0;
 	let openCents = 0;
+	let overpaidCents = 0;
 	let entryCount = 0;
 	let materialCents = 0;
 	for (const entry of input.entries) {
 		if (!isInMonth(entry.date, month)) continue;
 		revenueCents += entry.amountCents;
-		openCents += entry.amountCents - entry.receivedCents;
+		const settled = settlement(entry.amountCents, entry.receivedCents);
+		openCents += settled.openCents;
+		overpaidCents += settled.overpaidCents;
 		entryCount += 1;
 		materialCents += entry.materialCents;
 		if (entry.partnerId !== null && entry.materialCents !== 0) {
@@ -79,12 +97,12 @@ export function monthlySummary(input: {
 	let receiptProfitCents = 0;
 	for (const receipt of input.receipts) {
 		if (!isInMonth(receipt.date, month)) continue;
-		const breakdown = receiptBreakdown(receipt.entry, receipt.amountCents);
+		const breakdown = receiptBreakdown(receipt.terms, receipt.amountCents);
 		receivedCents += receipt.amountCents;
 		taxCents += breakdown.taxCents;
 		receiptProfitCents += breakdown.profitCents;
-		if (receipt.entry.partnerId !== null && breakdown.commissionCents !== 0) {
-			partner(receipt.entry.partnerId).commissionCents += breakdown.commissionCents;
+		if (receipt.terms.partnerId !== null && breakdown.commissionCents !== 0) {
+			partner(receipt.terms.partnerId).commissionCents += breakdown.commissionCents;
 		}
 	}
 
@@ -99,6 +117,8 @@ export function monthlySummary(input: {
 		month,
 		revenueCents,
 		openCents,
+		overpaidCents,
+		nettedOpenCents: openCents - overpaidCents,
 		entryCount,
 		materialCents,
 		receivedCents,

@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+	appointmentOf,
+	type RevenueFixture,
+	seedAppointment,
+	seedPatient,
+	seedRevenueFixture,
+} from "../../test-support/revenue-fixtures.ts";
+import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import type { ClinicContext } from "./context.ts";
+import { createEntry, getEntry, updateEntry } from "./entries.ts";
+import {
+	createPatient,
+	deletePatient,
+	getPatient,
+	searchPatients,
+	setPatientActive,
+	updatePatient,
+} from "./patients.ts";
+
+let app: TestApp;
+let context: ClinicContext;
+let other: ClinicContext;
+let mine: RevenueFixture;
+
+beforeEach(async () => {
+	app = createTestApp();
+	context = await app.seedClinic("exemplo", "user-1");
+	other = await app.seedClinic("outra", "user-2");
+	mine = await seedRevenueFixture(app, context);
+});
+
+async function names(includeInactive = false): Promise<string[]> {
+	const found = await searchPatients(app.repos, context, {
+		query: "",
+		includeInactive,
+	});
+	return found.patients.map((patient) => patient.name);
+}
+
+describe("renaming a patient", () => {
+	it("warns when the new name is another patient's, and saves after confirmation", async () => {
+		const id = await seedPatient(app, context, "Paciente Novo");
+		const rename = { id, version: 1, name: "paciente  TESTE" };
+		const warned = await updatePatient(app.repos, context, rename);
+		expect(warned).toMatchObject({
+			status: "duplicate",
+			matches: [{ id: mine.patientId, name: "Paciente Teste" }],
+		});
+		expect((await getPatient(app.repos, context, { id })).name).toBe("Paciente Novo");
+
+		const saved = await updatePatient(app.repos, context, {
+			...rename,
+			allowDuplicate: true,
+		});
+		expect(saved).toEqual({ status: "updated" });
+		expect((await getPatient(app.repos, context, { id })).name).toBe("paciente  TESTE");
+	});
+
+	it("does not warn when the name stays, even with a homonym", async () => {
+		const twin = await seedPatient(app, context, "Paciente Teste");
+		const saved = await updatePatient(app.repos, context, {
+			id: twin,
+			version: 1,
+			name: "Paciente Teste",
+			notes: "Irmão do outro.",
+		});
+		expect(saved).toEqual({ status: "updated" });
+	});
+
+	it("does not warn about a homonym of another clinic", async () => {
+		await seedPatient(app, other, "Paciente Raro");
+		const id = await seedPatient(app, context, "Paciente Novo");
+		const saved = await updatePatient(app.repos, context, {
+			id,
+			version: 1,
+			name: "Paciente Raro",
+		});
+		expect(saved).toEqual({ status: "updated" });
+	});
+});
+
+describe("deactivating and deleting a patient", () => {
+	it("deletes a patient that nothing points to", async () => {
+		const id = await seedPatient(app, context, "Cadastro Errado");
+		expect((await getPatient(app.repos, context, { id })).deletable).toBe(true);
+		await deletePatient(app.repos, context, { id });
+		await expect(getPatient(app.repos, context, { id })).rejects.toMatchObject({
+			code: "not_found",
+		});
+	});
+
+	it("refuses to delete a patient with entries or follow-ups", async () => {
+		await seedAppointment(app, context, mine);
+		const refusal =
+			"Este paciente tem lançamentos ou retornos. Desative-o em vez de excluir.";
+		expect(
+			(await getPatient(app.repos, context, { id: mine.patientId })).deletable,
+		).toBe(false);
+		await expect(
+			deletePatient(app.repos, context, { id: mine.patientId }),
+		).rejects.toThrow(refusal);
+
+		const withFollowUp = await seedPatient(app, context, "Paciente Retorno");
+		await app.seedFollowUp(context.clinic.id, {
+			patientId: withFollowUp,
+			entryId: null,
+		});
+		await expect(
+			deletePatient(app.repos, context, { id: withFollowUp }),
+		).rejects.toThrow(refusal);
+	});
+
+	it("hides an inactive patient from searches unless asked, and brings it back", async () => {
+		await setPatientActive(app.repos, context, { id: mine.patientId, active: false });
+		expect(await names()).toEqual([]);
+		expect(await names(true)).toEqual(["Paciente Teste"]);
+		await setPatientActive(app.repos, context, { id: mine.patientId, active: true });
+		expect(await names()).toEqual(["Paciente Teste"]);
+	});
+
+	it("refuses an inactive patient on a new entry but keeps old entries editable", async () => {
+		const id = await seedAppointment(app, context, mine);
+		await setPatientActive(app.repos, context, { id: mine.patientId, active: false });
+		await expect(createEntry(app.repos, context, appointmentOf(mine))).rejects.toThrow(
+			"Esse paciente está inativo.",
+		);
+		await updateEntry(app.repos, context, {
+			id,
+			version: 1,
+			...appointmentOf(mine, { amountCents: 45_000 }),
+		});
+		expect((await getEntry(app.repos, context, { id })).entry.amountCents).toBe(45_000);
+	});
+
+	it("does not let another clinic deactivate or delete a patient", async () => {
+		const id = mine.patientId;
+		await expect(
+			setPatientActive(app.repos, other, { id, active: false }),
+		).rejects.toMatchObject({ code: "not_found" });
+		await expect(deletePatient(app.repos, other, { id })).rejects.toMatchObject({
+			code: "not_found",
+		});
+		await app.repos.patients.delete(other.clinic.id, id);
+		expect((await getPatient(app.repos, context, { id })).active).toBe(true);
+	});
+});
+
+describe("createPatient", () => {
+	it("answers the stored patient, for the caller to use without another read", async () => {
+		const created = await createPatient(app.repos, context, {
+			name: "  Paciente Novo ",
+			guardianName: "Responsável Teste",
+		});
+		expect(created).toMatchObject({
+			status: "created",
+			patient: {
+				name: "Paciente Novo",
+				guardianName: "Responsável Teste",
+				birthDate: null,
+				active: true,
+				version: 1,
+			},
+		});
+	});
+});

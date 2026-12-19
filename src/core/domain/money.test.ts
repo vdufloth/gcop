@@ -7,6 +7,7 @@ import {
 	parseBRL,
 	parsePercent,
 	percentInputValue,
+	readMoney,
 } from "./money.ts";
 
 describe("applyRate", () => {
@@ -102,5 +103,19 @@ describe("moneyInputValue", () => {
 	it("round-trips with parseBRL", () => {
 		expect(parseBRL(moneyInputValue(123_456))).toBe(123_456);
 		expect(parseBRL(moneyInputValue(7))).toBe(7);
+	});
+});
+
+describe("readMoney", () => {
+	it("reads what a form field holds into cents", () => {
+		expect(readMoney("1.234,56")).toBe(123_456);
+		expect(readMoney("250")).toBe(25_000);
+	});
+
+	it("is null for an empty field, a non-amount or a missing field", () => {
+		expect(readMoney("")).toBeNull();
+		expect(readMoney("abc")).toBeNull();
+		expect(readMoney(null)).toBeNull();
+		expect(readMoney(undefined)).toBeNull();
 	});
 });

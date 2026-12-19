@@ -1,7 +1,8 @@
-import { and, asc, eq, like } from "drizzle-orm";
-import type { PatientRepository } from "../../../core/ports/patient.ts";
+import { and, asc, eq, like, type SQL } from "drizzle-orm";
+import type { PatientRepository, PatientSearch } from "../../../core/ports/patient.ts";
 import type { Db } from "../client.ts";
-import { patients } from "../schema.ts";
+import { rejecting } from "../errors.ts";
+import { entries, followUps, patients } from "../schema.ts";
 
 const columns = {
 	id: patients.id,
@@ -11,32 +12,38 @@ const columns = {
 	guardianPhone: patients.guardianPhone,
 	notes: patients.notes,
 	active: patients.active,
+	version: patients.version,
 };
 
+function searchConditions(clinicId: string, search: PatientSearch): SQL[] {
+	const conditions: SQL[] = [eq(patients.clinicId, clinicId)];
+	if (!search.includeInactive) conditions.push(eq(patients.active, true));
+	// `searchTerm` comes from `searchKey`, so it has only [a-z0-9 ]: no LIKE
+	// wildcards to escape, and the match is the same on any database.
+	if (search.searchTerm !== "") {
+		conditions.push(like(patients.searchName, `%${search.searchTerm}%`));
+	}
+	return conditions;
+}
+
 export function createPatientRepository(db: Db): PatientRepository {
+	const byId = (clinicId: string, patientId: string) =>
+		and(eq(patients.clinicId, clinicId), eq(patients.id, patientId));
+
 	return {
-		async search(clinicId, searchTerm, limit) {
-			// `searchTerm` comes from `searchKey`, so it has only [a-z0-9 ]: no LIKE
-			// wildcards to escape, and the match is the same on any database.
+		async search(clinicId, search) {
 			return db
 				.select(columns)
 				.from(patients)
-				.where(
-					searchTerm === ""
-						? eq(patients.clinicId, clinicId)
-						: and(
-								eq(patients.clinicId, clinicId),
-								like(patients.searchName, `%${searchTerm}%`),
-							),
-				)
+				.where(and(...searchConditions(clinicId, search)))
 				.orderBy(asc(patients.searchName), asc(patients.id))
-				.limit(limit);
+				.limit(search.limit);
 		},
 		async findById(clinicId, patientId) {
 			const [row] = await db
 				.select(columns)
 				.from(patients)
-				.where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)));
+				.where(byId(clinicId, patientId));
 			return row ?? null;
 		},
 		async findBySearchName(clinicId, searchName) {
@@ -49,13 +56,35 @@ export function createPatientRepository(db: Db): PatientRepository {
 				.orderBy(asc(patients.id));
 		},
 		async insert(clinicId, patient) {
-			await db.insert(patients).values({ ...patient, clinicId });
+			await db.insert(patients).values({ ...patient, clinicId, version: 1 });
 		},
-		async update(clinicId, patientId, changes) {
-			await db
+		async update(clinicId, patientId, changes, expectedVersion) {
+			const saved = await db
 				.update(patients)
-				.set(changes)
-				.where(and(eq(patients.clinicId, clinicId), eq(patients.id, patientId)));
+				.set({ ...changes, version: expectedVersion + 1 })
+				.where(and(byId(clinicId, patientId), eq(patients.version, expectedVersion)))
+				.returning({ id: patients.id });
+			return saved.length > 0;
+		},
+		async countLinks(clinicId, patientId) {
+			const [entryCount, followUpCount] = await Promise.all([
+				db.$count(
+					entries,
+					and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
+				),
+				db.$count(
+					followUps,
+					and(eq(followUps.clinicId, clinicId), eq(followUps.patientId, patientId)),
+				),
+			]);
+			return { entries: entryCount, followUps: followUpCount };
+		},
+		async delete(clinicId, patientId) {
+			await rejecting(
+				"foreignKey",
+				"Este paciente tem lançamentos ou retornos. Desative-o em vez de excluir.",
+				() => db.delete(patients).where(byId(clinicId, patientId)),
+			);
 		},
 	};
 }
