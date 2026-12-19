@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
 	Building2,
+	FileText,
 	HandCoins,
 	Home,
 	LogOut,
@@ -28,6 +29,7 @@ interface NavItem {
 		| "/$clinic/recebimentos"
 		| "/$clinic/pacientes"
 		| "/$clinic/contratos"
+		| "/$clinic/relatorios/parceiro"
 		| "/$clinic/configuracoes";
 	label: string;
 	icon: LucideIcon;
@@ -58,6 +60,12 @@ const NAV: NavItem[] = [
 	},
 	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
+	{
+		to: "/$clinic/relatorios/parceiro",
+		label: "Relatório do parceiro",
+		icon: FileText,
+		primary: false,
+	},
 	{
 		to: "/$clinic/configuracoes",
 		label: "Configurações",

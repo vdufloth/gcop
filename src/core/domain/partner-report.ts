@@ -98,3 +98,46 @@ export function partnerReport(input: {
 		totalCents: commissionTotalCents + materialTotalCents,
 	};
 }
+
+type MonthMovement = Pick<
+	Parameters<typeof partnerReport>[0],
+	"month" | "receipts" | "entries"
+>;
+
+/**
+ * Ids of the partners that have something in a month's report: a receipt
+ * frozen with them, or material on one of their entries. In first-seen order.
+ *
+ * Example: `partnersWithMovement({ month: "2027-03", receipts, entries })` → `["p1"]`.
+ */
+export function partnersWithMovement(input: MonthMovement): string[] {
+	const found = new Set<string>();
+	for (const receipt of input.receipts) {
+		if (receipt.terms.partnerId === null) continue;
+		if (isInMonth(receipt.date, input.month)) found.add(receipt.terms.partnerId);
+	}
+	for (const entry of input.entries) {
+		if (entry.partnerId === null || entry.materialCents === 0) continue;
+		if (isInMonth(entry.date, input.month)) found.add(entry.partnerId);
+	}
+	return [...found];
+}
+
+/**
+ * A person's name reduced to initials, for the report sent without patient
+ * names. Every word counts, so the result still tells siblings apart.
+ *
+ * Example: `nameInitials("Paciente de Teste")` → `"P. D. T."`.
+ */
+export function nameInitials(name: string): string {
+	const words = name.trim().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return "—";
+	return words
+		.map((word) => `${firstLetter(word).toLocaleUpperCase("pt-BR")}.`)
+		.join(" ");
+}
+
+/** The first letter of a word as a reader sees it (accents and emoji stay whole). */
+function firstLetter(word: string): string {
+	return Array.from(word)[0] ?? "";
+}

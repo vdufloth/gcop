@@ -25,6 +25,7 @@ import { Route as ClinicRecebimentosIndexRouteImport } from './routes/$clinic/re
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ClinicLancamentosEntryIdIndexRouteImport } from './routes/$clinic/lancamentos/$entryId/index'
 import { Route as ClinicLancamentosEntryIdEditarRouteImport } from './routes/$clinic/lancamentos/$entryId/editar'
+import { Route as ClinicRelatoriosParceiroIndexRouteImport } from './routes/$clinic/relatorios/parceiro/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -111,6 +112,12 @@ const ClinicLancamentosEntryIdEditarRoute =
     path: '/lancamentos/$entryId/editar',
     getParentRoute: () => ClinicRouteRoute,
   } as any)
+const ClinicRelatoriosParceiroIndexRoute =
+  ClinicRelatoriosParceiroIndexRouteImport.update({
+    id: '/relatorios/parceiro/',
+    path: '/relatorios/parceiro/',
+    getParentRoute: () => ClinicRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/$clinic/recebimentos/': typeof ClinicRecebimentosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
+  '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -146,6 +154,7 @@ export interface FileRoutesByTo {
   '/$clinic/recebimentos': typeof ClinicRecebimentosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
   '/$clinic/lancamentos/$entryId': typeof ClinicLancamentosEntryIdIndexRoute
+  '/$clinic/relatorios/parceiro': typeof ClinicRelatoriosParceiroIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/$clinic/recebimentos/': typeof ClinicRecebimentosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
+  '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/$clinic/recebimentos/'
     | '/$clinic/lancamentos/$entryId/editar'
     | '/$clinic/lancamentos/$entryId/'
+    | '/$clinic/relatorios/parceiro/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/$clinic/recebimentos'
     | '/$clinic/lancamentos/$entryId/editar'
     | '/$clinic/lancamentos/$entryId'
+    | '/$clinic/relatorios/parceiro'
   id:
     | '__root__'
     | '/'
@@ -220,6 +232,7 @@ export interface FileRouteTypes {
     | '/$clinic/recebimentos/'
     | '/$clinic/lancamentos/$entryId/editar'
     | '/$clinic/lancamentos/$entryId/'
+    | '/$clinic/relatorios/parceiro/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -344,6 +357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClinicLancamentosEntryIdEditarRouteImport
       parentRoute: typeof ClinicRouteRoute
     }
+    '/$clinic/relatorios/parceiro/': {
+      id: '/$clinic/relatorios/parceiro/'
+      path: '/relatorios/parceiro'
+      fullPath: '/$clinic/relatorios/parceiro/'
+      preLoaderRoute: typeof ClinicRelatoriosParceiroIndexRouteImport
+      parentRoute: typeof ClinicRouteRoute
+    }
   }
 }
 
@@ -359,6 +379,7 @@ interface ClinicRouteRouteChildren {
   ClinicRecebimentosIndexRoute: typeof ClinicRecebimentosIndexRoute
   ClinicLancamentosEntryIdEditarRoute: typeof ClinicLancamentosEntryIdEditarRoute
   ClinicLancamentosEntryIdIndexRoute: typeof ClinicLancamentosEntryIdIndexRoute
+  ClinicRelatoriosParceiroIndexRoute: typeof ClinicRelatoriosParceiroIndexRoute
 }
 
 const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
@@ -373,6 +394,7 @@ const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
   ClinicRecebimentosIndexRoute: ClinicRecebimentosIndexRoute,
   ClinicLancamentosEntryIdEditarRoute: ClinicLancamentosEntryIdEditarRoute,
   ClinicLancamentosEntryIdIndexRoute: ClinicLancamentosEntryIdIndexRoute,
+  ClinicRelatoriosParceiroIndexRoute: ClinicRelatoriosParceiroIndexRoute,
 }
 
 const ClinicRouteRouteWithChildren = ClinicRouteRoute._addFileChildren(

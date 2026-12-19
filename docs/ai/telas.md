@@ -14,7 +14,7 @@ para celular.
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
 | 7 | Custos fixos | `/$clinic/custos-fixos` | Custos Fixos | fase 6 |
 | 8 | Resumo | `/$clinic/resumo` | Resumo Mensal | fase 6 |
-| 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | fase 7 |
+| 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
 
 ## Navegação
@@ -124,8 +124,32 @@ Tabela anual com as colunas do resumo mensal (uma coluna de repasse por parceiro
 totais do ano e detalhe do mês.
 
 ## 9. Relatório do parceiro
-Escolha de mês e parceiro; lista de comissões, lista de material, total a receber;
-página de impressão para gerar PDF pelo navegador.
+`/$clinic/relatorios/parceiro` (em "Mais" no celular). O endereço guarda o mês
+(`?month=`), o parceiro (`?partner=<id>`, nunca o nome) e `?names=initials`
+(`-report-search.ts`).
+
+- **Todos os parceiros** (sem `partner`): o total a repassar no mês e uma linha por
+  parceiro (comissões, material, total) que abre o relatório dele no mesmo mês.
+  Aparecem os parceiros ativos e os inativos que têm algo no mês. Sem parceiros:
+  atalho para Configurações.
+- **Um parceiro:** cabeçalho (parceiro, mês, "Gerado em" = hoje no fuso da clínica),
+  cartões Comissões / Material / Total a receber, a lista de comissões (uma linha por
+  recebimento: recebido em, paciente ou pagador, procedimento ou descrição, data do
+  atendimento, valor recebido, % e comissão), a lista de material e o quadro de
+  totais. No celular as listas são linhas empilhadas; em tela larga e no papel, tabelas
+  (`-statement.tsx` renderiza as duas e mostra uma). Parceiro inativo continua na
+  escolha, marcado "(inativo)". Mês sem nada: "Nada a repassar…". Id de parceiro que
+  não é da clínica: "Página não encontrada".
+- **Ocultar nomes dos pacientes:** troca o nome do paciente pelas iniciais ("P. T.")
+  na tela e no PDF; o servidor já devolve só as iniciais. Pagador de contrato mantém o
+  nome. O padrão é mostrar o nome completo: o parceiro atendeu aqueles pacientes (a
+  planilha também mostrava).
+- **Imprimir / salvar PDF:** botão que chama `window.print()` na mesma página. As
+  regras de impressão (`-print-style.tsx`, montadas só nesta tela) usam A4 com margens
+  de 15 mm × 12 mm, escondem cabeçalho, navegação, filtros e botões, mostram o nome da
+  clínica, repetem o cabeçalho das tabelas em cada página e não quebram uma linha
+  entre páginas. Não há rota `/imprimir`: o que se vê é o que se imprime, e o celular
+  imprime o mesmo documento.
 
 ## 10. Configurações
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno),
