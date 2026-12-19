@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
 import {
 	commissionRateToFreeze,
@@ -17,23 +16,36 @@ import type {
 	Repositories,
 } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
-import { type ReceiptView, receiptView } from "./receipts.ts";
 import {
-	currentMonth,
-	isoDate,
-	linkable,
-	optionalId,
-	optionalMonth,
-	optionalText,
-	rateBps,
-	recordId,
-} from "./shared.ts";
+	createEntryInput,
+	type EntryFields,
+	entryIdInput,
+	listEntriesInput,
+	listEntriesOfInput,
+	listOpenEntriesInput,
+	updateEntryInput,
+} from "./entry-inputs.ts";
+import { type ReceiptView, receiptView } from "./receipts.ts";
+
+export type {
+	CreateEntryInput,
+	EntryIdInput,
+	ListEntriesInput,
+	ListEntriesOfInput,
+	ListOpenEntriesInput,
+	UpdateEntryInput,
+} from "./entry-inputs.ts";
+export { OPEN_ENTRIES_LIMIT } from "./entry-inputs.ts";
+
+import { currentMonth, linkable } from "./shared.ts";
 
 type ReadRepos = Pick<Repositories, "entries" | "receipts">;
+/** What checking and writing an entry reads; always inside a transaction. */
 type WriteRepos = Pick<
 	Repositories,
 	"entries" | "receipts" | "partners" | "patients" | "payers" | "procedures"
 >;
+type Transactional = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Lançamento não encontrado.";
 const PARTNER = {
@@ -48,111 +60,6 @@ const PAYER = {
 	missing: "Pagador não encontrado.",
 	inactive: "Esse pagador está inativo. Escolha outro.",
 };
-
-/** How many open entries a search returns when the caller does not say. */
-export const OPEN_ENTRIES_LIMIT = 20;
-
-const INVALID_KIND = "Tipo de lançamento inválido.";
-
-const commonFields = {
-	date: isoDate,
-	partnerId: optionalId,
-	/** Positive: an entry of zero would stay "em aberto" forever. */
-	amountCents: z
-		.number({ error: "Informe o valor." })
-		.int("Valor inválido.")
-		.positive("O valor do lançamento deve ser maior que zero."),
-	hasInvoice: z.boolean({ error: "Informe se tem nota fiscal." }),
-	materialCents: z
-		.number({ error: "Informe o material a repassar." })
-		.int("Material a repassar inválido.")
-		.nonnegative("O material a repassar não pode ser negativo.")
-		.default(0),
-	/**
-	 * Commission typed for this entry only. Absent: the partner's current rate on
-	 * a new entry or a new partner, the frozen rate otherwise.
-	 */
-	commissionRateBps: rateBps.nullish(),
-	notes: optionalText,
-};
-
-const appointmentFields = {
-	kind: z.literal("appointment", { error: INVALID_KIND }),
-	patientId: z.string({ error: "Escolha o paciente." }).min(1, "Escolha o paciente."),
-	procedureId: optionalId,
-	...commonFields,
-};
-
-const contractFields = {
-	kind: z.literal("contract", { error: INVALID_KIND }),
-	payerId: z.string({ error: "Escolha o pagador." }).min(1, "Escolha o pagador."),
-	description: optionalText,
-	durationMinutes: z
-		.number({ error: "Duração inválida." })
-		.int("Duração inválida.")
-		.positive("Duração inválida.")
-		.nullish()
-		.transform((value) => value ?? null),
-	...commonFields,
-};
-
-export const createEntryInput = z.discriminatedUnion(
-	"kind",
-	[z.object(appointmentFields), z.object(contractFields)],
-	{ error: INVALID_KIND },
-);
-export const updateEntryInput = z.discriminatedUnion(
-	"kind",
-	[
-		z.object({ id: recordId, ...appointmentFields }),
-		z.object({ id: recordId, ...contractFields }),
-	],
-	{ error: INVALID_KIND },
-);
-export const entryIdInput = z.object({ id: recordId });
-export const listEntriesInput = z
-	.object({
-		month: optionalMonth,
-		status: z
-			.enum(["open", "partial", "paid"], { error: "Situação inválida." })
-			.optional(),
-		kind: z.enum(["appointment", "contract"], { error: INVALID_KIND }).optional(),
-		partnerId: recordId.optional(),
-	})
-	.default({});
-export const listEntriesOfInput = z.union(
-	[
-		z.object({ patientId: recordId }),
-		z.object({ payerId: recordId }),
-		/** Every contract entry, of every payer. */
-		z.object({ kind: z.literal("contract") }),
-	],
-	{ error: "Informe o paciente, o pagador ou o tipo." },
-);
-export const listOpenEntriesInput = z
-	.object({
-		/** Part of the patient's or payer's name; empty lists everything. */
-		query: z
-			.string({ error: "Busca inválida." })
-			.max(120, "Busca longa demais.")
-			.default(""),
-		limit: z
-			.number({ error: "Limite inválido." })
-			.int("Limite inválido.")
-			.min(1, "Limite inválido.")
-			.max(100, "Limite inválido.")
-			.default(OPEN_ENTRIES_LIMIT),
-	})
-	.default({ query: "", limit: OPEN_ENTRIES_LIMIT });
-
-export type CreateEntryInput = z.input<typeof createEntryInput>;
-export type UpdateEntryInput = z.input<typeof updateEntryInput>;
-export type EntryIdInput = z.input<typeof entryIdInput>;
-export type ListEntriesInput = z.input<typeof listEntriesInput>;
-export type ListEntriesOfInput = z.input<typeof listEntriesOfInput>;
-export type ListOpenEntriesInput = z.input<typeof listOpenEntriesInput>;
-
-type EntryFields = z.output<typeof createEntryInput>;
 
 /** An entry with the names it points to and its settlement. */
 export interface EntryView extends EntryListItem {
@@ -211,7 +118,7 @@ function totalsOf(entries: EntryView[]): EntryTotals {
 export async function listEntries(
 	repos: Pick<Repositories, "entries">,
 	context: ClinicContext,
-	rawInput?: ListEntriesInput,
+	rawInput?: unknown,
 ): Promise<EntryMonth> {
 	const { status, kind, partnerId, ...input } = listEntriesInput.parse(rawInput);
 	const month = input.month ?? currentMonth(context);
@@ -237,7 +144,7 @@ export async function listEntries(
 export async function listEntriesOf(
 	repos: Pick<Repositories, "entries">,
 	context: ClinicContext,
-	rawInput: ListEntriesOfInput,
+	rawInput: unknown,
 ): Promise<EntryView[]> {
 	const owner = listEntriesOfInput.parse(rawInput);
 	const found = await repos.entries.list(context.clinic.id, {
@@ -257,7 +164,7 @@ export async function listEntriesOf(
 export async function listOpenEntries(
 	repos: Pick<Repositories, "entries">,
 	context: ClinicContext,
-	rawInput?: ListOpenEntriesInput,
+	rawInput?: unknown,
 ): Promise<{ entries: EntryView[]; hasMore: boolean }> {
 	const { query, limit } = listOpenEntriesInput.parse(rawInput);
 	const term = searchKey(query);
@@ -278,7 +185,7 @@ export async function listOpenEntries(
 export async function getEntry(
 	repos: ReadRepos,
 	context: ClinicContext,
-	rawInput: EntryIdInput,
+	rawInput: unknown,
 ): Promise<EntryDetail> {
 	const { id } = entryIdInput.parse(rawInput);
 	const clinicId = context.clinic.id;
@@ -420,19 +327,21 @@ async function entryChanges(
  * patientId, partnerId, amountCents: 40_000, hasInvoice: true })` → `{ id }`.
  */
 export async function createEntry(
-	repos: WriteRepos,
+	repos: Transactional,
 	context: ClinicContext,
-	rawInput: CreateEntryInput,
+	rawInput: unknown,
 ): Promise<{ id: string }> {
 	const input = createEntryInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const changes = await entryChanges(repos, clinicId, input, null);
 	const id = newId();
-	await repos.entries.insert(clinicId, {
-		id,
-		kind: input.kind,
-		taxRateBps: context.clinic.taxRateBps,
-		...changes,
+	await repos.transaction(async (tx) => {
+		const changes = await entryChanges(tx, clinicId, input, null);
+		await tx.entries.insert(clinicId, {
+			id,
+			kind: input.kind,
+			taxRateBps: context.clinic.taxRateBps,
+			...changes,
+		});
 	});
 	return { id };
 }
@@ -444,22 +353,24 @@ export async function createEntry(
  * rate typed for this entry wins. The kind cannot change.
  */
 export async function updateEntry(
-	repos: WriteRepos,
+	repos: Transactional,
 	context: ClinicContext,
-	rawInput: UpdateEntryInput,
+	rawInput: unknown,
 ): Promise<void> {
 	const { id, ...input } = updateEntryInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const previous = await repos.entries.findById(clinicId, id);
-	if (!previous) throw new DomainError("not_found", NOT_FOUND);
-	if (previous.kind !== input.kind) {
-		throw new DomainError(
-			"invalid",
-			"O tipo do lançamento não pode ser alterado. Exclua e lance de novo.",
-		);
-	}
-	const changes = await entryChanges(repos, clinicId, input, previous);
-	await repos.entries.update(clinicId, id, changes);
+	await repos.transaction(async (tx) => {
+		const previous = await tx.entries.findById(clinicId, id);
+		if (!previous) throw new DomainError("not_found", NOT_FOUND);
+		if (previous.kind !== input.kind) {
+			throw new DomainError(
+				"invalid",
+				"O tipo do lançamento não pode ser alterado. Exclua e lance de novo.",
+			);
+		}
+		const changes = await entryChanges(tx, clinicId, input, previous);
+		await tx.entries.update(clinicId, id, changes);
+	});
 }
 
 /**
@@ -467,26 +378,37 @@ export async function updateEntry(
  * caller must remove them first, so money and history never vanish silently.
  */
 export async function deleteEntry(
-	repos: ReadRepos,
+	repos: Transactional,
 	context: ClinicContext,
-	rawInput: EntryIdInput,
+	rawInput: unknown,
 ): Promise<void> {
 	const { id } = entryIdInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const entry = await repos.entries.findById(clinicId, id);
-	if (!entry) throw new DomainError("not_found", NOT_FOUND);
-	const receipts = await repos.receipts.list(clinicId, { entryId: id });
+	await repos.transaction(async (tx) => {
+		const entry = await tx.entries.findById(clinicId, id);
+		if (!entry) throw new DomainError("not_found", NOT_FOUND);
+		await assertNothingLinked(tx, clinicId, id);
+		await tx.entries.delete(clinicId, id);
+	});
+}
+
+/** Receipts and follow-ups must be removed by hand before their entry. */
+async function assertNothingLinked(
+	repos: ReadRepos,
+	clinicId: string,
+	entryId: string,
+): Promise<void> {
+	const receipts = await repos.receipts.list(clinicId, { entryId });
 	if (receipts.length > 0) {
 		throw new DomainError(
 			"invalid",
 			"Este lançamento tem recebimentos. Exclua os recebimentos antes de excluir o lançamento.",
 		);
 	}
-	if ((await repos.entries.countFollowUps(clinicId, id)) > 0) {
+	if ((await repos.entries.countFollowUps(clinicId, entryId)) > 0) {
 		throw new DomainError(
 			"invalid",
 			"Este lançamento tem retornos vinculados. Exclua os retornos antes de excluir o lançamento.",
 		);
 	}
-	await repos.entries.delete(clinicId, id);
 }

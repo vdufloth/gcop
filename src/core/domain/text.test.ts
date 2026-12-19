@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchKey } from "./text.ts";
+import { compareNames, searchKey } from "./text.ts";
 
 describe("searchKey", () => {
 	it("ignores case, accents, punctuation and extra spaces", () => {
@@ -11,5 +11,16 @@ describe("searchKey", () => {
 	it("leaves no SQL wildcard in the result", () => {
 		expect(searchKey("100%_a")).toBe("100 a");
 		expect(searchKey("%")).toBe("");
+	});
+});
+
+describe("compareNames", () => {
+	it("orders names ignoring accents and case", () => {
+		const names = ["Zeca", "bruno", "Ágata", "ana"];
+		expect(names.sort(compareNames)).toEqual(["Ágata", "ana", "bruno", "Zeca"]);
+	});
+
+	it("orders numbers inside names by value", () => {
+		expect(["Sala 10", "Sala 2"].sort(compareNames)).toEqual(["Sala 2", "Sala 10"]);
 	});
 });

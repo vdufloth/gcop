@@ -1,7 +1,12 @@
 import { and, asc, eq } from "drizzle-orm";
+import { searchKey } from "../../../core/domain/text.ts";
 import type { PartnerRepository } from "../../../core/ports/partner.ts";
 import type { Db } from "../client.ts";
+import { rejecting } from "../errors.ts";
 import { partners } from "../schema.ts";
+import { withNameKey } from "./named-item.ts";
+
+const DUPLICATE = "Já existe um parceiro com esse nome.";
 
 const columns = {
 	id: partners.id,
@@ -17,7 +22,7 @@ export function createPartnerRepository(db: Db): PartnerRepository {
 				.select(columns)
 				.from(partners)
 				.where(eq(partners.clinicId, clinicId))
-				.orderBy(asc(partners.name));
+				.orderBy(asc(partners.nameKey));
 		},
 		async findById(clinicId, partnerId) {
 			const [row] = await db
@@ -27,13 +32,16 @@ export function createPartnerRepository(db: Db): PartnerRepository {
 			return row ?? null;
 		},
 		async insert(clinicId, partner) {
-			await db.insert(partners).values({ ...partner, clinicId });
+			const row = { ...partner, clinicId, nameKey: searchKey(partner.name) };
+			await rejecting("unique", DUPLICATE, () => db.insert(partners).values(row));
 		},
 		async update(clinicId, partnerId, changes) {
-			await db
-				.update(partners)
-				.set(changes)
-				.where(and(eq(partners.clinicId, clinicId), eq(partners.id, partnerId)));
+			await rejecting("unique", DUPLICATE, () =>
+				db
+					.update(partners)
+					.set(withNameKey(changes))
+					.where(and(eq(partners.clinicId, clinicId), eq(partners.id, partnerId))),
+			);
 		},
 	};
 }

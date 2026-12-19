@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { isClinicSlug } from "../core/domain/clinic.ts";
 import { DomainError } from "../core/use-cases/context.ts";
 
 /**
@@ -20,22 +21,55 @@ export async function runAction<T>(action: () => Promise<T>): Promise<ActionResu
 }
 
 /**
- * Shape of what the client sends to a clinic server function. The fields of
- * `input` are validated by the use case (Zod), not here.
+ * What a screen sends to a clinic server function. `Input` types the call site
+ * only: on the server nothing has checked it yet.
  */
 export interface ClinicRequest<Input> {
 	clinicSlug: string;
 	input: Input;
 }
 
+/**
+ * What a handler receives. `input` is `unknown` on purpose: it is whatever the
+ * client sent, and only the use case's Zod schema turns it into typed data. A
+ * handler that tries to use it without a use case does not compile.
+ */
+export interface ReceivedClinicRequest {
+	clinicSlug: string;
+	input: unknown;
+}
+
+/**
+ * The clinic slug in what the client sent, or "" (which matches no clinic)
+ * when it is missing or is not a slug. The format is defined by `isClinicSlug`.
+ *
+ * Example: `clinicSlugIn({ clinicSlug: "exemplo" })` → `"exemplo"`.
+ */
+export function clinicSlugIn(received: unknown): string {
+	if (typeof received !== "object" || received === null) return "";
+	const slug = (received as { clinicSlug?: unknown }).clinicSlug;
+	return isClinicSlug(slug) ? slug : "";
+}
+
+function inputIn(received: unknown): unknown {
+	if (typeof received !== "object" || received === null) return undefined;
+	return (received as { input?: unknown }).input;
+}
+
+/**
+ * Validator of a clinic server function that takes input. The call site is
+ * typed with `Input`; the handler gets `ReceivedClinicRequest`.
+ *
+ * Example: `.validator(clinicRequest<CreatePayerInput>())`.
+ */
 export function clinicRequest<Input>() {
-	return (data: ClinicRequest<Input>): ClinicRequest<Input> => ({
-		clinicSlug: String(data?.clinicSlug ?? ""),
-		input: data?.input,
+	return (received: ClinicRequest<Input>): ReceivedClinicRequest => ({
+		clinicSlug: clinicSlugIn(received),
+		input: inputIn(received),
 	});
 }
 
-/** For server functions that take nothing but the clinic. */
-export function clinicOnly(data: { clinicSlug: string }): { clinicSlug: string } {
-	return { clinicSlug: String(data?.clinicSlug ?? "") };
+/** Validator of a clinic server function that takes nothing but the clinic. */
+export function clinicOnly(received: { clinicSlug: string }): { clinicSlug: string } {
+	return { clinicSlug: clinicSlugIn(received) };
 }

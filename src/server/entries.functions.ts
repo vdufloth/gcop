@@ -20,35 +20,36 @@ import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
 import { listProcedures } from "../core/use-cases/procedures.ts";
 import { clinicOnly, clinicRequest, runAction } from "./action.ts";
-import { repositories, requireClinicContext } from "./session.ts";
+import { withClinic } from "./clinic-middleware.ts";
+import { repositories } from "./session.ts";
 
 export const getEntries = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<ListEntriesInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return listEntries(repositories(), context, data.input);
 	});
 
 /** The entries of one patient or of one payer. */
 export const getEntriesOf = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<ListEntriesOfInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return listEntriesOf(repositories(), context, data.input);
 	});
 
 /** Entries of any month with a balance to receive. */
 export const findOpenEntries = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<ListOpenEntriesInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return listOpenEntries(repositories(), context, data.input);
 	});
 
 export const getEntryDetail = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<EntryIdInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		try {
 			return await getEntry(repositories(), context, data.input);
 		} catch (error) {
@@ -62,9 +63,9 @@ export const getEntryDetail = createServerFn({ method: "GET" })
  * records come too (flagged): filters list them, pickers leave them out.
  */
 export const getEntryOptions = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicOnly)
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
 		const [partners, procedures, payers] = await Promise.all([
 			listPartners(repos, context),
@@ -81,22 +82,22 @@ export const getEntryOptions = createServerFn({ method: "GET" })
 	});
 
 export const addEntry = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<CreateEntryInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => createEntry(repositories(), context, data.input));
 	});
 
 export const saveEntry = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<UpdateEntryInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updateEntry(repositories(), context, data.input));
 	});
 
 export const removeEntry = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<EntryIdInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => deleteEntry(repositories(), context, data.input));
 	});

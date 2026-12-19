@@ -6,6 +6,10 @@
  * Adding an aggregate: create `<aggregate>.ts` here, its implementation in
  * `infra/db/repositories/<aggregate>.ts`, and add one line to `Repositories`
  * below and to `createRepositories`.
+ *
+ * Ordering by name: a repository that promises "by name" orders by the
+ * normalized name (`searchKey`), so accents and case never change the order
+ * and it is the same on any database.
  */
 import type { ClinicRepository } from "./clinic.ts";
 import type { EntryRepository } from "./entry.ts";
@@ -17,9 +21,11 @@ import type { PaymentMethodRepository } from "./payment-method.ts";
 import type { ProcedureRepository } from "./procedure.ts";
 import type { ReceiptRepository } from "./receipt.ts";
 
+export type * from "./account.ts";
 export type * from "./clinic.ts";
 export type * from "./entry.ts";
 export type * from "./fixed-cost.ts";
+export type * from "./named-item.ts";
 export type * from "./partner.ts";
 export type * from "./patient.ts";
 export type * from "./payer.ts";
@@ -37,4 +43,13 @@ export interface Repositories {
 	entries: EntryRepository;
 	receipts: ReceiptRepository;
 	fixedCosts: FixedCostRepository;
+	/**
+	 * Runs `work` atomically: everything it writes through the repositories it
+	 * receives is committed together, or nothing is when it throws. Inside
+	 * `work` use only those repositories, never the outer ones. A nested call
+	 * joins the transaction already open.
+	 *
+	 * Example: `repos.transaction(async (tx) => { await tx.entries.insert(...); })`.
+	 */
+	transaction<T>(work: (repos: Repositories) => Promise<T>): Promise<T>;
 }

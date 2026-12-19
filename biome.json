@@ -16,5 +16,43 @@
 	"formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 88 },
 	"assist": { "actions": { "source": { "organizeImports": "on" } } },
 	"linter": { "enabled": true, "rules": { "preset": "recommended" } },
-	"javascript": { "formatter": { "quoteStyle": "double" } }
+	"javascript": { "formatter": { "quoteStyle": "double" } },
+	"overrides": [
+		{
+			"includes": ["src/core/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"**/infra/**",
+											"**/server/**",
+											"**/routes/**",
+											"**/components/**",
+											"**/lib/**",
+											"react",
+											"react/**",
+											"react-dom",
+											"react-dom/**",
+											"@tanstack/**",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"better-sqlite3",
+											"better-auth",
+											"better-auth/**"
+										],
+										"message": "src/core holds the rules: no framework, no database, no UI. Depend on a port (src/core/ports) instead; tests get real adapters from src/test-support."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
 }

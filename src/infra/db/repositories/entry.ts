@@ -15,6 +15,7 @@ import type {
 	EntryRepository,
 } from "../../../core/ports/entry.ts";
 import type { Db } from "../client.ts";
+import { rejecting } from "../errors.ts";
 import {
 	entries,
 	followUps,
@@ -129,7 +130,11 @@ export function createEntryRepository(db: Db): EntryRepository {
 			await db.update(entries).set(changes).where(byId(clinicId, entryId));
 		},
 		async delete(clinicId, entryId) {
-			await db.delete(entries).where(byId(clinicId, entryId));
+			await rejecting(
+				"foreignKey",
+				"Este lançamento tem recebimentos ou retornos vinculados. Exclua-os antes de excluir o lançamento.",
+				() => db.delete(entries).where(byId(clinicId, entryId)),
+			);
 		},
 		async countFollowUps(clinicId, entryId) {
 			return db.$count(

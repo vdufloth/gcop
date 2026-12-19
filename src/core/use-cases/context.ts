@@ -1,3 +1,4 @@
+import { isClinicSlug } from "../domain/clinic.ts";
 import { type IsoDate, todayIn } from "../domain/dates.ts";
 import type { Clinic, Repositories, Role } from "../ports/index.ts";
 
@@ -30,10 +31,14 @@ export class DomainError extends Error {
 
 export async function resolveClinicContext(
 	repos: Pick<Repositories, "clinics">,
-	input: { clinicSlug: string; userId: string; now?: Date },
+	input: { clinicSlug: unknown; userId: string; now?: Date },
 ): Promise<ClinicContext> {
+	// Same answer for "not a slug", "no such clinic" and "not a member", so
+	// slugs do not leak.
+	if (!isClinicSlug(input.clinicSlug)) {
+		throw new DomainError("not_found", "Clínica não encontrada.");
+	}
 	const clinic = await repos.clinics.findBySlug(input.clinicSlug);
-	// Same answer for "no such clinic" and "not a member", so slugs do not leak.
 	if (!clinic) throw new DomainError("not_found", "Clínica não encontrada.");
 	const role = await repos.clinics.roleOf(clinic.id, input.userId);
 	if (!role) throw new DomainError("not_found", "Clínica não encontrada.");

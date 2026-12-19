@@ -1,7 +1,14 @@
 import { z } from "zod";
+import { pt } from "zod/locales";
 import { isIsoDate, isYearMonth, monthOf, type YearMonth } from "../domain/dates.ts";
-import { searchKey } from "../domain/text.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
+
+/*
+ * Every validation message a user can read is in Portuguese. The schemas give
+ * their own messages; the locale covers whatever they leave out (an unexpected
+ * type, a missing field). Every use case module imports this one.
+ */
+z.config(pt());
 
 /** Zod pieces and checks shared by the registry use cases. */
 
@@ -35,28 +42,11 @@ export const activeFlag = z.boolean({ error: "Informe se está ativo." });
 export const listFilter = z
 	.object({
 		/** Pickers pass `true`; settings screens list everything. */
-		activeOnly: z.boolean().default(false),
+		activeOnly: z.boolean({ error: "Filtro inválido." }).default(false),
 	})
 	.default({ activeOnly: false });
 
 export type ListFilter = z.input<typeof listFilter>;
-
-/**
- * Names are unique per clinic regardless of case and accents. Lists of
- * registry records are short, so the comparison is done here.
- */
-export function assertNameAvailable(
-	existing: ReadonlyArray<{ id: string; name: string }>,
-	name: string,
-	exceptId: string | null,
-	message: string,
-): void {
-	const key = searchKey(name);
-	const taken = existing.some(
-		(item) => item.id !== exceptId && searchKey(item.name) === key,
-	);
-	if (taken) throw new DomainError("invalid", message);
-}
 
 export const isoDate = z
 	.string({ error: "Informe a data." })

@@ -6,15 +6,20 @@
  * - ids are text (UUID v7), generated in the application;
  * - calendar dates are ISO text ("YYYY-MM-DD"), months are "YYYY-MM";
  * - money is an integer number of cents, rates are integer basis points;
- * - no SQL-side defaults or functions; defaults are set in the application.
+ * - no SQL-side defaults or functions; defaults are set in the application;
+ * - CHECK constraints use only comparisons, `and`/`or` and `is null`.
  *
  * Every business table carries `clinic_id` (multi-tenancy).
  */
+import { type AnyColumn, sql } from "drizzle-orm";
 import {
+	check,
+	foreignKey,
 	index,
 	integer,
 	sqliteTable,
 	text,
+	unique,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
@@ -100,17 +105,27 @@ export const verification = sqliteTable(
 // Clinics and access
 // ---------------------------------------------------------------------------
 
-export const clinics = sqliteTable("clinics", {
-	id: text("id").primaryKey(),
-	/** URL segment: /<slug>/... */
-	slug: text("slug").notNull().unique(),
-	name: text("name").notNull(),
-	timeZone: text("time_zone").notNull(),
-	/** Tax on invoiced revenue, copied to each entry when it is created. */
-	taxRateBps: integer("tax_rate_bps").notNull(),
-	followUpAlertDays: integer("follow_up_alert_days").notNull(),
-	...timestamps,
-});
+export const clinics = sqliteTable(
+	"clinics",
+	{
+		id: text("id").primaryKey(),
+		/** URL segment: /<slug>/... */
+		slug: text("slug").notNull().unique(),
+		name: text("name").notNull(),
+		timeZone: text("time_zone").notNull(),
+		/** Tax on invoiced revenue, copied to each entry when it is created. */
+		taxRateBps: integer("tax_rate_bps").notNull(),
+		followUpAlertDays: integer("follow_up_alert_days").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		check(
+			"clinics_tax_rate_check",
+			sql`${table.taxRateBps} >= 0 and ${table.taxRateBps} <= 10000`,
+		),
+		check("clinics_follow_up_alert_check", sql`${table.followUpAlertDays} >= 0`),
+	],
+);
 
 export const memberships = sqliteTable(
 	"memberships",
@@ -142,17 +157,39 @@ const clinicId = () =>
 
 const active = () => integer("active", { mode: "boolean" }).notNull();
 
+/** `searchKey(name)`; unique per clinic, so "Ana" and "ana" are the same name. */
+const nameKey = () => text("name_key").notNull();
+
+/** A rate in basis points: 0% to 100%. */
+const rateInRange = (name: string, column: AnyColumn) =>
+	check(name, sql`${column} >= 0 and ${column} <= 10000`);
+
+const notNegative = (name: string, column: AnyColumn) =>
+	check(name, sql`${column} >= 0`);
+
+/*
+ * Second barrier of multi-tenancy. Every parent table has a unique
+ * (clinic_id, id), and every reference between business tables is a composite
+ * foreign key (clinic_id, x_id) → parent (clinic_id, id): a row can never point
+ * to a record of another clinic, whatever the application does.
+ */
+
 export const partners = sqliteTable(
 	"partners",
 	{
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
 		name: text("name").notNull(),
+		nameKey: nameKey(),
 		commissionRateBps: integer("commission_rate_bps").notNull(),
 		active: active(),
 		...timestamps,
 	},
-	(table) => [uniqueIndex("partners_clinic_name_idx").on(table.clinicId, table.name)],
+	(table) => [
+		unique("partners_clinic_id_key").on(table.clinicId, table.id),
+		unique("partners_clinic_name_key").on(table.clinicId, table.nameKey),
+		rateInRange("partners_commission_rate_check", table.commissionRateBps),
+	],
 );
 
 export const procedures = sqliteTable(
@@ -161,11 +198,15 @@ export const procedures = sqliteTable(
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
 		name: text("name").notNull(),
+		nameKey: nameKey(),
 		sortOrder: integer("sort_order").notNull(),
 		active: active(),
 		...timestamps,
 	},
-	(table) => [uniqueIndex("procedures_clinic_name_idx").on(table.clinicId, table.name)],
+	(table) => [
+		unique("procedures_clinic_id_key").on(table.clinicId, table.id),
+		unique("procedures_clinic_name_key").on(table.clinicId, table.nameKey),
+	],
 );
 
 export const paymentMethods = sqliteTable(
@@ -174,12 +215,14 @@ export const paymentMethods = sqliteTable(
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
 		name: text("name").notNull(),
+		nameKey: nameKey(),
 		sortOrder: integer("sort_order").notNull(),
 		active: active(),
 		...timestamps,
 	},
 	(table) => [
-		uniqueIndex("payment_methods_clinic_name_idx").on(table.clinicId, table.name),
+		unique("payment_methods_clinic_id_key").on(table.clinicId, table.id),
+		unique("payment_methods_clinic_name_key").on(table.clinicId, table.nameKey),
 	],
 );
 
@@ -203,7 +246,7 @@ export const patients = sqliteTable(
 		...timestamps,
 	},
 	(table) => [
-		index("patients_clinic_name_idx").on(table.clinicId, table.name),
+		unique("patients_clinic_id_key").on(table.clinicId, table.id),
 		index("patients_clinic_search_name_idx").on(table.clinicId, table.searchName),
 	],
 );
@@ -215,11 +258,15 @@ export const payers = sqliteTable(
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
 		name: text("name").notNull(),
+		nameKey: nameKey(),
 		notes: text("notes"),
 		active: active(),
 		...timestamps,
 	},
-	(table) => [uniqueIndex("payers_clinic_name_idx").on(table.clinicId, table.name)],
+	(table) => [
+		unique("payers_clinic_id_key").on(table.clinicId, table.id),
+		unique("payers_clinic_name_key").on(table.clinicId, table.nameKey),
+	],
 );
 
 // ---------------------------------------------------------------------------
@@ -234,22 +281,14 @@ export const entries = sqliteTable(
 		kind: text("kind", { enum: ["appointment", "contract"] }).notNull(),
 		date: text("date").notNull(),
 		/** Set for appointments. */
-		patientId: text("patient_id").references(() => patients.id, {
-			onDelete: "restrict",
-		}),
+		patientId: text("patient_id"),
 		/** Set for contracts / other revenue. */
-		payerId: text("payer_id").references(() => payers.id, {
-			onDelete: "restrict",
-		}),
-		procedureId: text("procedure_id").references(() => procedures.id, {
-			onDelete: "restrict",
-		}),
+		payerId: text("payer_id"),
+		procedureId: text("procedure_id"),
 		description: text("description"),
 		/** Contracted time, in minutes (contracts only). */
 		durationMinutes: integer("duration_minutes"),
-		partnerId: text("partner_id").references(() => partners.id, {
-			onDelete: "restrict",
-		}),
+		partnerId: text("partner_id"),
 		amountCents: integer("amount_cents").notNull(),
 		hasInvoice: integer("has_invoice", { mode: "boolean" }).notNull(),
 		/** Frozen at creation. */
@@ -261,10 +300,40 @@ export const entries = sqliteTable(
 		...timestamps,
 	},
 	(table) => [
+		unique("entries_clinic_id_key").on(table.clinicId, table.id),
+		foreignKey({
+			name: "entries_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "entries_payer_fk",
+			columns: [table.clinicId, table.payerId],
+			foreignColumns: [payers.clinicId, payers.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "entries_procedure_fk",
+			columns: [table.clinicId, table.procedureId],
+			foreignColumns: [procedures.clinicId, procedures.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "entries_partner_fk",
+			columns: [table.clinicId, table.partnerId],
+			foreignColumns: [partners.clinicId, partners.id],
+		}).onDelete("restrict"),
+		notNegative("entries_amount_check", table.amountCents),
+		notNegative("entries_material_check", table.materialCents),
+		rateInRange("entries_tax_rate_check", table.taxRateBps),
+		rateInRange("entries_commission_rate_check", table.commissionRateBps),
+		// An appointment has a patient and no payer; a contract, the opposite.
+		check(
+			"entries_kind_check",
+			sql`(${table.kind} = 'appointment' and ${table.patientId} is not null and ${table.payerId} is null) or (${table.kind} = 'contract' and ${table.payerId} is not null and ${table.patientId} is null)`,
+		),
 		index("entries_clinic_date_idx").on(table.clinicId, table.date),
-		index("entries_patient_idx").on(table.patientId),
-		index("entries_payer_idx").on(table.payerId),
-		index("entries_partner_idx").on(table.partnerId),
+		index("entries_patient_idx").on(table.clinicId, table.patientId),
+		index("entries_payer_idx").on(table.clinicId, table.payerId),
+		index("entries_partner_idx").on(table.clinicId, table.partnerId),
 	],
 );
 
@@ -273,20 +342,29 @@ export const receipts = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
-		entryId: text("entry_id")
-			.notNull()
-			.references(() => entries.id, { onDelete: "cascade" }),
+		entryId: text("entry_id").notNull(),
 		date: text("date").notNull(),
 		amountCents: integer("amount_cents").notNull(),
-		paymentMethodId: text("payment_method_id").references(() => paymentMethods.id, {
-			onDelete: "restrict",
-		}),
+		paymentMethodId: text("payment_method_id"),
 		notes: text("notes"),
 		...timestamps,
 	},
 	(table) => [
+		// RESTRICT: an entry with receipts cannot be deleted, so money never
+		// vanishes with it. The use case `deleteEntry` gives the friendly message.
+		foreignKey({
+			name: "receipts_entry_fk",
+			columns: [table.clinicId, table.entryId],
+			foreignColumns: [entries.clinicId, entries.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "receipts_payment_method_fk",
+			columns: [table.clinicId, table.paymentMethodId],
+			foreignColumns: [paymentMethods.clinicId, paymentMethods.id],
+		}).onDelete("restrict"),
+		notNegative("receipts_amount_check", table.amountCents),
 		index("receipts_clinic_date_idx").on(table.clinicId, table.date),
-		index("receipts_entry_idx").on(table.entryId),
+		index("receipts_entry_idx").on(table.clinicId, table.entryId),
 	],
 );
 
@@ -299,13 +377,9 @@ export const followUps = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
-		patientId: text("patient_id")
-			.notNull()
-			.references(() => patients.id, { onDelete: "cascade" }),
+		patientId: text("patient_id").notNull(),
 		/** Appointment that originated the follow-up, when known. */
-		entryId: text("entry_id").references(() => entries.id, {
-			onDelete: "set null",
-		}),
+		entryId: text("entry_id"),
 		dueDate: text("due_date"),
 		status: text("status", {
 			enum: ["unscheduled", "scheduled", "attended", "dropped"],
@@ -314,12 +388,25 @@ export const followUps = sqliteTable(
 		...timestamps,
 	},
 	(table) => [
+		foreignKey({
+			name: "follow_ups_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("restrict"),
+		// RESTRICT, not SET NULL: with a composite key SET NULL would also clear
+		// clinic_id. `deleteEntry` asks for the follow-ups to be removed first.
+		foreignKey({
+			name: "follow_ups_entry_fk",
+			columns: [table.clinicId, table.entryId],
+			foreignColumns: [entries.clinicId, entries.id],
+		}).onDelete("restrict"),
 		index("follow_ups_clinic_status_idx").on(
 			table.clinicId,
 			table.status,
 			table.dueDate,
 		),
-		index("follow_ups_patient_idx").on(table.patientId),
+		index("follow_ups_patient_idx").on(table.clinicId, table.patientId),
+		index("follow_ups_entry_idx").on(table.clinicId, table.entryId),
 	],
 );
 
@@ -341,7 +428,13 @@ export const fixedCosts = sqliteTable(
 		activeUntil: text("active_until"),
 		...timestamps,
 	},
-	(table) => [index("fixed_costs_clinic_idx").on(table.clinicId)],
+	(table) => [
+		unique("fixed_costs_clinic_id_key").on(table.clinicId, table.id),
+		check(
+			"fixed_costs_default_check",
+			sql`${table.defaultCents} is null or ${table.defaultCents} >= 0`,
+		),
+	],
 );
 
 /** Amount typed for one specific month; wins over the standard amount. */
@@ -350,14 +443,18 @@ export const fixedCostOverrides = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
-		fixedCostId: text("fixed_cost_id")
-			.notNull()
-			.references(() => fixedCosts.id, { onDelete: "cascade" }),
+		fixedCostId: text("fixed_cost_id").notNull(),
 		month: text("month").notNull(),
 		amountCents: integer("amount_cents").notNull(),
 		...timestamps,
 	},
 	(table) => [
+		foreignKey({
+			name: "fixed_cost_overrides_cost_fk",
+			columns: [table.clinicId, table.fixedCostId],
+			foreignColumns: [fixedCosts.clinicId, fixedCosts.id],
+		}).onDelete("cascade"),
+		notNegative("fixed_cost_overrides_amount_check", table.amountCents),
 		uniqueIndex("fixed_cost_overrides_cost_month_idx").on(
 			table.fixedCostId,
 			table.month,

@@ -12,9 +12,8 @@ export interface NewEntry extends Entry {
 	notes: string | null;
 }
 
-export interface EntryRecord extends NewEntry {
-	kind: EntryKind;
-}
+/** An entry as stored. */
+export type EntryRecord = NewEntry;
 
 /**
  * What an edit may change. The kind and the frozen tax rate are left out on

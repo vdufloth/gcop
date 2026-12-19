@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import {
 	getClinicSettings,
 	listClinicMembers,
@@ -26,7 +27,6 @@ import {
 	renameProcedure,
 	setProcedureActive,
 } from "./procedures.ts";
-import { createTestApp, type TestApp } from "./test-support.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -54,7 +54,7 @@ describe("clinic settings", () => {
 			taxRateBps: 650,
 			followUpAlertDays: 30,
 		});
-		const untouched = await app.repos.clinics.findById(other.clinic.id);
+		const untouched = await app.repos.clinics.findBySlug(other.clinic.slug);
 		expect(untouched).toMatchObject({ name: "Clínica outra", taxRateBps: 600 });
 	});
 

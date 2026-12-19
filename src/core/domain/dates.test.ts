@@ -34,6 +34,7 @@ describe("dates", () => {
 		// 01:00 UTC is still the previous day in São Paulo (UTC-3).
 		const now = new Date("2027-05-10T01:00:00Z");
 		expect(todayIn("America/Sao_Paulo", now)).toBe("2027-05-09");
+		expect(todayIn("Asia/Tokyo", now)).toBe("2027-05-10");
 	});
 });
 

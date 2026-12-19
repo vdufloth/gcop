@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	applyRate,
+	assertCents,
 	formatBRL,
 	moneyInputValue,
 	parseBRL,
@@ -30,6 +31,10 @@ describe("parseBRL", () => {
 		["1.234,56", 123_456],
 		["R$ 2.815,92", 281_592],
 		["1234.56", 123_456],
+		["12.5", 1250],
+		// A lone dot followed by exactly three digits is a thousands separator.
+		["1.234", 123_400],
+		["R$ 12.345.678", 1_234_567_800],
 	])("parses %s", (input, expected) => {
 		expect(parseBRL(input)).toBe(expected);
 	});
@@ -38,6 +43,21 @@ describe("parseBRL", () => {
 		expect(parseBRL("")).toBeNull();
 		expect(parseBRL("abc")).toBeNull();
 		expect(parseBRL("1,234")).toBeNull();
+		expect(parseBRL("1.2345")).toBeNull();
+		expect(parseBRL("0.500")).toBeNull();
+		expect(parseBRL("1.234.5")).toBeNull();
+	});
+});
+
+describe("assertCents", () => {
+	it("returns an integer amount", () => {
+		expect(assertCents(1500)).toBe(1500);
+	});
+
+	it("names the offending value", () => {
+		expect(() => assertCents(10.5, "material")).toThrow(
+			"material must be an integer number of cents, got 10.5",
+		);
 	});
 });
 

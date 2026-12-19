@@ -4,12 +4,24 @@ node_modules
 .output
 .nitro
 .tanstack
-data
 docs
-.env
-.env.*
-*.db
-*.db-*
-*.xlsx
-*.xls
-*.csv
+
+# Never commit real data, exports or secrets.
+# Patterns here are relative to the root, hence the **/ prefix.
+# Keep this list in step with .gitignore and the guard in .github/workflows/ci.yml.
+data
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.xlsx
+**/*.xls
+**/*.xlsm
+**/*.ods
+**/*.csv
+**/*.tsv
+**/.env
+**/.env.*
+!**/.env.example

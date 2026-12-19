@@ -1,5 +1,5 @@
 import type { Repositories } from "../../../core/ports/index.ts";
-import type { Db } from "../client.ts";
+import { type Db, withConnection, withTransaction } from "../client.ts";
 import { createClinicRepository } from "./clinic.ts";
 import { createEntryRepository } from "./entry.ts";
 import { createFixedCostRepository } from "./fixed-cost.ts";
@@ -10,8 +10,9 @@ import { createPaymentMethodRepository } from "./payment-method.ts";
 import { createProcedureRepository } from "./procedure.ts";
 import { createReceiptRepository } from "./receipt.ts";
 
-/** Drizzle implementation of the persistence ports, one file per aggregate. */
-export function createRepositories(db: Db): Repositories {
+type AggregateRepositories = Omit<Repositories, "transaction">;
+
+function aggregateRepositories(db: Db): AggregateRepositories {
 	return {
 		clinics: createClinicRepository(db),
 		partners: createPartnerRepository(db),
@@ -22,5 +23,45 @@ export function createRepositories(db: Db): Repositories {
 		entries: createEntryRepository(db),
 		receipts: createReceiptRepository(db),
 		fixedCosts: createFixedCostRepository(db),
+	};
+}
+
+type AsyncMethod = (...args: never[]) => Promise<unknown>;
+
+/** The same repository, with every method kept out of open transactions. */
+function outsideTransactions<Repository extends object>(
+	db: Db,
+	repository: Repository,
+): Repository {
+	const gated = Object.entries(repository).map(([name, method]) => [
+		name,
+		(...args: never[]) =>
+			withConnection(db, () => (method as AsyncMethod).apply(repository, args)),
+	]);
+	return Object.fromEntries(gated) as Repository;
+}
+
+/**
+ * Drizzle implementation of the persistence ports, one file per aggregate.
+ *
+ * Outside a transaction every repository method waits for any open transaction
+ * to finish (the process has one connection). Inside `transaction`, the
+ * repositories handed to the work run directly on that transaction.
+ *
+ * Example: `createRepositories(getDb()).partners.list(clinicId)`.
+ */
+export function createRepositories(db: Db): Repositories {
+	const direct = aggregateRepositories(db);
+	const inTransaction: Repositories = {
+		...direct,
+		transaction: (work) => work(inTransaction),
+	};
+	const gatedEntries = Object.entries(direct).map(([name, repository]) => [
+		name,
+		outsideTransactions(db, repository),
+	]);
+	return {
+		...(Object.fromEntries(gatedEntries) as AggregateRepositories),
+		transaction: (work) => withTransaction(db, () => work(inTransaction)),
 	};
 }

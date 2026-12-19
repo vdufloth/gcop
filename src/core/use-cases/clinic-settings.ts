@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compareNames } from "../domain/text.ts";
 import type { ClinicMember, ClinicSettings, Repositories } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
 import { rateBps, recordName } from "./shared.ts";
@@ -28,17 +29,18 @@ export function getClinicSettings(context: ClinicContext): ClinicSettings {
 export async function updateClinicSettings(
 	repos: Pick<Repositories, "clinics">,
 	context: ClinicContext,
-	rawInput: UpdateClinicSettingsInput,
+	rawInput: unknown,
 ): Promise<ClinicSettings> {
 	const settings = updateClinicSettingsInput.parse(rawInput);
 	await repos.clinics.updateSettings(context.clinic.id, settings);
 	return settings;
 }
 
-/** Users with access to the clinic. */
+/** Users with access to the clinic, by name. */
 export async function listClinicMembers(
 	repos: Pick<Repositories, "clinics">,
 	context: ClinicContext,
 ): Promise<ClinicMember[]> {
-	return repos.clinics.listMembers(context.clinic.id);
+	const members = await repos.clinics.listMembers(context.clinic.id);
+	return members.sort((a, b) => compareNames(a.name, b.name));
 }

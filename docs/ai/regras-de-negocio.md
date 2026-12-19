@@ -60,6 +60,13 @@ Na edição (`updateEntry`, `commissionRateToFreeze`):
   (igual ao "recebido" do resumo). "Lançamentos em aberto" são os que têm valor maior
   que o recebido, de qualquer mês.
 - **Hoje:** vem de `context.today` (fuso da clínica), lido uma vez por requisição.
+- **Tudo ou nada:** criar, editar e excluir lançamento e registrar, editar e excluir
+  recebimento rodam em uma transação (`repos.transaction`). Se algo falhar no meio,
+  nada fica gravado, e o saldo devolvido é sempre o do que foi gravado.
+- **No banco também:** além das conferências dos casos de uso, o banco recusa valor
+  negativo, percentual fora de 0–100%, atendimento sem paciente ou com pagador,
+  contrato sem pagador ou com paciente, vínculo com registro de outra clínica e a
+  exclusão de lançamento que tenha recebimentos ou retornos.
 
 ## Previsto (por lançamento) — `forecast`
 
@@ -104,6 +111,10 @@ O material **não** é descontado aqui.
 
 O material entra inteiro no mês do lançamento, sem parcelamento.
 
+Casos de uso (`core/use-cases/summaries.ts`): `getMonthlySummary` (um mês; sem mês
+informado, o mês atual da clínica — é o da tela inicial) e `getYearlySummary` (os doze
+meses de um ano).
+
 ## Custos fixos — `fixedCostFor`
 
 Valor do mês = valor digitado para aquele mês; se não houver, o valor padrão do
@@ -137,6 +148,11 @@ Para um parceiro e um mês:
   (40% = 4000).
 - Imposto e comissão são arredondados ao centavo em cada recebimento. A planilha não
   arredondava, então somas podem diferir dela em centavos; ver `importacao-2026.md`.
+- **Valor digitado** (`parseBRL`): com vírgula, os pontos são separadores de milhar
+  (`1.234,56`). Sem vírgula, um ponto seguido de **exatamente três dígitos** também é
+  milhar: `1.234` vale R$ 1.234,00 e `12.345.678` vale R$ 12.345.678,00 (é como se
+  digita no Brasil). Qualquer outro ponto é a casa decimal: `12.5` vale R$ 12,50 e
+  `1234.56` vale R$ 1.234,56. `1.2345`, `0.500` e `1,234` são recusados.
 
 ## Diferenças intencionais em relação à planilha
 
@@ -146,14 +162,21 @@ Para um parceiro e um mês:
 - Percentuais congelados no lançamento (a planilha recalculava o histórico).
 - Contratos e outras receitas são um tipo próprio de lançamento.
 
-## Cadastros — `core/use-cases/{partners,procedures,payment-methods,payers,patients,clinic-settings}.ts`
+## Cadastros — `core/use-cases/{partners,procedures,payment-methods,named-items,payers,patients,clinic-settings}.ts`
 
 - **Sem exclusão.** Parceiro, procedimento, forma de pagamento e pagador são
   desativados (`active = false`): somem das listas de escolha (`activeOnly`) e
   continuam nos lançamentos, relatórios e na tela de cadastro, com o selo "Inativo".
 - **Nome único por clínica** para parceiro, procedimento, forma de pagamento e pagador,
   ignorando maiúsculas, acentos e pontuação (`searchKey`). Clínicas diferentes podem
-  repetir nomes.
+  repetir nomes. Quem garante é o banco: a forma normalizada fica na coluna `name_key`,
+  com índice único por clínica, e o repositório devolve "Já existe … com esse nome."
+  quando o nome está em uso (inclusive se dois cadastros chegarem ao mesmo tempo).
+- **Ordem por nome:** listas "por nome" seguem a forma normalizada (acentos e
+  maiúsculas não mudam a ordem: "Ágata" vem antes de "Bruno"); usuários e clínicas são
+  ordenados com `compareNames` (pt-BR).
+- **Procedimentos e formas de pagamento** têm as mesmas regras e uma implementação só
+  (`core/use-cases/named-items.ts`).
 - **Percentuais** (alíquota de nota fiscal e comissão): de 0% a 100%, até duas casas
   decimais, guardados em pontos-base (`rateBps`). Mudar a alíquota ou a comissão não
   altera lançamentos existentes (ver "Valores congelados no lançamento").
@@ -166,3 +189,16 @@ Para um parceiro e um mês:
 - **Busca de paciente:** o termo e o nome são comparados na forma normalizada
   (`searchKey`: minúsculas, sem acentos), guardada em `patients.search_name`. Nada de
   collation ou função do banco.
+
+## Clínicas e acesso — `core/use-cases/clinic-access.ts`
+
+- **Endereço da clínica (slug):** letras minúsculas, números e hífens simples, até 80
+  caracteres (`isClinicSlug`, o único lugar que define o formato). Um endereço fora do
+  formato responde como clínica inexistente.
+- **Clínica nova** nasce com alíquota de 6% (600 pontos-base), alerta de retorno de 15
+  dias e fuso `America/Sao_Paulo` (`CLINIC_DEFAULTS`, a única fonte desses valores).
+- **Dar acesso** (`grantClinicAccess`, usado por `mise run user:create`): o e-mail é
+  guardado em minúsculas; a senha (10 a 128 caracteres) só é pedida para conta nova e é
+  conferida antes de qualquer gravação; clínica e vínculo são gravados juntos ou não
+  são gravados; rodar de novo não muda nada.
+- **Clínicas do usuário** (`listUserClinics`): em ordem de nome; "/" abre a primeira.

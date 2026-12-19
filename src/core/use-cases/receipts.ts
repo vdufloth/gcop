@@ -21,6 +21,7 @@ import {
 } from "./shared.ts";
 
 type Repos = Pick<Repositories, "entries" | "receipts" | "paymentMethods">;
+type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Recebimento não encontrado.";
 const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
@@ -139,7 +140,7 @@ async function findReceiptWithEntry(repos: Repos, clinicId: string, receiptId: s
 export async function listReceipts(
 	repos: Pick<Repositories, "receipts">,
 	context: ClinicContext,
-	rawInput?: ListReceiptsInput,
+	rawInput?: unknown,
 ): Promise<ReceiptMonth> {
 	const month = listReceiptsInput.parse(rawInput).month ?? currentMonth(context);
 	const found = await repos.receipts.list(context.clinic.id, {
@@ -157,19 +158,21 @@ export async function listReceipts(
  * amountCents: 20_000 })` → `{ id, settlement: { status: "partial", ... } }`.
  */
 export async function registerReceipt(
-	repos: Repos,
+	repos: WriteRepos,
 	context: ClinicContext,
-	rawInput: RegisterReceiptInput,
+	rawInput: unknown,
 ): Promise<{ id: string; settlement: Settlement }> {
 	const input = registerReceiptInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const entry = await repos.entries.findById(clinicId, input.entryId);
-	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
-	await assertPaymentMethod(repos, clinicId, input.paymentMethodId, null);
+	return repos.transaction(async (tx) => {
+		const entry = await tx.entries.findById(clinicId, input.entryId);
+		if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
+		await assertPaymentMethod(tx, clinicId, input.paymentMethodId, null);
 
-	const receipt: NewReceipt = { id: newId(), ...input };
-	await repos.receipts.insert(clinicId, receipt);
-	return { id: receipt.id, settlement: await settlementOf(repos, clinicId, entry) };
+		const receipt: NewReceipt = { id: newId(), ...input };
+		await tx.receipts.insert(clinicId, receipt);
+		return { id: receipt.id, settlement: await settlementOf(tx, clinicId, entry) };
+	});
 }
 
 /**
@@ -177,32 +180,36 @@ export async function registerReceipt(
  * belongs to cannot change: delete it and register it on the right entry.
  */
 export async function updateReceipt(
-	repos: Repos,
+	repos: WriteRepos,
 	context: ClinicContext,
-	rawInput: UpdateReceiptInput,
+	rawInput: unknown,
 ): Promise<{ settlement: Settlement }> {
 	const { id, ...changes } = updateReceiptInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const { receipt, entry } = await findReceiptWithEntry(repos, clinicId, id);
-	await assertPaymentMethod(
-		repos,
-		clinicId,
-		changes.paymentMethodId,
-		receipt.paymentMethodId,
-	);
-	await repos.receipts.update(clinicId, id, changes);
-	return { settlement: await settlementOf(repos, clinicId, entry) };
+	return repos.transaction(async (tx) => {
+		const { receipt, entry } = await findReceiptWithEntry(tx, clinicId, id);
+		await assertPaymentMethod(
+			tx,
+			clinicId,
+			changes.paymentMethodId,
+			receipt.paymentMethodId,
+		);
+		await tx.receipts.update(clinicId, id, changes);
+		return { settlement: await settlementOf(tx, clinicId, entry) };
+	});
 }
 
 /** Removes a receipt; the entry's balance goes back up by its amount. */
 export async function deleteReceipt(
-	repos: Repos,
+	repos: WriteRepos,
 	context: ClinicContext,
-	rawInput: DeleteReceiptInput,
+	rawInput: unknown,
 ): Promise<{ settlement: Settlement }> {
 	const { id } = deleteReceiptInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const { entry } = await findReceiptWithEntry(repos, clinicId, id);
-	await repos.receipts.delete(clinicId, id);
-	return { settlement: await settlementOf(repos, clinicId, entry) };
+	return repos.transaction(async (tx) => {
+		const { entry } = await findReceiptWithEntry(tx, clinicId, id);
+		await tx.receipts.delete(clinicId, id);
+		return { settlement: await settlementOf(tx, clinicId, entry) };
+	});
 }

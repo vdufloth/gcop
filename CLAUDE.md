@@ -32,7 +32,16 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
   server function.
 - `src/server/*.functions.ts` são adaptadores finos: toda server function que toca
-  dados da clínica começa com `requireClinicContext(slug)`. Alterações devolvem
+  dados da clínica usa `.middleware([withClinic])` e lê `context.clinicContext`; não
+  existe outro caminho para um `ClinicContext`. Um teste (`server-functions.test.ts`)
+  falha se alguma ficar de fora.
+- **Entrada é `unknown` até o Zod:** o validador (`clinicRequest<Input>()` /
+  `clinicOnly`) entrega `{ clinicSlug, input: unknown }` ao handler; todo caso de uso
+  recebe `rawInput: unknown` e começa com `esquema.parse(rawInput)`. Mensagens de
+  validação em pt-BR.
+- **Transações:** caso de uso que confere e depois grava, ou grava mais de uma coisa,
+  roda em `repos.transaction(async (tx) => ...)` e usa só `tx` lá dentro. Nunca use
+  `db.transaction()` do Drizzle (é síncrono no better-sqlite3). Alterações devolvem
   `runAction(...)` (`server/action.ts`); a validação dos campos fica no caso de uso.
 - **Um arquivo por agregado** em `core/ports/`, `core/use-cases/` e
   `infra/db/repositories/`, e um `<área>.functions.ts` por área em `src/server/`. Não
@@ -43,7 +52,11 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
   clínica ignorando maiúsculas e acentos (`searchKey`).
 - **Multi-clínica:** toda tabela de negócio tem `clinic_id`; todo método de repositório
   recebe `clinicId` primeiro; ids vindos do cliente são sempre buscados junto com o
-  `clinicId`.
+  `clinicId`. No banco, tabela-pai tem `UNIQUE (clinic_id, id)` e toda referência entre
+  tabelas de negócio é chave estrangeira composta com `clinic_id`.
+- **Nomes únicos e ordem:** unicidade pela coluna `name_key` (`searchKey`) com índice
+  único; o repositório transforma a violação em `DomainError` (`rejecting`). Listas
+  "por nome" ordenam por `name_key` ou por `compareNames`, nunca pela collation do banco.
 - **Dinheiro:** inteiro em centavos (`amountCents`); percentuais em pontos-base
   (`rateBps`, 40% = 4000). Nunca `float` para dinheiro. Formatação com `formatBRL`.
 - **Datas:** texto ISO `YYYY-MM-DD` e mês `YYYY-MM`; "hoje" via `todayIn(fuso da
@@ -54,7 +67,14 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
   `docs/ai/arquitetura.md`). Mudou o schema, gere a migration; não edite migration
   publicada.
 - Em `src/core`, `src/infra` e `scripts`: imports relativos com extensão `.ts` e sem
-  `enum`/parameter properties — esses arquivos rodam com `node` puro em produção.
+  `enum`/parameter properties — esses arquivos rodam com `node` puro em produção. O que
+  eles importam em tempo de execução fica em `dependencies`.
+- `src/core` não importa `infra`, `server`, `routes`, `components`, React, Drizzle nem
+  better-auth (o Biome barra, testes incluídos). Testes de caso de uso usam
+  `createTestApp()` de `src/test-support/test-app.ts`: SQLite em memória com as
+  migrations reais, sem fakes de repositório.
+- `src/routeTree.gen.ts` é gerado pelo roteador e **versionado** (o `tsc` precisa dele
+  antes do build); não edite à mão.
 - `src/components/ui/` é gerado pelo shadcn (`pnpm dlx shadcn@latest add <nome>`); não
   edite à mão. Componentes do app (`PageHeader`, `FormDialog`, `PercentInput`, ...)
   ficam em `src/components/`; reutilize antes de criar outro.

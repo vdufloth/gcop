@@ -4,7 +4,9 @@ export type BasisPoints = number;
 
 export function assertCents(value: number, label = "amount"): Cents {
 	if (!Number.isSafeInteger(value)) {
-		throw new RangeError(`${label} must be an integer number of cents`);
+		throw new RangeError(
+			`${label} must be an integer number of cents, got ${String(value)}`,
+		);
 	}
 	return value;
 }
@@ -30,11 +32,22 @@ export function formatBRL(amount: Cents): string {
 	return brl.format(amount / 100);
 }
 
-/** Parses user input such as "1.234,56", "1234.56" or "R$ 250" into cents. */
+/** Dots every three digits and no comma: "1.234", "12.345.678". */
+const THOUSANDS_ONLY = /^-?[1-9]\d{0,2}(\.\d{3})+$/;
+
+/**
+ * Parses user input such as "1.234,56", "1234.56" or "R$ 250" into cents.
+ *
+ * With a comma, dots are thousands separators. Without one, a dot followed by
+ * exactly three digits is a thousands separator too ("1.234" is R$ 1.234,00, as
+ * a Brazilian keyboard types it); any other dot is the decimal point ("12.5",
+ * "1234.56").
+ */
 export function parseBRL(input: string): Cents | null {
 	const cleaned = input.replace(/[R$\s]/g, "");
 	if (cleaned === "") return null;
-	const normalized = cleaned.includes(",")
+	const dotsAreThousands = cleaned.includes(",") || THOUSANDS_ONLY.test(cleaned);
+	const normalized = dotsAreThousands
 		? cleaned.replace(/\./g, "").replace(",", ".")
 		: cleaned;
 	if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return null;

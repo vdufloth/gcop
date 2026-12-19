@@ -4,7 +4,9 @@ services:
     image: gcop:latest
     restart: unless-stopped
     ports:
-      - "${GCOP_PORT:-3000}:3000"
+      # Loopback only: the app speaks plain HTTP. Publish it through a reverse
+      # proxy with TLS on the same host (see README).
+      - "127.0.0.1:${GCOP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: /data/gcop.db
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?defina BETTER_AUTH_URL no .env}

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
 import {
 	createPatient,
@@ -7,7 +8,6 @@ import {
 	searchPatients,
 	updatePatient,
 } from "./patients.ts";
-import { createTestApp, type TestApp } from "./test-support.ts";
 
 let app: TestApp;
 let context: ClinicContext;

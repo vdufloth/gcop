@@ -14,8 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: No data files in the repository
+        # Same list as .gitignore and .dockerignore.
         run: |
-          if git ls-files | grep -Ei '\.(xlsx|xls|csv|db|sqlite)$|(^|/)\.env$'; then
+          forbidden='\.(db|sqlite3?)(-[a-z]+)?$|\.(xlsx|xls|xlsm|ods|csv|tsv)$|(^|/)\.env(\.|$)'
+          if git ls-files | grep -Ei "$forbidden" | grep -Ev '(^|/)\.env\.example$'; then
             echo "Data or secret files must never be committed." >&2
             exit 1
           fi
@@ -26,6 +28,41 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    env:
+      # Throwaway values, generated for this run only.
+      SMOKE_PORT: "3900"
     steps:
       - uses: actions/checkout@v7
       - run: docker build --tag gcop:ci .
+      - name: Start the container
+        run: |
+          docker run --detach --name gcop-smoke \
+            --publish "127.0.0.1:${SMOKE_PORT}:3000" \
+            --env BETTER_AUTH_URL="http://127.0.0.1:${SMOKE_PORT}" \
+            --env BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+            gcop:ci
+      - name: Wait for the health check
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 "http://127.0.0.1:${SMOKE_PORT}/api/health"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs gcop-smoke
+          exit 1
+      - name: Create a user and sign in
+        run: |
+          password="$(openssl rand -hex 16)"
+          docker exec --env GCOP_PASSWORD="$password" gcop-smoke \
+            node scripts/create-user.ts --email pessoa@example.test \
+            --name "Pessoa Teste" --clinic exemplo
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 \
+            --header 'content-type: application/json' \
+            --header "origin: http://127.0.0.1:${SMOKE_PORT}" \
+            --data "{\"email\":\"pessoa@example.test\",\"password\":\"$password\"}" \
+            "http://127.0.0.1:${SMOKE_PORT}/api/auth/sign-in/email")"
+          test "$status" = "200" || { echo "sign-in answered $status" >&2; docker logs gcop-smoke; exit 1; }
+      - name: Remove the container
+        if: always()
+        run: docker rm --force gcop-smoke

@@ -1,17 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Db } from "../../infra/db/client.ts";
-import * as schema from "../../infra/db/schema.ts";
+import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import { newId } from "../domain/id.ts";
 import type { Repositories } from "../ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
 import { createEntry } from "./entries.ts";
-import { getYearlySummary } from "./get-yearly-summary.ts";
 import { registerReceipt } from "./receipts.ts";
-import { createTestApp, type TestApp } from "./test-support.ts";
+import { getMonthlySummary, getYearlySummary } from "./summaries.ts";
 
 /** Runs against a real in-memory SQLite database with the real migrations. */
 let app: TestApp;
-let db: Db;
 let repos: Repositories;
 let context: ClinicContext;
 let partnerId: string;
@@ -19,23 +16,25 @@ let patientId: string;
 
 beforeEach(async () => {
 	app = createTestApp();
-	({ db, repos } = app);
+	({ repos } = app);
 	context = await app.seedClinic("exemplo", "user-1");
 	const clinicId = context.clinic.id;
 	partnerId = newId();
 	patientId = newId();
-	await db.insert(schema.partners).values({
+	await repos.partners.insert(clinicId, {
 		id: partnerId,
-		clinicId,
 		name: "Parceira A",
 		commissionRateBps: 4000,
 		active: true,
 	});
-	await db.insert(schema.patients).values({
+	await repos.patients.insert(clinicId, {
 		id: patientId,
-		clinicId,
 		name: "Paciente Teste",
 		searchName: "paciente teste",
+		birthDate: null,
+		guardianName: null,
+		guardianPhone: null,
+		notes: null,
 		active: true,
 	});
 });
@@ -64,8 +63,13 @@ describe("createEntry", () => {
 		});
 
 		// Rates change afterwards; the entry must keep the old ones.
-		await db.update(schema.partners).set({ commissionRateBps: 5000 });
-		await db.update(schema.clinics).set({ taxRateBps: 900 });
+		const clinicId = context.clinic.id;
+		await repos.partners.update(clinicId, partnerId, { commissionRateBps: 5000 });
+		await repos.clinics.updateSettings(clinicId, {
+			name: context.clinic.name,
+			taxRateBps: 900,
+			followUpAlertDays: 15,
+		});
 
 		const saved = await repos.entries.findById(context.clinic.id, id);
 		expect(saved).toMatchObject({
@@ -77,10 +81,10 @@ describe("createEntry", () => {
 
 	it("has no commission without a partner", async () => {
 		const payerId = newId();
-		await db.insert(schema.payers).values({
+		await repos.payers.insert(context.clinic.id, {
 			id: payerId,
-			clinicId: context.clinic.id,
 			name: "Prefeitura Exemplo",
+			notes: null,
 			active: true,
 		});
 		const { id } = await createEntry(repos, context, {
@@ -104,9 +108,8 @@ describe("createEntry", () => {
 	it("rejects a partner from another clinic", async () => {
 		const otherClinicId = (await app.seedClinic("outra", "user-2")).clinic.id;
 		const foreignPartner = newId();
-		await db.insert(schema.partners).values({
+		await repos.partners.insert(otherClinicId, {
 			id: foreignPartner,
-			clinicId: otherClinicId,
 			name: "Parceira B",
 			commissionRateBps: 3000,
 			active: true,
@@ -180,6 +183,16 @@ describe("registerReceipt and getYearlySummary", () => {
 			receivedCents: 20_000,
 			profitBeforeFixedCostsCents: 10_800,
 		});
+
+		// One month alone gives the same statement as that month of the year;
+		// without a month it is the clinic's current one (March 2027 in tests).
+		expect(await getMonthlySummary(repos, context, { month: "2027-04" })).toEqual(
+			year[3],
+		);
+		expect(await getMonthlySummary(repos, context)).toEqual(year[2]);
+		await expect(getMonthlySummary(repos, context, { month: "abril" })).rejects.toThrow(
+			"Mês inválido.",
+		);
 	});
 
 	it("does not see another clinic's data", async () => {

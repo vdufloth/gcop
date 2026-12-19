@@ -13,3 +13,15 @@ export function searchKey(text: string): string {
 		.replace(/[^a-z0-9]+/g, " ")
 		.trim();
 }
+
+const nameOrder = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+
+/**
+ * Orders names as a Brazilian reader expects: accents and case do not matter
+ * ("Ágata" comes before "Bruno", not after "Zeca").
+ *
+ * Example: `names.sort(compareNames)`.
+ */
+export function compareNames(a: string, b: string): number {
+	return nameOrder.compare(a, b);
+}

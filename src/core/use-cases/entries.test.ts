@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import * as schema from "../../infra/db/schema.ts";
-import { newId } from "../domain/id.ts";
+import { createTestApp, TEST_NOW, type TestApp } from "../../test-support/test-app.ts";
 import { updateClinicSettings } from "./clinic-settings.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
 import {
@@ -8,6 +7,7 @@ import {
 	createEntry,
 	deleteEntry,
 	getEntry,
+	type ListEntriesInput,
 	listEntries,
 	listEntriesOf,
 	listOpenEntries,
@@ -19,7 +19,6 @@ import { createPatient } from "./patients.ts";
 import { createPayer, setPayerActive } from "./payers.ts";
 import { createProcedure, setProcedureActive } from "./procedures.ts";
 import { deleteReceipt, registerReceipt } from "./receipts.ts";
-import { createTestApp, TEST_NOW, type TestApp } from "./test-support.ts";
 
 /** Ids of the invented records one clinic starts with. */
 interface Registry {
@@ -395,7 +394,7 @@ describe("listing", () => {
 	});
 
 	it("filters by status, kind and partner", async () => {
-		const idsOf = async (filter: Parameters<typeof listEntries>[2]) => {
+		const idsOf = async (filter: ListEntriesInput) => {
 			const month = await listEntries(app.repos, context, {
 				month: "2027-03",
 				...filter,
@@ -498,12 +497,9 @@ describe("deleteEntry", () => {
 
 	it("refuses while a follow-up points to the entry", async () => {
 		const { id } = await createEntry(app.repos, context, appointment());
-		await app.db.insert(schema.followUps).values({
-			id: newId(),
-			clinicId: context.clinic.id,
+		await app.seedFollowUp(context.clinic.id, {
 			patientId: mine.patientId,
 			entryId: id,
-			status: "unscheduled",
 		});
 		await expect(deleteEntry(app.repos, context, { id })).rejects.toThrow(
 			"Este lançamento tem retornos vinculados.",

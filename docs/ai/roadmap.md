@@ -11,6 +11,7 @@ commit.
 | 2 | Núcleo: domínio com testes, schema completo, casos de uso de lançamento, recebimento e resumo anual | feito |
 | 3 | Configurações e cadastros: parceiros, procedimentos, formas de pagamento, pacientes, pagadores, parâmetros da clínica | feito |
 | 4 | Lançamentos e recebimentos (lista, formulário com prévia, detalhe, edição e exclusão) | feito |
+| 4.1 | Reforço da base: transações, validação obrigatória pelo compilador, conferência de clínica por middleware, chaves compostas e `CHECK` no banco, migration única, autenticação e CI | feito |
 | 5 | Retornos | a fazer |
 | 6 | Custos fixos e resumo anual | a fazer |
 | 7 | Relatório do parceiro com página de impressão | a fazer |
@@ -22,7 +23,9 @@ Fases 5, 6 e 7 não dependem uma da outra e podem ser feitas em paralelo depois 
 Para isso o código é dividido por agregado (ver "Onde cada coisa entra" em
 `arquitetura.md`); os únicos arquivos que toda fase toca são os `index.ts` de
 `core/ports` e `infra/db/repositories`, `infra/db/schema.ts` e a lista `NAV` de
-`components/clinic-nav.tsx` — uma linha em cada. Além desses, cada fase tem pontos de
+`components/clinic-nav.tsx` — uma linha em cada. Tabela nova segue o padrão do schema
+(`UNIQUE (clinic_id, id)` na tabela-pai e chave estrangeira composta nas referências) e
+caso de uso que grava segue as regras de "Transações" em `arquitetura.md`. Além desses, cada fase tem pontos de
 encaixe já marcados:
 
 - fase 5 (retornos): o bloco "Retornos" de `routes/$clinic/index.tsx` (comentário
@@ -48,6 +51,30 @@ encaixe já marcados:
 ## Pendências técnicas conhecidas
 
 - Nitro em *release candidate*.
+- Fora do reforço da base (fase 4.1), por decisão:
+  - **papéis:** `owner` e `admin` não têm diferença de permissão; nenhum caso de uso
+    confere o papel;
+  - **cabeçalhos de segurança / CSP:** nenhum é enviado pelo app (hoje dependeria do
+    proxy);
+  - **log estruturado:** não há log de aplicação (nem de auditoria de alterações);
+  - **backup do volume** `gcop-data`: manual, sem rotina;
+  - **dependências:** sem Dependabot/Renovate nem `pnpm audit` no CI;
+  - **GitHub Actions** referenciadas por tag, não por SHA;
+  - **Playwright versionado:** as telas são conferidas com um roteiro descartável, fora
+    do repositório;
+  - **`bigint` nas somas do PostgreSQL:** `coalesce(sum(...), 0)` é lido com `Number`;
+    conferir ao trocar de banco.
+- Conhecido depois do reforço:
+  - o limite de tentativas de login fica em memória (zera ao reiniciar) e, sem
+    `X-Forwarded-For` do proxy, vale para todos os usuários juntos (quem bater 10
+    vezes por minuto no login bloqueia os demais por um minuto);
+  - um processo, uma conexão: transações rodam uma por vez e seguram as leituras
+    enquanto abertas. Sobra para o volume de uma clínica; some com o PostgreSQL;
+  - `scripts/create-user.ts` cria a conta antes da clínica: se a segunda parte falhar,
+    fica uma conta sem clínica (rodar de novo completa);
+  - a leitura de senha sem eco (`scripts/read-hidden-line.ts`) não tem teste
+    automatizado;
+  - não há tela para o usuário trocar a própria senha.
 - Fase 3, deixado para depois:
   - o histórico de retornos (fase 5) na ficha do paciente está como "em breve";
   - pacientes não têm ação de desativar na tela (a coluna `active` existe e o selo
@@ -55,28 +82,12 @@ encaixe já marcados:
   - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
     para o fim; `sort_order` já existe);
   - a busca de pacientes mostra no máximo 50 nomes, sem paginação;
-  - a migration `0001` cria `patients.search_name` como obrigatória e sem default
-    (regra de portabilidade): só aplica em banco sem pacientes. Nenhum banco tinha
-    pacientes antes desta fase; a importação (fase 8) deve gravar pelos casos de uso
-    ou preencher `search_name` com `searchKey(name)`;
-  - a unicidade de nomes ignorando maiúsculas e acentos é conferida no caso de uso; o
-    índice único do banco só barra nomes idênticos.
+  - a importação (fase 8) deve gravar pelos casos de uso, que preenchem
+    `patients.search_name` e `name_key`.
 - Fase 4, deixado para depois:
-  - **transações:** ainda não há porta de transação. Precisam ser atômicos:
-    `deleteEntry` (confere recebimentos e retornos, depois exclui), `updateEntry`
-    (lê o lançamento, confere os vínculos, grava), `registerReceipt` / `updateReceipt`
-    / `deleteReceipt` (gravam e depois leem o saldo devolvido) e `createEntry`
-    (confere os vínculos, grava). Hoje cada um é uma função só, pronta para ser
-    envolvida;
-  - `receipts.entry_id` tem `ON DELETE CASCADE` no banco; quem protege os
-    recebimentos é o caso de uso `deleteEntry`. Trocar para `RESTRICT` junto com as
-    chaves compostas por clínica;
   - a ficha do paciente, os lançamentos por pagador e a busca de lançamentos em
     aberto carregam tudo, sem paginação (a busca de abertos filtra o nome na
     aplicação, depois de trazer do banco só os que têm saldo);
   - a lista de lançamentos filtra a situação na aplicação (o mês inteiro é lido);
   - o tipo do lançamento não pode ser alterado na edição;
   - "Agendar retorno" no detalhe do lançamento é um botão desativado (fase 5).
-- Sem teste de ponta a ponta no navegador (Playwright) versionado. Nas fases 3 e 4 as
-  telas foram conferidas no navegador com um roteiro descartável, fora do repositório.
-- Sem limite de tentativas de login configurado explicitamente.

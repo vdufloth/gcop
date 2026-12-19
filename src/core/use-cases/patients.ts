@@ -8,6 +8,7 @@ import { type ClinicContext, DomainError } from "./context.ts";
 import { optionalText, recordId, recordName } from "./shared.ts";
 
 type Repos = Pick<Repositories, "patients">;
+type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Paciente não encontrado.";
 
@@ -17,7 +18,7 @@ export const PATIENT_SEARCH_LIMIT = 50;
 const patientFields = {
 	name: recordName,
 	birthDate: z
-		.string()
+		.string({ error: "Data de nascimento inválida." })
 		.nullish()
 		.transform((value) => value || null)
 		.refine(
@@ -25,14 +26,14 @@ const patientFields = {
 			"Data de nascimento inválida.",
 		),
 	guardianName: z
-		.string()
+		.string({ error: "Nome do responsável inválido." })
 		.trim()
 		.max(120, "O nome do responsável deve ter no máximo 120 caracteres.")
 		.nullish()
 		.transform((value) => value || null),
 	/** WhatsApp of the guardian; any punctuation is accepted, digits are stored. */
 	guardianPhone: z
-		.string()
+		.string({ error: "WhatsApp inválido: informe o DDD e o número." })
 		.trim()
 		.nullish()
 		.transform((value, issue) => {
@@ -51,13 +52,16 @@ const patientFields = {
 };
 
 export const searchPatientsInput = z.object({
-	query: z.string().max(120).default(""),
+	query: z
+		.string({ error: "Busca inválida." })
+		.max(120, "Busca longa demais.")
+		.default(""),
 });
 export const getPatientInput = z.object({ id: recordId });
 export const createPatientInput = z.object({
 	...patientFields,
 	/** Set after the user saw the duplicate warning and chose to go on. */
-	allowDuplicate: z.boolean().default(false),
+	allowDuplicate: z.boolean({ error: "Confirmação inválida." }).default(false),
 });
 export const updatePatientInput = z.object({ id: recordId, ...patientFields });
 
@@ -83,7 +87,7 @@ function assertNotInFuture(birthDate: string | null, context: ClinicContext): vo
 export async function searchPatients(
 	repos: Repos,
 	context: ClinicContext,
-	rawInput: SearchPatientsInput,
+	rawInput: unknown,
 ): Promise<{ patients: Patient[]; hasMore: boolean }> {
 	const { query } = searchPatientsInput.parse(rawInput);
 	const found = await repos.patients.search(
@@ -100,7 +104,7 @@ export async function searchPatients(
 export async function getPatient(
 	repos: Repos,
 	context: ClinicContext,
-	rawInput: z.input<typeof getPatientInput>,
+	rawInput: unknown,
 ): Promise<Patient> {
 	const { id } = getPatientInput.parse(rawInput);
 	const patient = await repos.patients.findById(context.clinic.id, id);
@@ -115,37 +119,40 @@ export async function getPatient(
  * `allowDuplicate` to save anyway.
  */
 export async function createPatient(
-	repos: Repos,
+	repos: WriteRepos,
 	context: ClinicContext,
-	rawInput: CreatePatientInput,
+	rawInput: unknown,
 ): Promise<CreatePatientResult> {
 	const { allowDuplicate, ...input } = createPatientInput.parse(rawInput);
 	assertNotInFuture(input.birthDate, context);
 	const clinicId = context.clinic.id;
 	const searchName = searchKey(input.name);
 
-	if (!allowDuplicate) {
-		const matches = await repos.patients.findBySearchName(clinicId, searchName);
-		if (matches.length > 0) return { status: "duplicate", matches };
-	}
-
-	const id = newId();
-	await repos.patients.insert(clinicId, { id, ...input, searchName, active: true });
-	return { status: "created", id };
+	return repos.transaction(async (tx): Promise<CreatePatientResult> => {
+		if (!allowDuplicate) {
+			const matches = await tx.patients.findBySearchName(clinicId, searchName);
+			if (matches.length > 0) return { status: "duplicate", matches };
+		}
+		const id = newId();
+		await tx.patients.insert(clinicId, { id, ...input, searchName, active: true });
+		return { status: "created", id };
+	});
 }
 
 export async function updatePatient(
-	repos: Repos,
+	repos: WriteRepos,
 	context: ClinicContext,
-	rawInput: UpdatePatientInput,
+	rawInput: unknown,
 ): Promise<void> {
 	const { id, ...changes } = updatePatientInput.parse(rawInput);
 	assertNotInFuture(changes.birthDate, context);
 	const clinicId = context.clinic.id;
-	const patient = await repos.patients.findById(clinicId, id);
-	if (!patient) throw new DomainError("not_found", NOT_FOUND);
-	await repos.patients.update(clinicId, id, {
-		...changes,
-		searchName: searchKey(changes.name),
+	await repos.transaction(async (tx) => {
+		const patient = await tx.patients.findById(clinicId, id);
+		if (!patient) throw new DomainError("not_found", NOT_FOUND);
+		await tx.patients.update(clinicId, id, {
+			...changes,
+			searchName: searchKey(changes.name),
+		});
 	});
 }

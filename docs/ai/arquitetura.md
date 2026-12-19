@@ -9,12 +9,15 @@ src/
     domain/             cálculos e tipos (dinheiro, datas, texto, lançamento, resumo, ...)
     ports/              interfaces de repositório: um arquivo por agregado + index.ts
     use-cases/          um arquivo por caso de uso ou por agregado; entrada validada
-                        com Zod; shared.ts (validações comuns), test-support.ts
+                        com Zod; shared.ts (validações comuns e locale pt do Zod)
   infra/
-    db/                 schema Drizzle, cliente, migrations
+    db/                 schema Drizzle, cliente (conexão, transação, ping), erros de
+                        restrição, migrations
       repositories/     um arquivo por agregado + index.ts (createRepositories)
-    auth/               better-auth
-  server/               sessão, action.ts e um <área>.functions.ts por área
+    auth/               better-auth (auth.ts) e o registro de contas (accounts.ts)
+  server/               sessão, clinic-middleware.ts, action.ts e um
+                        <área>.functions.ts por área
+  test-support/         createTestApp(): banco em memória com as migrations reais
   routes/               telas ($clinic/...) e rotas HTTP (api/...)
   components/           componentes do app, pequenos e reutilizáveis
     ui/                 componentes shadcn/ui (gerados; não editar à mão)
@@ -31,17 +34,21 @@ paralelo sem editar os mesmos arquivos.
 |---|---|
 | Contrato de persistência | `core/ports/<agregado>.ts` |
 | Regras e validação | `core/use-cases/<agregado>.ts` (ou um arquivo por caso de uso) |
-| Testes de caso de uso | `core/use-cases/<agregado>.test.ts`, com `createTestApp()` de `test-support.ts` |
+| Testes de caso de uso | `core/use-cases/<agregado>.test.ts`, com `createTestApp()` de `src/test-support/test-app.ts` |
 | Consultas | `infra/db/repositories/<agregado>.ts` |
 | Server functions | `server/<área>.functions.ts` |
 | Tela | `routes/$clinic/<tela>/index.tsx`; partes só daquela tela em arquivos `-nome.tsx` na mesma pasta (o roteador ignora o prefixo `-`) |
 | Componente usado por mais de uma tela | `components/<nome>.tsx` |
 
 Agregados hoje: `clinic`, `partner`, `procedure`, `payment-method`, `patient`, `payer`,
-`entry`, `receipt`, `fixed-cost`. Áreas de server functions: `clinic` (casca e início),
+`entry`, `receipt`, `fixed-cost`, mais a porta `account` (contas de login, implementada
+sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
+(`ports/named-item.ts`) com uma implementação só em cada camada
+(`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions: `clinic` (casca e início),
 `settings`, `patients`, `payers`, `entries`, `receipts`. Casos de uso de lançamento
-ficam em `core/use-cases/entries.ts` e os de recebimento em `receipts.ts` (`entries`
-importa `receiptView` de `receipts`, nunca o contrário).
+ficam em `core/use-cases/entries.ts` (os esquemas de entrada, em `entry-inputs.ts`) e
+os de recebimento em `receipts.ts` (`entries` importa `receiptView` de `receipts`,
+nunca o contrário). Resumos em `summaries.ts`; clínicas e acesso em `clinic-access.ts`.
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -79,8 +86,11 @@ alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 
 ## Regras de dependência
 
-- `core/` não importa nada de `infra/`, `server/`, `routes/` nem de React. (Os testes
-  de caso de uso importam `infra/db` para rodar contra SQLite em memória.)
+- `core/` não importa nada de `infra/`, `server/`, `routes/`, `components/` nem de
+  React, do roteador, do Drizzle ou do better-auth — testes incluídos. O Biome barra
+  (`noRestrictedImports` em `biome.json`, só para `src/core/**`). Os testes de caso de
+  uso rodam contra SQLite em memória por meio de `src/test-support/test-app.ts`, que
+  fica fora de `core/` justamente por montar os adaptadores reais.
 - `routes/` e `server/` não acessam o banco para dados de negócio: chamam casos de uso.
 - `scripts/` e tudo que eles importam (`core/`, `infra/`) rodam com `node` sem
   bundler na imagem de produção. Por isso: imports relativos **com extensão `.ts`**,
@@ -90,26 +100,72 @@ alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 ## Fluxo de uma requisição
 
 1. A rota chama uma server function de `src/server/*.functions.ts`.
-2. A server function começa com `requireClinicContext(slug)`: exige login e confere se
-   o usuário é membro da clínica do slug. Clínica inexistente e clínica sem acesso
-   respondem igual (404).
-3. Ela chama o caso de uso passando `repositories()`, o `ClinicContext` e os dados.
+2. Toda server function de clínica é declarada com `.middleware([withClinic])`
+   (`server/clinic-middleware.ts`). O middleware roda antes do handler: exige login,
+   confere se o usuário é membro da clínica do slug enviado e entrega o
+   `ClinicContext` em `context.clinicContext`. Clínica inexistente, slug fora do
+   formato e clínica sem acesso respondem igual (404). Não há outro jeito de obter um
+   `ClinicContext` em `src/server`, e sem ele não se chama caso de uso.
+3. O handler chama o caso de uso passando `repositories()`, o `ClinicContext` e
+   `data.input`.
 4. O caso de uso valida a entrada com Zod, aplica as regras de `domain/` e usa os
    repositórios.
 
+**Entrada sem tipo até ser validada.** O validador das server functions
+(`clinicRequest<Input>()` / `clinicOnly`, em `server/action.ts`) tipa só o lado de quem
+chama; o handler recebe `{ clinicSlug: string; input: unknown }`. Todo caso de uso
+declara a entrada bruta como `unknown` e a primeira coisa que faz é
+`esquema.parse(rawInput)`: esquecer a validação não compila. O formato do slug é
+conferido em um lugar só (`isClinicSlug`, `core/domain/clinic.ts`).
+
+**Guarda automática.** `src/server/server-functions.test.ts` (roda no
+`mise run check`) falha se algum `createServerFn` de `src/server` não usar
+`withClinic` e um dos dois validadores. As exceções ficam listadas por nome no teste
+(hoje só `resolveHome`, que lê apenas as clínicas do próprio usuário).
+
+**Sessão expirada.** Sem sessão, o middleware responde com um redirecionamento para
+`/login`. Em carregamento de tela o roteador segue; em chamada feita por formulário ou
+botão, o lado cliente do mesmo middleware carrega `/login` (antes aparecia "Não foi
+possível salvar").
+
 "Hoje" é lido do relógio uma única vez por requisição, em `resolveClinicContext`, e
 fica em `context.today` (data no fuso da clínica). Casos de uso usam esse valor, não
-`todayIn` nem `new Date()`; os testes fixam a data com `TEST_NOW` (`test-support.ts`).
+`todayIn` nem `new Date()`; os testes fixam a data com `TEST_NOW`
+(`src/test-support/test-app.ts`).
 
-Leituras devolvem o dado direto. Alterações (`POST`) recebem `{ clinicSlug, input }`
-(`clinicRequest<Input>()`), não validam os campos — isso é do caso de uso — e devolvem
-`ActionResult` por meio de `runAction` (`server/action.ts`): falhas esperadas
-(`DomainError`, erro do Zod) viram `{ ok: false, message }` com a mensagem em
-português para a tela mostrar; qualquer outra coisa é lançada. Depois de alterar, a
-tela chama `router.invalidate()` para recarregar os dados.
+Leituras devolvem o dado direto. Alterações (`POST`) devolvem `ActionResult` por meio
+de `runAction` (`server/action.ts`): falhas esperadas (`DomainError`, erro do Zod)
+viram `{ ok: false, message }` com a mensagem em português para a tela mostrar;
+qualquer outra coisa é lançada e cai no `errorComponent` da raiz ou no aviso do
+formulário. Depois de alterar, a tela chama `router.invalidate()` para recarregar os
+dados. As mensagens do Zod são as dos esquemas; onde um esquema não define a sua, vale
+o locale `pt` configurado em `core/use-cases/shared.ts`.
 
 O `beforeLoad` das rotas serve só para a navegação; a autorização de verdade é a do
 passo 2, em toda server function.
+
+## Transações
+
+`Repositories` tem `transaction<T>(work: (repos) => Promise<T>): Promise<T>`: tudo que
+`work` grava pelos repositórios que recebe é confirmado junto, ou nada é quando ele
+lança. Regras:
+
+- caso de uso que **confere e depois grava**, ou que grava mais de uma coisa, roda
+  dentro de `repos.transaction(async (tx) => { ... })` e usa **só** `tx` lá dentro.
+  Usar os repositórios de fora dentro da transação lança erro na hora (não trava);
+- transação aninhada entra na que já está aberta;
+- hoje são transacionais: criar/editar/excluir lançamento, registrar/editar/excluir
+  recebimento, criar/editar/ativar cadastros e `grantClinicAccess`.
+
+Implementação (`infra/db/client.ts`, `connection-gate.ts`): o `db.transaction()` do
+Drizzle para better-sqlite3 é síncrono e confirma antes de um callback assíncrono
+terminar (drizzle-team/drizzle-orm#1723), então a transação é `BEGIN IMMEDIATE` /
+`COMMIT` / `ROLLBACK` explícitos. O processo tem uma conexão só; um portão
+leitores-escritor garante que transações rodem uma por vez e que nenhuma outra
+consulta (de outra requisição ou do better-auth, que passa por `withConnection`)
+aconteça no meio de uma transação aberta. No PostgreSQL, `withTransaction` vira
+`db.transaction(work)` em uma conexão do pool e o portão deixa de existir; nada acima
+de `infra/db` muda.
 
 ## Multi-clínica
 
@@ -121,12 +177,26 @@ passo 2, em toda server function.
   `linkable` (`use-cases/shared.ts`), que também recusa registro inativo em vínculo
   novo.
 - Consultas com `JOIN` casam também o `clinic_id` das duas tabelas.
+- **Segunda barreira, no banco:** toda tabela-pai tem `UNIQUE (clinic_id, id)` e toda
+  referência entre tabelas de negócio é chave estrangeira composta
+  `(clinic_id, x_id) → pai (clinic_id, id)`. Uma linha não consegue apontar para
+  registro de outra clínica, faça a aplicação o que fizer. Tabela nova segue o mesmo
+  padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.entry_id` e
+  `follow_ups.entry_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
+  só `fixed_cost_overrides` acompanha a exclusão do custo fixo.
+- Violações de unicidade e de chave estrangeira viram `DomainError("invalid", mensagem)`
+  no repositório (`infra/db/errors.ts`, `rejecting`), para que uma corrida perdida seja
+  uma mensagem na tela e não um erro 500.
 
 ## Banco e migrations
 
 - SQLite (better-sqlite3, WAL, foreign keys ligadas), arquivo em `DATABASE_URL`.
 - Mudou `src/infra/db/schema.ts`? Rode `mise run db:generate -- --name <nome>` e
   versione o SQL gerado em `drizzle/`. Nunca edite uma migration já publicada.
+- Antes da primeira implantação as migrations foram refeitas em uma só (`0000_init`).
+  Banco local criado antes disso precisa ser recriado (ver README).
+- Verificação de saúde: `pingDb()` em `infra/db/client.ts`; a rota `/api/health` não
+  conhece o banco.
 - As migrations pendentes são aplicadas na subida do container e por
   `mise run db:migrate`.
 
@@ -138,24 +208,43 @@ Regras para a troca custar pouco:
 - datas de calendário em texto ISO (`YYYY-MM-DD`), meses em `YYYY-MM`;
 - dinheiro em inteiro (centavos), percentuais em inteiro (pontos-base);
 - nenhum default ou função no SQL; defaults ficam na aplicação;
+- `CHECK` só com comparações, `and`/`or` e `is null`;
 - consultas pelo query builder do Drizzle; o único SQL cru permitido é
-  `coalesce(sum(...), 0)`;
+  `coalesce(sum(...), 0)`. O que depende do driver (abrir a conexão, transação, ping,
+  códigos de erro de restrição) fica em `infra/db/client.ts`, `errors.ts` e
+  `migrate.ts`;
 - ao agrupar (`GROUP BY`) uma consulta com `JOIN`, agrupe também pela chave de cada
   tabela de onde sai coluna (o SQLite aceita sem isso; o PostgreSQL não);
 - comparação de texto sem depender de collation: busca e unicidade usam a forma
   normalizada de `searchKey` (`core/domain/text.ts`), guardada em coluna própria quando
   a busca é no banco (`patients.search_name`, com `LIKE` sobre texto já em minúsculas
-  e sem curingas).
+  e sem curingas; `name_key` nos cadastros de nome único, que também dá a ordem das
+  listas). Ordenação de nomes que não têm coluna normalizada é feita na aplicação com
+  `compareNames` (`Intl.Collator("pt-BR")`).
 
-A troca exige: reescrever `schema.ts` com `pg-core`, trocar o driver em `client.ts` e
-o `provider` do auth, gerar novas migrations e copiar os dados. Nada em `core/`,
+A troca exige: reescrever `schema.ts` com `pg-core`, trocar o driver em `client.ts`
+(conexão, `withTransaction`, `pingDb`), os códigos de `errors.ts` e o `provider` do
+auth, gerar novas migrations e copiar os dados. Somas (`sum`) passam a vir como
+`bigint`/texto no PostgreSQL e precisam de conversão. Nada em `core/`,
 `server/` ou `routes/` muda.
 
 ## Autenticação
 
 better-auth com e-mail e senha, sessão em cookie. O cadastro público é desligado;
-usuários são criados por `mise run user:create`. Papéis hoje: `owner` e `admin` (sem
-diferença de permissão ainda).
+usuários são criados por `mise run user:create`, que chama o caso de uso
+`grantClinicAccess` com as portas `Repositories` e `AccountRegistry`
+(`infra/auth/accounts.ts`). Papéis hoje: `owner` e `admin` (sem diferença de permissão
+ainda).
+
+- `createAuth` exige o segredo explícito e falha na subida se `BETTER_AUTH_SECRET`
+  faltar ou tiver menos de 32 caracteres (a mensagem mostra só o tamanho).
+- Cadastro nunca abre sessão (`autoSignIn: false`).
+- Limite de tentativas explícito, em memória: 120 requisições por minuto por IP em
+  `/api/auth/*` e 10 por minuto em `/sign-in/email`. O IP vem de `X-Forwarded-For`: o
+  proxy precisa enviá-lo. Sem IP, o better-auth usa um balde único por rota (avisa no
+  log), ou seja, o limite de login passa a valer para todos os usuários juntos.
+- O better-auth consulta o banco por conta própria; por isso `getSession` e o handler
+  de `/api/auth/*` passam por `withConnection` (ver "Transações").
 
 ## API e MCP (futuro)
 

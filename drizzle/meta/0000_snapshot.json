@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a0ea943d-b90f-4be8-8d26-e4e83d8f57b3",
+  "id": "271209a4-bbba-4f23-848c-f1d5e669225c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -199,7 +199,16 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "clinics_tax_rate_check": {
+          "name": "clinics_tax_rate_check",
+          "value": "\"clinics\".\"tax_rate_bps\" >= 0 and \"clinics\".\"tax_rate_bps\" <= 10000"
+        },
+        "clinics_follow_up_alert_check": {
+          "name": "clinics_follow_up_alert_check",
+          "value": "\"clinics\".\"follow_up_alert_days\" >= 0"
+        }
+      }
     },
     "entries": {
       "name": "entries",
@@ -343,6 +352,7 @@
         "entries_patient_idx": {
           "name": "entries_patient_idx",
           "columns": [
+            "clinic_id",
             "patient_id"
           ],
           "isUnique": false
@@ -350,6 +360,7 @@
         "entries_payer_idx": {
           "name": "entries_payer_idx",
           "columns": [
+            "clinic_id",
             "payer_id"
           ],
           "isUnique": false
@@ -357,9 +368,18 @@
         "entries_partner_idx": {
           "name": "entries_partner_idx",
           "columns": [
+            "clinic_id",
             "partner_id"
           ],
           "isUnique": false
+        },
+        "entries_clinic_id_key": {
+          "name": "entries_clinic_id_key",
+          "columns": [
+            "clinic_id",
+            "id"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -376,53 +396,61 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "entries_patient_id_patients_id_fk": {
-          "name": "entries_patient_id_patients_id_fk",
+        "entries_patient_fk": {
+          "name": "entries_patient_fk",
           "tableFrom": "entries",
           "tableTo": "patients",
           "columnsFrom": [
+            "clinic_id",
             "patient_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "entries_payer_id_payers_id_fk": {
-          "name": "entries_payer_id_payers_id_fk",
+        "entries_payer_fk": {
+          "name": "entries_payer_fk",
           "tableFrom": "entries",
           "tableTo": "payers",
           "columnsFrom": [
+            "clinic_id",
             "payer_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "entries_procedure_id_procedures_id_fk": {
-          "name": "entries_procedure_id_procedures_id_fk",
+        "entries_procedure_fk": {
+          "name": "entries_procedure_fk",
           "tableFrom": "entries",
           "tableTo": "procedures",
           "columnsFrom": [
+            "clinic_id",
             "procedure_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "entries_partner_id_partners_id_fk": {
-          "name": "entries_partner_id_partners_id_fk",
+        "entries_partner_fk": {
+          "name": "entries_partner_fk",
           "tableFrom": "entries",
           "tableTo": "partners",
           "columnsFrom": [
+            "clinic_id",
             "partner_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -431,7 +459,28 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "entries_amount_check": {
+          "name": "entries_amount_check",
+          "value": "\"entries\".\"amount_cents\" >= 0"
+        },
+        "entries_material_check": {
+          "name": "entries_material_check",
+          "value": "\"entries\".\"material_cents\" >= 0"
+        },
+        "entries_tax_rate_check": {
+          "name": "entries_tax_rate_check",
+          "value": "\"entries\".\"tax_rate_bps\" >= 0 and \"entries\".\"tax_rate_bps\" <= 10000"
+        },
+        "entries_commission_rate_check": {
+          "name": "entries_commission_rate_check",
+          "value": "\"entries\".\"commission_rate_bps\" >= 0 and \"entries\".\"commission_rate_bps\" <= 10000"
+        },
+        "entries_kind_check": {
+          "name": "entries_kind_check",
+          "value": "(\"entries\".\"kind\" = 'appointment' and \"entries\".\"patient_id\" is not null and \"entries\".\"payer_id\" is null) or (\"entries\".\"kind\" = 'contract' and \"entries\".\"payer_id\" is not null and \"entries\".\"patient_id\" is null)"
+        }
+      }
     },
     "fixed_cost_overrides": {
       "name": "fixed_cost_overrides",
@@ -518,14 +567,16 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "fixed_cost_overrides_fixed_cost_id_fixed_costs_id_fk": {
-          "name": "fixed_cost_overrides_fixed_cost_id_fixed_costs_id_fk",
+        "fixed_cost_overrides_cost_fk": {
+          "name": "fixed_cost_overrides_cost_fk",
           "tableFrom": "fixed_cost_overrides",
           "tableTo": "fixed_costs",
           "columnsFrom": [
+            "clinic_id",
             "fixed_cost_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -534,7 +585,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "fixed_cost_overrides_amount_check": {
+          "name": "fixed_cost_overrides_amount_check",
+          "value": "\"fixed_cost_overrides\".\"amount_cents\" >= 0"
+        }
+      }
     },
     "fixed_costs": {
       "name": "fixed_costs",
@@ -604,12 +660,13 @@
         }
       },
       "indexes": {
-        "fixed_costs_clinic_idx": {
-          "name": "fixed_costs_clinic_idx",
+        "fixed_costs_clinic_id_key": {
+          "name": "fixed_costs_clinic_id_key",
           "columns": [
-            "clinic_id"
+            "clinic_id",
+            "id"
           ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -629,7 +686,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "fixed_costs_default_check": {
+          "name": "fixed_costs_default_check",
+          "value": "\"fixed_costs\".\"default_cents\" is null or \"fixed_costs\".\"default_cents\" >= 0"
+        }
+      }
     },
     "follow_ups": {
       "name": "follow_ups",
@@ -711,7 +773,16 @@
         "follow_ups_patient_idx": {
           "name": "follow_ups_patient_idx",
           "columns": [
+            "clinic_id",
             "patient_id"
+          ],
+          "isUnique": false
+        },
+        "follow_ups_entry_idx": {
+          "name": "follow_ups_entry_idx",
+          "columns": [
+            "clinic_id",
+            "entry_id"
           ],
           "isUnique": false
         }
@@ -730,30 +801,34 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "follow_ups_patient_id_patients_id_fk": {
-          "name": "follow_ups_patient_id_patients_id_fk",
+        "follow_ups_patient_fk": {
+          "name": "follow_ups_patient_fk",
           "tableFrom": "follow_ups",
           "tableTo": "patients",
           "columnsFrom": [
+            "clinic_id",
             "patient_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "follow_ups_entry_id_entries_id_fk": {
-          "name": "follow_ups_entry_id_entries_id_fk",
+        "follow_ups_entry_fk": {
+          "name": "follow_ups_entry_fk",
           "tableFrom": "follow_ups",
           "tableTo": "entries",
           "columnsFrom": [
+            "clinic_id",
             "entry_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -880,6 +955,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "commission_rate_bps": {
           "name": "commission_rate_bps",
           "type": "integer",
@@ -910,11 +992,19 @@
         }
       },
       "indexes": {
-        "partners_clinic_name_idx": {
-          "name": "partners_clinic_name_idx",
+        "partners_clinic_id_key": {
+          "name": "partners_clinic_id_key",
           "columns": [
             "clinic_id",
-            "name"
+            "id"
+          ],
+          "isUnique": true
+        },
+        "partners_clinic_name_key": {
+          "name": "partners_clinic_name_key",
+          "columns": [
+            "clinic_id",
+            "name_key"
           ],
           "isUnique": true
         }
@@ -936,7 +1026,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "partners_commission_rate_check": {
+          "name": "partners_commission_rate_check",
+          "value": "\"partners\".\"commission_rate_bps\" >= 0 and \"partners\".\"commission_rate_bps\" <= 10000"
+        }
+      }
     },
     "patients": {
       "name": "patients",
@@ -957,6 +1052,13 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "search_name": {
+          "name": "search_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -1013,13 +1115,21 @@
         }
       },
       "indexes": {
-        "patients_clinic_name_idx": {
-          "name": "patients_clinic_name_idx",
+        "patients_clinic_search_name_idx": {
+          "name": "patients_clinic_search_name_idx",
           "columns": [
             "clinic_id",
-            "name"
+            "search_name"
           ],
           "isUnique": false
+        },
+        "patients_clinic_id_key": {
+          "name": "patients_clinic_id_key",
+          "columns": [
+            "clinic_id",
+            "id"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -1065,6 +1175,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -1095,11 +1212,19 @@
         }
       },
       "indexes": {
-        "payers_clinic_name_idx": {
-          "name": "payers_clinic_name_idx",
+        "payers_clinic_id_key": {
+          "name": "payers_clinic_id_key",
           "columns": [
             "clinic_id",
-            "name"
+            "id"
+          ],
+          "isUnique": true
+        },
+        "payers_clinic_name_key": {
+          "name": "payers_clinic_name_key",
+          "columns": [
+            "clinic_id",
+            "name_key"
           ],
           "isUnique": true
         }
@@ -1147,6 +1272,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "integer",
@@ -1177,11 +1309,19 @@
         }
       },
       "indexes": {
-        "payment_methods_clinic_name_idx": {
-          "name": "payment_methods_clinic_name_idx",
+        "payment_methods_clinic_id_key": {
+          "name": "payment_methods_clinic_id_key",
           "columns": [
             "clinic_id",
-            "name"
+            "id"
+          ],
+          "isUnique": true
+        },
+        "payment_methods_clinic_name_key": {
+          "name": "payment_methods_clinic_name_key",
+          "columns": [
+            "clinic_id",
+            "name_key"
           ],
           "isUnique": true
         }
@@ -1229,6 +1369,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "integer",
@@ -1259,11 +1406,19 @@
         }
       },
       "indexes": {
-        "procedures_clinic_name_idx": {
-          "name": "procedures_clinic_name_idx",
+        "procedures_clinic_id_key": {
+          "name": "procedures_clinic_id_key",
           "columns": [
             "clinic_id",
-            "name"
+            "id"
+          ],
+          "isUnique": true
+        },
+        "procedures_clinic_name_key": {
+          "name": "procedures_clinic_name_key",
+          "columns": [
+            "clinic_id",
+            "name_key"
           ],
           "isUnique": true
         }
@@ -1366,6 +1521,7 @@
         "receipts_entry_idx": {
           "name": "receipts_entry_idx",
           "columns": [
+            "clinic_id",
             "entry_id"
           ],
           "isUnique": false
@@ -1385,27 +1541,31 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "receipts_entry_id_entries_id_fk": {
-          "name": "receipts_entry_id_entries_id_fk",
+        "receipts_entry_fk": {
+          "name": "receipts_entry_fk",
           "tableFrom": "receipts",
           "tableTo": "entries",
           "columnsFrom": [
+            "clinic_id",
             "entry_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "receipts_payment_method_id_payment_methods_id_fk": {
-          "name": "receipts_payment_method_id_payment_methods_id_fk",
+        "receipts_payment_method_fk": {
+          "name": "receipts_payment_method_fk",
           "tableFrom": "receipts",
           "tableTo": "payment_methods",
           "columnsFrom": [
+            "clinic_id",
             "payment_method_id"
           ],
           "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -1414,7 +1574,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "receipts_amount_check": {
+          "name": "receipts_amount_check",
+          "value": "\"receipts\".\"amount_cents\" >= 0"
+        }
+      }
     },
     "session": {
       "name": "session",

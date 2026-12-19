@@ -48,14 +48,27 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
 	return Math.round((end - start) / 86_400_000);
 }
 
-/** Today's date in the clinic's time zone. */
+/**
+ * Today's date in the clinic's time zone. Built from the parts of the date, so
+ * it does not depend on how any locale happens to write dates.
+ *
+ * Example: `todayIn("America/Sao_Paulo", new Date("2027-03-16T01:00:00Z"))` → `"2027-03-15"`.
+ */
 export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
-	return new Intl.DateTimeFormat("en-CA", {
+	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone,
+		calendar: "gregory",
+		numberingSystem: "latn",
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
-	}).format(now);
+	}).formatToParts(now);
+	const part = (type: "year" | "month" | "day"): string => {
+		const found = parts.find((item) => item.type === type);
+		if (!found) throw new Error(`No ${type} in the date parts of ${now.toISOString()}`);
+		return found.value;
+	};
+	return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
 /** "2027-03-10" → "10/03/2027", for display. */

@@ -11,19 +11,20 @@ import {
 	updatePatient,
 } from "../core/use-cases/patients.ts";
 import { clinicRequest, runAction } from "./action.ts";
-import { repositories, requireClinicContext } from "./session.ts";
+import { withClinic } from "./clinic-middleware.ts";
+import { repositories } from "./session.ts";
 
 export const findPatients = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<SearchPatientsInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return searchPatients(repositories(), context, data.input);
 	});
 
 export const getPatientRecord = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicRequest<{ id: string }>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		try {
 			return await getPatient(repositories(), context, data.input);
 		} catch (error) {
@@ -33,15 +34,15 @@ export const getPatientRecord = createServerFn({ method: "GET" })
 	});
 
 export const addPatient = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<CreatePatientInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => createPatient(repositories(), context, data.input));
 	});
 
 export const savePatient = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<UpdatePatientInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updatePatient(repositories(), context, data.input));
 	});

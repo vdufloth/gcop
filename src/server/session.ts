@@ -6,7 +6,7 @@ import {
 	resolveClinicContext,
 } from "../core/use-cases/context.ts";
 import { getAuth } from "../infra/auth/auth-server.ts";
-import { getDb } from "../infra/db/client.ts";
+import { getDb, withConnection } from "../infra/db/client.ts";
 import { createRepositories } from "../infra/db/repositories/index.ts";
 
 /** Server-only helpers shared by every server function and API route. */
@@ -16,15 +16,16 @@ export function repositories() {
 }
 
 export async function currentUser() {
-	const session = await getAuth().api.getSession({
-		headers: getRequest().headers,
-	});
+	const headers = getRequest().headers;
+	const session = await withConnection(getDb(), () =>
+		getAuth().api.getSession({ headers }),
+	);
 	return session?.user ?? null;
 }
 
 /**
- * Signed-in user + membership check for the clinic in the URL. Every server
- * function that touches clinic data must start here.
+ * Signed-in user + membership check for the clinic in the URL. Called only by
+ * the `withClinic` middleware (`clinic-middleware.ts`), never by a handler.
  */
 export async function requireClinicContext(clinicSlug: string): Promise<ClinicContext> {
 	const user = await currentUser();

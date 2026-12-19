@@ -11,7 +11,8 @@ comercializado.
 Disponível hoje:
 
 - Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
-- Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário.
+- Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
+  em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
   líquido), os lançamentos em aberto e atalhos para lançar e receber.
 - Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
@@ -60,8 +61,15 @@ mise run user:create -- --email voce@exemplo.com --name "Seu Nome" \
 mise run dev                 # http://localhost:3000
 ```
 
-O comando `user:create` pede a senha no terminal (mínimo de 10 caracteres), cria a
-clínica se ela ainda não existir e dá acesso ao usuário.
+O comando `user:create` pede a senha no terminal sem mostrá-la (10 a 128 caracteres;
+também aceita a variável `GCOP_PASSWORD`), cria a clínica se ela ainda não existir e dá
+acesso ao usuário. Ele e o servidor exigem `BETTER_AUTH_SECRET` com 32 caracteres ou
+mais e não sobem sem isso.
+
+> **Banco local antigo:** as migrations foram refeitas em uma só antes da primeira
+> implantação. Se você já tinha um `data/gcop.db`, apague-o
+> (`rm data/gcop.db data/gcop.db-*`), rode `mise run db:migrate` e crie o usuário de
+> novo.
 
 Outros comandos:
 
@@ -90,8 +98,12 @@ docker compose exec gcop node scripts/create-user.ts \
 
 - As migrations são aplicadas automaticamente a cada subida do container.
 - O banco fica no volume `gcop-data` (`/data/gcop.db`). **Faça backup desse volume.**
-- Publique atrás de um proxy com HTTPS (Caddy, Traefik, nginx); o container escuta na
-  porta 3000 (`GCOP_PORT` muda a porta no host).
+- Publique atrás de um proxy com HTTPS (Caddy, Traefik, nginx) **na mesma máquina**: o
+  `docker-compose.yml` publica a porta só em `127.0.0.1` (`GCOP_PORT` muda a porta no
+  host; padrão 3000), então o sistema não fica acessível de fora sem o proxy.
+- O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
+  de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
+  limite vale para todos juntos.
 - Verificação de saúde: `GET /api/health`.
 - Variáveis de ambiente:
 
@@ -100,14 +112,15 @@ docker compose exec gcop node scripts/create-user.ts \
 | `BETTER_AUTH_URL` | endereço público do sistema |
 | `BETTER_AUTH_SECRET` | segredo aleatório com 32+ caracteres |
 | `DATABASE_URL` | caminho do arquivo SQLite (padrão no container: `/data/gcop.db`) |
-| `GCOP_PORT` | porta publicada pelo docker compose (padrão 3000) |
+| `GCOP_PORT` | porta publicada em `127.0.0.1` pelo docker compose (padrão 3000) |
 
 A plataforma de hospedagem e o deploy automático ainda serão definidos.
 
 ## Dados e privacidade
 
 Este repositório é público e **não contém dados de nenhuma clínica**. Bancos de dados,
-planilhas e arquivos `.env` são ignorados pelo git e barrados no CI. Ao contribuir, use
+planilhas e arquivos `.env` são ignorados pelo git, ficam fora da imagem Docker e são
+barrados no CI (a mesma lista nos três lugares). Ao contribuir, use
 apenas dados fictícios em testes e exemplos.
 
 ## Estrutura
@@ -118,6 +131,7 @@ src/infra     banco de dados e autenticação
 src/server    funções de servidor
 src/routes    telas e rotas HTTP
 src/components componentes de interface
+src/test-support banco em memória para os testes
 scripts       migrations e criação de usuário
 drizzle       migrations
 docs/ai       documentação de regras, telas, arquitetura e roadmap

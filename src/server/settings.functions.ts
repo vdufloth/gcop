@@ -33,13 +33,14 @@ import {
 	setProcedureActive,
 } from "../core/use-cases/procedures.ts";
 import { clinicOnly, clinicRequest, runAction } from "./action.ts";
-import { repositories, requireClinicContext } from "./session.ts";
+import { withClinic } from "./clinic-middleware.ts";
+import { repositories } from "./session.ts";
 
 /** Everything the settings screen shows. */
 export const getSettings = createServerFn({ method: "GET" })
+	.middleware([withClinic])
 	.validator(clinicOnly)
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
 		const [partners, procedures, paymentMethods, members] = await Promise.all([
 			listPartners(repos, context),
@@ -57,71 +58,71 @@ export const getSettings = createServerFn({ method: "GET" })
 	});
 
 export const saveClinicSettings = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<UpdateClinicSettingsInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updateClinicSettings(repositories(), context, data.input));
 	});
 
 export const addPartner = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<CreatePartnerInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => createPartner(repositories(), context, data.input));
 	});
 
 export const savePartner = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<UpdatePartnerInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updatePartner(repositories(), context, data.input));
 	});
 
 export const togglePartner = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<SetPartnerActiveInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => setPartnerActive(repositories(), context, data.input));
 	});
 
 export const addProcedure = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<CreateProcedureInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => createProcedure(repositories(), context, data.input));
 	});
 
 export const saveProcedure = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<RenameProcedureInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => renameProcedure(repositories(), context, data.input));
 	});
 
 export const toggleProcedure = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<SetProcedureActiveInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => setProcedureActive(repositories(), context, data.input));
 	});
 
 export const addPaymentMethod = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<CreatePaymentMethodInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => createPaymentMethod(repositories(), context, data.input));
 	});
 
 export const savePaymentMethod = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<RenamePaymentMethodInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => renamePaymentMethod(repositories(), context, data.input));
 	});
 
 export const togglePaymentMethod = createServerFn({ method: "POST" })
+	.middleware([withClinic])
 	.validator(clinicRequest<SetPaymentMethodActiveInput>())
-	.handler(async ({ data }) => {
-		const context = await requireClinicContext(data.clinicSlug);
+	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => setPaymentMethodActive(repositories(), context, data.input));
 	});
