@@ -1,0 +1,20 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"src/**",
+			"scripts/**",
+			"*.ts",
+			"*.json",
+			"!src/routeTree.gen.ts",
+			"!src/styles.css",
+			"!src/components/ui",
+			"!drizzle"
+		]
+	},
+	"formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 88 },
+	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"linter": { "enabled": true, "rules": { "preset": "recommended" } },
+	"javascript": { "formatter": { "quoteStyle": "double" } }
+}

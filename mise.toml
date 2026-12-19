@@ -1,0 +1,42 @@
+[tools]
+node = "26.15.1"
+pnpm = "12.30.1"
+
+[env]
+_.file = { path = ".env", redact = true }
+
+[tasks.install]
+description = "Install dependencies"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.dev]
+description = "Run the app in development (http://localhost:3000)"
+run = "pnpm dev"
+
+[tasks.build]
+description = "Build for production"
+run = "pnpm build"
+
+[tasks.start]
+description = "Run the production build"
+run = "pnpm start"
+
+[tasks.check]
+description = "Lint, type-check and test"
+run = ["pnpm lint", "pnpm typecheck", "pnpm test"]
+
+[tasks.format]
+description = "Format and apply safe lint fixes"
+run = "pnpm format"
+
+[tasks."db:generate"]
+description = "Generate a migration from schema changes: mise run db:generate -- --name <name>"
+run = "pnpm db:generate"
+
+[tasks."db:migrate"]
+description = "Apply pending migrations"
+run = "pnpm db:migrate"
+
+[tasks."user:create"]
+description = "Create a user and link it to a clinic"
+run = "pnpm user:create"

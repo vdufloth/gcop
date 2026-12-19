@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: No data files in the repository
+        run: |
+          if git ls-files | grep -Ei '\.(xlsx|xls|csv|db|sqlite)$|(^|/)\.env$'; then
+            echo "Data or secret files must never be committed." >&2
+            exit 1
+          fi
+      - uses: jdx/mise-action@v5
+      - run: mise run install
+      - run: mise run check
+      - run: mise run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag gcop:ci .

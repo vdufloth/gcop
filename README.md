@@ -1,0 +1,115 @@
+# GCOP — Gestão de Clínica Odontopediátrica
+
+Sistema web para gestão financeira e de retornos de clínicas de odontopediatria.
+Nasceu para substituir uma planilha de controle. É software livre e não busca ser
+comercializado.
+
+> Em construção. Veja o estado de cada parte em [docs/ai/roadmap.md](docs/ai/roadmap.md).
+
+## Funcionalidades
+
+Disponível hoje:
+
+- Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
+- Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário.
+- Tela inicial com os números do mês: faturamento, recebido, em aberto e lucro líquido.
+- Regras de cálculo prontas e testadas: imposto sobre nota fiscal, comissão de
+  parceiros, material a repassar, situação de pagamento, resumo mensal, custos fixos,
+  urgência de retornos e relatório de comissão por parceiro.
+
+Planejado (em ordem):
+
+- Cadastros e configurações: pacientes, parceiros, procedimentos, formas de pagamento.
+- Lançamentos (atendimentos, contratos e outras receitas) e recebimentos parcelados.
+- Retornos de pacientes, com alerta de atrasados e próximos.
+- Custos fixos e resumo anual da clínica.
+- Relatório de comissão do parceiro em PDF.
+- Importação da planilha antiga.
+- Instalação como aplicativo no celular (PWA).
+- API e servidor MCP para integrações.
+
+## Tecnologias
+
+TypeScript, [TanStack Start](https://tanstack.com/start) (React), shadcn/ui e Tailwind,
+SQLite com Drizzle ORM (migrations versionadas), better-auth, Vitest e Biome. Versões
+de ferramentas gerenciadas com [mise](https://mise.jdx.dev).
+
+## Como executar
+
+Pré-requisito: [mise](https://mise.jdx.dev/getting-started.html).
+
+```bash
+mise install                 # instala Node e pnpm nas versões do projeto
+mise run install             # instala as dependências
+cp .env.example .env         # preencha BETTER_AUTH_SECRET (openssl rand -base64 32)
+mise run db:migrate          # cria o banco em ./data/gcop.db
+mise run user:create -- --email voce@exemplo.com --name "Seu Nome" \
+  --clinic minha-clinica --clinic-name "Minha Clínica"
+mise run dev                 # http://localhost:3000
+```
+
+O comando `user:create` pede a senha no terminal (mínimo de 10 caracteres), cria a
+clínica se ela ainda não existir e dá acesso ao usuário.
+
+Outros comandos:
+
+| Comando | O que faz |
+|---|---|
+| `mise run check` | lint, verificação de tipos e testes |
+| `mise run format` | formata o código |
+| `mise run build` / `mise run start` | build e execução de produção |
+| `mise run db:generate -- --name <nome>` | gera uma migration após mudar o schema |
+| `mise run db:migrate` | aplica as migrations pendentes |
+
+## Como hospedar
+
+A aplicação é um único container com o banco SQLite em um volume.
+
+```bash
+cp .env.example .env
+# Em .env: BETTER_AUTH_URL com o endereço público (https://...) e BETTER_AUTH_SECRET
+docker compose up -d --build
+
+# Primeiro usuário e clínica:
+docker compose exec gcop node scripts/create-user.ts \
+  --email voce@exemplo.com --name "Seu Nome" \
+  --clinic minha-clinica --clinic-name "Minha Clínica"
+```
+
+- As migrations são aplicadas automaticamente a cada subida do container.
+- O banco fica no volume `gcop-data` (`/data/gcop.db`). **Faça backup desse volume.**
+- Publique atrás de um proxy com HTTPS (Caddy, Traefik, nginx); o container escuta na
+  porta 3000 (`GCOP_PORT` muda a porta no host).
+- Verificação de saúde: `GET /api/health`.
+- Variáveis de ambiente:
+
+| Variável | Descrição |
+|---|---|
+| `BETTER_AUTH_URL` | endereço público do sistema |
+| `BETTER_AUTH_SECRET` | segredo aleatório com 32+ caracteres |
+| `DATABASE_URL` | caminho do arquivo SQLite (padrão no container: `/data/gcop.db`) |
+| `GCOP_PORT` | porta publicada pelo docker compose (padrão 3000) |
+
+A plataforma de hospedagem e o deploy automático ainda serão definidos.
+
+## Dados e privacidade
+
+Este repositório é público e **não contém dados de nenhuma clínica**. Bancos de dados,
+planilhas e arquivos `.env` são ignorados pelo git e barrados no CI. Ao contribuir, use
+apenas dados fictícios em testes e exemplos.
+
+## Estrutura
+
+```
+src/core      regras de negócio (sem framework)
+src/infra     banco de dados e autenticação
+src/server    funções de servidor
+src/routes    telas e rotas HTTP
+scripts       migrations e criação de usuário
+drizzle       migrations
+docs/ai       documentação de regras, telas, arquitetura e roadmap
+```
+
+## Licença
+
+A definir.

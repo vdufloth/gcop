@@ -1,0 +1,109 @@
+# Regras de negócio
+
+Origem: planilha de controle de 2026 (7 abas). Este arquivo é a referência das regras;
+o código correspondente fica em `src/core/domain/` e cada regra tem teste.
+
+## Conceitos
+
+- **Lançamento** (`entry`): uma receita da clínica. Dois tipos:
+  - **atendimento** (`appointment`): ligado a um paciente (criança ou adulto) e,
+    opcionalmente, a um procedimento;
+  - **contrato / outra receita** (`contract`): ligado a um pagador (ex.: prefeitura
+    que contrata horas), com descrição e duração opcionais.
+- **Recebimento** (`receipt`): um pagamento ou parcela de um lançamento.
+- **Parceiro** (`partner`): profissional que recebe comissão sobre o lançamento.
+- **Material a repassar**: valor de material que o parceiro adiantou.
+- **Retorno** (`follow-up`): retorno previsto de um paciente.
+- **Custo fixo** (`fixed cost`): despesa recorrente da clínica.
+
+## Valores congelados no lançamento
+
+Ao criar um lançamento, ele guarda a alíquota de imposto da clínica e o % de comissão
+do parceiro vigentes naquele momento. Mudar a configuração depois **não** altera
+lançamentos existentes. O % de comissão pode ser informado manualmente em um
+lançamento específico. Sem parceiro, a comissão é 0.
+
+## Previsto (por lançamento) — `forecast`
+
+| Campo | Regra |
+|---|---|
+| Imposto | valor × alíquota, só se tem nota fiscal |
+| Comissão | valor **bruto** × % de comissão |
+| Repasse | comissão + material |
+| Lucro previsto | valor − imposto − repasse |
+
+## Situação do lançamento — `settlement`
+
+- recebido = soma dos recebimentos; em aberto = valor − recebido (pode ficar negativo
+  se pagaram a mais);
+- **Em aberto**: recebido ≤ 0; **Pago**: em aberto ≤ 0; **Parcial**: o restante.
+
+## Realizado (por recebimento, regime de caixa) — `receiptBreakdown`
+
+| Campo | Regra |
+|---|---|
+| Imposto | recebido × alíquota, só se o lançamento tem nota fiscal |
+| Comissão | recebido × % de comissão |
+| Lucro | recebido − imposto − comissão |
+
+O material **não** é descontado aqui.
+
+## Resumo mensal — `monthlySummary`
+
+| Coluna | Data de referência | Regra |
+|---|---|---|
+| Faturamento | data do lançamento | soma dos valores |
+| Em aberto | data do lançamento | soma de (valor − tudo que já foi recebido) |
+| Nº de lançamentos | data do lançamento | contagem |
+| Material repassado | data do lançamento | soma do material |
+| Recebido | data do recebimento | soma dos recebimentos |
+| Imposto | data do recebimento | soma do imposto dos recebimentos |
+| Repasse por parceiro | mista | comissões dos recebimentos do mês + material dos lançamentos do mês |
+| Repasse total | — | soma dos repasses por parceiro |
+| Lucro antes dos custos fixos | — | soma do lucro dos recebimentos − material do mês |
+| Custos fixos | mês | ver abaixo |
+| Lucro líquido | — | lucro antes dos custos − custos fixos |
+
+O material entra inteiro no mês do lançamento, sem parcelamento.
+
+## Custos fixos — `fixedCostFor`
+
+Valor do mês = valor digitado para aquele mês; se não houver, o valor padrão do
+item; se não houver padrão, 0. O valor padrão só vale entre `ativo de` e `ativo até`
+(meses, inclusive), quando informados — isso evita que um custo novo conte para meses
+passados.
+
+## Retornos — `urgency`, `followUpPanel`
+
+Status: Não agendado, Agendado, Compareceu, Desistiu. Os dois primeiros são "abertos".
+
+- **Atrasado**: aberto e data prevista anterior a hoje.
+- **Sem data**: aberto e sem data prevista.
+- **Próximo**: aberto e data dentro da antecedência de alerta (padrão 15 dias).
+- **Concluído**: Compareceu ou Desistiu; a data deixa de importar.
+- Painel: contagem por status + contagem de atrasados.
+- "Hoje" é calculado no fuso da clínica.
+
+## Relatório do parceiro — `partnerReport`
+
+Para um parceiro e um mês:
+
+1. comissões sobre os recebimentos **do mês** (data do recebimento), uma linha por
+   recebimento;
+2. material dos lançamentos **do mês** (data do lançamento);
+3. total a receber = soma das duas listas.
+
+## Dinheiro e arredondamento
+
+- Dinheiro é sempre inteiro em **centavos**; percentuais são inteiros em **pontos-base**
+  (40% = 4000).
+- Imposto e comissão são arredondados ao centavo em cada recebimento. A planilha não
+  arredondava, então somas podem diferir dela em centavos; ver `importacao-2026.md`.
+
+## Diferenças intencionais em relação à planilha
+
+- Não existem IDs visíveis; recebimentos e retornos são criados a partir do lançamento
+  ou do paciente.
+- Paciente é um cadastro (nome, nascimento, responsável, WhatsApp, observações).
+- Percentuais congelados no lançamento (a planilha recalculava o histórico).
+- Contratos e outras receitas são um tipo próprio de lançamento.

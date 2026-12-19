@@ -1,0 +1,16 @@
+services:
+  gcop:
+    build: .
+    image: gcop:latest
+    restart: unless-stopped
+    ports:
+      - "${GCOP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: /data/gcop.db
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?defina BETTER_AUTH_URL no .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
+    volumes:
+      - gcop-data:/data
+
+volumes:
+  gcop-data:
