@@ -1,4 +1,4 @@
-import type { Clinic, Repositories, Role } from "../ports/repositories.ts";
+import type { Clinic, Repositories, Role } from "../ports/index.ts";
 
 /**
  * Who is acting and on which clinic. It is only ever built by

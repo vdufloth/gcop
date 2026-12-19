@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isIsoDate } from "../domain/dates.ts";
 import { type Settlement, settlement } from "../domain/entry.ts";
 import { newId } from "../domain/id.ts";
-import type { Repositories } from "../ports/repositories.ts";
+import type { Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 
 export const registerReceiptInput = z.object({

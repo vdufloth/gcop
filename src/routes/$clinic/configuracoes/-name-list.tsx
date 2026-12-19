@@ -1,0 +1,144 @@
+import { useRouter } from "@tanstack/react-router";
+import { Pencil, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { EmptyState } from "../../../components/empty-state.tsx";
+import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import { FormField } from "../../../components/form-field.tsx";
+import { InactiveBadge } from "../../../components/status-badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Switch } from "../../../components/ui/switch.tsx";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "../../../components/ui/table.tsx";
+import type { ActionResult, ClinicRequest } from "../../../server/action.ts";
+
+interface Item {
+	id: string;
+	name: string;
+	active: boolean;
+}
+
+type Action<Input> = (options: {
+	data: ClinicRequest<Input>;
+}) => Promise<ActionResult<unknown>>;
+
+/** A settings list whose items only have a name: procedures, payment methods. */
+export function NameList({
+	clinic,
+	items,
+	labels,
+	actions,
+}: {
+	clinic: string;
+	items: Item[];
+	labels: { title: string; add: string; edit: string; empty: string };
+	actions: {
+		add: Action<{ name: string }>;
+		rename: Action<{ id: string; name: string }>;
+		toggle: Action<{ id: string; active: boolean }>;
+	};
+}) {
+	const router = useRouter();
+	/** `"new"`, the item being renamed, or null when the dialog is closed. */
+	const [editing, setEditing] = useState<Item | "new" | null>(null);
+	const current = editing === "new" ? null : editing;
+
+	async function submit(form: FormData): Promise<SubmitOutcome> {
+		const name = String(form.get("name") ?? "");
+		const result = current
+			? await actions.rename({
+					data: { clinicSlug: clinic, input: { id: current.id, name } },
+				})
+			: await actions.add({ data: { clinicSlug: clinic, input: { name } } });
+		if (!result.ok) return { error: result.message };
+		toast.success("Salvo.");
+		await router.invalidate();
+		return "done";
+	}
+
+	async function toggle(item: Item, active: boolean) {
+		const result = await actions.toggle({
+			data: { clinicSlug: clinic, input: { id: item.id, active } },
+		});
+		if (result.ok) await router.invalidate();
+		else toast.error(result.message);
+	}
+
+	return (
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-3">
+				<h2 className="font-medium">{labels.title}</h2>
+				<Button size="sm" onClick={() => setEditing("new")}>
+					<Plus aria-hidden="true" />
+					{labels.add}
+				</Button>
+			</div>
+			{items.length === 0 ? (
+				<EmptyState title={labels.empty} />
+			) : (
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Nome</TableHead>
+							<TableHead className="w-0 text-right">Ativo</TableHead>
+							<TableHead className="w-0" />
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{items.map((item) => (
+							<TableRow key={item.id}>
+								<TableCell>
+									<span className="mr-2">{item.name}</span>
+									<InactiveBadge active={item.active} />
+								</TableCell>
+								<TableCell className="text-right">
+									<Switch
+										checked={item.active}
+										onCheckedChange={(active) => toggle(item, active)}
+										aria-label={`${item.name}: ativo`}
+									/>
+								</TableCell>
+								<TableCell>
+									<Button
+										variant="ghost"
+										size="icon"
+										onClick={() => setEditing(item)}
+										aria-label={`Renomear ${item.name}`}
+									>
+										<Pencil aria-hidden="true" />
+									</Button>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			)}
+			<FormDialog
+				open={editing !== null}
+				onOpenChange={(open) => {
+					if (!open) setEditing(null);
+				}}
+				title={current ? labels.edit : labels.add}
+				onSubmit={submit}
+			>
+				<FormField label="Nome" htmlFor="item-name">
+					<Input
+						id="item-name"
+						name="name"
+						defaultValue={current?.name ?? ""}
+						maxLength={120}
+						autoComplete="off"
+						required
+					/>
+				</FormField>
+			</FormDialog>
+		</div>
+	);
+}

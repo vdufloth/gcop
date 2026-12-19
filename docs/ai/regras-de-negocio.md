@@ -107,3 +107,24 @@ Para um parceiro e um mês:
 - Paciente é um cadastro (nome, nascimento, responsável, WhatsApp, observações).
 - Percentuais congelados no lançamento (a planilha recalculava o histórico).
 - Contratos e outras receitas são um tipo próprio de lançamento.
+
+## Cadastros — `core/use-cases/{partners,procedures,payment-methods,payers,patients,clinic-settings}.ts`
+
+- **Sem exclusão.** Parceiro, procedimento, forma de pagamento e pagador são
+  desativados (`active = false`): somem das listas de escolha (`activeOnly`) e
+  continuam nos lançamentos, relatórios e na tela de cadastro, com o selo "Inativo".
+- **Nome único por clínica** para parceiro, procedimento, forma de pagamento e pagador,
+  ignorando maiúsculas, acentos e pontuação (`searchKey`). Clínicas diferentes podem
+  repetir nomes.
+- **Percentuais** (alíquota de nota fiscal e comissão): de 0% a 100%, até duas casas
+  decimais, guardados em pontos-base (`rateBps`). Mudar a alíquota ou a comissão não
+  altera lançamentos existentes (ver "Valores congelados no lançamento").
+- **Antecedência do alerta de retorno:** inteiro de 0 a 365 dias.
+- **Paciente:** só o nome é obrigatório. Nascimento não pode ser data futura (no fuso da
+  clínica). O WhatsApp do responsável aceita qualquer pontuação e é guardado só com
+  dígitos (10 a 13: DDD + número, com ou sem 55) — `normalizePhone`.
+- **Paciente com nome repetido é permitido**, mas avisado: `createPatient` devolve
+  `duplicate` com os homônimos e não grava; repetindo com `allowDuplicate` grava.
+- **Busca de paciente:** o termo e o nome são comparados na forma normalizada
+  (`searchKey`: minúsculas, sem acentos), guardada em `patients.search_name`. Nada de
+  collation ou função do banco.

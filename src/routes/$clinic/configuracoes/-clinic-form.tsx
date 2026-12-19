@@ -1,0 +1,105 @@
+import { useRouter } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
+import { FormField } from "../../../components/form-field.tsx";
+import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { saveClinicSettings } from "../../../server/settings.functions.ts";
+
+export function ClinicForm({
+	clinic,
+	settings,
+}: {
+	clinic: string;
+	settings: { name: string; taxRateBps: number; followUpAlertDays: number };
+}) {
+	const router = useRouter();
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	async function onSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget);
+		const taxRateBps = readPercent(form.get("taxRate"));
+		if (taxRateBps === null) {
+			setError("Alíquota inválida. Use um número como 6 ou 6,5.");
+			return;
+		}
+		setPending(true);
+		setError(null);
+		try {
+			const result = await saveClinicSettings({
+				data: {
+					clinicSlug: clinic,
+					input: {
+						name: String(form.get("name") ?? ""),
+						taxRateBps,
+						followUpAlertDays: Number(form.get("followUpAlertDays")),
+					},
+				},
+			});
+			if (!result.ok) {
+				setError(result.message);
+				return;
+			}
+			toast.success("Configurações salvas.");
+			await router.invalidate();
+		} catch {
+			setError("Não foi possível salvar. Tente de novo.");
+		} finally {
+			setPending(false);
+		}
+	}
+
+	return (
+		<form className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
+			<FormField label="Nome da clínica" htmlFor="clinic-name">
+				<Input
+					id="clinic-name"
+					name="name"
+					defaultValue={settings.name}
+					maxLength={120}
+					required
+				/>
+			</FormField>
+			<FormField
+				label="Alíquota de nota fiscal"
+				htmlFor="clinic-tax-rate"
+				hint="Vale para os próximos lançamentos; os já criados mantêm a alíquota da época."
+			>
+				<PercentInput
+					id="clinic-tax-rate"
+					name="taxRate"
+					defaultBps={settings.taxRateBps}
+					required
+				/>
+			</FormField>
+			<FormField
+				label="Antecedência do alerta de retorno (dias)"
+				htmlFor="clinic-alert-days"
+				hint="Retornos com data dentro desse prazo aparecem como próximos."
+			>
+				<Input
+					id="clinic-alert-days"
+					name="followUpAlertDays"
+					type="number"
+					inputMode="numeric"
+					min={0}
+					max={365}
+					step={1}
+					defaultValue={settings.followUpAlertDays}
+					required
+				/>
+			</FormField>
+			{error ? (
+				<p role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+			<Button type="submit" disabled={pending} className="self-start">
+				{pending ? "Salvando…" : "Salvar"}
+			</Button>
+		</form>
+	);
+}

@@ -193,6 +193,8 @@ export const patients = sqliteTable(
 		id: text("id").primaryKey(),
 		clinicId: clinicId(),
 		name: text("name").notNull(),
+		/** `searchKey(name)`: lowercase, no accents. Kept in sync by the repository. */
+		searchName: text("search_name").notNull(),
 		birthDate: text("birth_date"),
 		guardianName: text("guardian_name"),
 		guardianPhone: text("guardian_phone"),
@@ -200,7 +202,10 @@ export const patients = sqliteTable(
 		active: active(),
 		...timestamps,
 	},
-	(table) => [index("patients_clinic_name_idx").on(table.clinicId, table.name)],
+	(table) => [
+		index("patients_clinic_name_idx").on(table.clinicId, table.name),
+		index("patients_clinic_search_name_idx").on(table.clinicId, table.searchName),
+	],
 );
 
 /** Organizations billed by contract (e.g. a city hall paying for hours). */

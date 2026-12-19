@@ -57,3 +57,9 @@ export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
 		day: "2-digit",
 	}).format(now);
 }
+
+/** "2027-03-10" → "10/03/2027", for display. */
+export function formatDate(date: IsoDate): string {
+	const [year, month, day] = date.split("-");
+	return `${day}/${month}/${year}`;
+}

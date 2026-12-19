@@ -1,0 +1,157 @@
+import { useRouter } from "@tanstack/react-router";
+import { Pencil, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { EmptyState } from "../../../components/empty-state.tsx";
+import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import { FormField } from "../../../components/form-field.tsx";
+import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
+import { InactiveBadge } from "../../../components/status-badge.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { Input } from "../../../components/ui/input.tsx";
+import { Switch } from "../../../components/ui/switch.tsx";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "../../../components/ui/table.tsx";
+import { formatPercent } from "../../../core/domain/money.ts";
+import {
+	addPartner,
+	savePartner,
+	togglePartner,
+} from "../../../server/settings.functions.ts";
+
+interface PartnerRow {
+	id: string;
+	name: string;
+	commissionRateBps: number;
+	active: boolean;
+}
+
+export function PartnersList({
+	clinic,
+	partners,
+}: {
+	clinic: string;
+	partners: PartnerRow[];
+}) {
+	const router = useRouter();
+	/** `"new"`, the partner being edited, or null when the dialog is closed. */
+	const [editing, setEditing] = useState<PartnerRow | "new" | null>(null);
+	const current = editing === "new" ? null : editing;
+
+	async function submit(form: FormData): Promise<SubmitOutcome> {
+		const commissionRateBps = readPercent(form.get("commissionRate"));
+		if (commissionRateBps === null) {
+			return { error: "Comissão inválida. Use um número como 40 ou 37,5." };
+		}
+		const fields = { name: String(form.get("name") ?? ""), commissionRateBps };
+		const result = current
+			? await savePartner({
+					data: { clinicSlug: clinic, input: { id: current.id, ...fields } },
+				})
+			: await addPartner({ data: { clinicSlug: clinic, input: fields } });
+		if (!result.ok) return { error: result.message };
+		toast.success(current ? "Parceiro salvo." : "Parceiro cadastrado.");
+		await router.invalidate();
+		return "done";
+	}
+
+	async function toggle(partner: PartnerRow, active: boolean) {
+		const result = await togglePartner({
+			data: { clinicSlug: clinic, input: { id: partner.id, active } },
+		});
+		if (result.ok) await router.invalidate();
+		else toast.error(result.message);
+	}
+
+	return (
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-3">
+				<h2 className="font-medium">Parceiros</h2>
+				<Button size="sm" onClick={() => setEditing("new")}>
+					<Plus aria-hidden="true" />
+					Novo parceiro
+				</Button>
+			</div>
+			{partners.length === 0 ? (
+				<EmptyState title="Nenhum parceiro cadastrado.">
+					Parceiros recebem comissão sobre os lançamentos.
+				</EmptyState>
+			) : (
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Nome</TableHead>
+							<TableHead className="text-right">Comissão</TableHead>
+							<TableHead className="w-0 text-right">Ativo</TableHead>
+							<TableHead className="w-0" />
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{partners.map((partner) => (
+							<TableRow key={partner.id}>
+								<TableCell>
+									<span className="mr-2">{partner.name}</span>
+									<InactiveBadge active={partner.active} />
+								</TableCell>
+								<TableCell className="text-right tabular-nums">
+									{formatPercent(partner.commissionRateBps)}
+								</TableCell>
+								<TableCell className="text-right">
+									<Switch
+										checked={partner.active}
+										onCheckedChange={(active) => toggle(partner, active)}
+										aria-label={`${partner.name}: ativo`}
+									/>
+								</TableCell>
+								<TableCell>
+									<Button
+										variant="ghost"
+										size="icon"
+										onClick={() => setEditing(partner)}
+										aria-label={`Editar ${partner.name}`}
+									>
+										<Pencil aria-hidden="true" />
+									</Button>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			)}
+			<FormDialog
+				open={editing !== null}
+				onOpenChange={(open) => {
+					if (!open) setEditing(null);
+				}}
+				title={current ? "Editar parceiro" : "Novo parceiro"}
+				description="A comissão vale para os próximos lançamentos; os já criados mantêm o percentual da época."
+				onSubmit={submit}
+			>
+				<FormField label="Nome" htmlFor="partner-name">
+					<Input
+						id="partner-name"
+						name="name"
+						defaultValue={current?.name ?? ""}
+						maxLength={120}
+						autoComplete="off"
+						required
+					/>
+				</FormField>
+				<FormField label="Comissão" htmlFor="partner-commission">
+					<PercentInput
+						id="partner-commission"
+						name="commissionRate"
+						defaultBps={current?.commissionRateBps}
+						required
+					/>
+				</FormField>
+			</FormDialog>
+		</div>
+	);
+}

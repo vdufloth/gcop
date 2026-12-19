@@ -44,3 +44,15 @@ export function parseBRL(input: string): Cents | null {
 export function formatPercent(rate: BasisPoints): string {
 	return `${(rate / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
+
+/** Parses user input such as "40", "6,5" or "12.25%" into basis points. */
+export function parsePercent(input: string): BasisPoints | null {
+	const cleaned = input.replace(/[%\s]/g, "").replace(",", ".");
+	if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+	return Math.round(Number(cleaned) * 100);
+}
+
+/** Basis points as the text a percent field shows: 650 → "6,5". */
+export function percentInputValue(rate: BasisPoints): string {
+	return String(rate / 100).replace(".", ",");
+}

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { monthsOfYear } from "../domain/dates.ts";
 import { totalFixedCosts } from "../domain/fixed-cost.ts";
 import { type MonthlySummary, monthlySummary } from "../domain/summary.ts";
-import type { Repositories } from "../ports/repositories.ts";
+import type { Repositories } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
 
 export const getYearlySummaryInput = z.object({

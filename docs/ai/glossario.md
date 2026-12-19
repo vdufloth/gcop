@@ -26,5 +26,10 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Situação: Em aberto / Parcial / Pago | `open` / `partial` / `paid` | |
 | Previsto | `forecast` | |
 | Resumo mensal | `monthlySummary` | |
+| Ativo / Inativo | `active` | cadastros são desativados, não excluídos |
+| Alíquota de nota fiscal | `taxRateBps` | em pontos-base |
+| Antecedência do alerta de retorno | `followUpAlertDays` | |
+| Usuários com acesso | `members` (`memberships`) | papéis `owner` (Responsável) e `admin` (Administrador) |
+| Nome para busca | `searchName` / `searchKey()` | minúsculas, sem acentos |
 | Faturamento | `revenue` | |
 | Lucro líquido | `netProfit` | |

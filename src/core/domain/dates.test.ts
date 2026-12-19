@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	daysBetween,
+	formatDate,
 	isIsoDate,
 	lastDayOf,
 	monthOf,
@@ -31,5 +32,11 @@ describe("dates", () => {
 		// 01:00 UTC is still the previous day in São Paulo (UTC-3).
 		const now = new Date("2027-05-10T01:00:00Z");
 		expect(todayIn("America/Sao_Paulo", now)).toBe("2027-05-09");
+	});
+});
+
+describe("formatDate", () => {
+	it("shows the date as day/month/year", () => {
+		expect(formatDate("2027-03-10")).toBe("10/03/2027");
 	});
 });

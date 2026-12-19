@@ -1,0 +1,44 @@
+import { z } from "zod";
+import type { ClinicMember, ClinicSettings, Repositories } from "../ports/index.ts";
+import type { ClinicContext } from "./context.ts";
+import { rateBps, recordName } from "./shared.ts";
+
+export const updateClinicSettingsInput = z.object({
+	name: recordName,
+	/** Tax on invoiced revenue. Only entries created from now on use the new rate. */
+	taxRateBps: rateBps,
+	followUpAlertDays: z
+		.number({ error: "Informe a antecedência do alerta." })
+		.int("A antecedência deve ser um número inteiro de dias.")
+		.min(0, "A antecedência deve ficar entre 0 e 365 dias.")
+		.max(365, "A antecedência deve ficar entre 0 e 365 dias."),
+});
+
+export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsInput>;
+
+export function getClinicSettings(context: ClinicContext): ClinicSettings {
+	const { name, taxRateBps, followUpAlertDays } = context.clinic;
+	return { name, taxRateBps, followUpAlertDays };
+}
+
+/**
+ * Changes the clinic's name and parameters. Existing entries keep the tax rate
+ * frozen on them.
+ */
+export async function updateClinicSettings(
+	repos: Pick<Repositories, "clinics">,
+	context: ClinicContext,
+	rawInput: UpdateClinicSettingsInput,
+): Promise<ClinicSettings> {
+	const settings = updateClinicSettingsInput.parse(rawInput);
+	await repos.clinics.updateSettings(context.clinic.id, settings);
+	return settings;
+}
+
+/** Users with access to the clinic. */
+export async function listClinicMembers(
+	repos: Pick<Repositories, "clinics">,
+	context: ClinicContext,
+): Promise<ClinicMember[]> {
+	return repos.clinics.listMembers(context.clinic.id);
+}

@@ -13,13 +13,19 @@ Disponível hoje:
 - Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário.
 - Tela inicial com os números do mês: faturamento, recebido, em aberto e lucro líquido.
+- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição e ficha,
+  com aviso de nome repetido.
+- Pagadores de contratos e outras receitas: cadastro, edição e ativar/desativar.
+- Configurações: nome da clínica, alíquota de nota fiscal, antecedência do alerta de
+  retorno, parceiros e % de comissão, procedimentos, formas de pagamento e lista de
+  usuários com acesso.
+- Navegação pensada para celular: barra inferior com os destinos principais e "Mais".
 - Regras de cálculo prontas e testadas: imposto sobre nota fiscal, comissão de
   parceiros, material a repassar, situação de pagamento, resumo mensal, custos fixos,
   urgência de retornos e relatório de comissão por parceiro.
 
 Planejado (em ordem):
 
-- Cadastros e configurações: pacientes, parceiros, procedimentos, formas de pagamento.
 - Lançamentos (atendimentos, contratos e outras receitas) e recebimentos parcelados.
 - Retornos de pacientes, com alerta de atrasados e próximos.
 - Custos fixos e resumo anual da clínica.
@@ -105,6 +111,7 @@ src/core      regras de negócio (sem framework)
 src/infra     banco de dados e autenticação
 src/server    funções de servidor
 src/routes    telas e rotas HTTP
+src/components componentes de interface
 scripts       migrations e criação de usuário
 drizzle       migrations
 docs/ai       documentação de regras, telas, arquitetura e roadmap

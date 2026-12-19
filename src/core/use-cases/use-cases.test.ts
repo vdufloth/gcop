@@ -1,47 +1,27 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDb, type Db } from "../../infra/db/client.ts";
-import { runMigrations } from "../../infra/db/migrate.ts";
-import { createRepositories } from "../../infra/db/repositories.ts";
+import type { Db } from "../../infra/db/client.ts";
 import * as schema from "../../infra/db/schema.ts";
 import { newId } from "../domain/id.ts";
-import type { Repositories } from "../ports/repositories.ts";
+import type { Repositories } from "../ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
 import { createEntry } from "./create-entry.ts";
 import { getYearlySummary } from "./get-yearly-summary.ts";
 import { registerReceipt } from "./register-receipt.ts";
+import { createTestApp, type TestApp } from "./test-support.ts";
 
 /** Runs against a real in-memory SQLite database with the real migrations. */
+let app: TestApp;
 let db: Db;
 let repos: Repositories;
 let context: ClinicContext;
 let partnerId: string;
 let patientId: string;
 
-async function seedClinic(slug: string, userId: string) {
-	const clinicId = newId();
-	await db.insert(schema.clinics).values({
-		id: clinicId,
-		slug,
-		name: `Clínica ${slug}`,
-		timeZone: "America/Sao_Paulo",
-		taxRateBps: 600,
-		followUpAlertDays: 15,
-	});
-	await db
-		.insert(schema.user)
-		.values({ id: userId, name: "Pessoa Teste", email: `${userId}@example.test` });
-	await db
-		.insert(schema.memberships)
-		.values({ id: newId(), clinicId, userId, role: "owner" });
-	return clinicId;
-}
-
 beforeEach(async () => {
-	db = createDb(":memory:");
-	runMigrations(db);
-	repos = createRepositories(db);
-
-	const clinicId = await seedClinic("exemplo", "user-1");
+	app = createTestApp();
+	({ db, repos } = app);
+	context = await app.seedClinic("exemplo", "user-1");
+	const clinicId = context.clinic.id;
 	partnerId = newId();
 	patientId = newId();
 	await db.insert(schema.partners).values({
@@ -51,18 +31,18 @@ beforeEach(async () => {
 		commissionRateBps: 4000,
 		active: true,
 	});
-	await db
-		.insert(schema.patients)
-		.values({ id: patientId, clinicId, name: "Paciente Teste", active: true });
-	context = await resolveClinicContext(repos, {
-		clinicSlug: "exemplo",
-		userId: "user-1",
+	await db.insert(schema.patients).values({
+		id: patientId,
+		clinicId,
+		name: "Paciente Teste",
+		searchName: "paciente teste",
+		active: true,
 	});
 });
 
 describe("resolveClinicContext", () => {
 	it("rejects users who are not members of the clinic", async () => {
-		await seedClinic("outra", "user-2");
+		await app.seedClinic("outra", "user-2");
 		await expect(
 			resolveClinicContext(repos, { clinicSlug: "exemplo", userId: "user-2" }),
 		).rejects.toMatchObject({ code: "not_found" });
@@ -122,7 +102,7 @@ describe("createEntry", () => {
 	});
 
 	it("rejects a partner from another clinic", async () => {
-		const otherClinicId = await seedClinic("outra", "user-2");
+		const otherClinicId = (await app.seedClinic("outra", "user-2")).clinic.id;
 		const foreignPartner = newId();
 		await db.insert(schema.partners).values({
 			id: foreignPartner,
@@ -210,11 +190,7 @@ describe("registerReceipt and getYearlySummary", () => {
 			amountCents: 40_000,
 			hasInvoice: false,
 		});
-		await seedClinic("outra", "user-2");
-		const other = await resolveClinicContext(repos, {
-			clinicSlug: "outra",
-			userId: "user-2",
-		});
+		const other = await app.seedClinic("outra", "user-2");
 		const year = await getYearlySummary(repos, other, { year: 2027 });
 		expect(year.every((month) => month.revenueCents === 0)).toBe(true);
 	});
@@ -227,11 +203,7 @@ describe("registerReceipt and getYearlySummary", () => {
 			amountCents: 40_000,
 			hasInvoice: false,
 		});
-		await seedClinic("outra", "user-2");
-		const other = await resolveClinicContext(repos, {
-			clinicSlug: "outra",
-			userId: "user-2",
-		});
+		const other = await app.seedClinic("outra", "user-2");
 		await expect(
 			registerReceipt(repos, other, { entryId, date: "2027-03-10", amountCents: 100 }),
 		).rejects.toMatchObject({ code: "not_found" });

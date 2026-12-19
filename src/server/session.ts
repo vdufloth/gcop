@@ -7,7 +7,7 @@ import {
 } from "../core/use-cases/context.ts";
 import { getAuth } from "../infra/auth/auth-server.ts";
 import { getDb } from "../infra/db/client.ts";
-import { createRepositories } from "../infra/db/repositories.ts";
+import { createRepositories } from "../infra/db/repositories/index.ts";
 
 /** Server-only helpers shared by every server function and API route. */
 

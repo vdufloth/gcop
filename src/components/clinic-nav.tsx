@@ -1,0 +1,143 @@
+import { Link } from "@tanstack/react-router";
+import {
+	Building2,
+	Home,
+	LogOut,
+	type LucideIcon,
+	Menu,
+	Settings,
+	Users,
+} from "lucide-react";
+import { useState } from "react";
+import { Button } from "./ui/button.tsx";
+import {
+	Sheet,
+	SheetContent,
+	SheetDescription,
+	SheetHeader,
+	SheetTitle,
+	SheetTrigger,
+} from "./ui/sheet.tsx";
+
+interface NavItem {
+	to:
+		| "/$clinic"
+		| "/$clinic/pacientes"
+		| "/$clinic/contratos"
+		| "/$clinic/configuracoes";
+	label: string;
+	icon: LucideIcon;
+	/** Primary items sit on the phone's bottom bar; the others go under "Mais". */
+	primary: boolean;
+	/** Only the home link must match the path exactly. */
+	exact?: boolean;
+}
+
+/**
+ * Destinations of a clinic, in menu order. Each roadmap phase adds its line
+ * here (see docs/ai/roadmap.md). Keep at most four primary items: the bottom
+ * bar holds them plus "Mais".
+ */
+const NAV: NavItem[] = [
+	{ to: "/$clinic", label: "Início", icon: Home, primary: true, exact: true },
+	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
+	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
+	{
+		to: "/$clinic/configuracoes",
+		label: "Configurações",
+		icon: Settings,
+		primary: false,
+	},
+];
+
+const barItem =
+	"flex min-h-14 min-w-16 flex-1 flex-col items-center justify-center gap-1 px-2 text-xs text-muted-foreground data-[status=active]:text-foreground";
+
+/** Wide screens: every destination in a row under the header. */
+export function ClinicTopNav({ clinic }: { clinic: string }) {
+	return (
+		<nav
+			aria-label="Principal"
+			className="hidden gap-1 overflow-x-auto border-b px-2 md:flex"
+		>
+			{NAV.map((item) => (
+				<Link
+					key={item.to}
+					to={item.to}
+					params={{ clinic }}
+					activeOptions={{ exact: item.exact ?? false }}
+					className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground"
+				>
+					<item.icon aria-hidden="true" className="size-4" />
+					{item.label}
+				</Link>
+			))}
+		</nav>
+	);
+}
+
+/** Phones: bottom bar with the primary destinations and a "Mais" sheet. */
+export function ClinicBottomNav({
+	clinic,
+	onSignOut,
+}: {
+	clinic: string;
+	onSignOut: () => void;
+}) {
+	const [moreOpen, setMoreOpen] = useState(false);
+	const secondary = NAV.filter((item) => !item.primary);
+
+	return (
+		<nav
+			aria-label="Principal"
+			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+		>
+			{NAV.filter((item) => item.primary).map((item) => (
+				<Link
+					key={item.to}
+					to={item.to}
+					params={{ clinic }}
+					activeOptions={{ exact: item.exact ?? false }}
+					className={barItem}
+				>
+					<item.icon aria-hidden="true" className="size-5" />
+					{item.label}
+				</Link>
+			))}
+			<Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+				<SheetTrigger className={barItem}>
+					<Menu aria-hidden="true" className="size-5" />
+					Mais
+				</SheetTrigger>
+				<SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">
+					<SheetHeader>
+						<SheetTitle>Mais</SheetTitle>
+						<SheetDescription>Outras áreas da clínica.</SheetDescription>
+					</SheetHeader>
+					<div className="flex flex-col px-2 pb-4">
+						{secondary.map((item) => (
+							<Link
+								key={item.to}
+								to={item.to}
+								params={{ clinic }}
+								onClick={() => setMoreOpen(false)}
+								className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent data-[status=active]:font-semibold"
+							>
+								<item.icon aria-hidden="true" className="size-5" />
+								{item.label}
+							</Link>
+						))}
+						<Button
+							variant="ghost"
+							className="min-h-12 justify-start gap-3 px-3"
+							onClick={onSignOut}
+						>
+							<LogOut aria-hidden="true" className="size-5" />
+							Sair
+						</Button>
+					</div>
+				</SheetContent>
+			</Sheet>
+		</nav>
+	);
+}

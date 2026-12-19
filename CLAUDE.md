@@ -32,7 +32,15 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
   server function.
 - `src/server/*.functions.ts` são adaptadores finos: toda server function que toca
-  dados da clínica começa com `requireClinicContext(slug)`.
+  dados da clínica começa com `requireClinicContext(slug)`. Alterações devolvem
+  `runAction(...)` (`server/action.ts`); a validação dos campos fica no caso de uso.
+- **Um arquivo por agregado** em `core/ports/`, `core/use-cases/` e
+  `infra/db/repositories/`, e um `<área>.functions.ts` por área em `src/server/`. Não
+  junte agregados em um arquivo só: fases são feitas em paralelo. Os pontos de montagem
+  (`index.ts` dos ports e dos repositórios, lista `NAV` de `components/clinic-nav.tsx`)
+  recebem uma linha por agregado/tela.
+- **Cadastros não são excluídos**, são desativados (`active`); nomes são únicos por
+  clínica ignorando maiúsculas e acentos (`searchKey`).
 - **Multi-clínica:** toda tabela de negócio tem `clinic_id`; todo método de repositório
   recebe `clinicId` primeiro; ids vindos do cliente são sempre buscados junto com o
   `clinicId`.
@@ -48,7 +56,8 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
 - Em `src/core`, `src/infra` e `scripts`: imports relativos com extensão `.ts` e sem
   `enum`/parameter properties — esses arquivos rodam com `node` puro em produção.
 - `src/components/ui/` é gerado pelo shadcn (`pnpm dlx shadcn@latest add <nome>`); não
-  edite à mão.
+  edite à mão. Componentes do app (`PageHeader`, `FormDialog`, `PercentInput`, ...)
+  ficam em `src/components/`; reutilize antes de criar outro.
 - Versões: sempre a mais recente estável; Node e pnpm em `mise.toml`.
 
 ## Documentação para agentes (`docs/ai/`)

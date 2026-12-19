@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isIsoDate } from "../domain/dates.ts";
 import { newId } from "../domain/id.ts";
-import type { NewEntry, Repositories } from "../ports/repositories.ts";
+import type { NewEntry, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 
 const isoDate = z.string().refine(isIsoDate, "Data inválida.");

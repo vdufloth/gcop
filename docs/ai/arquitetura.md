@@ -6,18 +6,55 @@ um núcleo sem framework; telas, API e scripts são adaptadores.
 ```
 src/
   core/                 regras puras: sem React, sem banco, sem framework
-    domain/             cálculos e tipos (dinheiro, datas, lançamento, resumo, ...)
-    ports/              interfaces de repositório
-    use-cases/          um arquivo por caso de uso; entrada validada com Zod
+    domain/             cálculos e tipos (dinheiro, datas, texto, lançamento, resumo, ...)
+    ports/              interfaces de repositório: um arquivo por agregado + index.ts
+    use-cases/          um arquivo por caso de uso ou por agregado; entrada validada
+                        com Zod; shared.ts (validações comuns), test-support.ts
   infra/
-    db/                 schema Drizzle, cliente, migrations, repositórios
+    db/                 schema Drizzle, cliente, migrations
+      repositories/     um arquivo por agregado + index.ts (createRepositories)
     auth/               better-auth
-  server/               server functions (adaptador web) e sessão
+  server/               sessão, action.ts e um <área>.functions.ts por área
   routes/               telas ($clinic/...) e rotas HTTP (api/...)
-  components/ui/        componentes shadcn/ui (gerados; não editar à mão)
+  components/           componentes do app, pequenos e reutilizáveis
+    ui/                 componentes shadcn/ui (gerados; não editar à mão)
 scripts/                tarefas de manutenção, rodam com `node` puro
 drizzle/                migrations versionadas
 ```
+
+## Onde cada coisa entra
+
+O código é dividido por agregado para que fases diferentes possam ser feitas em
+paralelo sem editar os mesmos arquivos.
+
+| O quê | Onde |
+|---|---|
+| Contrato de persistência | `core/ports/<agregado>.ts` |
+| Regras e validação | `core/use-cases/<agregado>.ts` (ou um arquivo por caso de uso) |
+| Testes de caso de uso | `core/use-cases/<agregado>.test.ts`, com `createTestApp()` de `test-support.ts` |
+| Consultas | `infra/db/repositories/<agregado>.ts` |
+| Server functions | `server/<área>.functions.ts` |
+| Tela | `routes/$clinic/<tela>/index.tsx`; partes só daquela tela em arquivos `-nome.tsx` na mesma pasta (o roteador ignora o prefixo `-`) |
+| Componente usado por mais de uma tela | `components/<nome>.tsx` |
+
+Agregados hoje: `clinic`, `partner`, `procedure`, `payment-method`, `patient`, `payer`,
+`entry`, `receipt`, `fixed-cost`. Áreas de server functions: `clinic` (casca e início),
+`settings`, `patients`, `payers`.
+
+Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
+arquivos são compartilhados entre fases:
+
+- `core/ports/index.ts` (interface `Repositories` e o `export type *`);
+- `infra/db/repositories/index.ts` (`createRepositories`);
+- `infra/db/schema.ts`, se houver tabela nova (migrations geradas em paralelo precisam
+  ser regeradas depois do merge, porque são numeradas em sequência);
+- `components/clinic-nav.tsx` (lista `NAV`), se houver tela nova.
+
+Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormDialog`
+(diálogo com um formulário; cuida de envio, erro e fechamento), `PercentInput` +
+`readPercent` (campo em %, valor em pontos-base), `InactiveBadge`, `PatientDialog`
+(cadastro e edição de paciente, com o aviso de nome repetido) e a navegação
+(`clinic-nav.tsx`). Avisos rápidos usam `toast` do `sonner`.
 
 ## Regras de dependência
 
@@ -38,6 +75,13 @@ drizzle/                migrations versionadas
 3. Ela chama o caso de uso passando `repositories()`, o `ClinicContext` e os dados.
 4. O caso de uso valida a entrada com Zod, aplica as regras de `domain/` e usa os
    repositórios.
+
+Leituras devolvem o dado direto. Alterações (`POST`) recebem `{ clinicSlug, input }`
+(`clinicRequest<Input>()`), não validam os campos — isso é do caso de uso — e devolvem
+`ActionResult` por meio de `runAction` (`server/action.ts`): falhas esperadas
+(`DomainError`, erro do Zod) viram `{ ok: false, message }` com a mensagem em
+português para a tela mostrar; qualquer outra coisa é lançada. Depois de alterar, a
+tela chama `router.invalidate()` para recarregar os dados.
 
 O `beforeLoad` das rotas serve só para a navegação; a autorização de verdade é a do
 passo 2, em toda server function.
@@ -67,7 +111,11 @@ Regras para a troca custar pouco:
 - dinheiro em inteiro (centavos), percentuais em inteiro (pontos-base);
 - nenhum default ou função no SQL; defaults ficam na aplicação;
 - consultas pelo query builder do Drizzle; o único SQL cru permitido é
-  `coalesce(sum(...), 0)`.
+  `coalesce(sum(...), 0)`;
+- comparação de texto sem depender de collation: busca e unicidade usam a forma
+  normalizada de `searchKey` (`core/domain/text.ts`), guardada em coluna própria quando
+  a busca é no banco (`patients.search_name`, com `LIKE` sobre texto já em minúsculas
+  e sem curingas).
 
 A troca exige: reescrever `schema.ts` com `pg-core`, trocar o driver em `client.ts` e
 o `provider` do auth, gerar novas migrations e copiar os dados. Nada em `core/`,
