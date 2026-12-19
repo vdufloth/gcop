@@ -288,7 +288,7 @@ export async function deleteEntry(
 
 /** Receipts and follow-ups must be removed by hand before their entry. */
 async function assertNothingLinked(
-	repos: Pick<Repositories, "entries" | "receipts">,
+	repos: Pick<Repositories, "receipts" | "followUps">,
 	clinicId: string,
 	entryId: string,
 ): Promise<void> {
@@ -298,7 +298,7 @@ async function assertNothingLinked(
 			"Este lançamento tem recebimentos. Exclua os recebimentos antes de excluir o lançamento.",
 		);
 	}
-	if ((await repos.entries.countFollowUps(clinicId, entryId)) > 0) {
+	if ((await repos.followUps.count(clinicId, { entryId })) > 0) {
 		throw new DomainError(
 			"invalid",
 			"Este lançamento tem retornos vinculados. Exclua os retornos antes de excluir o lançamento.",

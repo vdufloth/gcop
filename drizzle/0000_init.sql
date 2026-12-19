@@ -105,6 +105,7 @@ CREATE TABLE `follow_ups` (
 	`due_date` text,
 	`status` text NOT NULL,
 	`notes` text,
+	`version` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade,

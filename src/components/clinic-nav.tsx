@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
 	Building2,
+	CalendarClock,
 	HandCoins,
 	Home,
 	LogOut,
@@ -11,6 +12,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useState } from "react";
+import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
 import { Button } from "./ui/button.tsx";
 import {
 	Sheet,
@@ -27,6 +29,7 @@ interface NavItem {
 		| "/$clinic/lancamentos"
 		| "/$clinic/recebimentos"
 		| "/$clinic/pacientes"
+		| "/$clinic/retornos"
 		| "/$clinic/contratos"
 		| "/$clinic/configuracoes";
 	label: string;
@@ -57,6 +60,7 @@ const NAV: NavItem[] = [
 		primary: true,
 	},
 	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
+	{ to: "/$clinic/retornos", label: "Retornos", icon: CalendarClock, primary: false },
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
 	{
 		to: "/$clinic/configuracoes",
@@ -86,6 +90,7 @@ export function ClinicTopNav({ clinic }: { clinic: string }) {
 				>
 					<item.icon aria-hidden="true" className="size-4" />
 					{item.label}
+					<OverdueFollowUpsBadge clinic={clinic} to={item.to} />
 				</Link>
 			))}
 		</nav>
@@ -123,7 +128,10 @@ export function ClinicBottomNav({
 			<Sheet open={moreOpen} onOpenChange={setMoreOpen}>
 				<SheetTrigger className={barItem}>
 					<Menu aria-hidden="true" className="size-5" />
-					Mais
+					<span className="flex items-center gap-1">
+						Mais
+						<OverdueFollowUpsBadge clinic={clinic} to="/$clinic/retornos" />
+					</span>
 				</SheetTrigger>
 				<SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">
 					<SheetHeader>
@@ -141,6 +149,7 @@ export function ClinicBottomNav({
 							>
 								<item.icon aria-hidden="true" className="size-5" />
 								{item.label}
+								<OverdueFollowUpsBadge clinic={clinic} to={item.to} />
 							</Link>
 						))}
 						<Button

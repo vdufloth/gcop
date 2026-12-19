@@ -14,6 +14,7 @@
 import type { ClinicRepository } from "./clinic.ts";
 import type { EntryRepository } from "./entry.ts";
 import type { FixedCostRepository } from "./fixed-cost.ts";
+import type { FollowUpRepository } from "./follow-up.ts";
 import type { PartnerRepository } from "./partner.ts";
 import type { PatientRepository } from "./patient.ts";
 import type { PayerRepository } from "./payer.ts";
@@ -25,6 +26,7 @@ export type * from "./account.ts";
 export type * from "./clinic.ts";
 export type * from "./entry.ts";
 export type * from "./fixed-cost.ts";
+export type * from "./follow-up.ts";
 export type * from "./named-item.ts";
 export type * from "./partner.ts";
 export type * from "./patient.ts";
@@ -42,6 +44,7 @@ export interface Repositories {
 	payers: PayerRepository;
 	entries: EntryRepository;
 	receipts: ReceiptRepository;
+	followUps: FollowUpRepository;
 	fixedCosts: FixedCostRepository;
 	/**
 	 * Runs `work` atomically: everything it writes through the repositories it

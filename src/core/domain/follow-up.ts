@@ -1,4 +1,4 @@
-import { daysBetween, type IsoDate } from "./dates.ts";
+import { addMonths, daysBetween, type IsoDate, lastDayOf, monthOf } from "./dates.ts";
 
 export const FOLLOW_UP_STATUSES = [
 	"unscheduled",
@@ -21,6 +21,17 @@ export interface FollowUp {
  * - later: still open, due after the alert window
  */
 export type FollowUpUrgency = "done" | "undated" | "overdue" | "upcoming" | "later";
+
+/** Still waiting for the patient to come back. */
+export const OPEN_FOLLOW_UP_STATUSES = [
+	"unscheduled",
+	"scheduled",
+] as const satisfies readonly FollowUpStatus[];
+/** Closed: the patient came, or gave up. */
+export const DONE_FOLLOW_UP_STATUSES = [
+	"attended",
+	"dropped",
+] as const satisfies readonly FollowUpStatus[];
 
 export function isOpen(status: FollowUpStatus): boolean {
 	return status === "unscheduled" || status === "scheduled";
@@ -69,4 +80,83 @@ export function followUpPanel(
 		if (remaining !== null && remaining < 0) panel.overdue += 1;
 	}
 	return panel;
+}
+
+/** The open follow-ups of a clinic, split by how soon they are due. */
+export interface FollowUpGroups<Item extends FollowUp> {
+	/** Most overdue first. */
+	overdue: Item[];
+	/** Soonest first. */
+	upcoming: Item[];
+	/** In the order given. */
+	undated: Item[];
+	/** Soonest first. */
+	later: Item[];
+}
+
+/**
+ * Splits open follow-ups into the tabs of the follow-up screen; closed ones are
+ * left out. Dated groups come ordered by due date, ties in the order given.
+ *
+ * Example: `groupByUrgency(open, "2027-03-15", 15).overdue` → those due before 15/03.
+ */
+export function groupByUrgency<Item extends FollowUp>(
+	followUps: Iterable<Item>,
+	today: IsoDate,
+	alertDays: number,
+): FollowUpGroups<Item> {
+	const groups: FollowUpGroups<Item> = {
+		overdue: [],
+		upcoming: [],
+		undated: [],
+		later: [],
+	};
+	for (const followUp of followUps) {
+		const group = urgency(followUp, today, alertDays);
+		if (group !== "done") groups[group].push(followUp);
+	}
+	const byDueDate = (a: Item, b: Item) =>
+		(a.dueDate ?? "").localeCompare(b.dueDate ?? "");
+	groups.overdue.sort(byDueDate);
+	groups.upcoming.sort(byDueDate);
+	groups.later.sort(byDueDate);
+	return groups;
+}
+
+/** Usual gaps between visits, in months, offered as one-tap choices. */
+export const NEXT_VISIT_MONTHS = [3, 4, 6] as const;
+/** The gap a "next follow-up" starts with. */
+export const DEFAULT_NEXT_VISIT_MONTHS = 6;
+
+/**
+ * The same day `months` later; a day the target month does not have lands on
+ * its last day.
+ *
+ * Example: `dueDateAfter("2027-08-31", 6)` → `"2028-02-29"`.
+ */
+export function dueDateAfter(from: IsoDate, months: number): IsoDate {
+	const month = addMonths(monthOf(from), months);
+	const moved = `${month}-${from.slice(8)}`;
+	const last = lastDayOf(month);
+	return moved > last ? last : moved;
+}
+
+/** The status names the screens show. */
+export const FOLLOW_UP_STATUS_LABELS: Record<FollowUpStatus, string> = {
+	unscheduled: "Não agendado",
+	scheduled: "Agendado",
+	attended: "Compareceu",
+	dropped: "Desistiu",
+};
+
+/**
+ * How far the due date is, in words, from `daysRemaining`.
+ *
+ * Example: `dueText(-3)` → `"atrasado há 3 dias"`; `dueText(1)` → `"amanhã"`.
+ */
+export function dueText(remaining: number): string {
+	if (remaining === 0) return "hoje";
+	if (remaining === 1) return "amanhã";
+	if (remaining === -1) return "atrasado há 1 dia";
+	return remaining < 0 ? `atrasado há ${-remaining} dias` : `em ${remaining} dias`;
 }

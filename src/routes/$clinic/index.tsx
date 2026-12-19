@@ -2,12 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { HandCoins, Plus } from "lucide-react";
 import { EmptyState } from "../../components/empty-state.tsx";
 import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
+import { FollowUpList } from "../../components/follow-up-list.tsx";
 import { StatCards } from "../../components/stat-cards.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { formatMonth } from "../../core/domain/dates.ts";
 import { formatBRL } from "../../core/domain/money.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
+import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
 
 /** How many open entries the home screen lists. */
 const OPEN_ENTRIES_SHOWN = 10;
@@ -15,19 +17,20 @@ const OPEN_ENTRIES_SHOWN = 10;
 export const Route = createFileRoute("/$clinic/")({
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
-		const [summary, open] = await Promise.all([
+		const [summary, open, followUps] = await Promise.all([
 			getCurrentMonthSummary({ data: { clinicSlug } }),
 			findOpenEntries({
 				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
 			}),
+			getFollowUpAlerts({ data: { clinicSlug } }),
 		]);
-		return { summary, open };
+		return { summary, open, followUps };
 	},
 	component: Dashboard,
 });
 
 function Dashboard() {
-	const { summary, open } = Route.useLoaderData();
+	const { summary, open, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 
 	return (
@@ -88,11 +91,79 @@ function Dashboard() {
 				</p>
 			) : null}
 
-			{/* SLOT — fase 5 (retornos): atrasados e próximos entram aqui. */}
-			<h2 className="mt-2 font-medium">Retornos</h2>
-			<EmptyState title="Em breve">
-				Os retornos atrasados e os próximos aparecerão aqui.
-			</EmptyState>
+			<FollowUpAlerts clinic={clinic} alerts={followUps} />
 		</section>
+	);
+}
+
+type Alerts = Awaited<ReturnType<typeof getFollowUpAlerts>>;
+
+/**
+ * Overdue and upcoming follow-ups, the first few of each, with links to the
+ * follow-up screen for the rest and for the actions.
+ */
+function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) {
+	const { overdue, upcoming, overdueCount, upcomingCount } = alerts;
+	return (
+		<>
+			<h2 className="mt-2 font-medium">Retornos atrasados</h2>
+			{overdue.length === 0 ? (
+				<EmptyState title="Nenhum retorno atrasado." />
+			) : (
+				<FollowUpList clinic={clinic} followUps={overdue} />
+			)}
+			<AlertsFooter
+				clinic={clinic}
+				shown={overdue.length}
+				total={overdueCount}
+				cut="mais atrasados"
+				all="atrasado(s)"
+			/>
+			<h2 className="mt-2 font-medium">Próximos retornos</h2>
+			{upcoming.length === 0 ? (
+				<EmptyState title="Nenhum retorno previsto para os próximos dias." />
+			) : (
+				<FollowUpList clinic={clinic} followUps={upcoming} />
+			)}
+			<AlertsFooter
+				clinic={clinic}
+				shown={upcoming.length}
+				total={upcomingCount}
+				cut="mais próximos"
+				all="próximo(s)"
+				tab="proximos"
+			/>
+		</>
+	);
+}
+
+/** "Mostrando os 5 mais atrasados. Ver os 7 atrasado(s)", or the way to every follow-up. */
+function AlertsFooter({
+	clinic,
+	shown,
+	total,
+	cut,
+	all,
+	tab,
+}: {
+	clinic: string;
+	shown: number;
+	total: number;
+	cut: string;
+	all: string;
+	tab?: "proximos";
+}) {
+	return (
+		<p className="text-sm text-muted-foreground">
+			{total > shown ? `Mostrando os ${shown} ${cut}. ` : null}
+			<Link
+				to="/$clinic/retornos"
+				params={{ clinic }}
+				search={{ tab }}
+				className="underline"
+			>
+				{total > 0 ? `Ver os ${total} ${all}` : "Ver todos os retornos"}
+			</Link>
+		</p>
 	);
 }
