@@ -1,0 +1,441 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+	appointmentOf,
+	type RevenueFixture,
+	seedAppointment,
+	seedRevenueFixture,
+} from "../../test-support/revenue-fixtures.ts";
+import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import type { MonthlySummary } from "../domain/summary.ts";
+import type { ClinicContext } from "./context.ts";
+import { createEntry, getEntry, updateEntry } from "./entries.ts";
+import { createFixedCost, endFixedCost, setFixedCostMonth } from "./fixed-costs.ts";
+import { createPaymentMethod } from "./payment-methods.ts";
+import { createProcedure } from "./procedures.ts";
+import { registerReceipt } from "./receipts.ts";
+import {
+	getMonthlySummary,
+	getMonthStatement,
+	getYearlyStatement,
+	getYearlySummary,
+} from "./summaries.ts";
+
+let app: TestApp;
+let context: ClinicContext;
+let mine: RevenueFixture;
+
+beforeEach(async () => {
+	app = createTestApp();
+	context = await app.seedClinic("exemplo", "user-1");
+	mine = await seedRevenueFixture(app, context);
+});
+
+async function receive(
+	entryId: string,
+	date: string,
+	amountCents: number,
+	paymentMethodId?: string,
+): Promise<void> {
+	await registerReceipt(app.repos, context, {
+		entryId,
+		date,
+		amountCents,
+		paymentMethodId,
+	});
+}
+
+async function monthsOf(year = 2027): Promise<MonthlySummary[]> {
+	return (await getYearlyStatement(app.repos, context, { year })).months;
+}
+
+/** March is index 2. */
+const MARCH = 2;
+const APRIL = 3;
+
+describe("getYearlyStatement", () => {
+	it("books billing by entry date and cash by receipt date", async () => {
+		// 400,00 billed in March (invoice 6%, Parceira A 40%): 150 in March, 250 in April.
+		const entryId = await seedAppointment(app, context, mine);
+		await receive(entryId, "2027-03-20", 15_000);
+		await receive(entryId, "2027-04-05", 25_000);
+
+		const months = await monthsOf();
+
+		expect(months[MARCH]).toMatchObject({
+			month: "2027-03",
+			entryCount: 1,
+			revenueCents: 40_000,
+			openCents: 0,
+			receivedCents: 15_000,
+			taxCents: 900,
+			commissionCents: 6000,
+			profitBeforeFixedCostsCents: 8100,
+		});
+		expect(months[APRIL]).toMatchObject({
+			entryCount: 0,
+			revenueCents: 0,
+			receivedCents: 25_000,
+			taxCents: 1500,
+			commissionCents: 10_000,
+			profitBeforeFixedCostsCents: 13_500,
+		});
+	});
+
+	it("keeps a month as realized after the entry changes partner", async () => {
+		const entryId = await seedAppointment(app, context, mine);
+		await receive(entryId, "2027-03-20", 10_000);
+		const { entry } = await getEntry(app.repos, context, { id: entryId });
+		await updateEntry(app.repos, context, {
+			id: entryId,
+			version: entry.version,
+			...appointmentOf(mine, { partnerId: mine.otherPartnerId, hasInvoice: false }),
+		});
+		await receive(entryId, "2027-04-05", 10_000);
+
+		const statement = await getYearlyStatement(app.repos, context, { year: 2027 });
+		const [march, april] = [statement.months[MARCH], statement.months[APRIL]];
+
+		// March: Parceira A at 40% with invoice, as registered.
+		expect(march).toMatchObject({ taxCents: 600, commissionCents: 4000 });
+		expect(march?.partners).toEqual([
+			{
+				partnerId: mine.partnerId,
+				commissionCents: 4000,
+				materialCents: 0,
+				transferCents: 4000,
+			},
+		]);
+		// April: Parceira B at 25%, no invoice.
+		expect(april).toMatchObject({ taxCents: 0, commissionCents: 2500 });
+		expect(april?.partners[0]?.partnerId).toBe(mine.otherPartnerId);
+		// One transfer column per partner owed in the year, by name.
+		expect(statement.partners).toEqual([
+			{ partnerId: mine.partnerId, name: "Parceira A" },
+			{ partnerId: mine.otherPartnerId, name: "Parceira B" },
+		]);
+	});
+
+	it("charges material to the month of the entry, whenever it is paid", async () => {
+		const entryId = await seedAppointment(app, context, mine, {
+			materialCents: 5000,
+			hasInvoice: false,
+		});
+		await receive(entryId, "2027-04-05", 40_000);
+
+		const months = await monthsOf();
+
+		expect(months[MARCH]).toMatchObject({
+			materialCents: 5000,
+			receivedCents: 0,
+			transferTotalCents: 5000,
+			profitBeforeFixedCostsCents: -5000,
+		});
+		expect(months[APRIL]).toMatchObject({
+			materialCents: 0,
+			commissionCents: 16_000,
+			transferTotalCents: 16_000,
+			profitBeforeFixedCostsCents: 24_000,
+		});
+	});
+
+	it("takes out fixed costs by override and active period", async () => {
+		const { id } = await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			defaultCents: 100_000,
+			activeFrom: "2027-02",
+		});
+		await setFixedCostMonth(app.repos, context, {
+			id,
+			month: "2027-03",
+			amountCents: 120_000,
+		});
+		await endFixedCost(app.repos, context, { id, version: 1, fromMonth: "2027-06" });
+		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
+		await receive(entryId, "2027-03-10", 40_000);
+
+		const months = await monthsOf();
+
+		expect(months.map((month) => month.fixedCostsCents)).toEqual([
+			0, 100_000, 120_000, 100_000, 100_000, 0, 0, 0, 0, 0, 0, 0,
+		]);
+		// 400,00 − 6% of tax = 376,00; minus 1.200,00 of fixed costs.
+		expect(months[MARCH]).toMatchObject({
+			profitBeforeFixedCostsCents: 37_600,
+			netProfitCents: 37_600 - 120_000,
+		});
+		expect(months[APRIL]?.netProfitCents).toBe(-100_000);
+	});
+
+	it("totals every column as the sum of the months", async () => {
+		const first = await seedAppointment(app, context, mine, { materialCents: 3333 });
+		const second = await seedAppointment(app, context, mine, {
+			date: "2027-05-02",
+			partnerId: mine.otherPartnerId,
+			amountCents: 12_345,
+		});
+		await seedAppointment(app, context, mine, { date: "2027-12-31", amountCents: 999 });
+		await receive(first, "2027-03-11", 11_111);
+		await receive(first, "2027-06-01", 33_333);
+		await receive(second, "2027-05-02", 12_345);
+		await createFixedCost(app.repos, context, {
+			description: "Internet",
+			defaultCents: 9990,
+			activeFrom: "2027-04",
+		});
+
+		const { months, totals } = await getYearlyStatement(app.repos, context, {
+			year: 2027,
+		});
+		const sum = (column: (month: MonthlySummary) => number) =>
+			months.reduce((total, month) => total + column(month), 0);
+
+		expect(totals.entryCount).toBe(3);
+		expect(totals.revenueCents).toBe(40_000 + 12_345 + 999);
+		expect(totals.receivedCents).toBe(56_789);
+		expect(totals.fixedCostsCents).toBe(9 * 9990);
+		// The first entry was overpaid by 44,44: it does not reduce the open amount.
+		expect(totals.openCents).toBe(999);
+		expect(totals.overpaidCents).toBe(4444);
+		for (const column of [
+			"entryCount",
+			"revenueCents",
+			"receivedCents",
+			"taxCents",
+			"commissionCents",
+			"materialCents",
+			"transferTotalCents",
+			"profitBeforeFixedCostsCents",
+			"fixedCostsCents",
+			"netProfitCents",
+			"openCents",
+		] as const) {
+			expect(totals[column], column).toBe(sum((month) => month[column]));
+		}
+		for (const partner of totals.partners) {
+			const ofPartner = (month: MonthlySummary) =>
+				month.partners.find((row) => row.partnerId === partner.partnerId)
+					?.transferCents ?? 0;
+			expect(partner.transferCents).toBe(sum(ofPartner));
+		}
+		expect(totals.netProfitCents).toBe(
+			totals.receivedCents -
+				totals.taxCents -
+				totals.commissionCents -
+				totals.materialCents -
+				totals.fixedCostsCents,
+		);
+	});
+
+	it("leaves out the neighbouring years and partners without transfers", async () => {
+		const before = await seedAppointment(app, context, mine, { date: "2026-12-31" });
+		await receive(before, "2027-01-02", 10_000);
+		await seedAppointment(app, context, mine, {
+			date: "2028-01-01",
+			partnerId: mine.otherPartnerId,
+		});
+
+		const statement = await getYearlyStatement(app.repos, context, { year: 2027 });
+
+		expect(statement.totals).toMatchObject({
+			entryCount: 0,
+			revenueCents: 0,
+			receivedCents: 10_000,
+			openCents: 0,
+		});
+		expect(statement.partners.map((partner) => partner.name)).toEqual(["Parceira A"]);
+	});
+
+	it("defaults to the current year and agrees with getYearlySummary", async () => {
+		await seedAppointment(app, context, mine);
+		const statement = await getYearlyStatement(app.repos, context);
+		expect(statement.year).toBe(2027);
+		expect(statement.currentMonth).toBe("2027-03");
+		expect(statement.months).toEqual(
+			await getYearlySummary(app.repos, context, { year: 2027 }),
+		);
+	});
+
+	it("shows nothing of another clinic", async () => {
+		const entryId = await seedAppointment(app, context, mine, { materialCents: 100 });
+		await receive(entryId, "2027-03-10", 40_000);
+		await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			defaultCents: 100_000,
+		});
+		const other = await app.seedClinic("outra", "user-2");
+
+		const statement = await getYearlyStatement(app.repos, other, { year: 2027 });
+		const detail = await getMonthStatement(app.repos, other, { month: "2027-03" });
+
+		expect(statement.partners).toEqual([]);
+		expect(statement.totals).toMatchObject({
+			entryCount: 0,
+			revenueCents: 0,
+			receivedCents: 0,
+			fixedCostsCents: 0,
+			netProfitCents: 0,
+		});
+		expect(detail.fixedCosts).toEqual([]);
+		expect(detail.byProcedure).toEqual([]);
+		expect(detail.byMethod).toEqual([]);
+	});
+});
+
+describe("getMonthStatement", () => {
+	it("splits appointments from contracts, billed and received", async () => {
+		const appointment = await seedAppointment(app, context, mine);
+		const { id: contract } = await createEntry(app.repos, context, {
+			kind: "contract",
+			date: "2027-03-01",
+			payerId: mine.payerId,
+			description: "Horas contratadas",
+			amountCents: 900_000,
+			hasInvoice: true,
+		});
+		const { id: february } = await createEntry(app.repos, context, {
+			kind: "contract",
+			date: "2027-02-01",
+			payerId: mine.payerId,
+			amountCents: 50_000,
+			hasInvoice: false,
+		});
+		await receive(appointment, "2027-03-10", 10_000);
+		await receive(contract, "2027-04-10", 900_000);
+		await receive(february, "2027-03-05", 50_000);
+
+		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
+
+		expect(march.byKind).toEqual([
+			{
+				kind: "appointment",
+				entryCount: 1,
+				revenueCents: 40_000,
+				receivedCents: 10_000,
+			},
+			// Billed: this month's contract. Received: February's, paid in March.
+			{ kind: "contract", entryCount: 1, revenueCents: 900_000, receivedCents: 50_000 },
+		]);
+		expect(march.summary.revenueCents).toBe(940_000);
+		expect(march.summary.receivedCents).toBe(60_000);
+	});
+
+	it("breaks the month down by procedure, payment method, partner and fixed cost", async () => {
+		const procedure = await createProcedure(app.repos, context, { name: "Limpeza" });
+		const pix = await createPaymentMethod(app.repos, context, { name: "Pix" });
+		const first = await seedAppointment(app, context, mine, {
+			procedureId: procedure.id,
+			materialCents: 2000,
+		});
+		const second = await seedAppointment(app, context, mine, {
+			procedureId: procedure.id,
+			partnerId: null,
+			amountCents: 10_000,
+		});
+		await seedAppointment(app, context, mine, { partnerId: null, amountCents: 60_000 });
+		await receive(first, "2027-03-10", 40_000, pix.id);
+		await receive(second, "2027-03-11", 10_000);
+		const rent = await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			category: "Imóvel",
+			defaultCents: 100_000,
+		});
+		const phone = await createFixedCost(app.repos, context, {
+			description: "Telefone",
+			defaultCents: 5000,
+		});
+		await createFixedCost(app.repos, context, {
+			description: "Ainda não começou",
+			defaultCents: 7000,
+			activeFrom: "2027-04",
+		});
+		await setFixedCostMonth(app.repos, context, {
+			id: phone.id,
+			month: "2027-03",
+			amountCents: 6500,
+		});
+
+		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
+
+		expect(march.byProcedure).toEqual([
+			{
+				kind: "appointment",
+				procedureId: null,
+				procedureName: null,
+				entryCount: 1,
+				revenueCents: 60_000,
+			},
+			{
+				kind: "appointment",
+				procedureId: procedure.id,
+				procedureName: "Limpeza",
+				entryCount: 2,
+				revenueCents: 50_000,
+			},
+		]);
+		expect(march.byMethod).toEqual([
+			{
+				paymentMethodId: pix.id,
+				paymentMethodName: "Pix",
+				count: 1,
+				receivedCents: 40_000,
+			},
+			{
+				paymentMethodId: null,
+				paymentMethodName: null,
+				count: 1,
+				receivedCents: 10_000,
+			},
+		]);
+		expect(march.transfers).toEqual([
+			{
+				partnerId: mine.partnerId,
+				name: "Parceira A",
+				commissionCents: 16_000,
+				materialCents: 2000,
+				transferCents: 18_000,
+			},
+		]);
+		expect(march.fixedCosts).toEqual([
+			{
+				id: rent.id,
+				description: "Aluguel Exemplo",
+				category: "Imóvel",
+				amountCents: 100_000,
+				source: "default",
+			},
+			{
+				id: phone.id,
+				description: "Telefone",
+				category: null,
+				amountCents: 6500,
+				source: "override",
+			},
+		]);
+		expect(march.summary.fixedCostsCents).toBe(106_500);
+	});
+
+	it("is the same month as the yearly table and the home card, to the cent", async () => {
+		const entryId = await seedAppointment(app, context, mine, { materialCents: 1234 });
+		await receive(entryId, "2027-03-10", 33_333);
+		await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			defaultCents: 100_001,
+		});
+
+		const home = await getMonthlySummary(app.repos, context);
+		const detail = await getMonthStatement(app.repos, context);
+		const months = await monthsOf();
+
+		expect(home.month).toBe("2027-03");
+		expect(detail.summary).toEqual(home);
+		expect(months[MARCH]).toEqual(home);
+		// 333,33 − 20,00 (6%) − 133,33 (40%) − 12,34 (material) − 1.000,01
+		expect(home.netProfitCents).toBe(33_333 - 2000 - 13_333 - 1234 - 100_001);
+	});
+
+	it("refuses a malformed month", async () => {
+		await expect(
+			getMonthStatement(app.repos, context, { month: "2027-3" }),
+		).rejects.toThrow("Mês inválido.");
+	});
+});

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
 	Building2,
+	ChartColumn,
 	HandCoins,
 	Home,
 	LogOut,
@@ -9,6 +10,7 @@ import {
 	ReceiptText,
 	Settings,
 	Users,
+	Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button.tsx";
@@ -28,6 +30,8 @@ interface NavItem {
 		| "/$clinic/recebimentos"
 		| "/$clinic/pacientes"
 		| "/$clinic/contratos"
+		| "/$clinic/custos-fixos"
+		| "/$clinic/resumo"
 		| "/$clinic/configuracoes";
 	label: string;
 	icon: LucideIcon;
@@ -58,6 +62,8 @@ const NAV: NavItem[] = [
 	},
 	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
+	{ to: "/$clinic/custos-fixos", label: "Custos fixos", icon: Wallet, primary: false },
+	{ to: "/$clinic/resumo", label: "Resumo", icon: ChartColumn, primary: false },
 	{
 		to: "/$clinic/configuracoes",
 		label: "Configurações",

@@ -90,6 +90,7 @@ CREATE TABLE `fixed_costs` (
 	`default_cents` integer,
 	`active_from` text,
 	`active_until` text,
+	`version` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade,
