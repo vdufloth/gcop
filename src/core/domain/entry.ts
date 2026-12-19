@@ -46,6 +46,29 @@ export function forecast(entry: EntryFinancials): Forecast {
 	};
 }
 
+/**
+ * Commission rate to freeze on an entry that is being created or edited.
+ *
+ * - no partner: 0;
+ * - a rate typed for this entry (`overrideBps`) wins;
+ * - same partner as before the edit: the rate already frozen stays;
+ * - otherwise (new entry or another partner): the partner's current rate.
+ *
+ * Example: `commissionRateToFreeze({ partner: { id: "p1", commissionRateBps: 5000 },
+ * previous: { partnerId: "p1", commissionRateBps: 4000 } })` → `4000`.
+ */
+export function commissionRateToFreeze(input: {
+	partner: { id: string; commissionRateBps: BasisPoints } | null;
+	overrideBps?: BasisPoints | null;
+	previous?: { partnerId: string | null; commissionRateBps: BasisPoints } | null;
+}): BasisPoints {
+	const { partner, overrideBps, previous } = input;
+	if (!partner) return 0;
+	if (overrideBps !== undefined && overrideBps !== null) return overrideBps;
+	if (previous && previous.partnerId === partner.id) return previous.commissionRateBps;
+	return partner.commissionRateBps;
+}
+
 export type SettlementStatus = "open" | "partial" | "paid";
 
 export interface Settlement {
@@ -60,6 +83,17 @@ export function settlement(amountCents: Cents, receivedCents: Cents): Settlement
 	const status: SettlementStatus =
 		receivedCents <= 0 ? "open" : openCents <= 0 ? "paid" : "partial";
 	return { receivedCents, openCents, status };
+}
+
+/**
+ * How much a receipt of `amountCents` exceeds the outstanding balance; 0 when
+ * it fits. Receiving more than the balance is allowed (the spreadsheet did it:
+ * "Pago" whenever the balance is ≤ 0), so this only feeds a warning.
+ *
+ * Example: `overpaymentCents(10_000, 12_000)` → `2000`.
+ */
+export function overpaymentCents(openCents: Cents, amountCents: Cents): Cents {
+	return Math.max(0, amountCents - Math.max(0, openCents));
 }
 
 export interface ReceiptBreakdown {

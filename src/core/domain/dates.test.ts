@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	addMonths,
 	daysBetween,
 	formatDate,
+	formatMonth,
 	isIsoDate,
 	lastDayOf,
 	monthOf,
@@ -38,5 +40,19 @@ describe("dates", () => {
 describe("formatDate", () => {
 	it("shows the date as day/month/year", () => {
 		expect(formatDate("2027-03-10")).toBe("10/03/2027");
+	});
+});
+
+describe("addMonths and formatMonth", () => {
+	it("moves across years in both directions", () => {
+		expect(addMonths("2027-01", -1)).toBe("2026-12");
+		expect(addMonths("2026-12", 1)).toBe("2027-01");
+		expect(addMonths("2027-03", 0)).toBe("2027-03");
+		expect(addMonths("2027-03", 22)).toBe("2029-01");
+	});
+
+	it("names the month in Portuguese", () => {
+		expect(formatMonth("2027-03")).toBe("março de 2027");
+		expect(formatMonth("2026-12")).toBe("dezembro de 2026");
 	});
 });

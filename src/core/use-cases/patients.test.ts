@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { todayIn } from "../domain/dates.ts";
 import type { ClinicContext } from "./context.ts";
 import {
 	createPatient,
@@ -70,7 +69,7 @@ describe("createPatient and getPatient", () => {
 	});
 
 	it("rejects an empty name, impossible or future birth dates and bad phones", async () => {
-		const today = todayIn(context.clinic.timeZone);
+		const today = context.today;
 		const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 8)}01`;
 		for (const bad of [
 			{ name: "  " },

@@ -33,3 +33,8 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Nome para busca | `searchName` / `searchKey()` | minúsculas, sem acentos |
 | Faturamento | `revenue` | |
 | Lucro líquido | `netProfit` | |
+| Saldo (a receber) | `openCents` / `balanceCents` | valor − recebido; negativo se pagaram a mais |
+| Recebido a mais | `overpaymentCents()` | permitido, com aviso na tela |
+| Prévia | `forecast()` no formulário | mesmos cálculos do previsto |
+| Horas (contrato) | `durationMinutes` | guardado em minutos; `parseHours` / `formatHours` |
+| Hoje | `context.today` | data no fuso da clínica, lida uma vez por requisição |

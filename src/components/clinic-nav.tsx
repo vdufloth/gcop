@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import {
 	Building2,
+	HandCoins,
 	Home,
 	LogOut,
 	type LucideIcon,
 	Menu,
+	ReceiptText,
 	Settings,
 	Users,
 } from "lucide-react";
@@ -22,6 +24,8 @@ import {
 interface NavItem {
 	to:
 		| "/$clinic"
+		| "/$clinic/lancamentos"
+		| "/$clinic/recebimentos"
 		| "/$clinic/pacientes"
 		| "/$clinic/contratos"
 		| "/$clinic/configuracoes";
@@ -40,6 +44,18 @@ interface NavItem {
  */
 const NAV: NavItem[] = [
 	{ to: "/$clinic", label: "Início", icon: Home, primary: true, exact: true },
+	{
+		to: "/$clinic/lancamentos",
+		label: "Lançamentos",
+		icon: ReceiptText,
+		primary: true,
+	},
+	{
+		to: "/$clinic/recebimentos",
+		label: "Recebimentos",
+		icon: HandCoins,
+		primary: true,
+	},
 	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
 	{
@@ -51,7 +67,7 @@ const NAV: NavItem[] = [
 ];
 
 const barItem =
-	"flex min-h-14 min-w-16 flex-1 flex-col items-center justify-center gap-1 px-2 text-xs text-muted-foreground data-[status=active]:text-foreground";
+	"flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-foreground";
 
 /** Wide screens: every destination in a row under the header. */
 export function ClinicTopNav({ clinic }: { clinic: string }) {

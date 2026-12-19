@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIsoDate, todayIn } from "../domain/dates.ts";
+import { isIsoDate } from "../domain/dates.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
 import { searchKey } from "../domain/text.ts";
@@ -71,7 +71,7 @@ export type CreatePatientResult =
 	| { status: "duplicate"; matches: Patient[] };
 
 function assertNotInFuture(birthDate: string | null, context: ClinicContext): void {
-	if (birthDate && birthDate > todayIn(context.clinic.timeZone)) {
+	if (birthDate && birthDate > context.today) {
 		throw new DomainError("invalid", "A data de nascimento não pode estar no futuro.");
 	}
 }

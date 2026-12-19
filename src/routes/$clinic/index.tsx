@@ -1,41 +1,89 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { formatBRL } from "../../core/domain/money.ts";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { HandCoins, Plus } from "lucide-react";
+import { EmptyState } from "../../components/empty-state.tsx";
+import { EntryList } from "../../components/entry-list.tsx";
+import { StatCards } from "../../components/stat-cards.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { formatMonth } from "../../core/domain/dates.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
+import { findOpenEntries } from "../../server/entries.functions.ts";
+
+/** How many open entries the home screen lists. */
+const OPEN_ENTRIES_SHOWN = 10;
 
 export const Route = createFileRoute("/$clinic/")({
-	loader: ({ params }) =>
-		getCurrentMonthSummary({ data: { clinicSlug: params.clinic } }),
+	loader: async ({ params }) => {
+		const clinicSlug = params.clinic;
+		const [summary, open] = await Promise.all([
+			getCurrentMonthSummary({ data: { clinicSlug } }),
+			findOpenEntries({
+				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
+			}),
+		]);
+		return { summary, open };
+	},
 	component: Dashboard,
 });
 
 function Dashboard() {
-	const summary = Route.useLoaderData();
-	const [year, month] = summary.month.split("-");
-	const cards = [
-		{ label: "Faturamento", value: summary.revenueCents },
-		{ label: "Recebido", value: summary.receivedCents },
-		{ label: "Em aberto", value: summary.openCents },
-		{ label: "Lucro líquido", value: summary.netProfitCents },
-	];
+	const { summary, open } = Route.useLoaderData();
+	const { clinic } = Route.useParams();
 
 	return (
-		<section>
-			<h1 className="text-lg font-semibold">
-				Resumo de {month}/{year}
-			</h1>
-			<dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-				{cards.map((card) => (
-					<div key={card.label} className="rounded-lg border p-4">
-						<dt className="text-sm text-muted-foreground">{card.label}</dt>
-						<dd className="mt-1 text-xl font-semibold tabular-nums">
-							{formatBRL(card.value)}
-						</dd>
-					</div>
-				))}
-			</dl>
-			<p className="mt-6 text-sm text-muted-foreground">
+		<section className="flex flex-col gap-4">
+			<h1 className="text-lg font-semibold">Resumo de {formatMonth(summary.month)}</h1>
+			<StatCards
+				cards={[
+					{ label: "Faturamento", valueCents: summary.revenueCents },
+					{ label: "Recebido", valueCents: summary.receivedCents },
+					{ label: "Em aberto", valueCents: summary.openCents },
+					{ label: "Lucro líquido", valueCents: summary.netProfitCents },
+				]}
+			/>
+			<p className="text-sm text-muted-foreground">
 				{summary.entryCount} lançamento(s) no mês.
 			</p>
+			<div className="flex flex-wrap gap-2">
+				<Button asChild>
+					<Link to="/$clinic/lancamentos/novo" params={{ clinic }}>
+						<Plus aria-hidden="true" />
+						Novo lançamento
+					</Link>
+				</Button>
+				<Button variant="outline" asChild>
+					<Link to="/$clinic/recebimentos" params={{ clinic }} search={{ new: true }}>
+						<HandCoins aria-hidden="true" />
+						Registrar recebimento
+					</Link>
+				</Button>
+			</div>
+
+			<h2 className="mt-2 font-medium">Lançamentos em aberto</h2>
+			{open.entries.length === 0 ? (
+				<EmptyState title="Nenhum lançamento em aberto." />
+			) : (
+				<EntryList clinic={clinic} entries={open.entries} />
+			)}
+			{open.hasMore ? (
+				<p className="text-sm text-muted-foreground">
+					Mostrando os {open.entries.length} mais antigos. Os demais estão em{" "}
+					<Link
+						to="/$clinic/lancamentos"
+						params={{ clinic }}
+						search={{ status: "open" }}
+						className="underline"
+					>
+						Lançamentos
+					</Link>
+					, mês a mês.
+				</p>
+			) : null}
+
+			{/* SLOT — fase 5 (retornos): atrasados e próximos entram aqui. */}
+			<h2 className="mt-2 font-medium">Retornos</h2>
+			<EmptyState title="Em breve">
+				Os retornos atrasados e os próximos aparecerão aqui.
+			</EmptyState>
 		</section>
 	);
 }

@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { monthOf, todayIn } from "../core/domain/dates.ts";
+import { monthOf } from "../core/domain/dates.ts";
 import { getYearlySummary } from "../core/use-cases/get-yearly-summary.ts";
 import { getDb } from "../infra/db/client.ts";
 import { clinics, memberships } from "../infra/db/schema.ts";
@@ -38,7 +38,7 @@ export const getCurrentMonthSummary = createServerFn({ method: "GET" })
 	.validator(clinicInput)
 	.handler(async ({ data }) => {
 		const context = await requireClinicContext(data.clinicSlug);
-		const month = monthOf(todayIn(context.clinic.timeZone));
+		const month = monthOf(context.today);
 		const year = await getYearlySummary(repositories(), context, {
 			year: Number(month.slice(0, 4)),
 		});

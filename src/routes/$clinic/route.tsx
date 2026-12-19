@@ -1,17 +1,43 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	isNotFound,
+	notFound,
+	Outlet,
+	rootRouteId,
+	useNavigate,
+} from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { ClinicBottomNav, ClinicTopNav } from "../../components/clinic-nav.tsx";
+import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Toaster } from "../../components/ui/sonner.tsx";
 import { authClient } from "../../lib/auth-client.ts";
 import { getClinicShell } from "../../server/clinic.functions.ts";
 
 export const Route = createFileRoute("/$clinic")({
-	beforeLoad: async ({ params }) => ({
-		shell: await getClinicShell({ data: { clinicSlug: params.clinic } }),
-	}),
+	beforeLoad: async ({ params }) => {
+		try {
+			return { shell: await getClinicShell({ data: { clinicSlug: params.clinic } }) };
+		} catch (error) {
+			// Unknown clinic (or no access): there is no layout to keep, so the
+			// plain root page answers instead of this route's own "not found".
+			if (isNotFound(error)) throw notFound({ routeId: rootRouteId });
+			throw error;
+		}
+	},
 	component: ClinicLayout,
+	notFoundComponent: NotFoundInClinic,
 });
+
+/**
+ * An address under the clinic that matches no screen. (A record that does not
+ * exist is answered by the screen's own `notFoundComponent`, and a clinic the
+ * user cannot open by the root one.)
+ */
+function NotFoundInClinic() {
+	const { clinic } = Route.useParams();
+	return <ClinicNotFound clinic={clinic} />;
+}
 
 /** The destinations are listed in `components/clinic-nav.tsx`. */
 function ClinicLayout() {

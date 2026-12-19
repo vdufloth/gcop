@@ -63,3 +63,32 @@ export function formatDate(date: IsoDate): string {
 	const [year, month, day] = date.split("-");
 	return `${day}/${month}/${year}`;
 }
+
+/** Moves a month forward (or back, with a negative `count`): ("2027-01", -1) → "2026-12". */
+export function addMonths(month: YearMonth, count: number): YearMonth {
+	const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+	const index = year * 12 + (monthNumber - 1) + count;
+	const newYear = Math.floor(index / 12);
+	return `${newYear}-${String(index - newYear * 12 + 1).padStart(2, "0")}`;
+}
+
+const MONTH_NAMES = [
+	"janeiro",
+	"fevereiro",
+	"março",
+	"abril",
+	"maio",
+	"junho",
+	"julho",
+	"agosto",
+	"setembro",
+	"outubro",
+	"novembro",
+	"dezembro",
+];
+
+/** "2027-03" → "março de 2027", for display. */
+export function formatMonth(month: YearMonth): string {
+	const [year, monthNumber] = month.split("-");
+	return `${MONTH_NAMES[Number(monthNumber) - 1]} de ${year}`;
+}

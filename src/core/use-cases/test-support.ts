@@ -6,6 +6,9 @@ import { newId } from "../domain/id.ts";
 import type { Repositories } from "../ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
 
+/** The instant every test context is resolved at: 15/03/2027 in São Paulo. */
+export const TEST_NOW = new Date("2027-03-15T15:00:00Z");
+
 /**
  * Test harness for use cases: a real in-memory SQLite database with the real
  * migrations. Only invented data goes in here.
@@ -42,7 +45,11 @@ export function createTestApp(): TestApp {
 			await db
 				.insert(schema.memberships)
 				.values({ id: newId(), clinicId, userId, role: "owner" });
-			return resolveClinicContext(repos, { clinicSlug: slug, userId });
+			return resolveClinicContext(repos, {
+				clinicSlug: slug,
+				userId,
+				now: TEST_NOW,
+			});
 		},
 	};
 }

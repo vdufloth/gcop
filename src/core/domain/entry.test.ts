@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { forecast, receiptBreakdown, settlement } from "./entry.ts";
+import {
+	commissionRateToFreeze,
+	forecast,
+	overpaymentCents,
+	receiptBreakdown,
+	settlement,
+} from "./entry.ts";
 
 const base = {
 	amountCents: 40_000,
@@ -71,5 +77,54 @@ describe("receiptBreakdown", () => {
 			commissionCents: 11_600,
 			profitCents: 17_400,
 		});
+	});
+});
+
+describe("commissionRateToFreeze", () => {
+	const partner = { id: "p1", commissionRateBps: 5000 };
+
+	it("is zero without a partner, even with a typed rate", () => {
+		expect(commissionRateToFreeze({ partner: null, overrideBps: 3000 })).toBe(0);
+	});
+
+	it("uses the partner's current rate on a new entry", () => {
+		expect(commissionRateToFreeze({ partner })).toBe(5000);
+	});
+
+	it("keeps the frozen rate while the partner stays the same", () => {
+		const previous = { partnerId: "p1", commissionRateBps: 4000 };
+		expect(commissionRateToFreeze({ partner, previous })).toBe(4000);
+	});
+
+	it("re-freezes the current rate when the partner changes", () => {
+		const previous = { partnerId: "p2", commissionRateBps: 4000 };
+		expect(commissionRateToFreeze({ partner, previous })).toBe(5000);
+		expect(
+			commissionRateToFreeze({
+				partner,
+				previous: { partnerId: null, commissionRateBps: 0 },
+			}),
+		).toBe(5000);
+	});
+
+	it("lets a typed rate win, including 0%", () => {
+		const previous = { partnerId: "p1", commissionRateBps: 4000 };
+		expect(commissionRateToFreeze({ partner, previous, overrideBps: 3550 })).toBe(3550);
+		expect(commissionRateToFreeze({ partner, overrideBps: 0 })).toBe(0);
+	});
+});
+
+describe("overpaymentCents", () => {
+	it("is zero while the receipt fits the balance", () => {
+		expect(overpaymentCents(10_000, 10_000)).toBe(0);
+		expect(overpaymentCents(10_000, 2500)).toBe(0);
+	});
+
+	it("is the excess over the balance", () => {
+		expect(overpaymentCents(10_000, 12_000)).toBe(2000);
+	});
+
+	it("treats an already overpaid entry as having no balance", () => {
+		expect(overpaymentCents(-500, 1000)).toBe(1000);
 	});
 });

@@ -4,9 +4,9 @@ import * as schema from "../../infra/db/schema.ts";
 import { newId } from "../domain/id.ts";
 import type { Repositories } from "../ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
-import { createEntry } from "./create-entry.ts";
+import { createEntry } from "./entries.ts";
 import { getYearlySummary } from "./get-yearly-summary.ts";
-import { registerReceipt } from "./register-receipt.ts";
+import { registerReceipt } from "./receipts.ts";
 import { createTestApp, type TestApp } from "./test-support.ts";
 
 /** Runs against a real in-memory SQLite database with the real migrations. */

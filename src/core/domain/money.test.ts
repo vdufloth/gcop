@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyRate,
 	formatBRL,
+	moneyInputValue,
 	parseBRL,
 	parsePercent,
 	percentInputValue,
@@ -68,5 +69,18 @@ describe("parsePercent", () => {
 		expect(percentInputValue(650)).toBe("6,5");
 		expect(percentInputValue(4000)).toBe("40");
 		expect(parsePercent(percentInputValue(1225))).toBe(1225);
+	});
+});
+
+describe("moneyInputValue", () => {
+	it("shows cents as pt-BR text without the currency", () => {
+		expect(moneyInputValue(123_456)).toBe("1.234,56");
+		expect(moneyInputValue(5000)).toBe("50,00");
+		expect(moneyInputValue(0)).toBe("0,00");
+	});
+
+	it("round-trips with parseBRL", () => {
+		expect(parseBRL(moneyInputValue(123_456))).toBe(123_456);
+		expect(parseBRL(moneyInputValue(7))).toBe(7);
 	});
 });

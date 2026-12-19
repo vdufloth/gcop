@@ -1,3 +1,4 @@
+import { type IsoDate, todayIn } from "../domain/dates.ts";
 import type { Clinic, Repositories, Role } from "../ports/index.ts";
 
 /**
@@ -9,6 +10,12 @@ export interface ClinicContext {
 	clinic: Clinic;
 	userId: string;
 	role: Role;
+	/**
+	 * Today in the clinic's time zone, read from the clock once per request.
+	 * Rules that depend on "today" use this instead of the clock, so they give
+	 * the same answer through the whole request and tests can fix the date.
+	 */
+	today: IsoDate;
 }
 
 export class DomainError extends Error {
@@ -23,12 +30,13 @@ export class DomainError extends Error {
 
 export async function resolveClinicContext(
 	repos: Pick<Repositories, "clinics">,
-	input: { clinicSlug: string; userId: string },
+	input: { clinicSlug: string; userId: string; now?: Date },
 ): Promise<ClinicContext> {
 	const clinic = await repos.clinics.findBySlug(input.clinicSlug);
 	// Same answer for "no such clinic" and "not a member", so slugs do not leak.
 	if (!clinic) throw new DomainError("not_found", "Clínica não encontrada.");
 	const role = await repos.clinics.roleOf(clinic.id, input.userId);
 	if (!role) throw new DomainError("not_found", "Clínica não encontrada.");
-	return { clinic, userId: input.userId, role };
+	const today = todayIn(clinic.timeZone, input.now ?? new Date());
+	return { clinic, userId: input.userId, role, today };
 }

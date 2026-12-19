@@ -12,10 +12,17 @@ Disponível hoje:
 
 - Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário.
-- Tela inicial com os números do mês: faturamento, recebido, em aberto e lucro líquido.
-- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição e ficha,
-  com aviso de nome repetido.
-- Pagadores de contratos e outras receitas: cadastro, edição e ativar/desativar.
+- Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
+  líquido), os lançamentos em aberto e atalhos para lançar e receber.
+- Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
+  por situação, parceiro e tipo, formulário com prévia de imposto, comissão, repasse e
+  lucro, detalhe, edição (mantendo os percentuais da época) e exclusão.
+- Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um,
+  inclusão rápida a partir dos lançamentos em aberto, edição e exclusão.
+- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição e ficha
+  com o histórico de lançamentos, com aviso de nome repetido.
+- Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
+  lançamentos de cada um.
 - Configurações: nome da clínica, alíquota de nota fiscal, antecedência do alerta de
   retorno, parceiros e % de comissão, procedimentos, formas de pagamento e lista de
   usuários com acesso.
@@ -26,7 +33,6 @@ Disponível hoje:
 
 Planejado (em ordem):
 
-- Lançamentos (atendimentos, contratos e outras receitas) e recebimentos parcelados.
 - Retornos de pacientes, com alerta de atrasados e próximos.
 - Custos fixos e resumo anual da clínica.
 - Relatório de comissão do parceiro em PDF.

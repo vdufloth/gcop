@@ -41,6 +41,11 @@ export function parseBRL(input: string): Cents | null {
 	return Math.round(Number(normalized) * 100);
 }
 
+/** Cents as the text a money field shows, without the currency: 123456 → "1.234,56". */
+export function moneyInputValue(amount: Cents): string {
+	return formatBRL(amount).replace(/[R$\s]/g, "");
+}
+
 export function formatPercent(rate: BasisPoints): string {
 	return `${(rate / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }

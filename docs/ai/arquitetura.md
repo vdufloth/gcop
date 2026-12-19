@@ -39,7 +39,9 @@ paralelo sem editar os mesmos arquivos.
 
 Agregados hoje: `clinic`, `partner`, `procedure`, `payment-method`, `patient`, `payer`,
 `entry`, `receipt`, `fixed-cost`. Áreas de server functions: `clinic` (casca e início),
-`settings`, `patients`, `payers`.
+`settings`, `patients`, `payers`, `entries`, `receipts`. Casos de uso de lançamento
+ficam em `core/use-cases/entries.ts` e os de recebimento em `receipts.ts` (`entries`
+importa `receiptView` de `receipts`, nunca o contrário).
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -54,7 +56,26 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 (diálogo com um formulário; cuida de envio, erro e fechamento), `PercentInput` +
 `readPercent` (campo em %, valor em pontos-base), `InactiveBadge`, `PatientDialog`
 (cadastro e edição de paciente, com o aviso de nome repetido) e a navegação
-(`clinic-nav.tsx`). Avisos rápidos usam `toast` do `sonner`.
+(`clinic-nav.tsx`). Avisos rápidos usam `toast` do `sonner`. Desde a fase 4:
+
+| Componente | Para quê |
+|---|---|
+| `MoneyInput` + `readMoney` | campo em reais digitado como `1.234,56`; valor em centavos |
+| `MonthPicker` + `monthFromSearch` | troca de mês das listas mensais; o mês fica em `?month=` |
+| `OptionSelect` | select nativo de largura total, com opção vazia opcional |
+| `StatCards` | fileira de totais em dinheiro |
+| `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de lançamento em aberto) |
+| `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
+| `EntryList`, `entryWho`, `entryWhat` | lançamentos como lista de links para o detalhe |
+| `ReceiptDialog`, `ReceiptList`, `DeleteReceiptDialog` | registrar, editar, listar e excluir recebimentos |
+| `ForecastSummary` | imposto, comissão, repasse e lucro previstos |
+| `SettlementBadge` | selo Em aberto / Parcial / Pago |
+| `ConfirmDialog` | confirmação de exclusão |
+| `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout |
+
+Um formulário de página que contém um diálogo com formulário próprio (o
+`PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
+alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 
 ## Regras de dependência
 
@@ -76,6 +97,10 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 4. O caso de uso valida a entrada com Zod, aplica as regras de `domain/` e usa os
    repositórios.
 
+"Hoje" é lido do relógio uma única vez por requisição, em `resolveClinicContext`, e
+fica em `context.today` (data no fuso da clínica). Casos de uso usam esse valor, não
+`todayIn` nem `new Date()`; os testes fixam a data com `TEST_NOW` (`test-support.ts`).
+
 Leituras devolvem o dado direto. Alterações (`POST`) recebem `{ clinicSlug, input }`
 (`clinicRequest<Input>()`), não validam os campos — isso é do caso de uso — e devolvem
 `ActionResult` por meio de `runAction` (`server/action.ts`): falhas esperadas
@@ -92,7 +117,10 @@ passo 2, em toda server function.
 - Toda tabela de negócio tem `clinic_id`.
 - Todo método de repositório recebe `clinicId` como primeiro parâmetro e filtra por ele.
 - Ao receber um id vindo do cliente (parceiro, paciente, lançamento), o caso de uso
-  busca o registro **com o `clinicId`** antes de usar.
+  busca o registro **com o `clinicId`** antes de usar; vínculos a cadastros passam por
+  `linkable` (`use-cases/shared.ts`), que também recusa registro inativo em vínculo
+  novo.
+- Consultas com `JOIN` casam também o `clinic_id` das duas tabelas.
 
 ## Banco e migrations
 
@@ -112,6 +140,8 @@ Regras para a troca custar pouco:
 - nenhum default ou função no SQL; defaults ficam na aplicação;
 - consultas pelo query builder do Drizzle; o único SQL cru permitido é
   `coalesce(sum(...), 0)`;
+- ao agrupar (`GROUP BY`) uma consulta com `JOIN`, agrupe também pela chave de cada
+  tabela de onde sai coluna (o SQLite aceita sem isso; o PostgreSQL não);
 - comparação de texto sem depender de collation: busca e unicidade usam a forma
   normalizada de `searchKey` (`core/domain/text.ts`), guardada em coluna própria quando
   a busca é no banco (`patients.search_name`, com `LIKE` sobre texto já em minúsculas

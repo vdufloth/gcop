@@ -6,7 +6,7 @@ import {
 } from "./clinic-settings.ts";
 import type { ClinicContext } from "./context.ts";
 import { resolveClinicContext } from "./context.ts";
-import { createEntry } from "./create-entry.ts";
+import { createEntry } from "./entries.ts";
 import {
 	createPartner,
 	listPartners,

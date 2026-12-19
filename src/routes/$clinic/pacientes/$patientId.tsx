@@ -1,25 +1,40 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BackLink } from "../../../components/back-link.tsx";
+import { ClinicNotFound } from "../../../components/clinic-not-found.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import { EntryList } from "../../../components/entry-list.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { PatientDialog } from "../../../components/patient-dialog.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { formatDate } from "../../../core/domain/dates.ts";
 import { formatPhone } from "../../../core/domain/phone.ts";
+import { getEntriesOf } from "../../../server/entries.functions.ts";
 import { getPatientRecord } from "../../../server/patients.functions.ts";
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
-	loader: ({ params }) =>
-		getPatientRecord({
-			data: { clinicSlug: params.clinic, input: { id: params.patientId } },
-		}),
+	loader: async ({ params }) => {
+		const clinicSlug = params.clinic;
+		const patientId = params.patientId;
+		const [patient, entries] = await Promise.all([
+			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
+			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
+		]);
+		return { patient, entries };
+	},
 	component: PatientDetail,
+	notFoundComponent: RecordNotFound,
 });
 
+function RecordNotFound() {
+	const { clinic } = Route.useParams();
+	return <ClinicNotFound clinic={clinic} />;
+}
+
 function PatientDetail() {
-	const patient = Route.useLoaderData();
+	const { patient, entries } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const router = useRouter();
 	const [editing, setEditing] = useState(false);
@@ -39,14 +54,9 @@ function PatientDetail() {
 
 	return (
 		<section>
-			<Link
-				to="/$clinic/pacientes"
-				params={{ clinic }}
-				className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-			>
-				<ArrowLeft aria-hidden="true" className="size-4" />
+			<BackLink to="/$clinic/pacientes" params={{ clinic }}>
 				Pacientes
-			</Link>
+			</BackLink>
 			<PageHeader title={patient.name}>
 				<Button size="sm" variant="outline" onClick={() => setEditing(true)}>
 					<Pencil aria-hidden="true" />
@@ -63,10 +73,24 @@ function PatientDetail() {
 					</div>
 				))}
 			</dl>
-			<h2 className="mt-6 mb-2 font-medium">Lançamentos</h2>
-			<EmptyState title="Em breve">
-				O histórico de lançamentos do paciente aparecerá aqui.
-			</EmptyState>
+			<div className="mt-6 mb-2 flex items-center justify-between gap-3">
+				<h2 className="font-medium">Lançamentos</h2>
+				<Button size="sm" variant="outline" asChild>
+					<Link
+						to="/$clinic/lancamentos/novo"
+						params={{ clinic }}
+						search={{ patient: patient.id }}
+					>
+						<Plus aria-hidden="true" />
+						Novo lançamento
+					</Link>
+				</Button>
+			</div>
+			{entries.length === 0 ? (
+				<EmptyState title="Nenhum lançamento para este paciente." />
+			) : (
+				<EntryList clinic={clinic} entries={entries} hideWho />
+			)}
 			<h2 className="mt-6 mb-2 font-medium">Retornos</h2>
 			<EmptyState title="Em breve">Os retornos do paciente aparecerão aqui.</EmptyState>
 			<PatientDialog

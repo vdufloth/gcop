@@ -23,6 +23,44 @@ do parceiro vigentes naquele momento. Mudar a configuração depois **não** alt
 lançamentos existentes. O % de comissão pode ser informado manualmente em um
 lançamento específico. Sem parceiro, a comissão é 0.
 
+Na edição (`updateEntry`, `commissionRateToFreeze`):
+
+- a **alíquota de imposto** nunca muda. Ligar ou desligar a nota fiscal usa a alíquota
+  congelada na criação, não a atual da clínica;
+- o **% de comissão** continua o congelado enquanto o parceiro for o mesmo. Trocar o
+  parceiro congela o % atual do novo parceiro (voltar ao parceiro anterior também traz
+  o % de hoje, não o antigo). Tirar o parceiro zera a comissão. Um % digitado para o
+  lançamento vale sobre tudo isso; informar % sem parceiro é erro;
+- o **tipo** (atendimento / contrato) não muda: exclua e lance de novo.
+
+## Lançamentos e recebimentos — `core/use-cases/{entries,receipts}.ts`
+
+- **Valores:** o valor do lançamento e o do recebimento são maiores que zero (um
+  lançamento de valor zero ficaria "em aberto" para sempre). O material a repassar vai
+  de zero até o valor do lançamento.
+- **Vínculos:** paciente, pagador, procedimento, parceiro e forma de pagamento são
+  sempre buscados dentro da clínica; id de outra clínica é recusado. Parceiro,
+  procedimento, pagador e forma de pagamento **inativos** são recusados em registros
+  novos e ao trocar o vínculo, mas um lançamento ou recebimento que já apontava para
+  um deles continua editável (`linkable`).
+- **Pagar a mais é permitido**, como na planilha ("Pago" quando o saldo é ≤ 0): o caso
+  de uso aceita recebimento maior que o saldo e o saldo fica negativo. A tela avisa
+  antes de gravar e pede confirmação (`overpaymentCents`). Reduzir o valor de um
+  lançamento para menos do que já foi recebido também é aceito.
+- **Datas:** não há restrição entre a data do recebimento e a do lançamento (sinal
+  adiantado é comum) nem contra datas futuras.
+- **Editar recebimento:** data, valor, forma de pagamento e observações. Ele não muda
+  de lançamento: exclua e registre no lançamento certo.
+- **Excluir recebimento:** sempre permitido; o saldo do lançamento volta a subir.
+- **Excluir lançamento:** só sem recebimentos e sem retornos vinculados; caso
+  contrário a mensagem pede para excluí-los antes (`deleteEntry`).
+- **Listas:** o mês da lista de lançamentos é o da data do lançamento, e o "recebido"
+  dela soma tudo que já entrou desses lançamentos, em qualquer mês (igual ao "em
+  aberto" do resumo). O mês da lista de recebimentos é o da data do recebimento
+  (igual ao "recebido" do resumo). "Lançamentos em aberto" são os que têm valor maior
+  que o recebido, de qualquer mês.
+- **Hoje:** vem de `context.today` (fuso da clínica), lido uma vez por requisição.
+
 ## Previsto (por lançamento) — `forecast`
 
 | Campo | Regra |
