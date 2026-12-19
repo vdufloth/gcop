@@ -223,14 +223,34 @@ lançamento e do paciente. Criar, editar e excluir rodam em transação.
   código de país. O link nunca leva texto preenchido (nenhum dado de paciente em
   endereço). Sem telefone, não há link.
 
-## Relatório do parceiro — `partnerReport`
+## Relatório do parceiro — `partnerReport`, `getPartnerReport`
 
-Para um parceiro e um mês:
+Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
+`core/use-cases/partner-reports.ts`):
 
-1. comissões sobre os recebimentos **do mês** (data do recebimento), uma linha por
-   recebimento;
-2. material dos lançamentos **do mês** (data do lançamento);
-3. total a receber = soma das duas listas.
+1. **Comissões:** uma linha por recebimento **do mês** (data do recebimento) cujo
+   parceiro **congelado no recebimento** é este. A comissão é o valor recebido × o %
+   do recebimento, arredondada ao centavo em cada linha. Consequências:
+   - trocar o parceiro do lançamento depois não tira o recebimento antigo do relatório
+     do parceiro antigo; só os próximos recebimentos vão para o novo;
+   - recebimento de lançamento de outro mês entra no mês em que o dinheiro entrou;
+   - pago a mais também gera comissão: ela é sobre o que foi recebido.
+2. **Material:** uma linha por lançamento **do mês** (data do lançamento) com material
+   maior que zero cujo parceiro **atual** é este. Entra inteiro, pago ou não.
+3. **Total a receber** = soma das comissões + soma do material. É o mesmo número do
+   "repasse" daquele parceiro no resumo mensal (`monthlySummary`), que lê os mesmos
+   lançamentos e recebimentos; `partner-reports.test.ts` confere os dois no banco de
+   teste.
+
+- O parceiro é buscado dentro da clínica; id de outra clínica responde "não
+  encontrado". Parceiro **inativo** continua tendo relatório.
+- Cada linha mostra o paciente (ou o pagador do contrato) e o procedimento (ou a
+  descrição). Com `hidePatientNames`, o paciente vira iniciais (`nameInitials`:
+  "Paciente Teste" → "P. T."); o pagador mantém o nome.
+- `listPartnerTransfers` dá o total de cada parceiro no mês: os ativos (com zero, se
+  for o caso) e os inativos que têm algo no mês (`partnersWithMovement`).
+- "Gerado em" é `context.today` (fuso da clínica).
+- Não há registro de "repasse pago": o relatório é sempre recalculado.
 
 ## Dinheiro e arredondamento
 
