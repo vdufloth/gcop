@@ -92,10 +92,10 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 ## Achados da integração das fases 5 a 7
 
 ### Navegação
-- [ ] O menu de telas largas tem 10 destinos: cabe em uma linha a partir de 1024 px
-      (sem ícones até `xl`) e quebra em duas entre 768 e 1023 px, ou em 1024 px
-      quando há selo de atrasados. Avaliar agrupar (Financeiro: Resumo, Relatório do
-      parceiro, Custos fixos, Contratos) ou a navegação lateral.
+- [x] O menu de telas largas tinha 10 destinos e quebrava em duas linhas: agora são
+      seis e um menu "Mais" a partir de `lg`, e a barra inferior abaixo disso
+      (rodada 7.2). Continua em aberto avaliar o agrupamento (Financeiro: Resumo,
+      Relatórios, Custos fixos, Contratos) ou a navegação lateral.
 - [ ] Avaliar promover Retornos à barra inferior do celular (hoje fica em "Mais",
       com o selo).
 - [ ] Rótulos da barra inferior encostando um no outro em 360 px ("Lançamentos" e
@@ -112,8 +112,11 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       celular.
 - [ ] "Contratos e outras receitas" quebra em três linhas em 360 px na tabela
       "Atendimentos e contratos".
-- [ ] Tabelas largas (resumo do ano, grade de custos fixos) entre 1024 e 1279 px
-      rolam de lado dentro do contêiner.
+- [x] Tabelas largas (resumo do ano, grade de custos fixos) entre 1024 e 1279 px
+      rolavam de lado dentro do contêiner: abaixo de `xl` vale a apresentação
+      empilhada (rodada 7.2).
+- [ ] Tabela "Atendimentos e contratos" do mês: em 360 px, com valores de quatro
+      dígitos, a coluna "Recebido" fica cortada e a tabela rola dentro do contêiner.
 
 ### Custos fixos
 - [ ] Grade: agrupar por categoria, com subtotal.
@@ -129,3 +132,33 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       salvar.
 - [ ] Logo muito largo e baixo fica pequeno no cabeçalho do celular (limite de
       128 px de largura por 32 px de altura).
+
+### Da conferência das fases 5–7 (rodada 7.2), deixado para a fase 9
+- [ ] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
+      celular.
+- [ ] Coluna do selo de situação apertada em 360 px nas listas de retorno.
+- [ ] Diálogo do item de custo fixo em 360×640: "Cancelar" e "Salvar" ficam abaixo
+      da dobra (o diálogo rola).
+- [ ] Descrição (120) e categoria (60) de custo fixo são cortadas pelo campo sem
+      aviso.
+- [ ] Tabela do ano e cartões de mês do Resumo não mostram o "pago a mais".
+- [ ] Seletores de mês/ano, abas e filtros substituem a entrada do histórico
+      (voltar não desfaz a troca). Decidir tela a tela.
+- [ ] "Sair" aparece no cabeçalho e também em "Mais".
+- [ ] Depois de Esc em um diálogo, o foco volta para o `body` em alguns casos, não
+      para o botão que abriu.
+- [ ] Tabelas do relatório do parceiro sem `caption` e sem `scope` nas células de
+      cabeçalho.
+- [ ] Falta o link "Pular para o conteúdo".
+- [ ] Lista de abas (`tablist`) sem rótulo.
+- [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
+      custos em uma tela só).
+- [ ] Marcar o repasse como pago (ver "repasse pago em <data>" no roadmap).
+- [ ] "Compareceu" direto nos blocos de retornos do Início (hoje as ações ficam na
+      tela de Retornos).
+- [ ] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;
+      ver roadmap).
+- [ ] Os diálogos de aviso (`NoticeDialog`) têm dois controles chamados "Fechar" (o
+      X do canto e o botão).
+- [ ] Custos fixos: item dividido por "a partir de" aparece em duas linhas; avaliar
+      uma linha só com o histórico de valores no detalhe.

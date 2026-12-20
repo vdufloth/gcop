@@ -10,6 +10,7 @@ import type { MonthlySummary } from "../domain/summary.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, getEntry, updateEntry } from "./entries.ts";
 import { createFixedCost, endFixedCost, setFixedCostMonth } from "./fixed-costs.ts";
+import { setPartnerActive } from "./partners.ts";
 import { createPaymentMethod } from "./payment-methods.ts";
 import { createProcedure } from "./procedures.ts";
 import { registerReceipt } from "./receipts.ts";
@@ -18,6 +19,7 @@ import {
 	getMonthStatement,
 	getYearlyStatement,
 	getYearlySummary,
+	type StatementMonth,
 } from "./summaries.ts";
 
 let app: TestApp;
@@ -44,7 +46,12 @@ async function receive(
 	});
 }
 
-async function monthsOf(year = 2027): Promise<MonthlySummary[]> {
+/** The same clinic seen from January 2028: 2027 is a year gone by. */
+function nextYear(): ClinicContext {
+	return { ...context, today: "2028-01-15" };
+}
+
+async function monthsOf(year = 2027): Promise<StatementMonth[]> {
 	return (await getYearlyStatement(app.repos, context, { year })).months;
 }
 
@@ -183,9 +190,11 @@ describe("getYearlyStatement", () => {
 			activeFrom: "2027-04",
 		});
 
-		const { months, totals } = await getYearlyStatement(app.repos, context, {
+		// Seen from January 2028, the whole of 2027 has happened.
+		const { months, totals } = await getYearlyStatement(app.repos, nextYear(), {
 			year: 2027,
 		});
+		if (totals === null) throw new Error("A past year has totals");
 		const sum = (column: (month: MonthlySummary) => number) =>
 			months.reduce((total, month) => total + column(month), 0);
 
@@ -196,6 +205,7 @@ describe("getYearlyStatement", () => {
 		// The first entry was overpaid by 44,44: it does not reduce the open amount.
 		expect(totals.openCents).toBe(999);
 		expect(totals.overpaidCents).toBe(4444);
+		expect(months.every((month) => !month.forecast)).toBe(true);
 		for (const column of [
 			"entryCount",
 			"revenueCents",
@@ -242,7 +252,146 @@ describe("getYearlyStatement", () => {
 			receivedCents: 10_000,
 			openCents: 0,
 		});
-		expect(statement.partners.map((partner) => partner.name)).toEqual(["Parceira A"]);
+		// Both partners are active, so both keep their column, owed or not.
+		expect(statement.partners.map((partner) => partner.name)).toEqual([
+			"Parceira A",
+			"Parceira B",
+		]);
+	});
+
+	it("gives a column to who has movement or is active, and to what has no partner", async () => {
+		const entryId = await seedAppointment(app, context, mine);
+		await receive(entryId, "2027-02-10", 10_000);
+		await setPartnerActive(app.repos, context, { id: mine.partnerId, active: false });
+		await setPartnerActive(app.repos, context, {
+			id: mine.otherPartnerId,
+			active: false,
+		});
+		await seedAppointment(app, context, mine, {
+			date: "2027-01-05",
+			partnerId: null,
+			materialCents: 700,
+		});
+
+		const statement = await getYearlyStatement(app.repos, context, { year: 2027 });
+
+		// Parceira B is inactive and has nothing in the year: no column.
+		expect(statement.partners).toEqual([
+			{ partnerId: mine.partnerId, name: "Parceira A" },
+			{ partnerId: null, name: null },
+		]);
+		expect(statement.totals?.transferTotalCents).toBe(4000 + 700);
+		expect(statement.totals?.transferTotalCents).toBe(
+			(statement.totals?.commissionCents ?? 0) + (statement.totals?.materialCents ?? 0),
+		);
+	});
+
+	/*
+	 * TEST_NOW is 15/03/2027: January to March have happened, April on is a
+	 * forecast. The fixed costs of the months ahead must not show up as a loss
+	 * already made.
+	 */
+	it("totals the current year only up to the current month", async () => {
+		await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			defaultCents: 100_000,
+			activeFrom: "2027-01",
+		});
+		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
+		await receive(entryId, "2027-03-10", 40_000);
+		// Dated ahead: billed in May, a forecast for now.
+		await seedAppointment(app, context, mine, { date: "2027-05-02", partnerId: null });
+
+		const statement = await getYearlyStatement(app.repos, context, { year: 2027 });
+
+		expect(statement.months.map((month) => month.forecast)).toEqual([
+			false,
+			false,
+			false,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+		]);
+		expect(statement.totalsThrough).toBe("2027-03");
+		expect(statement.totals).toMatchObject({
+			entryCount: 1,
+			revenueCents: 40_000,
+			receivedCents: 40_000,
+			fixedCostsCents: 300_000,
+			// 400,00 − 24,00 of tax − 3 × 1.000,00
+			netProfitCents: 37_600 - 300_000,
+		});
+		// The months ahead still carry their own figures.
+		expect(statement.months[4]).toMatchObject({
+			revenueCents: 40_000,
+			fixedCostsCents: 100_000,
+		});
+	});
+
+	it("totals a past year whole and gives a year ahead no realized total", async () => {
+		await createFixedCost(app.repos, context, {
+			description: "Aluguel Exemplo",
+			defaultCents: 100_000,
+			activeFrom: "2026-01",
+		});
+
+		const past = await getYearlyStatement(app.repos, context, { year: 2026 });
+		const ahead = await getYearlyStatement(app.repos, context, { year: 2028 });
+
+		expect(past.totals?.fixedCostsCents).toBe(1_200_000);
+		expect(past.totalsThrough).toBe("2026-12");
+		expect(past.months.some((month) => month.forecast)).toBe(false);
+		expect(ahead.totals).toBeNull();
+		expect(ahead.totalsThrough).toBeNull();
+		expect(ahead.months.every((month) => month.forecast)).toBe(true);
+		expect(ahead.months[0]?.netProfitCents).toBe(-100_000);
+	});
+
+	/*
+	 * An entry of December paid in January: the entry's year shows it paid (the
+	 * balance counts every receipt, whenever it came) but none of that cash;
+	 * the receipt's year gets the cash, the tax and the commission.
+	 */
+	it("books a receipt of the next year in that year, and the entry as paid in its own", async () => {
+		const entryId = await seedAppointment(app, context, mine, { date: "2027-12-20" });
+		await receive(entryId, "2028-01-05", 40_000);
+		const later = { ...context, today: "2028-02-10" };
+
+		const entryYear = await getYearlyStatement(app.repos, later, { year: 2027 });
+		const receiptYear = await getYearlyStatement(app.repos, later, { year: 2028 });
+
+		expect(entryYear.totals).toMatchObject({
+			entryCount: 1,
+			revenueCents: 40_000,
+			openCents: 0,
+			receivedCents: 0,
+			taxCents: 0,
+			commissionCents: 0,
+			netProfitCents: 0,
+		});
+		expect(receiptYear.totals).toMatchObject({
+			entryCount: 0,
+			revenueCents: 0,
+			openCents: 0,
+			receivedCents: 40_000,
+			taxCents: 2400,
+			commissionCents: 16_000,
+			profitBeforeFixedCostsCents: 21_600,
+		});
+		expect(receiptYear.months[0]?.partners).toEqual([
+			{
+				partnerId: mine.partnerId,
+				commissionCents: 16_000,
+				materialCents: 0,
+				transferCents: 16_000,
+			},
+		]);
 	});
 
 	it("defaults to the current year and agrees with getYearlySummary", async () => {
@@ -250,7 +399,7 @@ describe("getYearlyStatement", () => {
 		const statement = await getYearlyStatement(app.repos, context);
 		expect(statement.year).toBe(2027);
 		expect(statement.currentMonth).toBe("2027-03");
-		expect(statement.months).toEqual(
+		expect(statement.months.map(({ forecast: _forecast, ...month }) => month)).toEqual(
 			await getYearlySummary(app.repos, context, { year: 2027 }),
 		);
 	});
@@ -261,6 +410,7 @@ describe("getYearlyStatement", () => {
 		await createFixedCost(app.repos, context, {
 			description: "Aluguel Exemplo",
 			defaultCents: 100_000,
+			activeFrom: "2027-01",
 		});
 		const other = await app.seedClinic("outra", "user-2");
 
@@ -338,10 +488,12 @@ describe("getMonthStatement", () => {
 			description: "Aluguel Exemplo",
 			category: "Imóvel",
 			defaultCents: 100_000,
+			activeFrom: "2027-01",
 		});
 		const phone = await createFixedCost(app.repos, context, {
 			description: "Telefone",
 			defaultCents: 5000,
+			activeFrom: "2027-01",
 		});
 		await createFixedCost(app.repos, context, {
 			description: "Ainda não começou",
@@ -389,10 +541,18 @@ describe("getMonthStatement", () => {
 		expect(march.transfers).toEqual([
 			{
 				partnerId: mine.partnerId,
-				name: "Parceira A",
+				partner: { id: mine.partnerId, name: "Parceira A", active: true },
 				commissionCents: 16_000,
 				materialCents: 2000,
 				transferCents: 18_000,
+			},
+			// Active, nothing in the month: listed with zeros.
+			{
+				partnerId: mine.otherPartnerId,
+				partner: { id: mine.otherPartnerId, name: "Parceira B", active: true },
+				commissionCents: 0,
+				materialCents: 0,
+				transferCents: 0,
 			},
 		]);
 		expect(march.fixedCosts).toEqual([
@@ -420,6 +580,7 @@ describe("getMonthStatement", () => {
 		await createFixedCost(app.repos, context, {
 			description: "Aluguel Exemplo",
 			defaultCents: 100_001,
+			activeFrom: "2027-01",
 		});
 
 		const home = await getMonthlySummary(app.repos, context);
@@ -428,14 +589,45 @@ describe("getMonthStatement", () => {
 
 		expect(home.month).toBe("2027-03");
 		expect(detail.summary).toEqual(home);
-		expect(months[MARCH]).toEqual(home);
+		const { forecast: _forecast, ...marchOfYear } = months[MARCH] as StatementMonth;
+		expect(marchOfYear).toEqual(home);
 		// 333,33 − 20,00 (6%) − 133,33 (40%) − 12,34 (material) − 1.000,01
 		expect(home.netProfitCents).toBe(33_333 - 2000 - 13_333 - 1234 - 100_001);
 	});
 
-	it("refuses a malformed month", async () => {
-		await expect(
-			getMonthStatement(app.repos, context, { month: "2027-3" }),
-		).rejects.toThrow("Mês inválido.");
+	it("refuses a malformed month and one outside the years the app works with", async () => {
+		for (const month of ["2027-3", "0001-01", "2100-01"]) {
+			await expect(getMonthStatement(app.repos, context, { month })).rejects.toThrow(
+				"Mês inválido.",
+			);
+		}
+	});
+
+	it("shows material without a partner as its own transfer line, so the lines add up", async () => {
+		const withPartner = await seedAppointment(app, context, mine, {
+			materialCents: 2000,
+		});
+		await receive(withPartner, "2027-03-10", 10_000);
+		await seedAppointment(app, context, mine, { partnerId: null, materialCents: 3500 });
+
+		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
+
+		expect(
+			march.transfers.map((row) => [row.partner?.name ?? null, row.transferCents]),
+		).toEqual([
+			["Parceira A", 6000],
+			["Parceira B", 0],
+			[null, 3500],
+		]);
+		const listed = march.transfers.reduce((sum, row) => sum + row.transferCents, 0);
+		expect(listed).toBe(march.summary.commissionCents + march.summary.materialCents);
+		expect(listed).toBe(march.summary.transferTotalCents);
+		expect(march.summary.materialCents).toBe(5500);
+	});
+
+	it("flags a month ahead of the current one as a forecast", async () => {
+		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
+		const april = await getMonthStatement(app.repos, context, { month: "2027-04" });
+		expect([march.forecast, april.forecast]).toEqual([false, true]);
 	});
 });

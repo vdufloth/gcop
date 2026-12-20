@@ -16,6 +16,7 @@ import {
 	DONE_FOLLOW_UPS_SHOWN,
 	type FollowUpBoard,
 } from "../../../core/use-cases/follow-ups.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getFollowUps } from "../../../server/follow-ups.functions.ts";
 import { FOLLOW_UP_TABS, type FollowUpTab, tabFromSearch } from "./-tabs.ts";
 
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/$clinic/retornos/")({
 		tab: tabFromSearch(search),
 	}),
 	loader: ({ params }) => getFollowUps({ data: { clinicSlug: params.clinic } }),
+	head: ({ match }) => clinicHead("Retornos", match.context),
 	component: FollowUps,
 });
 

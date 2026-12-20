@@ -153,8 +153,9 @@ congelados no recebimento (ver acima).
 | Material repassado | data do lançamento | soma do material |
 | Recebido | data do recebimento | soma dos recebimentos |
 | Imposto | data do recebimento | soma do imposto dos recebimentos |
-| Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos lançamentos do mês |
-| Repasse total | — | soma dos repasses por parceiro |
+| Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos lançamentos do mês (`partnerTransfers`, ver "Repasse por parceiro") |
+| Repasse sem parceiro | data do lançamento | material de lançamentos sem parceiro: sai do lucro e não vai para ninguém |
+| Repasse total | — | soma dos repasses, inclusive a linha sem parceiro = comissões + material |
 | Lucro antes dos custos fixos | — | soma do lucro dos recebimentos − material do mês |
 | Custos fixos | mês | ver abaixo |
 | Lucro líquido | — | lucro antes dos custos − custos fixos |
@@ -170,23 +171,64 @@ Casos de uso (`core/use-cases/summaries.ts`):
 - `getMonthlySummary`: um mês (sem mês informado, o mês atual da clínica — é o da
   tela inicial). O lucro líquido já desconta os custos fixos do mês.
 - `getYearlyStatement`: o ano do Resumo (sem ano informado, o ano atual): os doze
-  meses (`monthlySummaries`), a linha de totais e os parceiros que ganham coluna de
-  repasse (os que têm repasse diferente de zero no ano, por nome). **Totais do ano =
-  soma das linhas**, coluna por coluna, inclusive repasse por parceiro e em aberto
-  (`sumSummaries`). O ano é lido em um número fixo de consultas (lançamentos do ano
-  com o recebido de cada um, recebimentos do ano, custos fixos, parceiros) e
-  distribuído pelos meses na aplicação: imposto e comissão são arredondados por
-  recebimento, então não dá para somar no banco.
+  meses (`monthlySummaries`), a linha de totais e as colunas de repasse (as linhas
+  de `transferRows` sobre o total do ano, mais "Repasse sem parceiro" quando houver).
+  O ano é lido em um número fixo de consultas enxutas (`readPeriodRecords`:
+  lançamentos do ano com o recebido de cada um, recebimentos do ano — sem os nomes
+  de paciente, pagador, procedimento e forma de pagamento —, custos fixos,
+  parceiros) e distribuído pelos meses na aplicação: imposto e comissão são
+  arredondados por recebimento, então não dá para somar no banco.
+- **Previsão e total do ano** (`isForecastMonth`, `realizedTotals`): mês depois do
+  mês atual da clínica é **previsão** (`StatementMonth.forecast`) — os custos fixos
+  já contam nele, o resto ainda vai acontecer. A linha de totais soma **só os meses
+  até o atual** (`totalsThrough` diz até qual), coluna por coluna, inclusive repasse
+  por parceiro e em aberto (`sumSummaries`). Ano passado: os doze meses. Ano que
+  ainda não começou: tudo previsão e **nenhum total** (`totals: null`). O detalhe de
+  um mês futuro também vem marcado (`MonthStatement.forecast`).
 - `getMonthStatement`: o detalhe do mês — o mesmo resumo e mais: atendimentos ×
   contratos (`revenueByKind`: faturado pela data do lançamento, recebido pela data do
   pagamento, de lançamentos de qualquer mês), faturamento por procedimento
-  (`revenueByProcedure`; lançamentos sem procedimento ficam agrupados por tipo),
-  recebido por forma de pagamento (`totalsByMethod`), repasse por parceiro e os itens
-  de custo fixo do mês.
+  (`revenueByProcedure`, uma linha por tipo + procedimento: o mesmo procedimento em
+  atendimento e em contrato dá duas linhas; lançamentos sem procedimento ficam
+  agrupados por tipo), recebido por forma de pagamento (`totalsByMethod`), repasse
+  por parceiro (`transfers`, as linhas de `transferRows`) e os itens de custo fixo
+  do mês.
 - `getYearlySummary` (só os doze meses) continua disponível.
 
 Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
 mesmos dados: os números são iguais ao centavo.
+
+Recebimento de um ano para lançamento de outro: o lançamento conta (faturamento, em
+aberto já descontando tudo que foi recebido, material) no ano da sua data; o dinheiro,
+o imposto e a comissão contam no ano do recebimento. `statements.test.ts` fixa o caso
+(lançamento de dezembro pago em janeiro).
+
+Meses aceitos em endereços e filtros: de 2000-01 a 2099-12 (`isKnownMonth`,
+`FIRST_MONTH`/`LAST_MONTH` em `core/domain/dates.ts`; `knownMonth` nos casos de uso).
+Fora disso, o detalhe do mês responde "não encontrado" e os filtros voltam ao mês
+atual. O ano de um mês sai de `yearOf`.
+
+## Repasse por parceiro — `partnerTransfers`, `transferRows` (`core/domain/transfers.ts`)
+
+Uma única implementação para o Resumo (mês e ano) e para o Relatório do parceiro:
+
+- **Comissão**: de cada recebimento do mês, para o parceiro **congelado no
+  recebimento**, valor × % do recebimento (`commissionOf`, arredondado por
+  recebimento). Recebimento a 0% também abre a linha do parceiro.
+- **Material**: de cada lançamento do mês com material, para o parceiro **atual** do
+  lançamento.
+- **Sem parceiro** (`partnerId: null`): material de lançamento sem parceiro. É
+  permitido (a planilha de 2026 pode ter linhas assim), sai do lucro e não entra no
+  relatório de ninguém; por isso aparece como linha própria no detalhe do mês, na
+  tabela do ano e na visão geral do relatório, só quando tem valor. O formulário de
+  lançamento avisa quando há material e nenhum parceiro (`materialWithoutPartner`).
+- Vale sempre: soma das linhas (`transferTotal`) = comissões + material do mês.
+- **Quem aparece** (`transferRows`, a mesma regra nas duas telas): o parceiro que
+  tem linha no mês (qualquer comissão ou material, mesmo somando zero) **ou** está
+  ativo; a linha sem parceiro vem por último. Inativo sem movimento não aparece.
+- `transfers.test.ts` e `partner-reports.test.ts` conferem, em um mês com troca de
+  parceiro, parceiro inativo, recebimento a 0%, material e a linha sem parceiro, que
+  cada linha da visão geral é igual à do resumo e que os totais batem.
 
 ## Custos fixos — `fixedCostCell`, `fixedCostFor`
 
@@ -204,16 +246,40 @@ Casos de uso (`core/use-cases/fixed-costs.ts`):
   as categorias já usadas. Um cadastro exigiria tabela, tela e regras de exclusão para
   um dado que só serve de rótulo — e a planilha também tem texto livre.
 - **Criar** (`createFixedCost`): descrição obrigatória (até 120), valor padrão ≥ 0 ou
-  vazio, período opcional com último mês ≥ primeiro. Idempotente pelo id enviado, como
-  nos lançamentos.
-- **Editar** (`updateFixedCost`): mesmos campos, com `version` (edição concorrente
-  recusada com a mensagem de sempre). Não mexe nos valores digitados.
+  vazio, **primeiro mês obrigatório** ("Conta a partir de"; a tela propõe o mês
+  atual) e último mês opcional, ≥ primeiro. Idempotente pelo id enviado, como nos
+  lançamentos. (A coluna continua aceitando vazio: itens antigos ou importados sem
+  primeiro mês valem desde sempre.)
+- **Editar** (`updateFixedCost`, com `version`; edição concorrente recusada com a
+  mensagem de sempre) **não reescreve meses passados**:
+  - descrição e categoria valem no próprio item, na hora;
+  - **valor padrão novo em item com histórico** (`fixedCostHasHistory`) vale "a
+    partir de" um mês (`fromMonth`; padrão: o mês atual da clínica; pode ser futuro).
+    Em uma transação, o item é encerrado no mês anterior e nasce um **sucessor**
+    (mesma descrição e categoria, valor novo, ativo desde aquele mês, com o mesmo
+    último mês do original), e os valores digitados daquele mês em diante passam
+    para o sucessor (`splitMonthOf`, `moveOverrides`). Item sem histórico, ou valor
+    novo desde o primeiro mês do item, é alterado no lugar;
+  - tudo que ainda mudaria o total de algum mês anterior ao atual — "a partir de" no
+    passado, ou período que faz meses passados ganharem ou perderem o custo —
+    responde `{ status: "confirm", pastMonths }` **sem gravar nada**
+    (`pastMonthsChanged` conta os meses cujo total muda). Só grava quando reenviado
+    com `confirmPastMonths: true`; a tela mostra quantos meses mudam e troca o botão
+    para "Salvar e mudar meses passados".
+  Na grade, o original e o sucessor são **duas linhas vizinhas** com o mesmo nome,
+  cada uma com seu período e valor padrão no detalhe ("jan/26 a fev/27 · padrão
+  R$ 100,00" e "desde mar/27 · padrão R$ 150,00").
 - **Valor do mês** (`setFixedCostMonth`): grava ou, com `null`, apaga o valor digitado.
   Vale o último que salvar; não muda a `version` do item.
 - **Encerrar** (`endFixedCost`, com `version`): a partir do mês escolhido o item não
   conta mais — o mês anterior vira o `ativo até` e os valores digitados para o mês
   escolhido ou depois são apagados; os meses anteriores ficam como estavam. O mês
-  precisa ser posterior ao primeiro mês ativo.
+  precisa ser posterior ao primeiro mês ativo. **Item já encerrado não é
+  estendido**: mês escolhido depois do último mês atual é recusado ("já está
+  encerrado em …"; a tela limita a escolha e chama a ação de "Encerrar antes…").
+  **Encerrar a partir de um mês passado** pede a mesma confirmação da edição
+  (`{ status: "confirm", pastMonths, pastTypedAmounts }`): diz quantos meses passados
+  mudam e quantos valores digitados em meses passados serão apagados.
 - **Excluir** (`deleteFixedCost`): só quando o item não tem histórico
   (`fixedCostHasHistory`): nenhum valor digitado para mês anterior ao atual e valor
   padrão que não contou em mês anterior ao atual (item sem "ativo de" e com valor
@@ -221,7 +287,9 @@ Casos de uso (`core/use-cases/fixed-costs.ts`):
   um item com histórico é encerrado. Os valores digitados vão embora com o item.
 - **Lista do ano** (`listFixedCosts`): por categoria e depois descrição (sem categoria
   por último), com as doze células, o total por item, por mês e do ano, e a marca
-  `inYear` (falso quando o período fica todo fora do ano e não há valor digitado nele).
+  `inYear`: falso quando o item não conta em nenhum mês do ano — período todo fora do
+  ano, ou sem valor padrão — e não há valor digitado nele. Esses itens saem da grade
+  (seriam uma linha de traços) e ficam na lista "Sem valor em <ano>".
 - Meses e anos aceitos: de 2000 a 2099.
 - Tudo que grava roda em transação.
 
@@ -241,9 +309,10 @@ marcada com o responsável.
 - Dias restantes = data prevista − hoje; negativo quando atrasado (`daysRemaining`,
   texto em `dueText`).
 - As abas da tela e suas contagens saem de `listFollowUps` (`groupByUrgency` sobre os
-  abertos + contagem dos concluídos); o Início usa `followUpAlerts` (contagens e os 5
-  primeiros atrasados e próximos); o selo do menu usa `countOverdueFollowUps` (a mesma
-  regra de "atrasado", contada no banco; um teste confere que as duas batem).
+  abertos + contagem dos concluídos); o Início usa `followUpAlerts` (duas contagens
+  e duas consultas limitadas aos 5 primeiros atrasados e próximos, em vez de ler todos
+  os abertos); o selo do menu usa `countOverdueFollowUps` (a mesma regra de
+  "atrasado", contada no banco; testes conferem que as três leituras batem).
   `followUpPanel` (contagem por status) continua no domínio, sem tela.
 - "Hoje" vem de `context.today` (fuso da clínica).
 
@@ -270,11 +339,24 @@ lançamento e do paciente. Criar, editar e excluir rodam em transação.
   mesmo paciente, sem lançamento de origem, com data em hoje + 6 meses
   (`DEFAULT_NEXT_VISIT_MONTHS`) e atalhos de 3, 4 e 6 meses (`NEXT_VISIT_MONTHS`,
   `dueDateAfter`: mesmo dia N meses depois, ou o último dia do mês quando ele não
-  existe). Nada é criado sem a pessoa confirmar.
+  existe). Nada é criado sem a pessoa confirmar. **Paciente inativo não recebe a
+  oferta** (`nextVisitOffer`): o retorno novo seria recusado. As listas marcam o
+  paciente inativo (`patientActive`).
+- **Mudança com um toque** (`useQuickStatus`): a lista troca o status sem abrir
+  diálogo, uma linha por vez (os botões daquela linha esperam o salvamento; as outras
+  linhas continuam livres), e o aviso traz "Desfazer", que grava o status anterior.
+- **Homônimos**: cada retorno leva uma segunda linha para distinguir pacientes de
+  mesmo nome (`patientHint`: responsável, senão nascimento), também no nome
+  acessível de editar e excluir.
+- **Desativar paciente com retornos em aberto** (`setPatientActive`): a tela diz
+  quantos são (`openFollowUps`) e oferece fechá-los como "Desistiu"
+  (`closeFollowUps`, desligado por padrão: os retornos continuam abertos e aparecem
+  marcados como de paciente inativo).
 - **WhatsApp** (`whatsAppUrl`, `core/domain/whatsapp.ts`): `https://wa.me/<dígitos>`;
   número guardado com 10 ou 11 dígitos recebe o 55 na frente, com 12 ou 13 já tem
   código de país. O link nunca leva texto preenchido (nenhum dado de paciente em
-  endereço). Sem telefone, não há link.
+  endereço). Sem telefone, não há link; **telefone fixo também não** (só celular
+  brasileiro, com o 9 depois do DDD, tem WhatsApp).
 
 ## Relatório do parceiro — `partnerReport`, `getPartnerReport`
 
@@ -291,17 +373,25 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 2. **Material:** uma linha por lançamento **do mês** (data do lançamento) com material
    maior que zero cujo parceiro **atual** é este. Entra inteiro, pago ou não.
 3. **Total a receber** = soma das comissões + soma do material. É o mesmo número do
-   "repasse" daquele parceiro no resumo mensal (`monthlySummary`), que lê os mesmos
-   lançamentos e recebimentos; `partner-reports.test.ts` confere os dois no banco de
-   teste.
+   "repasse" daquele parceiro no resumo mensal: os dois saem de `partnerTransfers`
+   (ver "Repasse por parceiro"); o relatório só acrescenta o detalhe de cada linha.
 
 - O parceiro é buscado dentro da clínica; id de outra clínica responde "não
   encontrado". Parceiro **inativo** continua tendo relatório.
-- Cada linha mostra o paciente (ou o pagador do contrato) e o procedimento (ou a
-  descrição). Com `hidePatientNames`, o paciente vira iniciais (`nameInitials`:
+- Cada linha mostra o paciente (ou o pagador do contrato), o procedimento (ou a
+  descrição) e a data do lançamento, dita conforme o tipo (`entryOrigin`:
+  "Atendimento de …" ou "Contrato de …"). Com `hidePatientNames`, o paciente vira iniciais (`nameInitials`:
   "Paciente Teste" → "P. T."); o pagador mantém o nome.
-- `listPartnerTransfers` dá o total de cada parceiro no mês: os ativos (com zero, se
-  for o caso) e os inativos que têm algo no mês (`partnersWithMovement`).
+- `listPartnerTransfers` dá a visão geral do mês: as linhas de `transferRows` (ativos,
+  com zero se for o caso; inativos com movimento; "Sem parceiro" quando há material
+  sem parceiro) e os totais de comissão, material e repasse, iguais aos do Resumo.
+- **Nomes dos pacientes**: nomes completos por padrão; a escolha "ocultar nomes" é
+  lembrada por aparelho, clínica e usuário (`readReportChoices`), como as escolhas do
+  lançamento. O endereço só leva `names=initials` junto com um parceiro: na visão
+  geral ele some.
+- **Compartilhar** envia um resumo sem nenhum paciente (`reportShareText`: parceiro,
+  mês, comissões, material e total) pela folha de compartilhamento do aparelho ou,
+  sem ela, copia o texto.
 - "Gerado em" é `context.today` (fuso da clínica).
 - Não há registro de "repasse pago": o relatório é sempre recalculado.
 
@@ -383,8 +473,10 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 ## Clínicas e acesso — `core/use-cases/clinic-access.ts`
 
 - **Endereço da clínica (slug):** letras minúsculas, números e hífens simples, até 80
-  caracteres (`isClinicSlug`, o único lugar que define o formato). Um endereço fora do
-  formato responde como clínica inexistente.
+  caracteres (`isClinicSlug`, o único lugar que define o formato). Nomes que as rotas
+  do próprio sistema usam não podem ser endereço de clínica (`RESERVED_CLINIC_SLUGS`:
+  `api`, `login`, `logout`, `assets` e outros da raiz). Um endereço fora do formato
+  ou reservado responde como clínica inexistente, e `user:create` o recusa.
 - **Clínica nova** nasce com alíquota de 6% (600 pontos-base), alerta de retorno de 15
   dias e fuso `America/Sao_Paulo` (`CLINIC_DEFAULTS`, a única fonte desses valores).
 - **Dar acesso** (`grantClinicAccess`, usado por `mise run user:create`): o e-mail é

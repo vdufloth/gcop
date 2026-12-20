@@ -35,8 +35,8 @@ describe("revenueByKind", () => {
 });
 
 describe("revenueByProcedure", () => {
-	const limpeza = { procedureId: "p1", procedureName: "Limpeza" };
-	const none = { procedureId: null, procedureName: null };
+	const limpeza = { procedureId: "p1" };
+	const none = { procedureId: null };
 
 	it("adds up per procedure, largest first", () => {
 		const rows = revenueByProcedure([
@@ -59,6 +59,18 @@ describe("revenueByProcedure", () => {
 		expect(rows.map((row) => [row.kind, row.entryCount, row.revenueCents])).toEqual([
 			["contract", 2, 500],
 			["appointment", 1, 100],
+		]);
+	});
+
+	it("gives a procedure used by both kinds one row per kind", () => {
+		const rows = revenueByProcedure([
+			{ kind: "contract", amountCents: 300, ...limpeza },
+			{ kind: "appointment", amountCents: 100, ...limpeza },
+			{ kind: "appointment", amountCents: 100, ...limpeza },
+		]);
+		expect(rows).toEqual([
+			{ kind: "contract", ...limpeza, entryCount: 1, revenueCents: 300 },
+			{ kind: "appointment", ...limpeza, entryCount: 2, revenueCents: 200 },
 		]);
 	});
 });

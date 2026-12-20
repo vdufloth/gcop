@@ -15,7 +15,11 @@ import { Switch } from "../../../components/ui/switch.tsx";
 import { hoursInputValue } from "../../../core/domain/duration.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
-import type { EntryDraft, PreviewTerms } from "./-entry-draft.ts";
+import {
+	type EntryDraft,
+	materialWithoutPartner,
+	type PreviewTerms,
+} from "./-entry-draft.ts";
 
 /** The groups of fields of the entry form (`-entry-form.tsx`). */
 
@@ -221,6 +225,13 @@ export function MoneyTermsFields({
 					terms={terms}
 				/>
 			</div>
+			{materialWithoutPartner(draft) ? (
+				<p role="status" className="rounded-md border border-amber-500/60 p-3 text-sm">
+					Material sem parceiro: o valor sai do lucro, mas não entra no relatório de
+					nenhum parceiro (aparece como “Sem parceiro” no repasse do mês). Se o material
+					é de um parceiro, escolha-o acima.
+				</p>
+			) : null}
 			<div className="flex items-center gap-3">
 				<Switch
 					id="entry-invoice"

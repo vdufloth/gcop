@@ -52,6 +52,18 @@ export interface EntryFilter {
 	order: "newest" | "oldest";
 }
 
+/**
+ * An entry as far as statements and transfers need it: amounts, partner,
+ * procedure and the total received, without any name.
+ */
+export type StatementEntry = Pick<
+	EntryRecord,
+	"id" | "kind" | "date" | "partnerId" | "procedureId" | "amountCents" | "materialCents"
+> & {
+	/** Everything received for the entry so far, in any month. */
+	receivedCents: Cents;
+};
+
 /** Count and sum of the balances of the entries that still have one. */
 export interface OpenBalance {
 	count: number;
@@ -67,6 +79,14 @@ export interface EntryRepository {
 	findById(clinicId: string, entryId: string): Promise<EntryRecord | null>;
 	findListItem(clinicId: string, entryId: string): Promise<EntryListItem | null>;
 	list(clinicId: string, filter: EntryFilter): Promise<EntryListItem[]>;
+	/**
+	 * The entries dated within [from, to] as statements read them: no name
+	 * joins, and the total received summed only for those entries. Oldest first.
+	 */
+	listForStatement(
+		clinicId: string,
+		period: { from: IsoDate; to: IsoDate },
+	): Promise<StatementEntry[]>;
 	/** Totals of every entry with a balance, optionally narrowed by name. */
 	openBalance(clinicId: string, nameTerm: string): Promise<OpenBalance>;
 	/**

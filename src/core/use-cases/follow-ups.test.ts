@@ -232,7 +232,8 @@ describe("deleteFollowUp", () => {
 		await expect(deleteEntry(app.repos, context, { id: entryId })).rejects.toThrow(
 			"Este lançamento tem retornos vinculados.",
 		);
-		expect((await getEntry(app.repos, context, { id: entryId })).followUpCount).toBe(1);
+		const detail = await getEntry(app.repos, context, { id: entryId });
+		expect(detail.followUps.map((followUp) => followUp.id)).toEqual([id]);
 
 		await deleteFollowUp(app.repos, context, { id });
 		expect(await stored(id)).toBeNull();
@@ -356,6 +357,48 @@ describe("listFollowUps", () => {
 			"2027-02-04",
 		]);
 		expect(alerts.upcoming).toHaveLength(2);
+		// The same items, in the same order, as the tabs of the follow-up screen.
+		const board = await listFollowUps(app.repos, context);
+		expect(alerts.overdue).toEqual(board.overdue.slice(0, 5));
+		expect(alerts.upcoming).toEqual(board.upcoming);
+		expect(alerts.overdueCount).toBe(board.counts.overdue);
+		expect(alerts.upcomingCount).toBe(board.counts.upcoming);
+	});
+
+	it("counts today and the last day of the alert window as upcoming", async () => {
+		// TEST_NOW is 15/03/2027 and the window is 15 days: up to 30/03.
+		for (const dueDate of ["2027-03-14", "2027-03-15", "2027-03-30", "2027-03-31"]) {
+			await plan({ dueDate });
+		}
+		const alerts = await followUpAlerts(app.repos, context);
+		expect(alerts.overdue.map((item) => item.dueDate)).toEqual(["2027-03-14"]);
+		expect(alerts.upcoming.map((item) => item.dueDate)).toEqual([
+			"2027-03-15",
+			"2027-03-30",
+		]);
+	});
+
+	it("tells homonyms apart and flags an inactive patient", async () => {
+		await plan({ dueDate: "2027-04-01" });
+		const twin = await seedPatient(app, context, "Paciente Teste");
+		await updatePatient(app.repos, context, {
+			id: twin,
+			version: 1,
+			name: "Paciente Teste",
+			birthDate: "2020-05-17",
+			allowDuplicate: true,
+		});
+		await plan({ patientId: twin, dueDate: "2027-04-02" });
+		await setPatientActive(app.repos, context, { id: twin, active: false });
+
+		const { later } = await listFollowUps(app.repos, context);
+
+		expect(
+			later.map((item) => [item.patientName, item.patientHint, item.patientActive]),
+		).toEqual([
+			["Paciente Teste", null, true],
+			["Paciente Teste", "Nasc. 17/05/2020", false],
+		]);
 	});
 
 	it("lists the follow-ups of a patient and of an entry, newest first", async () => {

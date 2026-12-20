@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { Section } from "../../../components/section.tsx";
+import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import type { YearMonth } from "../../../core/domain/dates.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
@@ -14,15 +17,6 @@ const KIND_PLURALS: Record<EntryKind, string> = {
 };
 
 const linkStyle = "underline underline-offset-4";
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-	return (
-		<section aria-label={title} className="flex flex-col gap-2">
-			<h2 className="font-medium">{title}</h2>
-			{children}
-		</section>
-	);
-}
 
 function Amount({ cents, strong = false }: { cents: Cents; strong?: boolean }) {
 	const tone = cents < 0 ? "text-destructive" : "";
@@ -66,18 +60,9 @@ function Lines({ children }: { children: ReactNode }) {
 }
 
 /**
- * An amount as a deduction line shows it: negative, and plain zero for zero
- * (`-0` would be written "-R$ 0,00").
- *
- * Example: `deducted(1200)` → `-1200`; `deducted(0)` → `0`.
- */
-export function deducted(cents: Cents): Cents {
-	return cents === 0 ? 0 : -cents;
-}
-
-/**
  * The month's result from what was received down to net profit: each line is
- * a column of the yearly table.
+ * a column of the yearly table. A deduction says so once, in its label
+ * ("(−) Imposto"), and shows the amount as it is.
  */
 export function ResultLines({ summary }: { summary: MonthlySummary }) {
 	return (
@@ -91,24 +76,24 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 				<Line
 					label="(−) Imposto"
 					note="dos recebimentos com nota fiscal"
-					cents={deducted(summary.taxCents)}
+					cents={summary.taxCents}
 				/>
 				<Line
 					label="(−) Comissões"
 					note="sobre os recebimentos do mês"
-					cents={deducted(summary.commissionCents)}
+					cents={summary.commissionCents}
 				/>
 				<Line
 					label="(−) Material repassado"
 					note="dos lançamentos do mês"
-					cents={deducted(summary.materialCents)}
+					cents={summary.materialCents}
 				/>
 				<Line
 					label="(=) Lucro antes dos custos fixos"
 					cents={summary.profitBeforeFixedCostsCents}
 					strong
 				/>
-				<Line label="(−) Custos fixos" cents={deducted(summary.fixedCostsCents)} />
+				<Line label="(−) Custos fixos" cents={summary.fixedCostsCents} />
 				<Line label="(=) Lucro líquido" cents={summary.netProfitCents} strong />
 			</Lines>
 		</Section>
@@ -252,38 +237,91 @@ export function MethodLines({ rows }: { rows: MonthStatement["byMethod"] }) {
 	);
 }
 
-/** What each partner is owed in the month; the name opens that partner's report. */
+type TransferRowView = MonthStatement["transfers"][number];
+
+function transferNote(row: TransferRowView): string {
+	return `comissão ${formatBRL(row.commissionCents)} + material ${formatBRL(row.materialCents)}`;
+}
+
+/** A partner's line: the whole row opens that partner's report of the month. */
+function PartnerTransferLine({
+	clinic,
+	month,
+	partner,
+	row,
+}: {
+	clinic: string;
+	month: YearMonth;
+	partner: NonNullable<TransferRowView["partner"]>;
+	row: TransferRowView;
+}) {
+	return (
+		<li>
+			<Link
+				to="/$clinic/relatorios/parceiro"
+				params={{ clinic }}
+				search={{ month, partner: partner.id }}
+				preload={false}
+				className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 hover:bg-accent"
+			>
+				<span className="min-w-0 break-words">
+					<span className="flex flex-wrap items-center gap-2">
+						<span className={linkStyle}>{partner.name}</span>
+						<InactiveBadge active={partner.active} />
+					</span>
+					<span className="block text-xs text-muted-foreground">
+						{transferNote(row)}
+					</span>
+				</span>
+				<span className="flex shrink-0 items-center gap-1">
+					<Amount cents={row.transferCents} />
+					<ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+				</span>
+			</Link>
+		</li>
+	);
+}
+
+/**
+ * What each partner is owed in the month, and the material of entries without
+ * a partner; the lines add up to commissions plus material of the result
+ * above. A partner's row opens that partner's report.
+ */
 export function TransferLines({
 	clinic,
 	month,
 	rows,
+	totalCents,
 }: {
 	clinic: string;
 	month: YearMonth;
 	rows: MonthStatement["transfers"];
+	/** Commissions plus material of the month. */
+	totalCents: Cents;
 }) {
 	if (rows.length === 0) return null;
 	return (
 		<Section title="Repasse por parceiro">
 			<Lines>
-				{rows.map((row) => (
-					<Line
-						key={row.partnerId}
-						label={
-							<Link
-								to="/$clinic/relatorios/parceiro"
-								params={{ clinic }}
-								search={{ month, partner: row.partnerId }}
-								aria-label={`Relatório de ${row.name} no mês`}
-								className={linkStyle}
-							>
-								{row.name}
-							</Link>
-						}
-						note={`comissão ${formatBRL(row.commissionCents)} + material ${formatBRL(row.materialCents)}`}
-						cents={row.transferCents}
-					/>
-				))}
+				{rows.map((row) =>
+					row.partner ? (
+						<PartnerTransferLine
+							key={row.partner.id}
+							clinic={clinic}
+							month={month}
+							partner={row.partner}
+							row={row}
+						/>
+					) : (
+						<Line
+							key="unassigned"
+							label="Sem parceiro"
+							note="material de lançamentos sem parceiro"
+							cents={row.transferCents}
+						/>
+					),
+				)}
+				<Line label="Total" note="comissões + material" cents={totalCents} strong />
 			</Lines>
 		</Section>
 	);

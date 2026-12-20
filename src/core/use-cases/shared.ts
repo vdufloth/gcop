@@ -5,8 +5,8 @@ import {
 	formatDate,
 	type IsoDate,
 	isIsoDate,
+	isKnownMonth,
 	isRecordDate,
-	isYearMonth,
 	latestRecordDate,
 	monthOf,
 	type YearMonth,
@@ -102,11 +102,17 @@ export const isoDate = z
 	.string({ error: "Informe a data." })
 	.refine(isIsoDate, "Data inválida.");
 
-/** A month to list; when absent, the use case takes the clinic's current month. */
-export const optionalMonth = z
+/**
+ * A month the app works with (2000-01 to 2099-12, `isKnownMonth`).
+ *
+ * Example: `knownMonth.parse("2027-03")` → `"2027-03"`; `"0001-01"` throws.
+ */
+export const knownMonth = z
 	.string({ error: "Mês inválido." })
-	.refine(isYearMonth, "Mês inválido.")
-	.optional();
+	.refine(isKnownMonth, "Mês inválido.");
+
+/** A month to list; when absent, the use case takes the clinic's current month. */
+export const optionalMonth = knownMonth.optional();
 
 /** An optional reference to another record: "" and null mean "none". */
 export const optionalId = z

@@ -1,5 +1,11 @@
+import { monthName } from "../../../components/month-labels.ts";
+import { yearOf } from "../../../core/domain/dates.ts";
 import { type SummaryTotals, transferOf } from "../../../core/domain/summary.ts";
-import type { StatementPartner } from "../../../core/use-cases/summaries.ts";
+import type {
+	StatementMonth,
+	StatementPartner,
+	YearlyStatement,
+} from "../../../core/use-cases/summaries.ts";
 
 /** One column of the yearly statement, in the spreadsheet's order. */
 export interface StatementColumn {
@@ -13,7 +19,9 @@ export interface StatementColumn {
 
 /**
  * The columns of the statement: the fixed ones plus one transfer column per
- * partner owed anything in the year.
+ * partner of the year and, when entries without a partner carried material,
+ * one for that material ("Repasse sem parceiro"), so the transfer columns add
+ * up to commissions plus material.
  *
  * Example: `statementColumns([{ partnerId, name: "Parceira A" }])` has a
  * "Repasse Parceira A" column between "Material" and "Lucro antes dos custos fixos".
@@ -21,8 +29,8 @@ export interface StatementColumn {
 export function statementColumns(partners: StatementPartner[]): StatementColumn[] {
 	const transfers = partners.map(
 		(partner): StatementColumn => ({
-			key: `transfer:${partner.partnerId}`,
-			label: `Repasse ${partner.name}`,
+			key: `transfer:${partner.partnerId ?? ""}`,
+			label: `Repasse ${partner.name ?? "sem parceiro"}`,
 			value: (row) => transferOf(row, partner.partnerId),
 		}),
 	);
@@ -62,4 +70,42 @@ export function isQuietMonth(row: SummaryTotals): boolean {
 		row.fixedCostsCents === 0 &&
 		row.materialCents === 0
 	);
+}
+
+/**
+ * What the totals row is called: the year, and up to which month it adds when
+ * the year is not over.
+ *
+ * Example: in March 2027, `totalsLabel(statement2027)` → `"2027 até março"`;
+ * for a past year, `"2026"`.
+ */
+export function totalsLabel(
+	statement: Pick<YearlyStatement, "year" | "totalsThrough">,
+): string {
+	const through = statement.totalsThrough;
+	if (through === null || through.endsWith("-12")) return String(statement.year);
+	return `${statement.year} até ${monthName(through).toLowerCase()}`;
+}
+
+/** The months of a year as a phone lists them (see `monthCardGroups`). */
+export interface MonthCardGroups {
+	realized: StatementMonth[];
+	forecast: StatementMonth[];
+}
+
+/**
+ * The order of the month cards: what has happened apart from what is forecast.
+ * In the clinic's current year the current month comes first and the earlier
+ * ones follow, newest first; a past year keeps January first.
+ *
+ * Example: in March 2027, `monthCardGroups(statement2027).realized` is March,
+ * February, January and `.forecast` is April to December.
+ */
+export function monthCardGroups(
+	statement: Pick<YearlyStatement, "year" | "currentMonth" | "months">,
+): MonthCardGroups {
+	const realized = statement.months.filter((month) => !month.forecast);
+	const forecast = statement.months.filter((month) => month.forecast);
+	const running = yearOf(statement.currentMonth) === statement.year;
+	return { realized: running ? realized.reverse() : realized, forecast };
 }

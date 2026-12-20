@@ -10,10 +10,16 @@ import {
 	type CommissionLine,
 	type MaterialLine,
 	nameInitials,
+	type PartnerReport,
 	partnerReport,
-	partnersWithMovement,
 	type ReportReceipt,
 } from "../domain/partner-report.ts";
+import {
+	partnerTransfers,
+	type TransferRow,
+	transferRows,
+	transferTotal,
+} from "../domain/transfers.ts";
 import type {
 	EntryListItem,
 	Partner,
@@ -21,6 +27,7 @@ import type {
 	Repositories,
 } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
+import { readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth, recordId } from "./shared.ts";
 
 type Repos = Pick<Repositories, "partners" | "entries" | "receipts">;
@@ -69,18 +76,18 @@ export interface PartnerReportView {
 	totalCents: Cents;
 }
 
-export interface PartnerTransferRow {
-	partner: Pick<Partner, "id" | "name" | "active">;
-	commissionCents: Cents;
-	materialCents: Cents;
-	totalCents: Cents;
-}
-
 /** Every partner's total of a month: the overview above the single reports. */
 export interface PartnerTransfers {
 	month: YearMonth;
-	/** By name: active partners, plus inactive ones with something in the month. */
-	partners: PartnerTransferRow[];
+	/**
+	 * By name (`transferRows`): partners with movement in the month or active,
+	 * then the line without partner when it has an amount. The same rows, to the
+	 * cent, as "Repasse por parceiro" of the month statement.
+	 */
+	rows: TransferRow[];
+	commissionCents: Cents;
+	materialCents: Cents;
+	/** Sum of `rows`: the month's commissions plus material. */
 	totalCents: Cents;
 }
 
@@ -90,7 +97,7 @@ interface MonthRecords {
 	receipts: ReceiptListItem[];
 }
 
-/** The same reads the monthly summary makes, so both always see the same records. */
+/** The month's entries and receipts with the names a report line shows. */
 async function monthRecords(
 	repos: Repos,
 	clinicId: string,
@@ -110,12 +117,12 @@ function reportReceiptOf(receipt: ReceiptListItem): ReportReceipt {
 		receiptId: receipt.id,
 		date: receipt.date,
 		amountCents: receipt.amountCents,
-		entry: { id: receipt.entryId, date: receipt.entry.date },
+		entry: { id: receipt.entryId, date: receipt.entry.date, kind: receipt.entry.kind },
 		terms: receipt.terms,
 	};
 }
 
-function reportOf(records: MonthRecords, partnerId: string) {
+function reportOf(records: MonthRecords, partnerId: string): PartnerReport {
 	return partnerReport({
 		partnerId,
 		month: records.month,
@@ -193,16 +200,16 @@ function reportLines(
 	hide: boolean,
 ): ReportLines {
 	const report = reportOf(records, partnerId);
-	const receiptsById = new Map(records.receipts.map((item) => [item.id, item.entry]));
-	const entriesById = new Map(records.entries.map((item) => [item.id, item]));
+	const entryOfReceipt = new Map(records.receipts.map((item) => [item.id, item.entry]));
+	const entryById = new Map(records.entries.map((item) => [item.id, item]));
 	return {
 		commissions: report.commissions.map((line) => ({
 			...line,
-			...subjectOf(receiptsById.get(line.receiptId), hide),
+			...subjectOf(entryOfReceipt.get(line.receiptId), hide),
 		})),
 		materials: report.materials.map((line) => ({
 			...line,
-			...subjectOf(entriesById.get(line.entryId), hide),
+			...subjectOf(entryById.get(line.entryId), hide),
 		})),
 		receivedTotalCents: sumOf(report.commissions, (line) => line.receivedCents),
 		commissionTotalCents: report.commissionTotalCents,
@@ -212,9 +219,11 @@ function reportLines(
 }
 
 /**
- * The total of every partner's report for a month (default: the clinic's
- * current month). Each row is that partner's `getPartnerReport` total, and
- * also the partner's "repasse" in the monthly summary.
+ * What every partner is owed for a month (default: the clinic's current
+ * month), from the same records and the same function as the monthly summary
+ * (`partnerTransfers`): each row is that partner's "repasse" there and that
+ * partner's `getPartnerReport` total, and the rows add up to the month's
+ * commissions plus material.
  *
  * Example: `listPartnerTransfers(repos, context, { month: "2027-03" })`.
  */
@@ -228,27 +237,14 @@ export async function listPartnerTransfers(
 	const clinicId = context.clinic.id;
 	const [partners, records] = await Promise.all([
 		repos.partners.list(clinicId),
-		monthRecords(repos, clinicId, month),
+		readPeriodRecords(repos, clinicId, [month]),
 	]);
-	const moved = new Set(
-		partnersWithMovement({
-			month,
-			receipts: records.receipts.map(reportReceiptOf),
-			entries: records.entries,
-		}),
-	);
-	const rows = partners
-		.filter((partner) => partner.active || moved.has(partner.id))
-		.map((partner) => transferRowOf(partner, records));
-	return { month, partners: rows, totalCents: sumOf(rows, (row) => row.totalCents) };
-}
-
-function transferRowOf(partner: Partner, records: MonthRecords): PartnerTransferRow {
-	const report = reportOf(records, partner.id);
+	const rows = transferRows(partners, partnerTransfers({ month, ...records }));
 	return {
-		partner: { id: partner.id, name: partner.name, active: partner.active },
-		commissionCents: report.commissionTotalCents,
-		materialCents: report.materialTotalCents,
-		totalCents: report.totalCents,
+		month,
+		rows,
+		commissionCents: sumOf(rows, (row) => row.commissionCents),
+		materialCents: sumOf(rows, (row) => row.materialCents),
+		totalCents: transferTotal(rows),
 	};
 }

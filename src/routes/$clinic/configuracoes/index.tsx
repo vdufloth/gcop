@@ -6,6 +6,7 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "../../../components/ui/tabs.tsx";
+import { clinicHead } from "../../../lib/page-title.ts";
 import {
 	addPaymentMethod,
 	addProcedure,
@@ -23,6 +24,7 @@ import { PartnersList } from "./-partners.tsx";
 
 export const Route = createFileRoute("/$clinic/configuracoes/")({
 	loader: ({ params }) => getSettings({ data: { clinicSlug: params.clinic } }),
+	head: ({ match }) => clinicHead("Configurações", match.context),
 	component: Settings,
 });
 

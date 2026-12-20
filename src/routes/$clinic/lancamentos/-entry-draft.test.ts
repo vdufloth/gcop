@@ -5,6 +5,7 @@ import {
 	draftConcerns,
 	type EntryDraft,
 	initialDraft,
+	materialWithoutPartner,
 	type PartnerOption,
 	previewTerms,
 	readEntryInput,
@@ -254,5 +255,16 @@ describe("rememberedStart", () => {
 				"appointment",
 			),
 		).toEqual({});
+	});
+});
+
+describe("materialWithoutPartner", () => {
+	it("is true only with material and no partner chosen", () => {
+		expect(materialWithoutPartner({ materialCents: 5000, partnerId: "" })).toBe(true);
+		expect(materialWithoutPartner({ materialCents: 5000, partnerId: "p1" })).toBe(
+			false,
+		);
+		expect(materialWithoutPartner({ materialCents: 0, partnerId: "" })).toBe(false);
+		expect(materialWithoutPartner({ materialCents: null, partnerId: "" })).toBe(false);
 	});
 });

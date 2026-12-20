@@ -65,11 +65,15 @@ function ClinicLayout() {
 					Sair
 				</Button>
 			</header>
-			<ClinicTopNav clinic={params.clinic} />
-			<main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 md:pb-8">
+			<ClinicTopNav clinic={params.clinic} overdueFollowUps={shell.overdueFollowUps} />
+			<main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-24 lg:pb-8">
 				<Outlet />
 			</main>
-			<ClinicBottomNav clinic={params.clinic} onSignOut={signOut} />
+			<ClinicBottomNav
+				clinic={params.clinic}
+				overdueFollowUps={shell.overdueFollowUps}
+				onSignOut={signOut}
+			/>
 			<Toaster position="top-center" />
 		</div>
 	);

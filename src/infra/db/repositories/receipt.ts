@@ -20,6 +20,7 @@ import {
 import {
 	entryJoins,
 	entryNameColumns,
+	receiptsOfEntriesPaidIn,
 	receivedPerEntry,
 	receivedSum,
 } from "./revenue-sql.ts";
@@ -51,12 +52,19 @@ function conditionsOf(clinicId: string, filter: ReceiptFilter): SQL[] {
 	return conditions;
 }
 
+/** Narrows the received totals to the entries the filter's receipts belong to. */
+function entriesOf(db: Db, clinicId: string, filter: ReceiptFilter): SQL | undefined {
+	if (filter.entryId !== undefined) return eq(receipts.entryId, filter.entryId);
+	if (filter.from === undefined || filter.to === undefined) return undefined;
+	return receiptsOfEntriesPaidIn(db, clinicId, { from: filter.from, to: filter.to });
+}
+
 /**
  * Receipts with their entry, the names it points to and its total received,
  * all within the clinic. The partner is the one frozen on the receipt.
  */
-function selectListItems(db: Db, clinicId: string) {
-	const received = receivedPerEntry(db, clinicId);
+function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
+	const received = receivedPerEntry(db, clinicId, entriesOf(db, clinicId, filter));
 	const inClinic = (table: typeof entries | typeof partners | typeof paymentMethods) =>
 		eq(table.clinicId, receipts.clinicId);
 	return db
@@ -113,7 +121,7 @@ export function createReceiptRepository(db: Db): ReceiptRepository {
 			return row ?? null;
 		},
 		async list(clinicId, filter) {
-			const rows = await selectListItems(db, clinicId)
+			const rows = await selectListItems(db, clinicId, filter)
 				.where(and(...conditionsOf(clinicId, filter)))
 				.orderBy(asc(receipts.date), asc(receipts.id));
 			return rows.map(
@@ -122,6 +130,21 @@ export function createReceiptRepository(db: Db): ReceiptRepository {
 					entry: { ...row.entry, receivedCents: Number(row.entry.receivedCents ?? 0) },
 				}),
 			);
+		},
+		async listForStatement(clinicId, { from, to }) {
+			const { notes: _notes, version: _version, ...lean } = columns;
+			return db
+				.select({ ...lean, entry: { kind: entries.kind } })
+				.from(receipts)
+				.innerJoin(
+					entries,
+					and(
+						eq(entries.id, receipts.entryId),
+						eq(entries.clinicId, receipts.clinicId),
+					),
+				)
+				.where(and(eq(receipts.clinicId, clinicId), between(receipts.date, from, to)))
+				.orderBy(asc(receipts.date), asc(receipts.id));
 		},
 		async update(clinicId, receiptId, changes, expectedVersion) {
 			const saved = await db

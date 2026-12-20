@@ -2,6 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { listUserClinics } from "../core/use-cases/clinic-access.ts";
 import { getClinicLogoVersion } from "../core/use-cases/clinic-logo.ts";
+import { countOverdueFollowUps } from "../core/use-cases/follow-ups.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
 import { listPaymentMethods } from "../core/use-cases/payment-methods.ts";
@@ -26,17 +27,30 @@ export const resolveHome = createServerFn({ method: "GET" }).handler(async () =>
 export const getClinicShell = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicOnly)
-	.handler(async ({ context: { clinicContext: context } }) => ({
-		clinic: {
-			slug: context.clinic.slug,
-			name: context.clinic.name,
-			/** Null: no logo, the header shows the name (see `components/clinic-logo.tsx`). */
-			logoVersion: await getClinicLogoVersion(repositories(), context),
-		},
-		role: context.role,
-		/** Names what this user keeps on the device (see `lib/device-choices.ts`). */
-		userId: context.userId,
-	}));
+	.handler(async ({ context: { clinicContext: context } }) => {
+		const repos = repositories();
+		const [logoVersion, overdueFollowUps] = await Promise.all([
+			getClinicLogoVersion(repos, context),
+			countOverdueFollowUps(repos, context),
+		]);
+		return {
+			clinic: {
+				slug: context.clinic.slug,
+				name: context.clinic.name,
+				/** Null: no logo, the header shows the name (see `components/clinic-logo.tsx`). */
+				logoVersion,
+			},
+			role: context.role,
+			/** Names what this user keeps on the device (see `lib/device-choices.ts`). */
+			userId: context.userId,
+			/**
+			 * The number on the menu's "Retornos" badge. The shell is read on every
+			 * navigation and reload, so the badge follows what was just saved and is
+			 * already in the page the server renders.
+			 */
+			overdueFollowUps,
+		};
+	});
 
 /**
  * What forms and filters offer, with today's terms: loaded once by the clinic

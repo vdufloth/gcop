@@ -52,7 +52,10 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
 recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário).
-Totais das listas em `core/domain/totals.ts`; a confirmação em dois passos em
+O repasse por parceiro tem uma implementação só, em `core/domain/transfers.ts`, usada
+pelo resumo (`summary.ts`) e pelo relatório do parceiro (`partner-report.ts`); os dois
+leem o período com `use-cases/period-records.ts` (`readPeriodRecords`, consultas
+enxutas `listForStatement`). Totais das listas em `core/domain/totals.ts`; a confirmação em dois passos em
 `core/domain/confirmation.ts`. No banco, os joins de lançamento/recebimento e a soma
 do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comuns em
 `src/test-support/revenue-fixtures.ts`; imagens inventadas para os testes do logo em
@@ -119,7 +122,17 @@ Desde as fases 5 a 7:
 |---|---|
 | `useFollowUpDialogs`, `FollowUpList`, `FollowUpDialog` | listar retornos com as ações (agendado, compareceu, desistiu, editar, excluir, WhatsApp) em qualquer tela; o hook cuida de estado, recarga e toast, como o de recebimentos |
 | `FollowUpStatusBadge`, `dueLine` | selo da situação do retorno e a linha "Previsto para … · em N dias" |
-| `OverdueFollowUpsBadge`, `useOverdueFollowUps` | número de retornos atrasados no menu (ver "Leitura fora de carregador") |
+| `OverdueFollowUpsBadge` | número de retornos atrasados no menu; recebe a contagem que veio com a casca da clínica (ver "Dados de toda tela") |
+| `useQuickStatus` (`follow-up-quick-status.ts`) | mudança de situação do retorno com um toque: uma linha por vez em espera, gravação com `version`, "Desfazer" no aviso |
+| `useSaved` (`use-saved.ts`) | "aviso + `router.invalidate()`" depois de gravar; usado pelos hooks de diálogo de recebimentos, retornos e custos fixos |
+| `Section` (`section.tsx`) | bloco com título (`h2`/`h3`), linha de apoio e conteúdo, rotulado para leitores de tela |
+| `WideOrStacked`, `WideTableFrame`, `STICKY_FIRST` (`wide-table.tsx`) | "tabela no largo, linhas empilhadas no estreito", com um único ponto de troca (ver "Tabela larga") |
+| `StepSwitcher` (`step-switcher.tsx`) | "anterior · rótulo · próximo"; base do `MonthPicker`, do `YearPicker` e da troca de mês dos custos fixos |
+| `FormDialog` com `exits` | ações que saem do formulário para outro diálogo ("Encerrar…", "Excluir…") passam pela mesma pergunta "Descartar alterações?" do fechar |
+| `formatAmount` (`core/domain/money.ts`) | dinheiro sem "R$" para células de tabela; `moneyInputValue` usa a mesma função |
+| `pageTitle`, `clinicHead` (`lib/page-title.ts`) | título do documento por tela ("Lançamentos · Clínica Exemplo · GCOP"); nunca leva nome de paciente |
+| `shareOrCopy` (`lib/share-text.ts`) | compartilha um texto pela folha do aparelho ou, sem ela, copia |
+| `useReportChoices` (`use-clinic.ts`, `lib/device-choices.ts`) | escolhas do relatório lembradas por aparelho, clínica e usuário, como as do lançamento |
 | `YearPicker` + `yearFromSearch` | troca de ano das telas anuais; o ano fica em `?year=` |
 | `monthName`, `shortMonth`, `shortMonthYear` (`month-labels.ts`) | nomes de mês para títulos, cabeçalhos de tabela e períodos |
 | `ClinicLogo` + `clinicLogoUrl` | o logo da clínica como `<img>`, com o que mostrar quando não há logo ou a imagem falha |
@@ -144,10 +157,22 @@ Padrões de tela que as próximas fases devem repetir:
 - **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte).
 - **Tabela larga** (grade de custos fixos, resumo do ano): no celular não há tabela,
   e sim outra apresentação dos mesmos dados (um mês por vez, cartões por mês), trocada
-  por `lg:hidden` / `hidden lg:block`. A tabela fica em um contêiner com
-  `overflow-x-auto` e a primeira coluna fixa (`sticky left-0`); a partir de `xl` sai
-  das margens da página (`xl:-mx-28`) para caber sem rolar. Valores sem "R$" (a
-  legenda avisa), negativos em vermelho. A página nunca rola de lado.
+  por `WideOrStacked` em um ponto só: **`xl`** (1280 px). Abaixo disso, inclusive em
+  tablet deitado, vale a apresentação empilhada; não espalhe `lg:hidden` /
+  `hidden lg:block` pelas telas. A tabela fica em `WideTableFrame` (contêiner com
+  `overflow-x-auto`), com a primeira coluna fixa (`STICKY_FIRST`), e com `breakout`
+  sai das margens da página (`xl:-mx-28`) para caber sem rolar. `printWide` faz o
+  papel usar sempre a tabela. Valores sem "R$" (`formatAmount`; a legenda avisa),
+  negativos em vermelho, previsões em cinza e itálico sem vermelho. A página nunca
+  rola de lado.
+- **Navegação:** barra inferior com "Mais" abaixo de `lg`; de `lg` para cima, uma
+  linha com os seis primeiros destinos e um menu "Mais" com os demais
+  (`TOP_ROW_ITEMS` em `clinic-nav.tsx`). Destino novo entra na lista `NAV_ITEMS`; a
+  linha de cima não quebra nem rola.
+- **Título do documento:** toda rota de clínica define `head` com
+  `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
+  (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
+  de um lançamento usam um título genérico.
 - **Tela que se imprime** (relatório do parceiro): não há rota de impressão; o que se
   vê é o que vai para o papel. O cabeçalho do app e as duas navegações têm
   `print:hidden` no layout da clínica, em todas as telas; a tela marca com
@@ -163,12 +188,15 @@ Padrões de tela que as próximas fases devem repetir:
   `withClinic` lê o slug do campo `clinicSlug` do formulário. Nome e tipo declarados
   do arquivo são descartados; o caso de uso decide o que o arquivo é pelos bytes.
 
-**Leitura fora de carregador.** Os dados de uma tela vêm do `loader` da rota. A única
-exceção é o selo de retornos atrasados do menu (`components/follow-up-badge.tsx`): ele
-aparece em toda tela, então lê `getOverdueFollowUpCount` do navegador, uma vez por
-carregamento de tela (os três lugares do menu dividem a mesma leitura), e relê quando
-qualquer rota recarrega (`router.invalidate()`). Falha na leitura mantém o último
-número. Não crie outra leitura assim sem motivo igual.
+**Dados de toda tela.** Os dados de uma tela vêm do `loader` da rota; não há leitura
+feita pelo navegador fora de carregador (`useEffect` + server function). O que
+aparece em toda tela vem com a casca da clínica: `getClinicShell`, chamada pelo
+`beforeLoad` de `routes/$clinic/route.tsx` em toda navegação e em todo
+`router.invalidate()`, devolve as opções dos formulários e a contagem de retornos
+atrasados (`overdueFollowUps`), que o layout entrega ao menu. Por isso o selo já vem
+no HTML do servidor, com o número certo, e se atualiza depois de qualquer gravação
+sem ida extra ao servidor. Dado novo desse tipo entra na casca, não em um hook com
+`fetch`.
 
 Um formulário de página que contém um diálogo com formulário próprio (o
 `PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
@@ -208,7 +236,9 @@ alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 chama; o handler recebe `{ clinicSlug: string; input: unknown }`. Todo caso de uso
 declara a entrada bruta como `unknown` e a primeira coisa que faz é
 `esquema.parse(rawInput)`: esquecer a validação não compila. O formato do slug é
-conferido em um lugar só (`isClinicSlug`, `core/domain/clinic.ts`).
+conferido em um lugar só (`isClinicSlug`, `core/domain/clinic.ts`), que também recusa
+os nomes que colidiriam com rotas e arquivos da raiz (`RESERVED_CLINIC_SLUGS`: `api`,
+`login` e outros). Rota nova na raiz: acrescente o nome à lista.
 
 **Guarda automática.** `src/server/server-functions.test.ts` (roda no
 `mise run check`) falha se algum `createServerFn` de `src/server` não usar
@@ -227,6 +257,28 @@ envio, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
 ano e `immutable` quando o `?v=` é a versão atual (cada envio gera uma versão nova,
 logo um endereço novo), `no-cache` nos demais casos. Rota nova que entregue dado de
 clínica segue o mesmo desenho: função testável em `src/server`, rota só com a fiação.
+
+**Entrada do servidor** (`src/server.ts`): toda requisição (telas, server functions,
+rotas de API) passa por ela antes de qualquer rota. É a entrada padrão do framework
+mais duas coisas que precisam acontecer antes de o corpo ser lido:
+
+- **limite de tamanho** (`server/request-limits.ts`): requisição que declara
+  (`Content-Length`) mais que `MAX_REQUEST_BYTES` — o maior logo aceito mais uma
+  folga para o formulário — é recusada com 413 **sem ler o corpo**. Envio sem
+  `Content-Length` (em pedaços) não é barrado aqui: o limite do proxy cobre esse
+  caso (README) e o caso de uso continua recusando o arquivo grande demais;
+- **cliente que desiste** (`server/client-abort.ts`): navegador que fecha a aba ou
+  navega no meio de um envio faz o Node falhar a leitura do corpo com
+  `Error: aborted` (`ECONNRESET`), e o framework e o better-auth registram isso
+  como erro do servidor, cada um por conta própria. Por isso a entrada recebe o
+  corpo inteiro antes de repassar a requisição (`wholeRequest`) e responde em
+  silêncio (499, que ninguém recebe) quando o cliente some — na leitura ou depois,
+  quando o framework desiste com o motivo do sinal de cancelamento da requisição.
+  Só esses casos são tratados assim; qualquer outro erro continua indo para o log.
+
+Não há `src/start.ts`: sem ele o framework aplica sozinho a conferência de mesma
+origem (CSRF) às server functions. Se um dia for criado (middleware global), o de
+CSRF precisa ser listado nele à mão.
 
 **Sessão expirada.** Sem sessão, o middleware responde com um redirecionamento para
 `/login`. Em carregamento de tela o roteador segue; em chamada feita por formulário ou

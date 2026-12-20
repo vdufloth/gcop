@@ -1,6 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
 import { removeReceipt } from "../server/receipts.functions.ts";
@@ -11,6 +9,7 @@ import { ReceiptDialog } from "./receipt-dialog.tsx";
 import type { ReceiptRow } from "./receipt-list.tsx";
 import type { ReceiptTarget } from "./receipt-target.tsx";
 import { useClinicOptions, useEntryChoices } from "./use-clinic.ts";
+import { useSaved } from "./use-saved.ts";
 
 /**
  * The entry of a listed receipt as a target for editing it: the receipt's own
@@ -61,7 +60,7 @@ export function useReceiptDialogs(
 		onClosed,
 	}: { startAdding?: boolean; onClosed?: () => void } = {},
 ): ReceiptDialogs {
-	const router = useRouter();
+	const reload = useSaved();
 	const options = useClinicOptions();
 	const choices = useEntryChoices();
 	const [open, setOpen] = useState<Open>(
@@ -75,8 +74,7 @@ export function useReceiptDialogs(
 
 	async function saved(message: string, paymentMethodId?: string) {
 		if (paymentMethodId) choices.remember({ paymentMethodId });
-		toast.success(message);
-		await router.invalidate();
+		await reload(message);
 	}
 
 	async function remove(receipt: ReceiptRow): Promise<SubmitOutcome> {

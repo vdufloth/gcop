@@ -179,16 +179,16 @@ describe("receipts keep the terms of when they were registered", () => {
 		expect(march.materialCents).toBe(5000);
 		expect(march.partners).toEqual([
 			{
-				partnerId: mine.otherPartnerId,
-				commissionCents: 0,
-				materialCents: 5000,
-				transferCents: 5000,
-			},
-			{
 				partnerId: mine.partnerId,
 				commissionCents: 4000,
 				materialCents: 0,
 				transferCents: 4000,
+			},
+			{
+				partnerId: mine.otherPartnerId,
+				commissionCents: 0,
+				materialCents: 5000,
+				transferCents: 5000,
 			},
 		]);
 	});

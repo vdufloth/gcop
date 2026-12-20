@@ -1,4 +1,4 @@
-import { and, between, eq } from "drizzle-orm";
+import { and, between, eq, gte } from "drizzle-orm";
 import type {
 	FixedCostRecord,
 	FixedCostRepository,
@@ -96,6 +96,17 @@ export function createFixedCostRepository(db: Db): FixedCostRepository {
 				"O valor deste mês foi alterado em outra tela. Recarregue a página.",
 				() => db.insert(fixedCostOverrides).values({ ...override, clinicId }),
 			);
+		},
+		async moveOverrides(clinicId, { fromCostId, toCostId, fromMonth }) {
+			await db
+				.update(fixedCostOverrides)
+				.set({ fixedCostId: toCostId })
+				.where(
+					and(
+						overridesOf(clinicId, fromCostId),
+						gte(fixedCostOverrides.month, fromMonth),
+					),
+				);
 		},
 		async deleteOverrides(clinicId, fixedCostId, months) {
 			await db

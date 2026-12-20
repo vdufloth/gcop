@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EARLIEST_BIRTH_DATE, isIsoDate } from "../domain/dates.ts";
+import { OPEN_FOLLOW_UP_STATUSES } from "../domain/follow-up.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
 import { searchKey } from "../domain/text.ts";
@@ -77,7 +78,15 @@ export const updatePatientInput = z.object({
 	...patientFields,
 	allowDuplicate,
 });
-export const setPatientActiveInput = z.object({ id: recordId, active: activeFlag });
+export const setPatientActiveInput = z.object({
+	id: recordId,
+	active: activeFlag,
+	/**
+	 * When deactivating: also close the patient's open follow-ups as
+	 * "Desistiu". Default: they stay open.
+	 */
+	closeFollowUps: z.boolean({ error: "Opção inválida." }).default(false),
+});
 export const deletePatientInput = z.object({ id: recordId });
 
 export type SearchPatientsInput = z.input<typeof searchPatientsInput>;
@@ -98,6 +107,8 @@ export type UpdatePatientResult =
 
 /** A patient as its own page shows it. */
 export interface PatientDetail extends Patient {
+	/** Follow-ups still open (unscheduled or scheduled): deactivating asks about them. */
+	openFollowUps: number;
 	/** No entry and no follow-up points to it: it may be deleted, not only deactivated. */
 	deletable: boolean;
 }
@@ -147,7 +158,7 @@ async function isDeletable(
 }
 
 export async function getPatient(
-	repos: Repos,
+	repos: Repos & Pick<Repositories, "followUps">,
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<PatientDetail> {
@@ -155,7 +166,14 @@ export async function getPatient(
 	const clinicId = context.clinic.id;
 	const patient = await repos.patients.findById(clinicId, id);
 	if (!patient) throw new DomainError("not_found", NOT_FOUND);
-	return { ...patient, deletable: await isDeletable(repos, clinicId, id) };
+	const [deletable, openFollowUps] = await Promise.all([
+		isDeletable(repos, clinicId, id),
+		repos.followUps.count(clinicId, {
+			patientId: id,
+			statuses: OPEN_FOLLOW_UP_STATUSES,
+		}),
+	]);
+	return { ...patient, openFollowUps, deletable };
 }
 
 /**
@@ -223,19 +241,30 @@ export async function updatePatient(
 
 /**
  * Deactivates or reactivates a patient. Inactive patients leave the pickers
- * and the default list, and stay on their entries.
+ * and the default list, and stay on their entries. Their open follow-ups stay
+ * open unless `closeFollowUps` is sent with the deactivation: then they are
+ * marked "Desistiu" in the same transaction. Answers how many were closed.
+ *
+ * Example: `setPatientActive(repos, context, { id, active: false,
+ * closeFollowUps: true })` → `{ closedFollowUps: 2 }`.
  */
 export async function setPatientActive(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<void> {
-	const { id, active } = setPatientActiveInput.parse(rawInput);
+): Promise<{ closedFollowUps: number }> {
+	const { id, active, closeFollowUps } = setPatientActiveInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	await repos.transaction(async (tx) => {
+	return repos.transaction(async (tx) => {
 		const patient = await tx.patients.findById(clinicId, id);
 		if (!patient) throw new DomainError("not_found", NOT_FOUND);
 		assertSaved(await tx.patients.update(clinicId, id, { active }, patient.version));
+		if (active || !closeFollowUps) return { closedFollowUps: 0 };
+		const closedFollowUps = await tx.followUps.closeOpenOf(clinicId, id, {
+			from: OPEN_FOLLOW_UP_STATUSES,
+			status: "dropped",
+		});
+		return { closedFollowUps };
 	});
 }
 

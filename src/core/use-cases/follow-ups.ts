@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { IsoDate } from "../domain/dates.ts";
+import { addDays, type IsoDate } from "../domain/dates.ts";
 import {
 	DONE_FOLLOW_UP_STATUSES,
 	daysRemaining,
@@ -11,6 +11,7 @@ import {
 	urgency,
 } from "../domain/follow-up.ts";
 import { newId } from "../domain/id.ts";
+import { patientHint } from "../domain/patient.ts";
 import { whatsAppUrl } from "../domain/whatsapp.ts";
 import type {
 	FollowUpChanges,
@@ -92,8 +93,10 @@ export interface FollowUpView extends FollowUpListItem {
 	urgency: FollowUpUrgency;
 	/** Days until the due date; negative when overdue, null when closed or undated. */
 	daysRemaining: number | null;
-	/** Opens a chat with the guardian; null when the patient has no phone. */
+	/** Opens a chat with the guardian; null without a phone that can be a mobile. */
 	whatsAppUrl: string | null;
+	/** Guardian or birth date, to tell patients of the same name apart; null with neither. */
+	patientHint: string | null;
 }
 
 /** How many follow-ups each tab of the screen holds. */
@@ -130,15 +133,29 @@ export interface FollowUpAlerts {
 	upcoming: FollowUpView[];
 }
 
-function viewer(context: ClinicContext): (followUp: FollowUpListItem) => FollowUpView {
+/**
+ * Turns stored follow-ups into what the screens show, seen from the clinic's
+ * today.
+ *
+ * Example: `found.map(followUpViewer(context))`.
+ */
+export function followUpViewer(
+	context: ClinicContext,
+): (followUp: FollowUpListItem) => FollowUpView {
 	const { today, clinic } = context;
 	return (followUp) => ({
 		...followUp,
 		urgency: urgency(followUp, today, clinic.followUpAlertDays),
 		daysRemaining: daysRemaining(followUp, today),
 		whatsAppUrl: whatsAppUrl(followUp.guardianPhone),
+		patientHint: patientHint({
+			guardianName: followUp.guardianName,
+			birthDate: followUp.patientBirthDate,
+		}),
 	});
 }
+
+const viewer = followUpViewer;
 
 async function openGroups(repos: ReadRepos, context: ClinicContext) {
 	const open = await repos.followUps.list(context.clinic.id, {
@@ -190,18 +207,35 @@ export async function listFollowUps(
 
 /**
  * Overdue and upcoming follow-ups for the home screen: how many there are and
- * the first `FOLLOW_UP_ALERTS_SHOWN` of each (most overdue, then soonest).
+ * the first `FOLLOW_UP_ALERTS_SHOWN` of each (most overdue, then soonest). The
+ * database counts and cuts: the home screen never loads every open follow-up.
+ * Same rules as `urgency`: overdue is due before today; upcoming is due from
+ * today to today plus the clinic's alert window.
  */
 export async function followUpAlerts(
 	repos: ReadRepos,
 	context: ClinicContext,
 ): Promise<FollowUpAlerts> {
-	const { overdue, upcoming } = await openGroups(repos, context);
+	const clinicId = context.clinic.id;
+	const { today } = context;
+	const open = { statuses: OPEN_FOLLOW_UP_STATUSES };
+	const overdue = { ...open, dueBefore: today };
+	const upcoming = {
+		...open,
+		dueWithin: { from: today, to: addDays(today, context.clinic.followUpAlertDays) },
+	};
+	const first = { order: "due", limit: FOLLOW_UP_ALERTS_SHOWN } as const;
+	const [overdueCount, upcomingCount, overdueFirst, upcomingFirst] = await Promise.all([
+		repos.followUps.count(clinicId, overdue),
+		repos.followUps.count(clinicId, upcoming),
+		repos.followUps.list(clinicId, { ...overdue, ...first }),
+		repos.followUps.list(clinicId, { ...upcoming, ...first }),
+	]);
 	return {
-		overdueCount: overdue.length,
-		upcomingCount: upcoming.length,
-		overdue: overdue.slice(0, FOLLOW_UP_ALERTS_SHOWN),
-		upcoming: upcoming.slice(0, FOLLOW_UP_ALERTS_SHOWN),
+		overdueCount,
+		upcomingCount,
+		overdue: overdueFirst.map(viewer(context)),
+		upcoming: upcomingFirst.map(viewer(context)),
 	};
 }
 

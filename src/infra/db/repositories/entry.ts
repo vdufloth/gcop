@@ -15,14 +15,23 @@ import type {
 	EntryFilter,
 	EntryListItem,
 	EntryRepository,
+	StatementEntry,
 } from "../../../core/ports/entry.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { entries, partners, patients, payers, procedures } from "../schema.ts";
+import {
+	entries,
+	partners,
+	patients,
+	payers,
+	procedures,
+	receipts,
+} from "../schema.ts";
 import {
 	billedToLike,
 	entryJoins,
 	entryNameColumns,
+	receiptsOfEntriesWhere,
 	receivedPerEntry,
 } from "./revenue-sql.ts";
 
@@ -45,6 +54,17 @@ const columns = {
 	version: entries.version,
 };
 
+/** What `listForStatement` reads of an entry. */
+const statementColumns = {
+	id: entries.id,
+	kind: entries.kind,
+	date: entries.date,
+	partnerId: entries.partnerId,
+	procedureId: entries.procedureId,
+	amountCents: entries.amountCents,
+	materialCents: entries.materialCents,
+};
+
 type Received = ReturnType<typeof receivedPerEntry>;
 
 /** Amount above what was received; an entry without receipts has no sum at all. */
@@ -52,13 +72,11 @@ function hasBalance(received: Received): SQL | undefined {
 	return or(isNull(received.totalCents), gt(entries.amountCents, received.totalCents));
 }
 
-/** The conditions of a filter, always starting with the clinic. */
-function conditionsOf(
-	clinicId: string,
-	filter: Omit<EntryFilter, "order" | "limit">,
-	received: Received,
-): (SQL | undefined)[] {
-	const conditions: (SQL | undefined)[] = [eq(entries.clinicId, clinicId)];
+type Filter = Omit<EntryFilter, "order" | "limit">;
+
+/** The part of a filter that reads only the entry's own columns. */
+function ownConditionsOf(filter: Filter): SQL[] {
+	const conditions: SQL[] = [];
 	if (filter.from !== undefined && filter.to !== undefined) {
 		conditions.push(between(entries.date, filter.from, filter.to));
 	}
@@ -71,9 +89,32 @@ function conditionsOf(
 	}
 	if (filter.payerId !== undefined)
 		conditions.push(eq(entries.payerId, filter.payerId));
-	if (filter.withBalance) conditions.push(hasBalance(received));
-	conditions.push(billedToLike(filter.nameTerm));
 	return conditions;
+}
+
+/** The conditions of a filter, always starting with the clinic. */
+function conditionsOf(
+	clinicId: string,
+	filter: Filter,
+	received: Received,
+): (SQL | undefined)[] {
+	return [
+		eq(entries.clinicId, clinicId),
+		...ownConditionsOf(filter),
+		filter.withBalance ? hasBalance(received) : undefined,
+		billedToLike(filter.nameTerm),
+	];
+}
+
+/**
+ * The received totals a list needs: only of the entries the filter can match.
+ * A filter without a condition on the entry itself (the open-balance view)
+ * sums every entry of the clinic.
+ */
+function receivedFor(db: Db, clinicId: string, filter: Filter): Received {
+	const own = ownConditionsOf(filter);
+	if (own.length === 0) return receivedPerEntry(db, clinicId);
+	return receivedPerEntry(db, clinicId, receiptsOfEntriesWhere(db, clinicId, own));
 }
 
 /**
@@ -124,18 +165,38 @@ export function createEntryRepository(db: Db): EntryRepository {
 			return row ?? null;
 		},
 		async findListItem(clinicId, entryId) {
-			const received = receivedPerEntry(db, clinicId);
+			const received = receivedPerEntry(db, clinicId, eq(receipts.entryId, entryId));
 			const [row] = await selectListItems(db, received).where(byId(clinicId, entryId));
 			return row ? listItemOf(row) : null;
 		},
 		async list(clinicId, { order, limit, ...filter }) {
 			const direction = order === "newest" ? desc : asc;
-			const received = receivedPerEntry(db, clinicId);
+			const received = receivedFor(db, clinicId, filter);
 			const query = selectListItems(db, received)
 				.where(and(...conditionsOf(clinicId, filter, received)))
 				.orderBy(direction(entries.date), direction(entries.id));
 			const rows = await (limit === undefined ? query : query.limit(limit));
 			return rows.map(listItemOf);
+		},
+		async listForStatement(clinicId, { from, to }) {
+			const dated = [between(entries.date, from, to)];
+			const received = receivedPerEntry(
+				db,
+				clinicId,
+				receiptsOfEntriesWhere(db, clinicId, dated),
+			);
+			const rows = await db
+				.select({ ...statementColumns, receivedCents: received.totalCents })
+				.from(entries)
+				.leftJoin(received, eq(received.entryId, entries.id))
+				.where(and(eq(entries.clinicId, clinicId), ...dated))
+				.orderBy(asc(entries.date), asc(entries.id));
+			return rows.map(
+				(row): StatementEntry => ({
+					...row,
+					receivedCents: Number(row.receivedCents ?? 0),
+				}),
+			);
 		},
 		async openBalance(clinicId, nameTerm) {
 			const received = receivedPerEntry(db, clinicId);

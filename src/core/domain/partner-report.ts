@@ -1,19 +1,26 @@
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import { type Entry, type ReceiptTerms, receiptBreakdown } from "./entry.ts";
+import type { Entry, EntryKind, ReceiptTerms } from "./entry.ts";
 import type { BasisPoints, Cents } from "./money.ts";
+import { commissionOf, hasMaterial } from "./transfers.ts";
 
 export interface ReportReceipt {
 	receiptId: string;
 	date: IsoDate;
 	amountCents: Cents;
-	entry: Pick<Entry, "id" | "date">;
+	entry: Pick<Entry, "id" | "date" | "kind">;
 	/** Frozen on the receipt: the partner and the rate of when it was registered. */
 	terms: ReceiptTerms;
 }
 
+export type ReportEntry = Pick<
+	Entry,
+	"id" | "date" | "kind" | "partnerId" | "materialCents"
+>;
+
 export interface CommissionLine {
 	receiptId: string;
 	entryId: string;
+	entryKind: EntryKind;
 	receiptDate: IsoDate;
 	entryDate: IsoDate;
 	receivedCents: Cents;
@@ -23,6 +30,7 @@ export interface CommissionLine {
 
 export interface MaterialLine {
 	entryId: string;
+	entryKind: EntryKind;
 	entryDate: IsoDate;
 	materialCents: Cents;
 }
@@ -37,49 +45,70 @@ export interface PartnerReport {
 	totalCents: Cents;
 }
 
+function commissionLineOf(receipt: ReportReceipt): CommissionLine {
+	return {
+		receiptId: receipt.receiptId,
+		entryId: receipt.entry.id,
+		entryKind: receipt.entry.kind,
+		receiptDate: receipt.date,
+		entryDate: receipt.entry.date,
+		receivedCents: receipt.amountCents,
+		commissionRateBps: receipt.terms.commissionRateBps,
+		commissionCents: commissionOf(receipt),
+	};
+}
+
+/** One line per receipt of the month frozen with the partner, oldest first. */
+function commissionLines(
+	partnerId: string,
+	month: YearMonth,
+	receipts: Iterable<ReportReceipt>,
+): CommissionLine[] {
+	const lines: CommissionLine[] = [];
+	for (const receipt of receipts) {
+		if (receipt.terms.partnerId !== partnerId) continue;
+		if (isInMonth(receipt.date, month)) lines.push(commissionLineOf(receipt));
+	}
+	return lines.sort((a, b) => a.receiptDate.localeCompare(b.receiptDate));
+}
+
+/** One line per entry of the month with material whose partner is this one, oldest first. */
+function materialLines(
+	partnerId: string,
+	month: YearMonth,
+	entries: Iterable<ReportEntry>,
+): MaterialLine[] {
+	const lines: MaterialLine[] = [];
+	for (const entry of entries) {
+		if (entry.partnerId !== partnerId || !hasMaterial(entry)) continue;
+		if (!isInMonth(entry.date, month)) continue;
+		lines.push({
+			entryId: entry.id,
+			entryKind: entry.kind,
+			entryDate: entry.date,
+			materialCents: entry.materialCents,
+		});
+	}
+	return lines.sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+}
+
 /**
  * Commission statement for one partner and month: commissions follow the
  * receipt date and the partner frozen on each receipt (changing the entry's
  * partner later does not move past receipts); material follows the entry date
- * and the entry's current partner.
+ * and the entry's current partner. The lines use the same commission and
+ * material rules as `partnerTransfers` (`transfers.ts`), so the totals here
+ * are that partner's line there.
  */
 export function partnerReport(input: {
 	partnerId: string;
 	month: YearMonth;
 	receipts: Iterable<ReportReceipt>;
-	entries: Iterable<Pick<Entry, "id" | "date" | "partnerId" | "materialCents">>;
+	entries: Iterable<ReportEntry>;
 }): PartnerReport {
 	const { partnerId, month } = input;
-
-	const commissions: CommissionLine[] = [];
-	for (const receipt of input.receipts) {
-		if (receipt.terms.partnerId !== partnerId) continue;
-		if (!isInMonth(receipt.date, month)) continue;
-		commissions.push({
-			receiptId: receipt.receiptId,
-			entryId: receipt.entry.id,
-			receiptDate: receipt.date,
-			entryDate: receipt.entry.date,
-			receivedCents: receipt.amountCents,
-			commissionRateBps: receipt.terms.commissionRateBps,
-			commissionCents: receiptBreakdown(receipt.terms, receipt.amountCents)
-				.commissionCents,
-		});
-	}
-	commissions.sort((a, b) => a.receiptDate.localeCompare(b.receiptDate));
-
-	const materials: MaterialLine[] = [];
-	for (const entry of input.entries) {
-		if (entry.partnerId !== partnerId || entry.materialCents === 0) continue;
-		if (!isInMonth(entry.date, month)) continue;
-		materials.push({
-			entryId: entry.id,
-			entryDate: entry.date,
-			materialCents: entry.materialCents,
-		});
-	}
-	materials.sort((a, b) => a.entryDate.localeCompare(b.entryDate));
-
+	const commissions = commissionLines(partnerId, month, input.receipts);
+	const materials = materialLines(partnerId, month, input.entries);
 	const commissionTotalCents = commissions.reduce(
 		(total, line) => total + line.commissionCents,
 		0,
@@ -97,30 +126,6 @@ export function partnerReport(input: {
 		materialTotalCents,
 		totalCents: commissionTotalCents + materialTotalCents,
 	};
-}
-
-type MonthMovement = Pick<
-	Parameters<typeof partnerReport>[0],
-	"month" | "receipts" | "entries"
->;
-
-/**
- * Ids of the partners that have something in a month's report: a receipt
- * frozen with them, or material on one of their entries. In first-seen order.
- *
- * Example: `partnersWithMovement({ month: "2027-03", receipts, entries })` → `["p1"]`.
- */
-export function partnersWithMovement(input: MonthMovement): string[] {
-	const found = new Set<string>();
-	for (const receipt of input.receipts) {
-		if (receipt.terms.partnerId === null) continue;
-		if (isInMonth(receipt.date, input.month)) found.add(receipt.terms.partnerId);
-	}
-	for (const entry of input.entries) {
-		if (entry.partnerId === null || entry.materialCents === 0) continue;
-		if (isInMonth(entry.date, input.month)) found.add(entry.partnerId);
-	}
-	return [...found];
 }
 
 /**

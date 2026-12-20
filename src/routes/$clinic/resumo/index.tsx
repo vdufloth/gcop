@@ -2,7 +2,10 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { yearFromSearch } from "../../../components/month-labels.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
+import { WideOrStacked } from "../../../components/wide-table.tsx";
 import { YearPicker } from "../../../components/year-picker.tsx";
+import { yearOf } from "../../../core/domain/dates.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getYearStatement } from "../../../server/summaries.functions.ts";
 import { statementColumns } from "./-columns.ts";
 import { MonthCards } from "./-month-cards.tsx";
@@ -19,6 +22,7 @@ export const Route = createFileRoute("/$clinic/resumo/")({
 	loaderDeps: ({ search }) => ({ year: search.year }),
 	loader: ({ params, deps }) =>
 		getYearStatement({ data: { clinicSlug: params.clinic, input: deps } }),
+	head: ({ match }) => clinicHead("Resumo", match.context),
 	component: YearStatement,
 });
 
@@ -46,16 +50,15 @@ function YearStatement() {
 			/>
 			<YearPicker
 				year={shown.year ?? statement.year}
-				currentYear={Number(statement.currentMonth.slice(0, 4))}
+				currentYear={yearOf(statement.currentMonth)}
 				onChange={(year) => show({ year })}
 			/>
-			<div className="lg:hidden">
-				<MonthCards clinic={clinic} statement={statement} columns={columns} />
-			</div>
-			{/* The table is wider than the page column: on wide screens it takes the margins. */}
-			<div className="hidden lg:block xl:-mx-28">
-				<YearTable clinic={clinic} statement={statement} columns={columns} />
-			</div>
+			{/* The table is wider than the page column: it takes the margins. */}
+			<WideOrStacked
+				breakout
+				stacked={<MonthCards clinic={clinic} statement={statement} columns={columns} />}
+				wide={<YearTable clinic={clinic} statement={statement} columns={columns} />}
+			/>
 		</section>
 	);
 }

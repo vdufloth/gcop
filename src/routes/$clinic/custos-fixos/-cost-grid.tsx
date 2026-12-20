@@ -1,16 +1,17 @@
 import { Pencil } from "lucide-react";
 import { shortMonth } from "../../../components/month-labels.ts";
 import { Button } from "../../../components/ui/button.tsx";
+import { STICKY_FIRST, WideTableFrame } from "../../../components/wide-table.tsx";
 import { formatMonth, type YearMonth } from "../../../core/domain/dates.ts";
 import type { FixedCostCell } from "../../../core/domain/fixed-cost.ts";
-import { type Cents, moneyInputValue } from "../../../core/domain/money.ts";
+import { type Cents, formatAmount } from "../../../core/domain/money.ts";
 import type {
 	FixedCostRow,
 	FixedCostYear,
 } from "../../../core/use-cases/fixed-costs.ts";
-import { cellLabel, periodText } from "./-cost-labels.ts";
+import { cellLabel, itemDetail } from "./-cost-labels.ts";
 
-const stickyFirst = "sticky left-0 z-10 bg-background text-left";
+const stickyFirst = STICKY_FIRST;
 
 /**
  * An amount of the grid, without "R$" (the caption says it): a typed amount is
@@ -21,11 +22,10 @@ export function CellAmount({ cell }: { cell: FixedCostCell }) {
 	if (cell.source === "none") {
 		return <span className="text-muted-foreground">—</span>;
 	}
-	if (cell.source === "default")
-		return <span>{moneyInputValue(cell.amountCents)}</span>;
+	if (cell.source === "default") return <span>{formatAmount(cell.amountCents)}</span>;
 	return (
 		<span className="font-semibold underline decoration-dotted underline-offset-4">
-			{moneyInputValue(cell.amountCents)}
+			{formatAmount(cell.amountCents)}
 		</span>
 	);
 }
@@ -33,7 +33,7 @@ export function CellAmount({ cell }: { cell: FixedCostCell }) {
 function TotalCell({ cents }: { cents: Cents }) {
 	return (
 		<td className="px-2 py-2 text-right font-medium whitespace-nowrap">
-			{moneyInputValue(cents)}
+			{formatAmount(cents)}
 		</td>
 	);
 }
@@ -58,16 +58,13 @@ function ItemRow({
 				<div className="flex items-center justify-between gap-1">
 					<div className="min-w-0">
 						<p className="text-sm font-medium break-words">{item.description}</p>
-						<p className="break-words text-muted-foreground">
-							{item.category ? `${item.category} · ` : ""}
-							{periodText(item)}
-						</p>
+						<p className="break-words text-muted-foreground">{itemDetail(item)}</p>
 					</div>
 					<Button
 						variant="ghost"
 						size="icon"
 						className="shrink-0"
-						aria-label={`Editar ${item.description}`}
+						aria-label={`Editar ${item.description} (${itemDetail(item)})`}
 						onClick={() => onEdit(item)}
 					>
 						<Pencil aria-hidden="true" />
@@ -97,7 +94,9 @@ function ItemRow({
 /**
  * Wide screens: the year as a grid, one row per item and one column per month,
  * with the totals per item (last column) and per month (last row). Every cell
- * is a button that opens that month's amount.
+ * is a button that opens that month's amount. An item split by a change of
+ * standard amount is two rows, one under the other, each with its period and
+ * amount under the name.
  */
 export function CostGrid({
 	year,
@@ -111,7 +110,7 @@ export function CostGrid({
 	onEditMonth: (item: FixedCostRow, month: YearMonth) => void;
 }) {
 	return (
-		<div className="overflow-x-auto rounded-lg border">
+		<WideTableFrame>
 			<table className="w-full border-collapse text-xs tabular-nums">
 				<caption className="caption-bottom px-3 py-2 text-left text-muted-foreground">
 					Valores em R$. <span className="text-foreground">Normal</span>: valor padrão.{" "}
@@ -160,6 +159,6 @@ export function CostGrid({
 					</tr>
 				</tfoot>
 			</table>
-		</div>
+		</WideTableFrame>
 	);
 }

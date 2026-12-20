@@ -55,6 +55,14 @@ export interface FixedCostRepository {
 	delete(clinicId: string, fixedCostId: string): Promise<void>;
 	/** The amount typed for one month; that month must have none yet. */
 	insertOverride(clinicId: string, override: NewFixedCostOverride): Promise<void>;
+	/**
+	 * Hands the amounts typed for `fromMonth` and later over to another item of
+	 * the clinic (the successor of a split, see `updateFixedCost`).
+	 */
+	moveOverrides(
+		clinicId: string,
+		move: { fromCostId: string; toCostId: string; fromMonth: YearMonth },
+	): Promise<void>;
 	/** Removes the amounts typed for `fromMonth` up to `untilMonth`, both inclusive. */
 	deleteOverrides(
 		clinicId: string,

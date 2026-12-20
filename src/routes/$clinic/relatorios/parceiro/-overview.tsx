@@ -4,24 +4,28 @@ import { StatCards } from "../../../../components/stat-cards.tsx";
 import { InactiveBadge } from "../../../../components/status-badge.tsx";
 import { formatMonth } from "../../../../core/domain/dates.ts";
 import { formatBRL } from "../../../../core/domain/money.ts";
-import type {
-	PartnerTransferRow,
-	PartnerTransfers,
-} from "../../../../core/use-cases/partner-reports.ts";
+import type { TransferRow } from "../../../../core/domain/transfers.ts";
+import type { PartnerTransfers } from "../../../../core/use-cases/partner-reports.ts";
+import type { PartnerReportSearch } from "./-report-search.ts";
 
 /**
- * Every partner's total of the month, each one a link to that partner's report.
+ * Every partner's total of the month, each one a link to that partner's
+ * report, and the material of entries without a partner, so the three totals
+ * are the month statement's commission, material and transfer.
  *
- * Example: `<TransfersOverview clinic="exemplo" transfers={transfers} />`.
+ * Example: `<TransfersOverview clinic="exemplo" transfers={transfers} names={undefined} />`.
  */
 export function TransfersOverview({
 	clinic,
 	transfers,
+	names,
 }: {
 	clinic: string;
 	transfers: PartnerTransfers;
+	/** How the reports opened from here show patients (the device's choice). */
+	names: PartnerReportSearch["names"];
 }) {
-	if (transfers.partners.length === 0) {
+	if (transfers.rows.length === 0) {
 		return (
 			<EmptyState title="Nenhum parceiro cadastrado.">
 				<Link
@@ -38,6 +42,8 @@ export function TransfersOverview({
 		<>
 			<StatCards
 				cards={[
+					{ label: "Comissões", valueCents: transfers.commissionCents },
+					{ label: "Material", valueCents: transfers.materialCents },
 					{
 						label: "Total a repassar",
 						valueCents: transfers.totalCents,
@@ -51,52 +57,89 @@ export function TransfersOverview({
 				</p>
 			) : null}
 			<ul className="divide-y rounded-lg border">
-				{transfers.partners.map((row) => (
-					<TransferItem
-						key={row.partner.id}
-						clinic={clinic}
-						month={transfers.month}
-						row={row}
-					/>
+				{transfers.rows.map((row) => (
+					<li key={row.partnerId ?? "unassigned"}>
+						{row.partner ? (
+							<PartnerItem
+								clinic={clinic}
+								search={{ month: transfers.month, partner: row.partner.id, names }}
+								partner={row.partner}
+								row={row}
+							/>
+						) : (
+							<UnassignedItem row={row} />
+						)}
+					</li>
 				))}
 			</ul>
 		</>
 	);
 }
 
-function TransferItem({
+const ITEM = "flex items-start justify-between gap-3 px-4 py-3";
+
+function Amounts({ row }: { row: TransferRow }) {
+	return (
+		<span className="text-sm text-muted-foreground tabular-nums">
+			Comissões {formatBRL(row.commissionCents)} · Material{" "}
+			{formatBRL(row.materialCents)}
+		</span>
+	);
+}
+
+function Total({ row }: { row: TransferRow }) {
+	return (
+		<span className="shrink-0 font-medium whitespace-nowrap tabular-nums">
+			{formatBRL(row.transferCents)}
+		</span>
+	);
+}
+
+function PartnerItem({
 	clinic,
-	month,
+	search,
+	partner,
 	row,
 }: {
 	clinic: string;
-	month: string;
-	row: PartnerTransferRow;
+	search: PartnerReportSearch;
+	partner: NonNullable<TransferRow["partner"]>;
+	row: TransferRow;
 }) {
 	return (
-		<li>
-			<Link
-				to="/$clinic/relatorios/parceiro"
-				params={{ clinic }}
-				search={{ month, partner: row.partner.id }}
-				preload={false}
-				className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-accent"
-			>
-				<span className="flex min-w-0 flex-col gap-0.5">
-					<span className="flex flex-wrap items-center gap-2 font-medium break-words">
-						{row.partner.name}
-						<InactiveBadge active={row.partner.active} />
-					</span>
-					<span className="text-sm text-muted-foreground tabular-nums">
-						Comissões {formatBRL(row.commissionCents)} · Material{" "}
-						{formatBRL(row.materialCents)}
-					</span>
-					<span className="text-sm underline underline-offset-4">Ver relatório</span>
+		<Link
+			to="/$clinic/relatorios/parceiro"
+			params={{ clinic }}
+			search={search}
+			preload={false}
+			className={`${ITEM} hover:bg-accent`}
+		>
+			<span className="flex min-w-0 flex-col gap-0.5">
+				<span className="flex flex-wrap items-center gap-2 font-medium break-words">
+					{partner.name}
+					<InactiveBadge active={partner.active} />
 				</span>
-				<span className="shrink-0 font-medium whitespace-nowrap tabular-nums">
-					{formatBRL(row.totalCents)}
+				<Amounts row={row} />
+				<span className="text-sm underline underline-offset-4">Ver relatório</span>
+			</span>
+			<Total row={row} />
+		</Link>
+	);
+}
+
+/** Material of entries registered without a partner: owed to no one's report. */
+function UnassignedItem({ row }: { row: TransferRow }) {
+	return (
+		<div className={ITEM}>
+			<span className="flex min-w-0 flex-col gap-0.5">
+				<span className="font-medium">Sem parceiro</span>
+				<Amounts row={row} />
+				<span className="text-sm text-muted-foreground">
+					Material de lançamentos sem parceiro: sai do lucro, mas não entra no relatório
+					de nenhum parceiro.
 				</span>
-			</Link>
-		</li>
+			</span>
+			<Total row={row} />
+		</div>
 	);
 }

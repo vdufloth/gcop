@@ -24,6 +24,15 @@ export function isInMonth(date: IsoDate, month: YearMonth): boolean {
 	return monthOf(date) === month;
 }
 
+/**
+ * The year of a month or of a date, as a number.
+ *
+ * Example: `yearOf("2027-03")` → `2027`; `yearOf("2027-03-15")` → `2027`.
+ */
+export function yearOf(monthOrDate: YearMonth | IsoDate): number {
+	return Number(monthOrDate.slice(0, 4));
+}
+
 export function monthsOfYear(year: number): YearMonth[] {
 	return Array.from(
 		{ length: 12 },
@@ -46,6 +55,16 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
 	const start = Date.parse(`${from}T00:00:00Z`);
 	const end = Date.parse(`${to}T00:00:00Z`);
 	return Math.round((end - start) / 86_400_000);
+}
+
+/**
+ * The date `count` days later (or earlier, with a negative `count`).
+ *
+ * Example: `addDays("2027-02-27", 3)` → `"2027-03-02"`.
+ */
+export function addDays(date: IsoDate, count: number): IsoDate {
+	const moved = new Date(Date.parse(`${date}T00:00:00Z`) + count * 86_400_000);
+	return moved.toISOString().slice(0, 10);
 }
 
 /**
@@ -135,6 +154,15 @@ export const LAST_MONTH: YearMonth = `${LAST_YEAR}-12`;
  */
 export function isKnownYear(year: number): boolean {
 	return Number.isInteger(year) && year >= FIRST_YEAR && year <= LAST_YEAR;
+}
+
+/**
+ * Whether a text is a month the app works with (`FIRST_MONTH`..`LAST_MONTH`).
+ *
+ * Example: `isKnownMonth("2027-03")` → `true`; `isKnownMonth("0001-01")` → `false`.
+ */
+export function isKnownMonth(value: string): value is YearMonth {
+	return isYearMonth(value) && value >= FIRST_MONTH && value <= LAST_MONTH;
 }
 
 /** The oldest date an entry or a receipt may carry. */

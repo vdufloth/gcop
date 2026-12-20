@@ -14,6 +14,7 @@ import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { formatPhone } from "../../../core/domain/phone.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
 import { usePatientSearch } from "./-patient-search.ts";
 
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/$clinic/pacientes/")({
 	// (`usePatientSearch`), so no name ever goes to the address.
 	loader: ({ params }) =>
 		findPatients({ data: { clinicSlug: params.clinic, input: {} } }),
+	head: ({ match }) => clinicHead("Pacientes", match.context),
 	component: Patients,
 });
 

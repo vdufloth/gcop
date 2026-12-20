@@ -2,37 +2,32 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { yearFromSearch } from "../../../components/month-labels.ts";
-import { monthFromSearch } from "../../../components/month-search.ts";
+import { monthName } from "../../../components/month-labels.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
+import { Section } from "../../../components/section.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
+import { WideOrStacked } from "../../../components/wide-table.tsx";
 import { YearPicker } from "../../../components/year-picker.tsx";
-import type { YearMonth } from "../../../core/domain/dates.ts";
-import type { FixedCostRow } from "../../../core/use-cases/fixed-costs.ts";
+import { type YearMonth, yearOf } from "../../../core/domain/dates.ts";
+import type {
+	FixedCostRow,
+	FixedCostYear,
+} from "../../../core/use-cases/fixed-costs.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getFixedCosts } from "../../../server/fixed-costs.functions.ts";
 import { useFixedCostDialogs } from "./-cost-dialogs.tsx";
 import { CostGrid } from "./-cost-grid.tsx";
-import { monthToShow, periodText } from "./-cost-labels.ts";
+import { itemDetail, monthToShow, periodReaches } from "./-cost-labels.ts";
+import { type FixedCostsSearch, fixedCostsSearch, yearToLoad } from "./-cost-search.ts";
 import { MonthList } from "./-month-list.tsx";
 
-interface FixedCostsSearch {
-	year?: number;
-	/** The month the phone layout opens on (the link from the month statement). */
-	month?: YearMonth;
-}
-
 export const Route = createFileRoute("/$clinic/custos-fixos/")({
-	validateSearch: (search: Record<string, unknown>): FixedCostsSearch => ({
-		year: yearFromSearch(search),
-		month: monthFromSearch(search),
-	}),
-	// A link that names only the month opens that month's year.
-	loaderDeps: ({ search }) => ({
-		year: search.year ?? yearFromSearch({ year: search.month?.slice(0, 4) }),
-	}),
+	validateSearch: fixedCostsSearch,
+	loaderDeps: ({ search }) => ({ year: yearToLoad(search) }),
 	loader: ({ params, deps }) =>
 		getFixedCosts({ data: { clinicSlug: params.clinic, input: deps } }),
+	head: ({ match }) => clinicHead("Custos fixos", match.context),
 	component: FixedCosts,
 });
 
@@ -60,6 +55,14 @@ function FixedCosts() {
 	});
 	const inYear = year.items.filter((item) => item.inYear);
 	const outside = year.items.filter((item) => !item.inYear);
+	const month = monthToShow(year, picked, search.month);
+
+	/** A month of this year is a local choice; one of another year loads that year. */
+	function showMonth(next: YearMonth) {
+		if (year.months.includes(next)) return setPicked(next);
+		setPicked(null);
+		show({ year: undefined, month: next });
+	}
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -74,7 +77,7 @@ function FixedCosts() {
 			</PageHeader>
 			<YearPicker
 				year={shown.year ?? year.year}
-				currentYear={Number(year.currentMonth.slice(0, 4))}
+				currentYear={yearOf(year.currentMonth)}
 				onChange={(next) => show({ year: next, month: undefined })}
 			/>
 			{inYear.length === 0 ? (
@@ -82,76 +85,105 @@ function FixedCosts() {
 					title={
 						year.items.length === 0
 							? "Nenhum custo fixo cadastrado."
-							: `Nenhum custo fixo em ${year.year}.`
+							: `Nenhum custo fixo com valor em ${year.year}.`
 					}
 				>
 					Cadastre aluguel, salários, internet e o que mais se repete todo mês.
 				</EmptyState>
 			) : (
-				<>
-					<div className="lg:hidden">
+				// The grid is wider than the page column: it takes the margins.
+				<WideOrStacked
+					breakout
+					stacked={
 						<MonthList
 							year={year}
 							items={inYear}
-							month={monthToShow(year, picked, search.month)}
-							onMonthChange={setPicked}
+							month={month}
+							onMonthChange={showMonth}
 							onEdit={dialogs.edit}
 							onEditMonth={dialogs.editMonth}
 						/>
-					</div>
-					{/* The grid is wider than the page column: on wide screens it takes the margins. */}
-					<div className="hidden lg:block xl:-mx-28">
+					}
+					wide={
 						<CostGrid
 							year={year}
 							items={inYear}
 							onEdit={dialogs.edit}
 							onEditMonth={dialogs.editMonth}
 						/>
-					</div>
-				</>
+					}
+				/>
 			)}
-			<OutsideYear year={year.year} items={outside} onEdit={dialogs.edit} />
+			<OutsideYear
+				year={year}
+				items={outside}
+				month={month}
+				onEdit={dialogs.edit}
+				onEditMonth={dialogs.editMonth}
+			/>
 			{dialogs.dialogs}
 		</section>
 	);
 }
 
-/** Items that neither count nor have a typed amount in the year shown. */
+/**
+ * Items with no amount in the year shown, standard or typed: they are not rows
+ * of dashes in the grid. One whose period reaches the year only lacks an
+ * amount, so it offers to type the month's.
+ */
 function OutsideYear({
 	year,
 	items,
+	month,
 	onEdit,
+	onEditMonth,
 }: {
-	year: number;
+	year: FixedCostYear;
 	items: FixedCostRow[];
+	month: YearMonth;
 	onEdit: (item: FixedCostRow) => void;
+	onEditMonth: (item: FixedCostRow, month: YearMonth) => void;
 }) {
 	if (items.length === 0) return null;
+	const title = `Sem valor em ${year.year}`;
 	return (
-		<section aria-label={`Fora de ${year}`}>
-			<h2 className="mb-2 text-sm font-medium">Fora de {year}</h2>
+		<Section
+			title={title}
+			note="Itens que não contam em nenhum mês deste ano: fora do período, ou sem valor padrão e sem valor digitado."
+		>
 			<ul className="divide-y rounded-lg border text-sm">
 				{items.map((item) => (
 					<li
 						key={item.id}
-						className="flex items-center justify-between gap-3 px-4 py-1"
+						className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-1"
 					>
 						<span className="min-w-0 break-words">
 							{item.description}{" "}
-							<span className="text-muted-foreground">({periodText(item)})</span>
+							<span className="text-muted-foreground">({itemDetail(item)})</span>
 						</span>
-						<Button
-							variant="ghost"
-							size="icon"
-							className="shrink-0"
-							aria-label={`Editar ${item.description}`}
-							onClick={() => onEdit(item)}
-						>
-							<Pencil aria-hidden="true" />
-						</Button>
+						<span className="ml-auto flex shrink-0 items-center">
+							{periodReaches(item, year.months) ? (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => onEditMonth(item, month)}
+								>
+									Digitar valor de {monthName(month).toLowerCase()}
+								</Button>
+							) : null}
+							<Button
+								variant="ghost"
+								size="icon"
+								className="size-10"
+								aria-label={`Editar ${item.description} (${itemDetail(item)})`}
+								onClick={() => onEdit(item)}
+							>
+								<Pencil aria-hidden="true" />
+							</Button>
+						</span>
 					</li>
 				))}
 			</ul>
-		</section>
+		</Section>
 	);
 }

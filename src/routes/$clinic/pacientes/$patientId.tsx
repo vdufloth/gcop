@@ -9,13 +9,19 @@ import { EmptyState } from "../../../components/empty-state.tsx";
 import { EntryList } from "../../../components/entry-list.tsx";
 import { useFollowUpDialogs } from "../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../components/follow-up-list.tsx";
-import { failureOf, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import {
+	FormDialog,
+	failureOf,
+	type SubmitOutcome,
+} from "../../../components/form-dialog.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { PatientDialog } from "../../../components/patient-dialog.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { formatDate } from "../../../core/domain/dates.ts";
 import { formatPhone } from "../../../core/domain/phone.ts";
+import { counted } from "../../../core/domain/text.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getEntriesOf } from "../../../server/entries.functions.ts";
 import { getPatientFollowUps } from "../../../server/follow-ups.functions.ts";
 import {
@@ -23,6 +29,7 @@ import {
 	removePatient,
 	togglePatient,
 } from "../../../server/patients.functions.ts";
+import { toggledMessage } from "./-patient-labels.ts";
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
 	loader: async ({ params }) => {
@@ -35,6 +42,7 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
 		]);
 		return { patient, entries, followUps };
 	},
+	head: ({ match }) => clinicHead("Paciente", match.context),
 	component: PatientDetail,
 	notFoundComponent: ClinicNotFound,
 });
@@ -161,27 +169,38 @@ function PatientLifecycle({
 	const router = useRouter();
 	const navigate = useNavigate();
 	const [deleting, setDeleting] = useState(false);
+	const [deactivating, setDeactivating] = useState(false);
 	/** Set synchronously: two taps must not send two requests. */
 	const toggling = useRef(false);
 
+	/** Sends the change; answers the server's refusal, if any. */
+	async function setActive(active: boolean, closeFollowUps = false) {
+		const input = { id: patient.id, active, closeFollowUps };
+		const result = await togglePatient({ data: { clinicSlug: clinic, input } });
+		if (!result.ok) return result;
+		toast.success(toggledMessage(active, result.value.closedFollowUps));
+		await router.invalidate();
+		return result;
+	}
+
 	async function toggle() {
+		// Open follow-ups: ask what becomes of them before deactivating.
+		if (patient.active && patient.openFollowUps > 0) return setDeactivating(true);
 		if (toggling.current) return;
 		toggling.current = true;
 		try {
-			const result = await togglePatient({
-				data: {
-					clinicSlug: clinic,
-					input: { id: patient.id, active: !patient.active },
-				},
-			});
-			if (!result.ok) return void toast.error(result.message);
-			toast.success(patient.active ? "Paciente desativado." : "Paciente reativado.");
-			await router.invalidate();
+			const result = await setActive(!patient.active);
+			if (!result.ok) toast.error(result.message);
 		} catch {
 			toast.error("Não foi possível salvar. Tente de novo.");
 		} finally {
 			toggling.current = false;
 		}
+	}
+
+	async function deactivate(form: FormData): Promise<SubmitOutcome> {
+		const result = await setActive(false, form.get("closeFollowUps") === "on");
+		return result.ok ? "done" : failureOf(result);
 	}
 
 	async function remove(): Promise<SubmitOutcome> {
@@ -211,6 +230,12 @@ function PatientLifecycle({
 					Com lançamentos ou retornos, o paciente não pode ser excluído, só desativado.
 				</p>
 			)}
+			<DeactivateDialog
+				open={deactivating}
+				onOpenChange={setDeactivating}
+				openFollowUps={patient.openFollowUps}
+				onSubmit={deactivate}
+			/>
 			<ConfirmDialog
 				open={deleting}
 				onOpenChange={setDeleting}
@@ -221,5 +246,47 @@ function PatientLifecycle({
 				onConfirm={remove}
 			/>
 		</div>
+	);
+}
+
+/**
+ * Deactivating a patient who still has open follow-ups: says how many and
+ * offers to close them as "Desistiu" along with it. Unless asked, they stay
+ * open (and show the patient as inactive in the lists).
+ */
+function DeactivateDialog({
+	open,
+	onOpenChange,
+	openFollowUps,
+	onSubmit,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	openFollowUps: number;
+	onSubmit: (form: FormData) => Promise<SubmitOutcome>;
+}) {
+	const followUps = counted(openFollowUps, "retorno em aberto", "retornos em aberto");
+	return (
+		<FormDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title="Desativar paciente?"
+			description={`Este paciente tem ${followUps}. Desativado, ele sai das buscas e não recebe novos lançamentos nem retornos; o histórico fica.`}
+			submitLabel="Desativar"
+			pendingLabel="Desativando…"
+			onSubmit={onSubmit}
+		>
+			<label className="flex min-h-10 items-start gap-3 text-sm">
+				<input type="checkbox" name="closeFollowUps" className="mt-0.5 size-5" />
+				<span>
+					Marcar {openFollowUps === 1 ? "o retorno em aberto" : `os ${followUps}`} como
+					“Desistiu”
+					<span className="block text-muted-foreground">
+						Sem marcar, {openFollowUps === 1 ? "ele continua" : "eles continuam"} em
+						Retornos, com o paciente indicado como inativo.
+					</span>
+				</span>
+			</label>
+		</FormDialog>
 	);
 }

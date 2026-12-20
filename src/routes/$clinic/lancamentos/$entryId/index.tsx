@@ -24,25 +24,23 @@ import { formatHours } from "../../../../core/domain/duration.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
+import { clinicHead } from "../../../../lib/page-title.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
-import { getEntryFollowUps } from "../../../../server/follow-ups.functions.ts";
 import { ENTRY_KIND_LABELS } from "../-entry-kinds.ts";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
-	loader: async ({ params }) => {
-		const clinicSlug = params.clinic;
-		const [detail, followUps] = await Promise.all([
-			getEntryDetail({ data: { clinicSlug, input: { id: params.entryId } } }),
-			getEntryFollowUps({ data: { clinicSlug, input: { entryId: params.entryId } } }),
-		]);
-		return { ...detail, followUps };
-	},
+	// One read: the entry, its receipts and its follow-ups.
+	loader: ({ params }) =>
+		getEntryDetail({
+			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
+		}),
+	head: ({ match }) => clinicHead("Lançamento", match.context),
 	component: EntryDetail,
 	notFoundComponent: ClinicNotFound,
 });
 
 function EntryDetail() {
-	const { entry, forecast, receipts, followUpCount, followUps } = Route.useLoaderData();
+	const { entry, forecast, receipts, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const receiptDialogs = useReceiptDialogs(clinic);
 	const followUpDialogs = useFollowUpDialogs(clinic);
@@ -69,7 +67,7 @@ function EntryDetail() {
 				<EntryActions
 					clinic={clinic}
 					entry={entry}
-					blockers={{ receipts: receipts.length, followUps: followUpCount }}
+					blockers={{ receipts: receipts.length, followUps: followUps.length }}
 					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
 					onPlanFollowUp={planFollowUp}
 				/>

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { formatDate } from "../core/domain/dates.ts";
 import {
 	dueText,
@@ -8,7 +9,7 @@ import {
 	isOpen,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
-import { Badge } from "./ui/badge.tsx";
+import { FollowUpStatusBadge, InactiveBadge } from "./status-badge.tsx";
 import { Button } from "./ui/button.tsx";
 
 /** What the buttons of a listed follow-up do (see `useFollowUpDialogs`). */
@@ -16,20 +17,8 @@ export interface FollowUpActions {
 	setStatus: (followUp: FollowUpView, status: FollowUpStatus) => void;
 	edit: (followUp: FollowUpView) => void;
 	remove: (followUp: FollowUpView) => void;
-}
-
-const STATUS_VARIANT: Record<FollowUpStatus, "outline" | "secondary" | "default"> = {
-	unscheduled: "outline",
-	scheduled: "secondary",
-	attended: "default",
-	dropped: "outline",
-};
-
-/** Status of a follow-up: Não agendado, Agendado, Compareceu or Desistiu. */
-export function FollowUpStatusBadge({ status }: { status: FollowUpStatus }) {
-	return (
-		<Badge variant={STATUS_VARIANT[status]}>{FOLLOW_UP_STATUS_LABELS[status]}</Badge>
-	);
+	/** Follow-ups with a one-tap change on its way: their quick buttons wait. */
+	pendingIds: ReadonlySet<string>;
 }
 
 /**
@@ -47,7 +36,9 @@ export function dueLine(followUp: FollowUpView): string {
  * Follow-ups with their patient, the appointment they came from, the due date
  * and the day count. With `actions`, each one gets the one-tap status buttons,
  * edit and delete; the WhatsApp link shows whenever the guardian has a phone.
- * `hidePatient` leaves the name out (the patient's own page).
+ * `hidePatient` leaves the name out (the patient's own page). Patients of the
+ * same name are told apart by a second line (guardian or birth date), and an
+ * inactive patient is marked.
  *
  * Example: `<FollowUpList clinic={clinic} followUps={board.overdue}
  * actions={dialogs} />`.
@@ -97,14 +88,22 @@ function FollowUpText({
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
 			{hidePatient ? null : (
-				<Link
-					to="/$clinic/pacientes/$patientId"
-					params={{ clinic, patientId: followUp.patientId }}
-					preload={false}
-					className="font-medium break-words underline-offset-4 hover:underline"
-				>
-					{followUp.patientName}
-				</Link>
+				<span className="flex flex-wrap items-center gap-x-2">
+					<Link
+						to="/$clinic/pacientes/$patientId"
+						params={{ clinic, patientId: followUp.patientId }}
+						preload={false}
+						className="font-medium break-words underline-offset-4 hover:underline"
+					>
+						{followUp.patientName}
+					</Link>
+					<InactiveBadge active={followUp.patientActive} />
+				</span>
+			)}
+			{hidePatient || !followUp.patientHint ? null : (
+				<span className="text-sm break-words text-muted-foreground">
+					{followUp.patientHint}
+				</span>
 			)}
 			<span
 				className={
@@ -116,12 +115,38 @@ function FollowUpText({
 				{dueLine(followUp)}
 			</span>
 			<FollowUpOriginLine clinic={clinic} followUp={followUp} />
-			{followUp.notes ? (
-				<span className="text-sm break-words whitespace-pre-wrap">
-					{followUp.notes}
-				</span>
-			) : null}
+			{followUp.notes ? <FollowUpNotes notes={followUp.notes} /> : null}
 		</div>
+	);
+}
+
+/** Notes longer than this many characters start folded. */
+const LONG_NOTES = 160;
+
+/** The notes, cut to three lines when long, with a button to see all of them. */
+function FollowUpNotes({ notes }: { notes: string }) {
+	const [expanded, setExpanded] = useState(false);
+	const long = notes.length > LONG_NOTES || notes.split("\n").length > 3;
+	return (
+		<span className="flex flex-col items-start gap-0.5">
+			<span
+				className={`text-sm break-words whitespace-pre-wrap ${
+					long && !expanded ? "line-clamp-3" : ""
+				}`}
+			>
+				{notes}
+			</span>
+			{long ? (
+				<button
+					type="button"
+					className="text-sm underline underline-offset-4"
+					aria-expanded={expanded}
+					onClick={() => setExpanded(!expanded)}
+				>
+					{expanded ? "Ver menos" : "Ver tudo"}
+				</button>
+			) : null}
+		</span>
 	);
 }
 
@@ -158,6 +183,19 @@ function quickStatuses(status: FollowUpStatus): FollowUpStatus[] {
 	return status === "unscheduled" ? ["scheduled", ...closing] : closing;
 }
 
+/**
+ * Whose follow-up a button acts on, for screen readers; the hint keeps two
+ * patients of the same name apart.
+ *
+ * Example: `"retorno de Paciente Teste (Resp. Responsável Teste)"`.
+ */
+export function followUpLabel(
+	followUp: Pick<FollowUpView, "patientName" | "patientHint">,
+): string {
+	const hint = followUp.patientHint ? ` (${followUp.patientHint})` : "";
+	return `retorno de ${followUp.patientName}${hint}`;
+}
+
 function FollowUpButtons({
 	followUp,
 	actions,
@@ -165,24 +203,31 @@ function FollowUpButtons({
 	followUp: FollowUpView;
 	actions: FollowUpActions | undefined;
 }) {
-	const label = `retorno de ${followUp.patientName}`;
+	const label = followUpLabel(followUp);
 	if (!actions && !followUp.whatsAppUrl) return null;
+	const pending = actions?.pendingIds.has(followUp.id) ?? false;
 	return (
-		<div className="flex flex-wrap items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2" aria-busy={pending}>
 			{actions
 				? quickStatuses(followUp.status).map((status) => (
 						<Button
 							key={status}
-							size="sm"
 							variant="outline"
+							className="h-10"
+							disabled={pending}
 							onClick={() => actions.setStatus(followUp, status)}
 						>
 							{FOLLOW_UP_STATUS_LABELS[status]}
 						</Button>
 					))
 				: null}
+			{pending ? (
+				<span role="status" className="text-sm text-muted-foreground">
+					Salvando…
+				</span>
+			) : null}
 			{followUp.whatsAppUrl ? (
-				<Button size="sm" variant="outline" asChild>
+				<Button variant="outline" className="h-10" asChild>
 					<a href={followUp.whatsAppUrl} target="_blank" rel="noopener noreferrer">
 						<MessageCircle aria-hidden="true" />
 						WhatsApp
@@ -194,6 +239,7 @@ function FollowUpButtons({
 					<Button
 						variant="ghost"
 						size="icon"
+						className="size-10"
 						aria-label={`Editar ${label}`}
 						onClick={() => actions.edit(followUp)}
 					>
@@ -202,6 +248,7 @@ function FollowUpButtons({
 					<Button
 						variant="ghost"
 						size="icon"
+						className="size-10"
 						aria-label={`Excluir ${label}`}
 						onClick={() => actions.remove(followUp)}
 					>

@@ -7,8 +7,9 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
-import { formatMonth, monthOf } from "../../../core/domain/dates.ts";
+import { formatMonth, monthOf, yearOf } from "../../../core/domain/dates.ts";
 import { counted } from "../../../core/domain/text.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getMonthDetail } from "../../../server/summaries.functions.ts";
 import {
 	FixedCostLines,
@@ -24,6 +25,11 @@ export const Route = createFileRoute("/$clinic/resumo/$month")({
 		getMonthDetail({
 			data: { clinicSlug: params.clinic, input: { month: params.month } },
 		}),
+	head: ({ match, loaderData }) =>
+		clinicHead(
+			loaderData ? `Resumo de ${formatMonth(loaderData.month)}` : "Resumo",
+			match.context,
+		),
 	component: MonthDetail,
 	notFoundComponent: ClinicNotFound,
 });
@@ -48,9 +54,9 @@ function MonthDetail() {
 				<BackLink
 					to="/$clinic/resumo"
 					params={{ clinic }}
-					search={{ year: Number(month.slice(0, 4)) }}
+					search={{ year: yearOf(month) }}
 				>
-					Resumo de {month.slice(0, 4)}
+					Resumo de {yearOf(month)}
 				</BackLink>
 				<PageHeader
 					title={`Resumo de ${formatMonth(month)}`}
@@ -62,6 +68,13 @@ function MonthDetail() {
 					onChange={(next) => show({ month: next })}
 				/>
 			</div>
+			{statement.forecast ? (
+				<p role="note" className="rounded-lg border border-dashed p-3 text-sm">
+					<span className="font-medium">Previsão.</span> Este mês ainda não chegou: os
+					custos fixos já contam, o resto aparece conforme os lançamentos. Ele fica fora
+					do total do ano.
+				</p>
+			) : null}
 			<StatCards
 				cards={[
 					{ label: "Faturamento", valueCents: summary.revenueCents },
@@ -74,11 +87,17 @@ function MonthDetail() {
 					{
 						label: "Lucro líquido",
 						valueCents: summary.netProfitCents,
-						note: "após material e custos fixos",
+						note: statement.forecast ? "previsão" : "após material e custos fixos",
 					},
 				]}
 			/>
 			<ResultLines summary={summary} />
+			<TransferLines
+				clinic={clinic}
+				month={month}
+				rows={statement.transfers}
+				totalCents={summary.transferTotalCents}
+			/>
 			<KindLines
 				clinic={clinic}
 				month={month}
@@ -87,7 +106,6 @@ function MonthDetail() {
 			/>
 			<ProcedureLines rows={statement.byProcedure} />
 			<MethodLines rows={statement.byMethod} />
-			<TransferLines clinic={clinic} month={month} rows={statement.transfers} />
 			<FixedCostLines
 				clinic={clinic}
 				month={month}

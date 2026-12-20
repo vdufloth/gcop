@@ -1,19 +1,24 @@
-import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { monthName } from "../../../components/month-labels.ts";
+import { MONTH_RANGE } from "../../../components/month-search.ts";
 import { OptionSelect } from "../../../components/option-select.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
+import { StepSwitcher } from "../../../components/step-switcher.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import type { YearMonth } from "../../../core/domain/dates.ts";
+import { addMonths, type YearMonth } from "../../../core/domain/dates.ts";
 import type { FixedCostCell } from "../../../core/domain/fixed-cost.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import type {
 	FixedCostRow,
 	FixedCostYear,
 } from "../../../core/use-cases/fixed-costs.ts";
-import { periodText } from "./-cost-labels.ts";
+import { itemDetail } from "./-cost-labels.ts";
 
-/** Previous month, the twelve months of the year in a select, next month. */
+/**
+ * Previous month, the twelve months of the year in a select, next month. The
+ * arrows go on into the neighbouring year (December → January).
+ */
 function MonthOfYear({
 	months,
 	month,
@@ -23,40 +28,22 @@ function MonthOfYear({
 	month: YearMonth;
 	onChange: (month: YearMonth) => void;
 }) {
-	const index = months.indexOf(month);
-	const step = (count: number) => {
-		const next = months[index + count];
-		if (next) onChange(next);
-	};
 	return (
-		<div className="flex items-center gap-2">
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Mês anterior"
-				disabled={index <= 0}
-				onClick={() => step(-1)}
-			>
-				<ChevronLeft aria-hidden="true" />
-			</Button>
-			<div className="min-w-0 flex-1">
+		<StepSwitcher
+			unit="Mês"
+			labelClassName="min-w-0 flex-1"
+			label={
 				<OptionSelect
 					aria-label="Mês"
 					value={month}
 					options={months.map((each) => ({ value: each, label: monthName(each) }))}
 					onChange={(event) => onChange(event.currentTarget.value)}
 				/>
-			</div>
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Próximo mês"
-				disabled={index >= months.length - 1}
-				onClick={() => step(1)}
-			>
-				<ChevronRight aria-hidden="true" />
-			</Button>
-		</div>
+			}
+			canStepBack={month > MONTH_RANGE.first}
+			canStepForward={month < MONTH_RANGE.last}
+			onStep={(count) => onChange(addMonths(month, count))}
+		/>
 	);
 }
 
@@ -99,8 +86,7 @@ function ItemLine({
 				<span className="min-w-0">
 					<span className="block font-medium break-words">{item.description}</span>
 					<span className="block text-xs break-words text-muted-foreground">
-						{item.category ? `${item.category} · ` : ""}
-						{periodText(item)}
+						{itemDetail(item)}
 					</span>
 				</span>
 				<span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -110,8 +96,8 @@ function ItemLine({
 			<Button
 				variant="ghost"
 				size="icon"
-				className="my-auto mr-1 shrink-0"
-				aria-label={`Editar ${item.description}`}
+				className="my-auto mr-1 size-10 shrink-0"
+				aria-label={`Editar ${item.description} (${itemDetail(item)})`}
 				onClick={onEdit}
 			>
 				<Pencil aria-hidden="true" />
@@ -120,50 +106,77 @@ function ItemLine({
 	);
 }
 
-/**
- * Phones: twelve columns do not fit, so one month at a time. A month selector
- * and the items with that month's amount; tapping an item opens the amount of
- * the month, the pencil opens the item itself.
- */
-export function MonthList({
-	year,
-	items,
-	month,
-	onMonthChange,
-	onEdit,
-	onEditMonth,
-}: {
+interface MonthListProps {
 	year: FixedCostYear;
 	items: FixedCostRow[];
 	month: YearMonth;
+	/** May be a month of another year (the arrows cross December and January). */
 	onMonthChange: (month: YearMonth) => void;
 	onEdit: (item: FixedCostRow) => void;
 	onEditMonth: (item: FixedCostRow, month: YearMonth) => void;
+}
+
+/** The items of the list, each with the month's amount. */
+function ItemLines({
+	items,
+	index,
+	month,
+	onEdit,
+	onEditMonth,
+}: Pick<MonthListProps, "items" | "month" | "onEdit" | "onEditMonth"> & {
+	index: number;
 }) {
+	return (
+		<ul className="divide-y rounded-lg border">
+			{items.map((item) => (
+				<ItemLine
+					key={item.id}
+					item={item}
+					cell={item.cells[index] as FixedCostCell}
+					onEdit={() => onEdit(item)}
+					onEditMonth={() => onEditMonth(item, month)}
+				/>
+			))}
+		</ul>
+	);
+}
+
+/**
+ * Narrow screens: twelve columns do not fit, so one month at a time. A month
+ * selector and the items that count in that month with their amount; tapping
+ * an item opens the amount of the month, the pencil opens the item itself.
+ * The items of the year that do not count in the month (ended, not started,
+ * or the other half of an item split by a change of amount) are folded below.
+ */
+export function MonthList(props: MonthListProps) {
+	const { year, items, month, onMonthChange } = props;
 	const index = year.months.indexOf(month);
+	const counts = (item: FixedCostRow) => item.cells[index]?.source !== "none";
+	const counting = items.filter(counts);
+	const resting = items.filter((item) => !counts(item));
+	const name = monthName(month).toLowerCase();
 	return (
 		<div className="flex flex-col gap-4">
 			<MonthOfYear months={year.months} month={month} onChange={onMonthChange} />
 			<StatCards
 				cards={[
-					{
-						label: `Custos de ${monthName(month).toLowerCase()}`,
-						valueCents: year.monthTotals[index] ?? 0,
-					},
+					{ label: `Custos de ${name}`, valueCents: year.monthTotals[index] ?? 0 },
 					{ label: `Total de ${year.year}`, valueCents: year.totalCents },
 				]}
 			/>
-			<ul className="divide-y rounded-lg border">
-				{items.map((item) => (
-					<ItemLine
-						key={item.id}
-						item={item}
-						cell={item.cells[index] as FixedCostCell}
-						onEdit={() => onEdit(item)}
-						onEditMonth={() => onEditMonth(item, month)}
-					/>
-				))}
-			</ul>
+			{counting.length === 0 ? (
+				<p className="text-sm text-muted-foreground">Nenhum custo conta em {name}.</p>
+			) : (
+				<ItemLines {...props} items={counting} index={index} />
+			)}
+			{resting.length === 0 ? null : (
+				<details>
+					<summary className="min-h-10 cursor-pointer py-2 text-sm">
+						Não contam em {name} ({resting.length})
+					</summary>
+					<ItemLines {...props} items={resting} index={index} />
+				</details>
+			)}
 			<p className="text-xs text-muted-foreground">
 				Toque em um item para digitar o valor deste mês; o lápis edita o item
 				(descrição, valor padrão, período).

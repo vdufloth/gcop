@@ -4,8 +4,11 @@ import {
 	type ChoicesOwner,
 	deviceStorage,
 	type EntryChoices,
+	type ReportChoices,
 	readEntryChoices,
+	readReportChoices,
 	rememberEntryChoices,
+	rememberReportChoices,
 } from "../lib/device-choices.ts";
 
 const clinicRoute = getRouteApi("/$clinic");
@@ -31,15 +34,40 @@ export type ClinicOptions = ReturnType<typeof useClinicOptions>;
  * Example: `const choices = useEntryChoices(); choices.remember({ hasInvoice: true })`.
  */
 export function useEntryChoices() {
-	const { shell } = clinicRoute.useRouteContext();
-	const clinic = shell.clinic.slug;
-	const userId = shell.userId;
-	return useMemo(() => {
-		const owner: ChoicesOwner = { clinic, userId };
-		return {
+	const owner = useChoicesOwner();
+	return useMemo(
+		() => ({
 			read: (): Partial<EntryChoices> => readEntryChoices(deviceStorage(), owner),
 			remember: (choices: Partial<EntryChoices>): void =>
 				rememberEntryChoices(deviceStorage(), owner, choices),
-		};
-	}, [clinic, userId]);
+		}),
+		[owner],
+	);
+}
+
+/**
+ * The option of the partner report this user last chose on this device
+ * (patients by initials or by full name, the default), and how to remember a
+ * new one. Like `useEntryChoices`, read it in an effect or an event handler.
+ *
+ * Example: `const choices = useReportChoices(); choices.remember({ hidePatientNames: true })`.
+ */
+export function useReportChoices() {
+	const owner = useChoicesOwner();
+	return useMemo(
+		() => ({
+			read: (): ReportChoices => readReportChoices(deviceStorage(), owner),
+			remember: (choices: ReportChoices): void =>
+				rememberReportChoices(deviceStorage(), owner, choices),
+		}),
+		[owner],
+	);
+}
+
+/** Whose choices this device keeps: the signed-in user, in this clinic. */
+function useChoicesOwner(): ChoicesOwner {
+	const { shell } = clinicRoute.useRouteContext();
+	const clinic = shell.clinic.slug;
+	const userId = shell.userId;
+	return useMemo(() => ({ clinic, userId }), [clinic, userId]);
 }

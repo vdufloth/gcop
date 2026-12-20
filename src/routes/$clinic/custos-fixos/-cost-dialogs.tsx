@@ -1,8 +1,7 @@
-import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { ConfirmDialog, NoticeDialog } from "../../../components/confirm-dialog.tsx";
 import { failureOf, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import { useSaved } from "../../../components/use-saved.ts";
 import type { YearMonth } from "../../../core/domain/dates.ts";
 import { newId } from "../../../core/domain/id.ts";
 import type { FixedCostRow } from "../../../core/use-cases/fixed-costs.ts";
@@ -45,14 +44,9 @@ interface Shared {
  * categories });` then `costs.editMonth(item, "2027-03")` and `{costs.dialogs}`.
  */
 export function useFixedCostDialogs(shared: Shared): FixedCostDialogs {
-	const router = useRouter();
+	const saved = useSaved();
 	const [open, setOpen] = useState<Open>(null);
 	const close = () => setOpen(null);
-
-	async function saved(message: string) {
-		toast.success(message);
-		await router.invalidate();
-	}
 
 	return {
 		add: () => setOpen({ kind: "new", id: newId() }),
@@ -125,8 +119,8 @@ function OpenDialog({
 	}
 	return (
 		<CostItemDialog
-			// A new id (or another item) starts the form over.
-			key={open.kind === "new" ? open.id : open.item.id}
+			// A new id (or another item, or another version of it) starts the form over.
+			key={open.kind === "new" ? open.id : `${open.item.id}-${open.item.version}`}
 			clinic={clinic}
 			target={open.kind === "new" ? { newId: open.id } : { item: open.item }}
 			currentMonth={currentMonth}

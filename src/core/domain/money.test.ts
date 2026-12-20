@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyRate,
 	assertCents,
+	formatAmount,
 	formatBRL,
 	moneyInputValue,
 	parseBRL,
@@ -117,5 +118,13 @@ describe("readMoney", () => {
 		expect(readMoney("abc")).toBeNull();
 		expect(readMoney(null)).toBeNull();
 		expect(readMoney(undefined)).toBeNull();
+	});
+});
+
+describe("formatAmount", () => {
+	it("writes money without the currency symbol, negatives included", () => {
+		expect(formatAmount(123_456)).toBe("1.234,56");
+		expect(formatAmount(-500)).toBe("-5,00");
+		expect(formatAmount(0)).toBe("0,00");
 	});
 });

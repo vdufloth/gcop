@@ -1,9 +1,10 @@
 import { getRouteApi } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { ClinicLogo } from "../../../../components/clinic-logo.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
+import { Section } from "../../../../components/section.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { InactiveBadge } from "../../../../components/status-badge.tsx";
+import { WideOrStacked } from "../../../../components/wide-table.tsx";
 import { formatDate, formatMonth } from "../../../../core/domain/dates.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import type {
@@ -11,18 +12,17 @@ import type {
 	MaterialRow,
 	PartnerReportView,
 } from "../../../../core/use-cases/partner-reports.ts";
+import { entryOrigin } from "./-report-labels.ts";
 
 const clinicRoute = getRouteApi("/$clinic");
 
 /*
- * Each list is rendered twice: stacked rows for phones and a real table for
- * wide screens and for paper (a table is what repeats its header on every
- * printed page). Only one of the two is ever visible.
+ * Each list is rendered twice (`WideOrStacked`): stacked rows for narrow
+ * screens and a real table for wide ones and for paper.
  */
-const STACKED = "divide-y rounded-lg border md:hidden print:hidden";
+const STACKED = "divide-y rounded-lg border";
 // On paper: a smaller type and tighter cells, so a name fits its line on A4.
-const TABLE =
-	"hidden w-full border-collapse text-sm md:table print:table print:text-[9pt]";
+const TABLE = "w-full border-collapse text-sm print:text-[9pt]";
 const HEAD =
 	"border-b px-2 py-1.5 text-left align-bottom font-medium whitespace-nowrap print:px-1.5 print:py-1";
 const CELL = "border-b px-2 py-1.5 align-top break-words print:px-1.5 print:py-1";
@@ -119,47 +119,43 @@ function StatementHeading({
 					Pacientes identificados pelas iniciais.
 				</p>
 			) : null}
+			{/* On paper the answer comes first; the screen has the cards for it. */}
+			<p className="hidden text-base print:block">
+				Total a receber:{" "}
+				<span className="font-semibold tabular-nums">
+					{formatBRL(report.totalCents)}
+				</span>
+				<span className="text-sm">
+					{" "}
+					(comissões {formatBRL(report.commissionTotalCents)} + material{" "}
+					{formatBRL(report.materialTotalCents)})
+				</span>
+			</p>
 		</div>
-	);
-}
-
-function Section({
-	title,
-	note,
-	children,
-}: {
-	title: string;
-	note: string;
-	children: ReactNode;
-}) {
-	return (
-		<section aria-label={title} className="flex flex-col gap-2">
-			<div>
-				<h3 className="font-medium">{title}</h3>
-				<p className="text-sm text-muted-foreground">{note}</p>
-			</div>
-			{children}
-		</section>
 	);
 }
 
 function CommissionSection({ report }: { report: PartnerReportView }) {
 	return (
 		<Section
+			level={3}
 			title="Comissões"
 			note="Sobre o que foi recebido no mês, com o percentual de cada recebimento."
 		>
 			{report.commissions.length === 0 ? (
 				<EmptyState title="Nenhum recebimento deste parceiro no mês." />
 			) : (
-				<>
-					<ul className={STACKED}>
-						{report.commissions.map((line) => (
-							<CommissionItem key={line.receiptId} line={line} />
-						))}
-					</ul>
-					<CommissionTable report={report} />
-				</>
+				<WideOrStacked
+					printWide
+					stacked={
+						<ul className={STACKED}>
+							{report.commissions.map((line) => (
+								<CommissionItem key={line.receiptId} line={line} />
+							))}
+						</ul>
+					}
+					wide={<CommissionTable report={report} />}
+				/>
 			)}
 		</Section>
 	);
@@ -176,8 +172,8 @@ function CommissionItem({ line }: { line: CommissionRow }) {
 						.join(" · ")}
 				</span>
 				<span className="text-sm text-muted-foreground tabular-nums">
-					Atendimento de {formatDate(line.entryDate)} · {formatBRL(line.receivedCents)}{" "}
-					× {formatPercent(line.commissionRateBps)}
+					{entryOrigin(line.entryKind, line.entryDate)} ·{" "}
+					{formatBRL(line.receivedCents)} × {formatPercent(line.commissionRateBps)}
 				</span>
 			</span>
 			<span className={`shrink-0 font-medium ${MONEY}`}>
@@ -194,8 +190,8 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 				<tr>
 					<th className={HEAD}>Recebido em</th>
 					<th className={HEAD}>Paciente / pagador</th>
-					<th className={HEAD}>Procedimento</th>
-					<th className={HEAD}>Atendimento</th>
+					<th className={HEAD}>Procedimento / contrato</th>
+					<th className={HEAD}>Lançado em</th>
 					<th className={`${HEAD} text-right`}>Recebido</th>
 					<th className={`${HEAD} text-right`}>%</th>
 					<th className={`${HEAD} text-right`}>Comissão</th>
@@ -237,20 +233,24 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 function MaterialSection({ report }: { report: PartnerReportView }) {
 	return (
 		<Section
+			level={3}
 			title="Material a repassar"
-			note="Material dos atendimentos feitos no mês."
+			note="Material dos lançamentos com data no mês."
 		>
 			{report.materials.length === 0 ? (
 				<EmptyState title="Nenhum material deste parceiro no mês." />
 			) : (
-				<>
-					<ul className={STACKED}>
-						{report.materials.map((line) => (
-							<MaterialItem key={line.entryId} line={line} />
-						))}
-					</ul>
-					<MaterialTable report={report} />
-				</>
+				<WideOrStacked
+					printWide
+					stacked={
+						<ul className={STACKED}>
+							{report.materials.map((line) => (
+								<MaterialItem key={line.entryId} line={line} />
+							))}
+						</ul>
+					}
+					wide={<MaterialTable report={report} />}
+				/>
 			)}
 		</Section>
 	);
@@ -262,7 +262,7 @@ function MaterialItem({ line }: { line: MaterialRow }) {
 			<span className="flex min-w-0 flex-col gap-0.5">
 				<span className="font-medium break-words">{line.billedTo}</span>
 				<span className="text-sm break-words text-muted-foreground">
-					{[`Atendimento de ${formatDate(line.entryDate)}`, line.what]
+					{[entryOrigin(line.entryKind, line.entryDate), line.what]
 						.filter(Boolean)
 						.join(" · ")}
 				</span>
@@ -279,9 +279,9 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 		<table className={TABLE}>
 			<thead>
 				<tr>
-					<th className={HEAD}>Atendimento</th>
+					<th className={HEAD}>Lançado em</th>
 					<th className={HEAD}>Paciente / pagador</th>
-					<th className={HEAD}>Procedimento</th>
+					<th className={HEAD}>Procedimento / contrato</th>
 					<th className={`${HEAD} text-right`}>Material</th>
 				</tr>
 			</thead>
@@ -313,7 +313,7 @@ function StatementTotals({ report }: { report: PartnerReportView }) {
 		["Material", report.materialTotalCents],
 	];
 	return (
-		<dl className="report-totals w-full rounded-lg sm:ml-auto sm:max-w-xs print:ml-auto print:max-w-xs border p-4 text-sm">
+		<dl className="report-totals w-full rounded-lg border p-4 text-sm sm:ml-auto sm:max-w-xs print:ml-auto print:max-w-xs">
 			{rows.map(([label, cents]) => (
 				<div key={label} className="flex justify-between gap-4 py-0.5">
 					<dt>{label}</dt>

@@ -334,3 +334,16 @@ export function draftConcerns(
 		today,
 	});
 }
+
+/**
+ * Whether the draft has material to pass on but no partner to pass it to. It
+ * is allowed (the amount leaves the profit and shows as "Sem parceiro" in the
+ * month's transfers), but it is usually a partner left unchosen.
+ *
+ * Example: `materialWithoutPartner({ materialCents: 5000, partnerId: "" })` → `true`.
+ */
+export function materialWithoutPartner(
+	draft: Pick<EntryDraft, "materialCents" | "partnerId">,
+): boolean {
+	return (draft.materialCents ?? 0) > 0 && draft.partnerId === "";
+}

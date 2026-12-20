@@ -1,13 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
 	type CreateFollowUpInput,
-	countOverdueFollowUps,
 	createFollowUp,
 	deleteFollowUp,
-	type EntryFollowUpsInput,
 	type FollowUpIdInput,
 	followUpAlerts,
-	listEntryFollowUps,
 	listFollowUps,
 	listPatientFollowUps,
 	type PatientFollowUpsInput,
@@ -34,26 +31,11 @@ export const getFollowUpAlerts = createServerFn({ method: "GET" })
 		return followUpAlerts(repositories(), context);
 	});
 
-/** The number on the menu's "Retornos" badge. */
-export const getOverdueFollowUpCount = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicOnly)
-	.handler(async ({ context: { clinicContext: context } }) => {
-		return countOverdueFollowUps(repositories(), context);
-	});
-
 export const getPatientFollowUps = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicRequest<PatientFollowUpsInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return orNotFound(() => listPatientFollowUps(repositories(), context, data.input));
-	});
-
-export const getEntryFollowUps = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicRequest<EntryFollowUpsInput>())
-	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return orNotFound(() => listEntryFollowUps(repositories(), context, data.input));
 	});
 
 export const addFollowUp = createServerFn({ method: "POST" })

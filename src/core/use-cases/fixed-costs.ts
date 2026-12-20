@@ -3,27 +3,35 @@ import {
 	addMonths,
 	FIRST_MONTH,
 	formatMonth,
-	isYearMonth,
 	LAST_MONTH,
 	monthsOfYear,
 	type YearMonth,
 } from "../domain/dates.ts";
 import {
+	type FixedCost,
 	type FixedCostCell,
 	fixedCostCell,
 	fixedCostHasHistory,
-	isActiveIn,
+	overridesWhere,
+	pastMonthsChanged,
+	splitMonthOf,
 } from "../domain/fixed-cost.ts";
 import { newId } from "../domain/id.ts";
 import { type Cents, sumCents } from "../domain/money.ts";
 import { compareNames } from "../domain/text.ts";
-import type { FixedCostRecord, Repositories } from "../ports/index.ts";
+import type {
+	FixedCostChanges,
+	FixedCostRecord,
+	NewFixedCost,
+	Repositories,
+} from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
 	assertSameVersion,
 	assertSaved,
 	clientId,
 	currentMonth,
+	knownMonth,
 	moneyCents,
 	recordId,
 	recordVersion,
@@ -38,13 +46,7 @@ const NOT_FOUND = "Custo fixo não encontrado.";
 /** The months the app works with; the same range the month pickers offer. */
 export { FIRST_MONTH, LAST_MONTH };
 
-function isKnownMonth(value: string): boolean {
-	return isYearMonth(value) && value >= FIRST_MONTH && value <= LAST_MONTH;
-}
-
-const month = z
-	.string({ error: "Mês inválido." })
-	.refine(isKnownMonth, "Mês inválido.");
+const month = knownMonth;
 
 /** A month that may be left empty: "" and null mean "no limit". */
 const openMonth = z
@@ -70,15 +72,31 @@ const fixedCostFields = z.object({
 		.transform((value) => value || null),
 	/** Null: the item has no standard amount, only what is typed month by month. */
 	defaultCents: amount.nullish().transform((value) => value ?? null),
-	activeFrom: openMonth,
+	/**
+	 * Required: an item without a first month would count in every past month,
+	 * also before the clinic existed.
+	 */
+	activeFrom: z
+		.string({ error: "Informe o mês em que o custo começa a contar." })
+		.min(1, "Informe o mês em que o custo começa a contar.")
+		.pipe(month),
 	activeUntil: openMonth,
 });
+
+/** The user saw how many past months change and said yes. */
+const confirmPastMonths = z.boolean({ error: "Confirmação inválida." }).default(false);
 
 export const listFixedCostsInput = z.object({ year: optionalYear }).default({});
 export const createFixedCostInput = fixedCostFields.extend({ id: clientId });
 export const updateFixedCostInput = fixedCostFields.extend({
 	id: recordId,
 	version: recordVersion,
+	/**
+	 * "A partir de": the first month the new standard amount counts in, for an
+	 * item with history. Absent: the clinic's current month.
+	 */
+	fromMonth: month.optional(),
+	confirmPastMonths,
 });
 export const setFixedCostMonthInput = z.object({
 	id: recordId,
@@ -91,6 +109,7 @@ export const endFixedCostInput = z.object({
 	version: recordVersion,
 	/** The first month in which the item no longer counts. */
 	fromMonth: month,
+	confirmPastMonths,
 });
 export const deleteFixedCostInput = z.object({ id: recordId });
 
@@ -100,6 +119,16 @@ export type UpdateFixedCostInput = z.input<typeof updateFixedCostInput>;
 export type SetFixedCostMonthInput = z.input<typeof setFixedCostMonthInput>;
 export type EndFixedCostInput = z.input<typeof endFixedCostInput>;
 export type DeleteFixedCostInput = z.input<typeof deleteFixedCostInput>;
+
+/**
+ * What an edit or an ending answers. "confirm": nothing was written, because
+ * `pastMonths` months before the clinic's current one would change (and
+ * `pastTypedAmounts` amounts typed for them would be erased); sending the same
+ * again with `confirmPastMonths: true` writes it.
+ */
+export type FixedCostChangeOutcome =
+	| { status: "saved" }
+	| { status: "confirm"; pastMonths: number; pastTypedAmounts: number };
 
 /** One item of the yearly grid. */
 export interface FixedCostRow {
@@ -113,8 +142,14 @@ export interface FixedCostRow {
 	/** The amount of each month of the year, January first, and where it comes from. */
 	cells: FixedCostCell[];
 	totalCents: Cents;
-	/** False: the active period is wholly outside the year and no month has an amount. */
+	/** False: no month of the year has an amount, standard or typed. */
 	inYear: boolean;
+	/**
+	 * True when it counts, or had an amount typed, in a month already past
+	 * (`fixedCostHasHistory`): it cannot be deleted, and a new standard amount
+	 * takes an "a partir de" month.
+	 */
+	hasHistory: boolean;
 	/** True when removing it changes no month already past (see `deleteFixedCost`). */
 	deletable: boolean;
 }
@@ -132,10 +167,6 @@ export interface FixedCostYear {
 	categories: string[];
 }
 
-function touchesYear(cost: FixedCostRecord, months: YearMonth[]): boolean {
-	return months.some((each) => isActiveIn(cost, each) || cost.overrides.has(each));
-}
-
 function rowOf(
 	cost: FixedCostRecord,
 	months: YearMonth[],
@@ -143,12 +174,16 @@ function rowOf(
 ): FixedCostRow {
 	const cells = months.map((each) => fixedCostCell(cost, each));
 	const { overrides: _overrides, ...fields } = cost;
+	const hasHistory = fixedCostHasHistory(cost, today);
 	return {
 		...fields,
 		cells,
 		totalCents: sumCents(cells.map((cell) => cell.amountCents)),
-		inYear: touchesYear(cost, months),
-		deletable: !fixedCostHasHistory(cost, today),
+		// An item without standard amount and nothing typed in the year is not a
+		// row of dashes: it is listed apart, outside the year.
+		inYear: cells.some((cell) => cell.source !== "none"),
+		hasHistory,
+		deletable: !hasHistory,
 	};
 }
 
@@ -156,7 +191,12 @@ function byCategoryThenDescription(a: FixedCostRow, b: FixedCostRow): number {
 	if (a.category === null && b.category !== null) return 1;
 	if (a.category !== null && b.category === null) return -1;
 	const byCategory = compareNames(a.category ?? "", b.category ?? "");
-	return byCategory !== 0 ? byCategory : compareNames(a.description, b.description);
+	if (byCategory !== 0) return byCategory;
+	const byDescription = compareNames(a.description, b.description);
+	// An item split by a change of amount: the older period first.
+	return byDescription !== 0
+		? byDescription
+		: (a.activeFrom ?? "").localeCompare(b.activeFrom ?? "");
 }
 
 function categoriesOf(items: FixedCostRow[]): string[] {
@@ -171,7 +211,8 @@ function categoriesOf(items: FixedCostRow[]): string[] {
  * The fixed costs of a year (default: the clinic's current year) as a grid:
  * one row per item, twelve month amounts each, with the totals per item and
  * per month. Month amount = the amount typed for that month, else the standard
- * amount within the active period, else nothing (`fixedCostCell`).
+ * amount within the active period, else nothing (`fixedCostCell`). The grid's
+ * totals are the plan for the whole year, future months included.
  *
  * Example: `listFixedCosts(repos, context, { year: 2027 })`.
  */
@@ -249,23 +290,112 @@ export async function createFixedCost(
 	return { id };
 }
 
+interface EditPlan {
+	/** What the item itself becomes. */
+	kept: FixedCostChanges;
+	/** The item that carries the new amount from `splitMonth` on, when the edit splits. */
+	successor: NewFixedCost | null;
+	splitMonth: YearMonth | null;
+}
+
 /**
- * Edits description, category, standard amount and active period. Amounts
- * typed for specific months stay as they are. `version` must be the one the
- * caller loaded; otherwise the edit is refused (changed elsewhere).
+ * How an edit is carried out. A new standard amount on an item with history
+ * does not touch the months before `fromMonth`: the item ends the month before
+ * and a successor (same description and category) carries the new amount.
+ */
+function planEdit(
+	cost: FixedCostRecord,
+	fields: FixedCostChanges,
+	fromMonth: YearMonth,
+	today: YearMonth,
+): EditPlan {
+	const splitMonth = splitMonthOf(cost, { ...fields, fromMonth }, today);
+	if (splitMonth === null) return { kept: fields, successor: null, splitMonth };
+	if (fields.activeUntil !== null && splitMonth > fields.activeUntil) {
+		throw new DomainError(
+			"invalid",
+			`O novo valor começaria em ${formatMonth(splitMonth)}, depois do último mês do item (${formatMonth(fields.activeUntil)}).`,
+		);
+	}
+	const kept = {
+		...fields,
+		defaultCents: cost.defaultCents,
+		activeUntil: addMonths(splitMonth, -1),
+	};
+	return {
+		kept,
+		successor: { ...fields, id: newId(), activeFrom: splitMonth },
+		splitMonth,
+	};
+}
+
+/** The item (and its successor) as the plan would leave them, for counting what changes. */
+function afterEdit(cost: FixedCostRecord, plan: EditPlan): FixedCost[] {
+	const split = plan.splitMonth;
+	if (plan.successor === null || split === null) return [{ ...cost, ...plan.kept }];
+	return [
+		{ ...cost, ...plan.kept, overrides: overridesWhere(cost, (each) => each < split) },
+		{ ...plan.successor, overrides: overridesWhere(cost, (each) => each >= split) },
+	];
+}
+
+async function writeEdit(
+	tx: Tx,
+	clinicId: string,
+	cost: FixedCostRecord,
+	plan: EditPlan,
+): Promise<void> {
+	assertSaved(await tx.fixedCosts.update(clinicId, cost.id, plan.kept, cost.version));
+	if (plan.successor === null || plan.splitMonth === null) return;
+	await tx.fixedCosts.insert(clinicId, plan.successor);
+	await tx.fixedCosts.moveOverrides(clinicId, {
+		fromCostId: cost.id,
+		toCostId: plan.successor.id,
+		fromMonth: plan.splitMonth,
+	});
+}
+
+/**
+ * Edits description, category, standard amount and active period. `version`
+ * must be the one the caller loaded; otherwise the edit is refused (changed
+ * elsewhere).
+ *
+ * Past statements are protected:
+ * - description and category always apply in place;
+ * - a new standard amount on an item with history (`fixedCostHasHistory`)
+ *   counts from `fromMonth` (default: the clinic's current month). The item
+ *   ends the month before and a successor with the same description and
+ *   category carries the new amount, with the amounts typed for `fromMonth` or
+ *   later;
+ * - whatever would still change a month before the current one (a `fromMonth`
+ *   in the past, a period that makes past months gain or lose the cost)
+ *   answers `{ status: "confirm", pastMonths }` and writes nothing until it is
+ *   sent again with `confirmPastMonths: true`.
+ *
+ * Example: `updateFixedCost(repos, context, { id, version: 1, description:
+ * "Aluguel", defaultCents: 300_000, activeFrom: "2026-01", fromMonth: "2027-04" })`
+ * → `{ status: "saved" }`; March keeps the old amount.
  */
 export async function updateFixedCost(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<void> {
-	const { id, version, ...fields } = updateFixedCostInput.parse(rawInput);
+): Promise<FixedCostChangeOutcome> {
+	const { id, version, fromMonth, confirmPastMonths, ...fields } =
+		updateFixedCostInput.parse(rawInput);
 	assertPeriod(fields);
 	const clinicId = context.clinic.id;
-	await repos.transaction(async (tx) => {
+	const today = currentMonth(context);
+	return repos.transaction(async (tx) => {
 		const cost = await findFixedCost(tx, clinicId, id);
 		assertSameVersion(cost.version, version);
-		assertSaved(await tx.fixedCosts.update(clinicId, id, fields, version));
+		const plan = planEdit(cost, fields, fromMonth ?? today, today);
+		const pastMonths = pastMonthsChanged([cost], afterEdit(cost, plan), today);
+		if (pastMonths > 0 && !confirmPastMonths) {
+			return { status: "confirm", pastMonths, pastTypedAmounts: 0 };
+		}
+		await writeEdit(tx, clinicId, cost, plan);
+		return { status: "saved" };
 	});
 }
 
@@ -309,32 +439,73 @@ function assertEndsAfterStart(cost: FixedCostRecord, fromMonth: YearMonth): void
 	);
 }
 
+/** Ending never extends: an ended item only takes an earlier end. */
+function assertNotEndedBefore(cost: FixedCostRecord, fromMonth: YearMonth): void {
+	if (cost.activeUntil === null || fromMonth <= cost.activeUntil) return;
+	throw new DomainError(
+		"invalid",
+		`Este custo já está encerrado em ${formatMonth(cost.activeUntil)} (último mês em que conta). Para encerrar antes, escolha um mês até esse.`,
+	);
+}
+
+/** What ending from `fromMonth` would change in months already past. */
+function pastEffectOfEnding(
+	cost: FixedCostRecord,
+	fromMonth: YearMonth,
+	today: YearMonth,
+): { pastMonths: number; pastTypedAmounts: number } {
+	const ended: FixedCost = {
+		...cost,
+		activeUntil: addMonths(fromMonth, -1),
+		overrides: overridesWhere(cost, (each) => each < fromMonth),
+	};
+	const erased = overridesWhere(cost, (each) => each >= fromMonth && each < today);
+	return {
+		pastMonths: pastMonthsChanged([cost], [ended], today),
+		pastTypedAmounts: erased.size,
+	};
+}
+
 /**
  * Ends an item: from `fromMonth` on it counts nothing. The month before
  * becomes its last active month and the amounts typed for `fromMonth` or later
  * are removed. Earlier months keep what they had.
  *
+ * An item that is already ended is not extended: a `fromMonth` after its last
+ * month is refused. A `fromMonth` before the clinic's current month changes
+ * statements already past, so it answers `{ status: "confirm", pastMonths,
+ * pastTypedAmounts }` and writes nothing until sent again with
+ * `confirmPastMonths: true`.
+ *
  * Example: `endFixedCost(repos, context, { id, version: 1, fromMonth: "2027-07" })`
- * → last active month "2027-06".
+ * → `{ status: "saved" }`, last active month "2027-06".
  */
 export async function endFixedCost(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<void> {
-	const { id, version, fromMonth } = endFixedCostInput.parse(rawInput);
+): Promise<FixedCostChangeOutcome> {
+	const { id, version, fromMonth, confirmPastMonths } =
+		endFixedCostInput.parse(rawInput);
 	if (fromMonth === FIRST_MONTH) throw new DomainError("invalid", "Mês inválido.");
 	const clinicId = context.clinic.id;
-	await repos.transaction(async (tx) => {
+	const today = currentMonth(context);
+	return repos.transaction(async (tx) => {
 		const cost = await findFixedCost(tx, clinicId, id);
 		assertSameVersion(cost.version, version);
 		assertEndsAfterStart(cost, fromMonth);
+		assertNotEndedBefore(cost, fromMonth);
+		const past = pastEffectOfEnding(cost, fromMonth, today);
+		if (past.pastMonths + past.pastTypedAmounts > 0 && !confirmPastMonths) {
+			return { status: "confirm", ...past };
+		}
 		const changes = { activeUntil: addMonths(fromMonth, -1) };
 		assertSaved(await tx.fixedCosts.update(clinicId, id, changes, version));
 		await tx.fixedCosts.deleteOverrides(clinicId, id, {
 			from: fromMonth,
 			until: LAST_MONTH,
 		});
+		return { status: "saved" };
 	});
 }
 

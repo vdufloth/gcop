@@ -51,10 +51,21 @@ function statusOptions(statuses: readonly FollowUpStatus[]): SelectOption[] {
 	return statuses.map((value) => ({ value, label: FOLLOW_UP_STATUS_LABELS[value] }));
 }
 
-/** The status chosen in the form; anything unexpected reads as "unscheduled". */
-function statusIn(form: FormData): FollowUpStatus {
+/** The status chosen in the form, or null when it is not one the app knows. */
+export function statusIn(form: FormData): FollowUpStatus | null {
 	const chosen = form.get("status");
-	return FOLLOW_UP_STATUSES.find((status) => status === chosen) ?? "unscheduled";
+	return FOLLOW_UP_STATUSES.find((status) => status === chosen) ?? null;
+}
+
+/**
+ * The hint under the due date: where the one-tap choices count from.
+ *
+ * Example: `shortcutsHint("2027-03-10", true)` → `"Opcional. Os atalhos contam a
+ * partir do atendimento (10/03/2027)."`.
+ */
+export function shortcutsHint(from: IsoDate, fromEntry: boolean): string {
+	const origin = fromEntry ? "do atendimento" : "de hoje";
+	return `Opcional. Os atalhos contam a partir ${origin} (${formatDate(from)}).`;
 }
 
 function targetText(target: FollowUpTarget): string {
@@ -115,6 +126,7 @@ export function FollowUpDialog({
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		if (!followUp && !target && !patient) return { error: "Escolha o paciente." };
 		const status = statusIn(form);
+		if (status === null) return { error: "Situação inválida. Recarregue a página." };
 		const notes = String(form.get("notes") ?? "");
 		const result = await save({ dueDate, status, notes });
 		if (!result.ok) return failureOf(result);
@@ -142,9 +154,7 @@ export function FollowUpDialog({
 			<FormField
 				label="Data prevista"
 				htmlFor="follow-up-due-date"
-				hint={`Opcional. Os atalhos contam a partir de ${
-					target?.entry ? "o atendimento" : "hoje"
-				} (${formatDate(monthsFrom)}).`}
+				hint={shortcutsHint(monthsFrom, target?.entry !== undefined)}
 			>
 				<Input
 					id="follow-up-due-date"

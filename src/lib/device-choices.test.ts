@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
 	type ChoicesStorage,
 	readEntryChoices,
+	readReportChoices,
 	rememberEntryChoices,
+	rememberReportChoices,
 } from "./device-choices.ts";
 
 /** In-memory stand-in for `window.localStorage`. */
@@ -73,6 +75,49 @@ describe("entry choices kept on the device", () => {
 		expect(readEntryChoices(broken, owner)).toEqual({});
 		expect(() =>
 			rememberEntryChoices(broken, owner, { partnerId: "p1" }),
+		).not.toThrow();
+	});
+});
+
+describe("report choices", () => {
+	const owner = { clinic: "exemplo", userId: "u1" };
+
+	it("defaults to full names", () => {
+		expect(readReportChoices(new FakeStorage(), owner)).toEqual({
+			hidePatientNames: false,
+		});
+		expect(readReportChoices(null, owner)).toEqual({ hidePatientNames: false });
+		expect(readReportChoices(new BrokenStorage(), owner)).toEqual({
+			hidePatientNames: false,
+		});
+	});
+
+	it("remembers the option per clinic and user, apart from the entry choices", () => {
+		const storage = new FakeStorage();
+		rememberEntryChoices(storage, owner, { hasInvoice: true });
+		rememberReportChoices(storage, owner, { hidePatientNames: true });
+
+		expect(readReportChoices(storage, owner)).toEqual({ hidePatientNames: true });
+		expect(readEntryChoices(storage, owner)).toEqual({ hasInvoice: true });
+		expect(readReportChoices(storage, { ...owner, userId: "u2" })).toEqual({
+			hidePatientNames: false,
+		});
+
+		rememberReportChoices(storage, owner, { hidePatientNames: false });
+		expect(readReportChoices(storage, owner)).toEqual({ hidePatientNames: false });
+	});
+
+	it("reads anything it did not write as full names", () => {
+		const storage = new FakeStorage();
+		storage.setItem("gcop:report-choices:exemplo:u1", '{"hidePatientNames":"yes"}');
+		expect(readReportChoices(storage, owner)).toEqual({ hidePatientNames: false });
+		storage.setItem("gcop:report-choices:exemplo:u1", "not json");
+		expect(readReportChoices(storage, owner)).toEqual({ hidePatientNames: false });
+	});
+
+	it("ignores a storage that refuses to write", () => {
+		expect(() =>
+			rememberReportChoices(new BrokenStorage(), owner, { hidePatientNames: true }),
 		).not.toThrow();
 	});
 });

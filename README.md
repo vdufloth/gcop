@@ -27,17 +27,20 @@ Disponível hoje:
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
 - Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;
-  marcar como agendado, compareceu ou desistiu com um toque, agendar o próximo
-  retorno ao registrar o comparecimento, link do WhatsApp do responsável e o número
-  de atrasados no menu.
+  marcar como agendado, compareceu ou desistiu com um toque (com "Desfazer"),
+  agendar o próximo retorno ao registrar o comparecimento, link do WhatsApp do
+  responsável e o número de atrasados no menu.
 - Custos fixos: item com valor padrão por mês, período de validade, valor diferente
   em um mês específico e encerramento; grade do ano no computador, um mês por vez no
-  celular.
+  celular e no tablet. Mudar o valor padrão vale "a partir de" um mês: os meses
+  passados não são reescritos sem confirmação.
 - Resumo: o ano mês a mês (faturamento, recebido, imposto, comissões, material,
   repasse por parceiro, custos fixos, lucro líquido e em aberto) e o detalhe de cada
-  mês, por tipo, procedimento, forma de pagamento e parceiro.
+  mês, por tipo, procedimento, forma de pagamento e parceiro. O total do ano soma só
+  os meses até o atual; os meses futuros aparecem como previsão.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
-  pacientes e impressão ou PDF direto do navegador.
+  pacientes, compartilhamento do resumo e impressão ou PDF direto do navegador, com
+  páginas numeradas.
 - Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho
   e no topo do relatório do parceiro impresso.
 - Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição, ficha
@@ -122,7 +125,9 @@ docker compose exec gcop node scripts/create-user.ts \
   `docker-compose.yml` publica a porta só em `127.0.0.1` (`GCOP_PORT` muda a porta no
   host; padrão 3000), então o sistema não fica acessível de fora sem o proxy.
 - Limite no proxy o tamanho das requisições (2 MB bastam: o maior envio é o logo,
-  de até 1 MB). O app recusa o logo acima disso, mas só depois de receber o arquivo.
+  de até 1 MB). O app também recusa (413), antes de ler o corpo, a requisição que
+  declara um tamanho maior; o limite do proxy continua necessário para envios sem
+  tamanho declarado (em pedaços).
 - O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
   de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
   limite vale para todos juntos.

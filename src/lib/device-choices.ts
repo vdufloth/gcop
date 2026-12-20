@@ -1,8 +1,12 @@
-/**
- * The last choices made in the entry form, kept on this device so the next
- * entry starts with them: partner, payment method and the invoice switch.
- * Per clinic and user. Only ids of settings and a flag are stored here, never
+/*
+ * What this user last chose on this device, per clinic and user, so the next
+ * visit starts from it. Only ids of settings and flags are stored here, never
  * anything about a patient.
+ */
+
+/**
+ * The last choices made in the entry form: partner, payment method and the
+ * invoice switch.
  */
 export interface EntryChoices {
 	partnerId: string;
@@ -19,8 +23,34 @@ export interface ChoicesOwner {
 /** The part of `Storage` this module uses (`window.localStorage` fits). */
 export type ChoicesStorage = Pick<Storage, "getItem" | "setItem">;
 
-function keyOf(owner: ChoicesOwner): string {
-	return `gcop:entry-choices:${owner.clinic}:${owner.userId}`;
+/** The option of the partner report: patients shown by initials. */
+export interface ReportChoices {
+	hidePatientNames: boolean;
+}
+
+type ChoiceKind = "entry-choices" | "report-choices";
+
+function keyOf(kind: ChoiceKind, owner: ChoicesOwner): string {
+	return `gcop:${kind}:${owner.clinic}:${owner.userId}`;
+}
+
+/** What is stored under a key, parsed; null when absent, blocked or not JSON. */
+function storedUnder(storage: ChoicesStorage | null, key: string): unknown {
+	try {
+		const stored = storage?.getItem(key);
+		return stored ? JSON.parse(stored) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** A storage that is full or blocked is ignored: remembering is a convenience. */
+function storeUnder(storage: ChoicesStorage, key: string, choices: object): void {
+	try {
+		storage.setItem(key, JSON.stringify(choices));
+	} catch {
+		// Private mode or quota: nothing to do.
+	}
 }
 
 function text(value: unknown): string | undefined {
@@ -50,12 +80,7 @@ export function readEntryChoices(
 	storage: ChoicesStorage | null,
 	owner: ChoicesOwner,
 ): Partial<EntryChoices> {
-	try {
-		const stored = storage?.getItem(keyOf(owner));
-		return stored ? knownChoices(JSON.parse(stored)) : {};
-	} catch {
-		return {};
-	}
+	return knownChoices(storedUnder(storage, keyOf("entry-choices", owner)));
 }
 
 /**
@@ -71,11 +96,41 @@ export function rememberEntryChoices(
 ): void {
 	if (!storage) return;
 	const merged = { ...readEntryChoices(storage, owner), ...knownChoices(choices) };
-	try {
-		storage.setItem(keyOf(owner), JSON.stringify(merged));
-	} catch {
-		// Private mode or quota: nothing to do.
-	}
+	storeUnder(storage, keyOf("entry-choices", owner), merged);
+}
+
+/**
+ * The option remembered for the partner report; full names when there is none
+ * or what is stored is not what this module wrote.
+ *
+ * Example: `readReportChoices(window.localStorage, owner)` →
+ * `{ hidePatientNames: false }`.
+ */
+export function readReportChoices(
+	storage: ChoicesStorage | null,
+	owner: ChoicesOwner,
+): ReportChoices {
+	const stored = storedUnder(storage, keyOf("report-choices", owner));
+	const hide =
+		typeof stored === "object" && stored !== null && "hidePatientNames" in stored
+			? stored.hidePatientNames
+			: false;
+	return { hidePatientNames: hide === true };
+}
+
+/**
+ * Remembers the option of the partner report for the next time it opens.
+ *
+ * Example: `rememberReportChoices(window.localStorage, owner, { hidePatientNames: true })`.
+ */
+export function rememberReportChoices(
+	storage: ChoicesStorage | null,
+	owner: ChoicesOwner,
+	choices: ReportChoices,
+): void {
+	if (!storage) return;
+	const known: ReportChoices = { hidePatientNames: choices.hidePatientNames === true };
+	storeUnder(storage, keyOf("report-choices", owner), known);
 }
 
 /** The browser's storage, or null on the server and where it is blocked. */

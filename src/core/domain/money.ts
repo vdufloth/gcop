@@ -67,9 +67,19 @@ export function readMoney(value: unknown): Cents | null {
 	return typeof value === "string" ? parseBRL(value) : null;
 }
 
+/**
+ * Money without the currency symbol, for tables whose caption already says
+ * "valores em R$".
+ *
+ * Example: `formatAmount(123456)` → `"1.234,56"`; `formatAmount(-500)` → `"-5,00"`.
+ */
+export function formatAmount(amount: Cents): string {
+	return formatBRL(amount).replace(/[R$\s]/g, "");
+}
+
 /** Cents as the text a money field shows, without the currency: 123456 → "1.234,56". */
 export function moneyInputValue(amount: Cents): string {
-	return formatBRL(amount).replace(/[R$\s]/g, "");
+	return formatAmount(amount);
 }
 
 export function formatPercent(rate: BasisPoints): string {

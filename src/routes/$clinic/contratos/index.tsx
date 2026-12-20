@@ -16,6 +16,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { Textarea } from "../../../components/ui/textarea.tsx";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getEntriesOf, getPayerEntries } from "../../../server/entries.functions.ts";
 import {
 	addPayer,
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/$clinic/contratos/")({
 		]);
 		return { payers, entries };
 	},
+	head: ({ match }) => clinicHead("Contratos", match.context),
 	component: Payers,
 });
 

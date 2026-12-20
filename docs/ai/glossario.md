@@ -15,7 +15,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Parceiro | `partner` | recebe comissão |
 | Comissão | `commission` | % do parceiro sobre cada recebimento, com o percentual guardado no recebimento |
 | Material a repassar | `material` | adiantado pelo parceiro; conta no mês do lançamento |
-| Repasse | `transfer` | comissão + material; o que o parceiro tem a receber no mês |
+| Repasse | `transfer` (`partnerTransfers`, `transferRows`) | comissão + material; o que o parceiro tem a receber no mês |
 | Relatório do parceiro | `partnerReport` / `PartnerReportView` | linhas de comissão (`CommissionLine`), de material (`MaterialLine`) e o total, que é o repasse |
 | Ocultar nomes dos pacientes | `hidePatientNames` / `nameInitials()` | "Paciente Teste" → "P. T." |
 | Nota fiscal | `invoice` (`hasInvoice`) | |
@@ -32,6 +32,14 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Conta a partir de / Último mês | `activeFrom` / `activeUntil` | período em que o valor padrão vale |
 | Valor do mês | `override` (`fixed_cost_overrides`) | digitado para um mês; vence o padrão. Origem do valor: `source` = `override` / `default` / `none` |
 | Encerrar | `endFixedCost` | o item deixa de contar a partir de um mês |
+| Novo valor vale a partir de | `fromMonth` (`updateFixedCost`) | mês em que um valor padrão novo começa; antes dele vale o antigo |
+| Sucessor | `splitMonthOf`, `moveOverrides` | o item que continua outro com o valor padrão novo (mesma descrição e categoria) |
+| Mudar meses passados | `confirmPastMonths`, `pastMonthsChanged` | confirmação explícita de uma alteração que muda o total de meses anteriores ao atual |
+| Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | custos fixos já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do lançamento |
+| Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de lançamento sem parceiro: sai do lucro e não vai para o relatório de ninguém |
+| Sem valor em <ano> | `inYear: false` | item de custo fixo que não conta em nenhum mês do ano |
+| Desfazer (retorno) | `useQuickStatus` | grava de volta a situação anterior depois de uma mudança com um toque |
+| Endereço reservado | `RESERVED_CLINIC_SLUGS` | nomes que não podem ser slug de clínica (`api`, `login`…) |
 | Categoria | `category` | texto livre |
 | Situação: Em aberto / Parcial / Pago | `open` / `partial` / `paid` | |
 | Previsto | `forecast` | |

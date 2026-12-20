@@ -5,6 +5,9 @@ import {
 	fixedCostFor,
 	fixedCostHasHistory,
 	isActiveIn,
+	overridesWhere,
+	pastMonthsChanged,
+	splitMonthOf,
 	totalFixedCosts,
 } from "./fixed-cost.ts";
 
@@ -128,5 +131,70 @@ describe("fixedCostHasHistory", () => {
 			activeUntil: "2027-01",
 		});
 		expect(fixedCostHasHistory(neverActive, "2027-03")).toBe(false);
+	});
+});
+
+describe("pastMonthsChanged", () => {
+	const rent = cost({ defaultCents: 100, activeFrom: "2026-11" });
+
+	it("is zero when only the current month and later change", () => {
+		const ended = { ...rent, activeUntil: "2027-02" };
+		expect(pastMonthsChanged([rent], [ended], "2027-03")).toBe(0);
+	});
+
+	it("counts the past months that gain or lose the cost", () => {
+		expect(
+			pastMonthsChanged([rent], [{ ...rent, activeUntil: "2026-12" }], "2027-03"),
+		).toBe(2);
+		expect(
+			pastMonthsChanged([rent], [{ ...rent, activeFrom: "2026-09" }], "2027-03"),
+		).toBe(2);
+		expect(pastMonthsChanged([rent], [{ ...rent, defaultCents: 150 }], "2027-03")).toBe(
+			4,
+		);
+	});
+
+	it("sees a split as no change when the pieces add up to the same", () => {
+		const until = { ...rent, activeUntil: "2027-02" };
+		const successor = cost({ id: "c2", defaultCents: 150, activeFrom: "2027-03" });
+		expect(pastMonthsChanged([rent], [until, successor], "2027-03")).toBe(0);
+	});
+});
+
+describe("splitMonthOf", () => {
+	const rent = cost({ defaultCents: 100, activeFrom: "2026-11" });
+	const edit = { defaultCents: 150, activeFrom: "2026-11", fromMonth: "2027-03" };
+
+	it("splits an item with history at the month the new amount starts", () => {
+		expect(splitMonthOf(rent, edit, "2027-03")).toBe("2027-03");
+		expect(splitMonthOf(rent, { ...edit, fromMonth: "2027-05" }, "2027-03")).toBe(
+			"2027-05",
+		);
+	});
+
+	it("does not split when the amount is the same", () => {
+		expect(splitMonthOf(rent, { ...edit, defaultCents: 100 }, "2027-03")).toBeNull();
+	});
+
+	it("does not split an item without history", () => {
+		expect(splitMonthOf(rent, edit, "2026-11")).toBeNull();
+	});
+
+	it("does not split when the new amount starts with the item", () => {
+		expect(splitMonthOf(rent, { ...edit, fromMonth: "2026-11" }, "2027-03")).toBeNull();
+	});
+});
+
+describe("overridesWhere", () => {
+	it("keeps the typed amounts of the months asked", () => {
+		const typed = cost({
+			overrides: new Map([
+				["2027-01", 1],
+				["2027-03", 3],
+			]),
+		});
+		expect([...overridesWhere(typed, (month) => month >= "2027-02")]).toEqual([
+			["2027-03", 3],
+		]);
 	});
 });

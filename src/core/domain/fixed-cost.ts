@@ -1,4 +1,4 @@
-import type { YearMonth } from "./dates.ts";
+import { addMonths, FIRST_MONTH, type YearMonth } from "./dates.ts";
 import type { Cents } from "./money.ts";
 
 export interface FixedCost {
@@ -79,4 +79,58 @@ export function fixedCostHasHistory(cost: FixedCost, currentMonth: YearMonth): b
 	// Without a first month the standard amount reaches back to every past month.
 	if (cost.activeFrom === null) return true;
 	return cost.activeFrom < currentMonth && isActiveIn(cost, cost.activeFrom);
+}
+
+/**
+ * How many months before `currentMonth` would count a different total if the
+ * items `before` became the items `after`. Zero: the change leaves every past
+ * statement as it is. Anything else needs the user's explicit confirmation.
+ *
+ * Example: ending in "2027-01" an item of 100,00 active since "2026-11", seen
+ * in "2027-03" → `2` (January and February lose it).
+ */
+export function pastMonthsChanged(
+	before: Iterable<FixedCost>,
+	after: Iterable<FixedCost>,
+	currentMonth: YearMonth,
+): number {
+	const was = [...before];
+	const becomes = [...after];
+	let changed = 0;
+	for (let month = FIRST_MONTH; month < currentMonth; month = addMonths(month, 1)) {
+		if (totalFixedCosts(was, month) !== totalFixedCosts(becomes, month)) changed += 1;
+	}
+	return changed;
+}
+
+/**
+ * The month at which an edit of the standard amount splits an item in two
+ * (the old amount up to the month before, a successor with the new amount
+ * from that month on), or null when the edit applies to the item as it is:
+ * the amount did not change, the item has no history to protect, or the new
+ * amount starts at the item's own first month.
+ *
+ * Example: an item active since "2026-01" whose amount changes "a partir de"
+ * "2027-03", seen in "2027-03" → `"2027-03"`.
+ */
+export function splitMonthOf(
+	cost: FixedCost,
+	edit: {
+		defaultCents: Cents | null;
+		activeFrom: YearMonth | null;
+		fromMonth: YearMonth;
+	},
+	currentMonth: YearMonth,
+): YearMonth | null {
+	if (edit.defaultCents === cost.defaultCents) return null;
+	if (!fixedCostHasHistory(cost, currentMonth)) return null;
+	return edit.fromMonth > (edit.activeFrom ?? FIRST_MONTH) ? edit.fromMonth : null;
+}
+
+/** The typed amounts of `cost` kept by `keep`. */
+export function overridesWhere(
+	cost: Pick<FixedCost, "overrides">,
+	keep: (month: YearMonth) => boolean,
+): Map<YearMonth, Cents> {
+	return new Map([...cost.overrides].filter(([month]) => keep(month)));
 }

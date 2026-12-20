@@ -4,8 +4,16 @@ import { monthName } from "../../../components/month-labels.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary, SummaryTotals } from "../../../core/domain/summary.ts";
 import { counted } from "../../../core/domain/text.ts";
-import type { YearlyStatement } from "../../../core/use-cases/summaries.ts";
-import { isQuietMonth, type StatementColumn } from "./-columns.ts";
+import type {
+	StatementMonth,
+	YearlyStatement,
+} from "../../../core/use-cases/summaries.ts";
+import {
+	isQuietMonth,
+	monthCardGroups,
+	type StatementColumn,
+	totalsLabel,
+} from "./-columns.ts";
 
 function amountOf(column: StatementColumn, row: SummaryTotals): string {
 	const value = column.value(row);
@@ -48,50 +56,112 @@ const HEADLINES: { label: string; value: (month: MonthlySummary) => number }[] =
 	{ label: "Em aberto", value: (month) => month.openCents },
 ];
 
-function MonthCard({ clinic, month }: { clinic: string; month: MonthlySummary }) {
-	const quiet = isQuietMonth(month);
+function cardNote(month: StatementMonth): string {
+	if (isQuietMonth(month))
+		return month.forecast ? "previsão · sem movimento" : "sem movimento";
+	const entries = counted(month.entryCount, "lançamento", "lançamentos");
+	return month.forecast ? `previsão · ${entries}` : entries;
+}
+
+/** The four main figures; a forecast is muted and never red (nothing was lost yet). */
+function Headlines({ month }: { month: StatementMonth }) {
+	return (
+		<dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+			{HEADLINES.map((headline) => (
+				<div key={headline.label} className="min-w-0">
+					<dt className="text-xs text-muted-foreground">{headline.label}</dt>
+					<dd
+						className={`text-sm font-medium whitespace-nowrap tabular-nums ${
+							headline.value(month) < 0 && !month.forecast ? "text-destructive" : ""
+						}`}
+					>
+						{formatBRL(headline.value(month))}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+function MonthCard({ clinic, month }: { clinic: string; month: StatementMonth }) {
 	return (
 		<li>
 			<Link
 				to="/$clinic/resumo/$month"
 				params={{ clinic, month: month.month }}
 				preload={false}
-				className="block rounded-lg border p-3 hover:bg-accent"
+				data-forecast={month.forecast || undefined}
+				className={`block rounded-lg border p-3 hover:bg-accent ${
+					month.forecast ? "border-dashed text-muted-foreground" : ""
+				}`}
 			>
 				<div className="flex items-center justify-between gap-2">
 					<h3 className="font-medium">{monthName(month.month)}</h3>
 					<span className="flex items-center gap-1 text-xs text-muted-foreground">
-						{quiet
-							? "sem movimento"
-							: counted(month.entryCount, "lançamento", "lançamentos")}
+						{cardNote(month)}
 						<ChevronRight aria-hidden="true" className="size-4" />
 					</span>
 				</div>
-				{quiet ? null : (
-					<dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-						{HEADLINES.map((headline) => (
-							<div key={headline.label} className="min-w-0">
-								<dt className="text-xs text-muted-foreground">{headline.label}</dt>
-								<dd
-									className={`text-sm font-medium whitespace-nowrap tabular-nums ${
-										headline.value(month) < 0 ? "text-destructive" : ""
-									}`}
-								>
-									{formatBRL(headline.value(month))}
-								</dd>
-							</div>
-						))}
-					</dl>
-				)}
+				{isQuietMonth(month) ? null : <Headlines month={month} />}
 			</Link>
 		</li>
 	);
 }
 
+function MonthGroup({
+	title,
+	note,
+	clinic,
+	months,
+}: {
+	title: string;
+	note?: string;
+	clinic: string;
+	months: StatementMonth[];
+}) {
+	if (months.length === 0) return null;
+	return (
+		<section aria-label={title}>
+			<h2 className="font-medium">{title}</h2>
+			{note ? <p className="text-sm text-muted-foreground">{note}</p> : null}
+			<ul className="mt-2 flex flex-col gap-2">
+				{months.map((month) => (
+					<MonthCard key={month.month} clinic={clinic} month={month} />
+				))}
+			</ul>
+		</section>
+	);
+}
+
+/** The totals of what has happened, or why a year that has not started has none. */
+function YearTotals({
+	statement,
+	columns,
+}: {
+	statement: YearlyStatement;
+	columns: StatementColumn[];
+}) {
+	const title = `Total de ${totalsLabel(statement)}`;
+	return (
+		<section aria-label={title} className="rounded-lg border p-3">
+			<h2 className="mb-1 font-medium">{title}</h2>
+			{statement.totals ? (
+				<FigureList columns={columns} row={statement.totals} />
+			) : (
+				<p className="text-sm text-muted-foreground">
+					O ano ainda não começou: não há total realizado, só a previsão de cada mês.
+				</p>
+			)}
+		</section>
+	);
+}
+
 /**
- * Phones: the wide table does not fit, so the year's totals come as a list
- * with every column and each month as a card with its four main figures; the
- * card opens the month's detail, which has all of them.
+ * Narrow screens: the wide table does not fit, so the totals of what has
+ * happened come as a list with every column and each month as a card with its
+ * four main figures; the card opens the month's detail, which has all of
+ * them. In the running year the current month comes first, and the months
+ * still ahead are listed apart as forecasts.
  */
 export function MonthCards({
 	clinic,
@@ -102,23 +172,17 @@ export function MonthCards({
 	statement: YearlyStatement;
 	columns: StatementColumn[];
 }) {
+	const groups = monthCardGroups(statement);
 	return (
 		<div className="flex flex-col gap-4">
-			<section
-				aria-label={`Total de ${statement.year}`}
-				className="rounded-lg border p-3"
-			>
-				<h2 className="mb-1 font-medium">Total de {statement.year}</h2>
-				<FigureList columns={columns} row={statement.totals} />
-			</section>
-			<section aria-label="Meses">
-				<h2 className="mb-2 font-medium">Mês a mês</h2>
-				<ul className="flex flex-col gap-2">
-					{statement.months.map((month) => (
-						<MonthCard key={month.month} clinic={clinic} month={month} />
-					))}
-				</ul>
-			</section>
+			<YearTotals statement={statement} columns={columns} />
+			<MonthGroup title="Mês a mês" clinic={clinic} months={groups.realized} />
+			<MonthGroup
+				title="Previsão"
+				note="Meses que ainda não chegaram: os custos fixos já contam, o resto aparece conforme os lançamentos. Ficam fora do total."
+				clinic={clinic}
+				months={groups.forecast}
+			/>
 		</div>
 	);
 }

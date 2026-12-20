@@ -9,6 +9,7 @@ import {
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, getEntry, updateEntry } from "./entries.ts";
+import { listPatientFollowUps } from "./follow-ups.ts";
 import {
 	createPatient,
 	deletePatient,
@@ -117,6 +118,56 @@ describe("deactivating and deleting a patient", () => {
 		expect(await names(true)).toEqual(["Paciente Teste"]);
 		await setPatientActive(app.repos, context, { id: mine.patientId, active: true });
 		expect(await names()).toEqual(["Paciente Teste"]);
+	});
+
+	it("keeps the open follow-ups of a deactivated patient unless asked to close them", async () => {
+		const open = { patientId: mine.patientId, entryId: null };
+		await app.seedFollowUp(context.clinic.id, open);
+		await app.seedFollowUp(context.clinic.id, { ...open, status: "scheduled" });
+		await app.seedFollowUp(context.clinic.id, { ...open, status: "attended" });
+		const statuses = async () =>
+			(await listPatientFollowUps(app.repos, context, { patientId: mine.patientId }))
+				.map((followUp) => followUp.status)
+				.sort();
+		const deactivate = (closeFollowUps?: boolean) =>
+			setPatientActive(app.repos, context, {
+				id: mine.patientId,
+				active: false,
+				closeFollowUps,
+			});
+		expect(
+			(await getPatient(app.repos, context, { id: mine.patientId })).openFollowUps,
+		).toBe(2);
+
+		expect(await deactivate()).toEqual({ closedFollowUps: 0 });
+		expect(await statuses()).toEqual(["attended", "scheduled", "unscheduled"]);
+
+		await setPatientActive(app.repos, context, { id: mine.patientId, active: true });
+		expect(await deactivate(true)).toEqual({ closedFollowUps: 2 });
+		expect(await statuses()).toEqual(["attended", "dropped", "dropped"]);
+		expect(
+			(await getPatient(app.repos, context, { id: mine.patientId })).openFollowUps,
+		).toBe(0);
+	});
+
+	it("closes only the follow-ups of that patient, in that clinic, at their next version", async () => {
+		const someoneElse = await seedPatient(app, context, "Paciente Dois");
+		const kept = await app.seedFollowUp(context.clinic.id, {
+			patientId: someoneElse,
+			entryId: null,
+		});
+		const closed = await app.seedFollowUp(context.clinic.id, {
+			patientId: mine.patientId,
+			entryId: null,
+		});
+		await setPatientActive(app.repos, context, {
+			id: mine.patientId,
+			active: false,
+			closeFollowUps: true,
+		});
+		const find = (id: string) => app.repos.followUps.findById(context.clinic.id, id);
+		expect(await find(kept)).toMatchObject({ status: "unscheduled", version: 1 });
+		expect(await find(closed)).toMatchObject({ status: "dropped", version: 2 });
 	});
 
 	it("refuses an inactive patient on a new entry but keeps old entries editable", async () => {

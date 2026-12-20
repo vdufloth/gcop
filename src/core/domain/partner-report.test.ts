@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	nameInitials,
-	partnerReport,
-	partnersWithMovement,
-	type ReportReceipt,
-} from "./partner-report.ts";
+import { nameInitials, partnerReport, type ReportReceipt } from "./partner-report.ts";
 
 const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 4000 };
 
@@ -14,7 +9,7 @@ function receipt(
 	return {
 		date: "2027-03-10",
 		amountCents: 10_000,
-		entry: { id: "e1", date: "2027-03-10" },
+		entry: { id: "e1", date: "2027-03-10", kind: "appointment" },
 		terms: { partnerId: "p1", ...terms },
 		...partial,
 	};
@@ -27,6 +22,7 @@ const materialEntry = (
 	cents: number,
 ) => ({
 	id,
+	kind: "appointment" as const,
 	date,
 	partnerId,
 	materialCents: cents,
@@ -48,6 +44,7 @@ describe("partnerReport", () => {
 			{
 				receiptId: "april",
 				entryId: "e1",
+				entryKind: "appointment",
 				receiptDate: "2027-04-01",
 				entryDate: "2027-03-10",
 				receivedCents: 20_000,
@@ -125,8 +122,18 @@ describe("partnerReport", () => {
 			],
 		});
 		expect(report.materials).toEqual([
-			{ entryId: "early", entryDate: "2027-03-02", materialCents: 500 },
-			{ entryId: "late", entryDate: "2027-03-20", materialCents: 1500 },
+			{
+				entryId: "early",
+				entryKind: "appointment",
+				entryDate: "2027-03-02",
+				materialCents: 500,
+			},
+			{
+				entryId: "late",
+				entryKind: "appointment",
+				entryDate: "2027-03-20",
+				materialCents: 1500,
+			},
 		]);
 		expect(report.materialTotalCents).toBe(2000);
 	});
@@ -159,30 +166,6 @@ describe("partnerReport", () => {
 			entries: [],
 		});
 		expect(report).toMatchObject({ commissions: [], materials: [], totalCents: 0 });
-	});
-});
-
-describe("partnersWithMovement", () => {
-	it("lists who has a receipt or material in the month, once each", () => {
-		const ids = partnersWithMovement({
-			month: "2027-03",
-			receipts: [
-				receipt({ receiptId: "r1" }),
-				receipt({ receiptId: "r2" }),
-				receipt({
-					receiptId: "r3",
-					date: "2027-04-01",
-					terms: { partnerId: "p4", ...terms },
-				}),
-				receipt({ receiptId: "r4", terms: { partnerId: null, ...terms } }),
-			],
-			entries: [
-				materialEntry("e1", "2027-03-10", "p2", 100),
-				materialEntry("e2", "2027-03-10", "p3", 0),
-				materialEntry("e3", "2027-03-10", null, 100),
-			],
-		});
-		expect(ids).toEqual(["p1", "p2"]);
 	});
 });
 

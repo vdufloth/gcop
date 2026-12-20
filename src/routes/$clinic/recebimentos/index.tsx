@@ -22,6 +22,7 @@ import {
 	receiptTotals,
 	totalsByMethod,
 } from "../../../core/domain/totals.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getReceipts } from "../../../server/receipts.functions.ts";
 
 interface ReceiptsSearch {
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/$clinic/recebimentos/")({
 	loaderDeps: ({ search }) => ({ month: search.month }),
 	loader: ({ params, deps }) =>
 		getReceipts({ data: { clinicSlug: params.clinic, input: deps } }),
+	head: ({ match }) => clinicHead("Recebimentos", match.context),
 	component: Receipts,
 });
 

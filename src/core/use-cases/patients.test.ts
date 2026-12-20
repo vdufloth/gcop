@@ -52,6 +52,7 @@ describe("createPatient and getPatient", () => {
 			active: true,
 			version: 1,
 			deletable: true,
+			openFollowUps: 0,
 		});
 	});
 

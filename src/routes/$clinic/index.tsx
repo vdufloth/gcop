@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/button.tsx";
 import { formatMonth } from "../../core/domain/dates.ts";
 import { formatBRL } from "../../core/domain/money.ts";
 import { counted } from "../../core/domain/text.ts";
+import { clinicHead } from "../../lib/page-title.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
 import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/$clinic/")({
 		]);
 		return { summary, open, followUps };
 	},
+	head: ({ match }) => clinicHead("Início", match.context),
 	component: Dashboard,
 });
 

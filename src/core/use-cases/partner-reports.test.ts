@@ -10,9 +10,9 @@ import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, getEntry, updateEntry } from "./entries.ts";
 import { getPartnerReport, listPartnerTransfers } from "./partner-reports.ts";
-import { setPartnerActive } from "./partners.ts";
+import { createPartner, setPartnerActive } from "./partners.ts";
 import { registerReceipt } from "./receipts.ts";
-import { getMonthlySummary } from "./summaries.ts";
+import { getMonthStatement } from "./summaries.ts";
 
 const MARCH = "2027-03";
 const APRIL = "2027-04";
@@ -50,23 +50,27 @@ function reportOf(partnerId: string, month: string) {
 	return getPartnerReport(app.repos, context, { month, partnerId });
 }
 
-/** Every partner's report total against the "repasse" of the monthly summary. */
+/**
+ * The overview against the month statement, row by row and to the cent, and
+ * each partner's own report against its row.
+ */
 async function expectSummaryAgrees(month: string): Promise<void> {
-	const summary = await getMonthlySummary(app.repos, context, { month });
+	const statement = await getMonthStatement(app.repos, context, { month });
 	const transfers = await listPartnerTransfers(app.repos, context, { month });
-	for (const row of transfers.partners) {
+	expect(transfers.rows).toEqual(statement.transfers);
+	expect(transfers.totalCents).toBe(statement.summary.transferTotalCents);
+	expect(transfers.totalCents).toBe(
+		statement.summary.commissionCents + statement.summary.materialCents,
+	);
+	expect(transfers.commissionCents).toBe(statement.summary.commissionCents);
+	expect(transfers.materialCents).toBe(statement.summary.materialCents);
+	for (const row of transfers.rows) {
+		if (row.partner === null) continue;
 		const report = await reportOf(row.partner.id, month);
-		const inSummary = summary.partners.find(
-			(item) => item.partnerId === row.partner.id,
-		);
-		expect(report.totalCents, row.partner.name).toBe(inSummary?.transferCents ?? 0);
-		expect(row.totalCents, row.partner.name).toBe(report.totalCents);
-		expect(row.commissionCents).toBe(inSummary?.commissionCents ?? 0);
-		expect(row.materialCents).toBe(inSummary?.materialCents ?? 0);
+		expect(report.totalCents, row.partner.name).toBe(row.transferCents);
+		expect(report.commissionTotalCents).toBe(row.commissionCents);
+		expect(report.materialTotalCents).toBe(row.materialCents);
 	}
-	const listed = new Set(transfers.partners.map((row) => row.partner.id));
-	expect(summary.partners.every((item) => listed.has(item.partnerId))).toBe(true);
-	expect(transfers.totalCents).toBe(summary.transferTotalCents);
 }
 
 beforeEach(async () => {
@@ -89,6 +93,7 @@ describe("getPartnerReport", () => {
 			{
 				receiptId,
 				entryId,
+				entryKind: "appointment",
 				receiptDate: "2027-03-05",
 				entryDate: "2027-02-20",
 				receivedCents: 10_000,
@@ -146,6 +151,7 @@ describe("getPartnerReport", () => {
 		expect(march.materials).toEqual([
 			{
 				entryId,
+				entryKind: "appointment",
 				entryDate: "2027-03-10",
 				materialCents: 5000,
 				billedTo: "Paciente Teste",
@@ -320,24 +326,20 @@ describe("getPartnerReport", () => {
 });
 
 describe("listPartnerTransfers", () => {
+	const idle = { commissionCents: 0, materialCents: 0, transferCents: 0 };
+
 	it("lists active partners by name, with zero when nothing happened", async () => {
 		const transfers = await listPartnerTransfers(app.repos, context, { month: MARCH });
+		const partnerA = { id: mine.partnerId, name: "Parceira A", active: true };
+		const partnerB = { id: mine.otherPartnerId, name: "Parceira B", active: true };
 		expect(transfers).toEqual({
 			month: MARCH,
-			partners: [
-				{
-					partner: { id: mine.partnerId, name: "Parceira A", active: true },
-					commissionCents: 0,
-					materialCents: 0,
-					totalCents: 0,
-				},
-				{
-					partner: { id: mine.otherPartnerId, name: "Parceira B", active: true },
-					commissionCents: 0,
-					materialCents: 0,
-					totalCents: 0,
-				},
+			rows: [
+				{ partnerId: mine.partnerId, partner: partnerA, ...idle },
+				{ partnerId: mine.otherPartnerId, partner: partnerB, ...idle },
 			],
+			commissionCents: 0,
+			materialCents: 0,
 			totalCents: 0,
 		});
 	});
@@ -350,12 +352,12 @@ describe("listPartnerTransfers", () => {
 		const march = await listPartnerTransfers(app.repos, context, { month: MARCH });
 		const april = await listPartnerTransfers(app.repos, context, { month: APRIL });
 
-		expect(march.partners.map((row) => [row.partner.name, row.totalCents])).toEqual([
+		expect(march.rows.map((row) => [row.partner?.name, row.transferCents])).toEqual([
 			["Parceira A", 4500],
 			["Parceira B", 0],
 		]);
 		expect(march.totalCents).toBe(4500);
-		expect(april.partners.map((row) => row.partner.name)).toEqual(["Parceira B"]);
+		expect(april.rows.map((row) => row.partner?.name)).toEqual(["Parceira B"]);
 	});
 
 	it("shows only the clinic's own partners and figures", async () => {
@@ -364,6 +366,54 @@ describe("listPartnerTransfers", () => {
 
 		const theirs = await listPartnerTransfers(app.repos, other, { month: MARCH });
 
-		expect(theirs).toEqual({ month: MARCH, partners: [], totalCents: 0 });
+		expect(theirs).toMatchObject({ month: MARCH, rows: [], totalCents: 0 });
+	});
+
+	it("refuses a month outside the years the app works with", async () => {
+		await expect(
+			listPartnerTransfers(app.repos, context, { month: "0001-01" }),
+		).rejects.toThrow("Mês inválido.");
+	});
+
+	/*
+	 * Everything that could make the overview and the statement disagree, in
+	 * one month: an entry that changed partner between two receipts, a partner
+	 * deactivated after its receipt, a receipt at 0%, material with a partner
+	 * and material on an entry without one.
+	 */
+	it("is the month statement's transfers, row by row, in a mixed month", async () => {
+		const moved = await seedAppointment(app, context, mine, { materialCents: 1500 });
+		await receive(moved, "2027-03-10", 10_000);
+		await changePartner(moved, mine.otherPartnerId);
+		await receive(moved, "2027-03-20", 3333);
+		const free = await createPartner(app.repos, context, {
+			name: "Parceira C",
+			commissionRateBps: 0,
+		});
+		const atZero = await seedAppointment(app, context, mine, { partnerId: free.id });
+		await receive(atZero, "2027-03-12", 5000);
+		await seedAppointment(app, context, mine, { partnerId: null, materialCents: 2500 });
+		await setPartnerActive(app.repos, context, { id: mine.partnerId, active: false });
+
+		const march = await listPartnerTransfers(app.repos, context, { month: MARCH });
+
+		expect(
+			march.rows.map((row) => [
+				row.partner?.name ?? null,
+				row.commissionCents,
+				row.materialCents,
+				row.transferCents,
+			]),
+		).toEqual([
+			// Inactive now, but the first receipt was registered with it.
+			["Parceira A", 4000, 0, 4000],
+			// 33,33 × 25% = 8,3325 → 8,33; the material follows the entry's partner.
+			["Parceira B", 833, 1500, 2333],
+			["Parceira C", 0, 0, 0],
+			[null, 0, 2500, 2500],
+		]);
+		expect(march.totalCents).toBe(4833 + 4000);
+		await expectSummaryAgrees(MARCH);
+		await expectSummaryAgrees(APRIL);
 	});
 });

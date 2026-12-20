@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatMonth, type YearMonth } from "../core/domain/dates.ts";
 import { MONTH_RANGE, pickedMonth, stepMonth } from "./month-search.ts";
+import { StepSwitcher } from "./step-switcher.tsx";
 import { Button } from "./ui/button.tsx";
 import { Input } from "./ui/input.tsx";
 
@@ -23,29 +23,14 @@ export function MonthPicker({
 	onChange: (month: YearMonth) => void;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Mês anterior"
-				onClick={() => onChange(stepMonth(month, -1))}
-			>
-				<ChevronLeft aria-hidden="true" />
-			</Button>
-			<span
-				aria-live="polite"
-				className="min-w-36 text-center font-medium first-letter:uppercase"
-			>
-				{formatMonth(month)}
-			</span>
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Próximo mês"
-				onClick={() => onChange(stepMonth(month, 1))}
-			>
-				<ChevronRight aria-hidden="true" />
-			</Button>
+		<StepSwitcher
+			unit="Mês"
+			label={formatMonth(month)}
+			labelClassName="min-w-36 first-letter:uppercase"
+			canStepBack={month > MONTH_RANGE.first}
+			canStepForward={month < MONTH_RANGE.last}
+			onStep={(count) => onChange(stepMonth(month, count))}
+		>
 			<Input
 				type="month"
 				aria-label="Ir para o mês"
@@ -64,6 +49,6 @@ export function MonthPicker({
 					Mês atual
 				</Button>
 			)}
-		</div>
+		</StepSwitcher>
 	);
 }

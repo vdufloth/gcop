@@ -10,6 +10,7 @@ import {
 	type FixedCostRow,
 	listFixedCosts,
 	setFixedCostMonth,
+	type UpdateFixedCostInput,
 	updateFixedCost,
 } from "./fixed-costs.ts";
 import { CHANGED_ELSEWHERE } from "./shared.ts";
@@ -111,23 +112,35 @@ describe("listFixedCosts", () => {
 });
 
 describe("createFixedCost", () => {
-	it("stores an item without standard amount, category or period", async () => {
+	it("stores an item without standard amount, category or last month", async () => {
 		const id = await create({
 			category: "  ",
 			defaultCents: null,
-			activeFrom: "",
 			activeUntil: undefined,
 		});
 		expect(await rowOf(id)).toMatchObject({
 			description: "Aluguel Exemplo",
 			category: null,
 			defaultCents: null,
-			activeFrom: null,
+			activeFrom: "2027-01",
 			activeUntil: null,
 			version: 1,
 			totalCents: 0,
-			inYear: true,
+			// No standard amount and nothing typed: not a row of dashes.
+			inYear: false,
+			hasHistory: false,
 		});
+	});
+
+	it("requires the first month, so a new item never reaches back before it", async () => {
+		for (const activeFrom of ["", null, undefined]) {
+			await expect(
+				create({ activeFrom: activeFrom as unknown as string }),
+			).rejects.toThrow();
+		}
+		await expect(create({ activeFrom: "" })).rejects.toThrow(
+			"Informe o mês em que o custo começa a contar.",
+		);
 	});
 
 	it("writes once when the same id is sent twice", async () => {
@@ -164,37 +177,156 @@ describe("createFixedCost", () => {
 });
 
 describe("updateFixedCost", () => {
-	it("changes the item and moves the version, keeping typed months", async () => {
-		const id = await create();
-		await setFixedCostMonth(app.repos, context, {
-			id,
-			month: "2027-02",
-			amountCents: 1,
-		});
-		await updateFixedCost(app.repos, context, {
-			...rent,
-			id,
-			version: 1,
+	const edit = (id: string, fields: Partial<UpdateFixedCostInput>) =>
+		updateFixedCost(app.repos, context, { ...rent, id, version: 1, ...fields });
+
+	/** Every item of the clinic with this description, oldest period first. */
+	async function rowsNamed(description: string, year = 2027): Promise<FixedCostRow[]> {
+		const { items } = await listFixedCosts(app.repos, context, { year });
+		return items.filter((item) => item.description === description);
+	}
+
+	it("edits an item without history in place", async () => {
+		const id = await create({ activeFrom: "2027-03" });
+		const outcome = await edit(id, {
 			description: "Aluguel novo",
 			defaultCents: 300_000,
-			activeFrom: "2027-02",
+			activeFrom: "2027-04",
 		});
+		expect(outcome).toEqual({ status: "saved" });
 		const row = await rowOf(id);
 		expect(row).toMatchObject({ description: "Aluguel novo", version: 2 });
-		expect(amounts(row).slice(0, 3)).toEqual([0, 1, 300_000]);
+		expect(amounts(row).slice(0, 5)).toEqual([0, 0, 0, 300_000, 300_000]);
+	});
+
+	it("applies description and category in place, past months included", async () => {
+		const id = await create();
+		expect(
+			await edit(id, { description: "Aluguel da sala", category: "Sala" }),
+		).toEqual({ status: "saved" });
+		const row = await rowOf(id);
+		expect(row).toMatchObject({ description: "Aluguel da sala", category: "Sala" });
+		expect(amounts(row).slice(0, 3)).toEqual([250_000, 250_000, 250_000]);
+		expect(await rowsNamed("Aluguel da sala")).toHaveLength(1);
+	});
+
+	/*
+	 * The rule: a new standard amount on an item that already counted in past
+	 * months starts at a month ("a partir de", the current one by default) and
+	 * leaves every month before it as it was.
+	 */
+	it("gives a new amount to an item with history from the current month on", async () => {
+		const id = await create();
+		for (const month of ["2027-02", "2027-03", "2027-08"]) {
+			await setFixedCostMonth(app.repos, context, { id, month, amountCents: 111 });
+		}
+
+		expect(await edit(id, { defaultCents: 300_000 })).toEqual({ status: "saved" });
+
+		const [before, after] = (await rowsNamed("Aluguel Exemplo")) as [
+			FixedCostRow,
+			FixedCostRow,
+		];
+		expect(before).toMatchObject({
+			id,
+			defaultCents: 250_000,
+			activeFrom: "2027-01",
+			activeUntil: "2027-02",
+			version: 2,
+		});
+		expect(after).toMatchObject({
+			category: "Imóvel",
+			defaultCents: 300_000,
+			activeFrom: "2027-03",
+			activeUntil: null,
+			version: 1,
+		});
+		// January and February as they were; the typed months follow their item.
+		expect(amounts(before).slice(0, 4)).toEqual([250_000, 111, 0, 0]);
+		expect(amounts(after).slice(0, 4)).toEqual([0, 0, 111, 300_000]);
+		expect(after.cells[7]).toEqual({ amountCents: 111, source: "override" });
+		const year = await listFixedCosts(app.repos, context, { year: 2027 });
+		expect(year.monthTotals.slice(0, 4)).toEqual([250_000, 111, 111, 300_000]);
+	});
+
+	it("starts the new amount at a future month when asked", async () => {
+		const id = await create({ activeUntil: "2027-12" });
+		await edit(id, {
+			defaultCents: 300_000,
+			activeUntil: "2027-12",
+			fromMonth: "2027-06",
+		});
+		const [before, after] = (await rowsNamed("Aluguel Exemplo")) as [
+			FixedCostRow,
+			FixedCostRow,
+		];
+		expect(before.activeUntil).toBe("2027-05");
+		expect(after).toMatchObject({ activeFrom: "2027-06", activeUntil: "2027-12" });
+		expect(amounts(before).slice(3, 6)).toEqual([250_000, 250_000, 0]);
+		expect(amounts(after).slice(3, 6)).toEqual([0, 0, 300_000]);
+	});
+
+	it("asks before a new amount reaches back into past months, and writes nothing", async () => {
+		const id = await create();
+		const asked = await edit(id, { defaultCents: 300_000, fromMonth: "2027-02" });
+		expect(asked).toEqual({ status: "confirm", pastMonths: 1, pastTypedAmounts: 0 });
+		expect(await rowOf(id)).toMatchObject({ defaultCents: 250_000, version: 1 });
+		expect(await rowsNamed("Aluguel Exemplo")).toHaveLength(1);
+
+		const confirmed = await edit(id, {
+			defaultCents: 300_000,
+			fromMonth: "2027-02",
+			confirmPastMonths: true,
+		});
+		expect(confirmed).toEqual({ status: "saved" });
+		const year = await listFixedCosts(app.repos, context, { year: 2027 });
+		expect(year.monthTotals.slice(0, 3)).toEqual([250_000, 300_000, 300_000]);
+	});
+
+	it("changes the whole item, after confirmation, when the new amount starts with it", async () => {
+		const id = await create();
+		const fields = { defaultCents: 300_000, fromMonth: "2027-01" };
+		expect(await edit(id, fields)).toEqual({
+			status: "confirm",
+			pastMonths: 2,
+			pastTypedAmounts: 0,
+		});
+		await edit(id, { ...fields, confirmPastMonths: true });
+		expect(await rowsNamed("Aluguel Exemplo")).toHaveLength(1);
+		expect(amounts(await rowOf(id)).slice(0, 3)).toEqual([300_000, 300_000, 300_000]);
+	});
+
+	it("asks before a period change makes past months gain or lose the cost", async () => {
+		const id = await create();
+		expect(await edit(id, { activeFrom: "2027-02" })).toEqual({
+			status: "confirm",
+			pastMonths: 1,
+			pastTypedAmounts: 0,
+		});
+		expect(await edit(id, { activeFrom: "2026-11" })).toEqual({
+			status: "confirm",
+			pastMonths: 2,
+			pastTypedAmounts: 0,
+		});
+		expect((await rowOf(id)).activeFrom).toBe("2027-01");
+		// A last month that only cuts the current month and later needs no question.
+		expect(await edit(id, { activeUntil: "2027-02" })).toEqual({ status: "saved" });
+		expect(amounts(await rowOf(id)).slice(0, 4)).toEqual([250_000, 250_000, 0, 0]);
+	});
+
+	it("refuses a new amount that would start after the item's last month", async () => {
+		const id = await create();
+		await expect(
+			edit(id, { defaultCents: 1, activeUntil: "2027-04", fromMonth: "2027-06" }),
+		).rejects.toThrow("depois do último mês do item");
 	});
 
 	it("refuses an edit made over an old copy", async () => {
 		const id = await create();
-		await updateFixedCost(app.repos, context, { ...rent, id, version: 1 });
-		await expect(
-			updateFixedCost(app.repos, context, {
-				...rent,
-				id,
-				version: 1,
-				description: "Atrasado",
-			}),
-		).rejects.toThrow(CHANGED_ELSEWHERE);
+		await edit(id, {});
+		await expect(edit(id, { description: "Atrasado" })).rejects.toThrow(
+			CHANGED_ELSEWHERE,
+		);
 		expect((await rowOf(id)).description).toBe("Aluguel Exemplo");
 	});
 });
@@ -254,6 +386,57 @@ describe("endFixedCost", () => {
 			250_000, 100, 250_000, 250_000, 250_000, 250_000, 0, 0, 0, 0, 0, 0,
 		]);
 		expect((await rowOf(id, 2028)).totalCents).toBe(0);
+	});
+
+	it("does not extend an item that is already ended", async () => {
+		const id = await create();
+		await endFixedCost(app.repos, context, { id, version: 1, fromMonth: "2027-07" });
+		for (const fromMonth of ["2027-07", "2027-09", "2028-01"]) {
+			await expect(
+				endFixedCost(app.repos, context, { id, version: 2, fromMonth }),
+			).rejects.toThrow("já está encerrado em junho de 2027");
+		}
+		expect(await rowOf(id)).toMatchObject({ activeUntil: "2027-06", version: 2 });
+		// Ending it earlier is still fine.
+		await endFixedCost(app.repos, context, { id, version: 2, fromMonth: "2027-05" });
+		expect((await rowOf(id)).activeUntil).toBe("2027-04");
+	});
+
+	it("asks before ending from a past month, saying what changes, and writes nothing", async () => {
+		const id = await create({ activeFrom: "2026-11" });
+		for (const month of ["2026-12", "2027-02", "2027-05"]) {
+			await setFixedCostMonth(app.repos, context, { id, month, amountCents: 100 });
+		}
+		const end = (confirmPastMonths?: boolean) =>
+			endFixedCost(app.repos, context, {
+				id,
+				version: 1,
+				fromMonth: "2027-01",
+				confirmPastMonths,
+			});
+
+		// January and February lose the cost; February's typed amount goes with it.
+		expect(await end()).toEqual({
+			status: "confirm",
+			pastMonths: 2,
+			pastTypedAmounts: 1,
+		});
+		expect(await rowOf(id)).toMatchObject({ activeUntil: null, version: 1 });
+		expect((await rowOf(id)).cells[1]).toEqual({
+			amountCents: 100,
+			source: "override",
+		});
+
+		expect(await end(true)).toEqual({ status: "saved" });
+		expect(amounts(await rowOf(id))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+		expect(amounts(await rowOf(id, 2026)).slice(10)).toEqual([250_000, 100]);
+	});
+
+	it("ends from the current month without asking", async () => {
+		const id = await create();
+		expect(
+			await endFixedCost(app.repos, context, { id, version: 1, fromMonth: "2027-03" }),
+		).toEqual({ status: "saved" });
 	});
 
 	it("refuses a month that is not after the first active month", async () => {

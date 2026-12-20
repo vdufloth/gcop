@@ -5,7 +5,7 @@ export interface PartnerReportSearch {
 	month?: string;
 	/** A partner's id; absent: the overview of every partner. */
 	partner?: string;
-	/** "initials": patients appear as initials on the report. */
+	/** "initials": patients appear as initials on the report. Only with a partner. */
 	names?: "initials";
 }
 
@@ -21,10 +21,12 @@ const MAX_ID_LENGTH = 64;
 export function partnerReportSearch(
 	search: Record<string, unknown>,
 ): PartnerReportSearch {
-	const partner = typeof search.partner === "string" ? search.partner : "";
+	const given = typeof search.partner === "string" ? search.partner : "";
+	const partner = given !== "" && given.length <= MAX_ID_LENGTH ? given : undefined;
 	return {
 		month: monthFromSearch(search),
-		partner: partner !== "" && partner.length <= MAX_ID_LENGTH ? partner : undefined,
-		names: search.names === "initials" ? "initials" : undefined,
+		partner,
+		// The overview names no patient: the option only exists with a partner.
+		names: partner && search.names === "initials" ? "initials" : undefined,
 	};
 }

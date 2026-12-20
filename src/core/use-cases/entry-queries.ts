@@ -17,6 +17,7 @@ import {
 	listOpenEntriesInput,
 	listPayerEntriesInput,
 } from "./entry-inputs.ts";
+import { type FollowUpView, followUpViewer } from "./follow-ups.ts";
 import { type ReceiptView, receiptView } from "./receipts.ts";
 import { currentMonth } from "./shared.ts";
 
@@ -48,8 +49,8 @@ export interface EntryDetail {
 	forecast: Forecast;
 	/** Oldest first. */
 	receipts: ReceiptView[];
-	/** Follow-ups pointing to the entry; with receipts, they block deleting it. */
-	followUpCount: number;
+	/** Follow-ups that came from the entry, newest first; with receipts, they block deleting it. */
+	followUps: FollowUpView[];
 }
 
 export interface OpenEntries {
@@ -193,7 +194,7 @@ export async function listOpenEntries(
 	};
 }
 
-/** One entry with its forecast, settlement and receipts. */
+/** One entry with its forecast, settlement, receipts and follow-ups, in three reads. */
 export async function getEntry(
 	repos: ReadRepos,
 	context: ClinicContext,
@@ -203,14 +204,14 @@ export async function getEntry(
 	const clinicId = context.clinic.id;
 	const entry = await repos.entries.findListItem(clinicId, id);
 	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
-	const [receipts, followUpCount] = await Promise.all([
+	const [receipts, followUps] = await Promise.all([
 		repos.receipts.list(clinicId, { entryId: id }),
-		repos.followUps.count(clinicId, { entryId: id }),
+		repos.followUps.list(clinicId, { entryId: id, order: "created" }),
 	]);
 	return {
 		entry: entryView(entry),
 		forecast: forecast(entry),
 		receipts: receipts.map(receiptView),
-		followUpCount,
+		followUps: followUps.map(followUpViewer(context)),
 	};
 }

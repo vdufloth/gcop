@@ -16,6 +16,7 @@ commit.
 | 6 | Custos fixos e resumo (ano e detalhe do mês) | feito |
 | 7 | Relatório do parceiro, impresso pelo navegador | feito |
 | 7.1 | Integração das fases 5–7 (navegação, ligações entre telas, impressão) e logo da clínica | feito |
+| 7.2 | Rodada de correção das fases 5–7 (revisão de código e conferência no navegador) | feito |
 | 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | a fazer |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | a fazer |
 | 10 | Hospedagem e deploy automático | a decidir |
@@ -105,9 +106,33 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - o logo é conferido pelo cabeçalho do arquivo (formato e tamanho em pixels); os
     pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
     e CSP `default-src 'none'; sandbox`;
-  - o servidor não limita o tamanho do corpo das requisições (o envio do logo é lido
-    inteiro antes de ser recusado): o limite deve ficar no proxy (ver README);
-  - slugs de clínica que coincidem com rotas do app (`api`, `login`) não são
-    recusados por `isClinicSlug`; quem cria clínica é só o comando `user:create`;
+  - o servidor recusa pelo `Content-Length` a requisição grande demais (413, antes
+    de ler o corpo); envio sem tamanho declarado só é barrado pelo proxy (ver README);
   - o logo não aparece na tela de login (ela não é de uma clínica) nem como ícone do
     app instalado (fase 9).
+- Rodada de correção das fases 5 a 7 (7.2, feita): edição de custo fixo que não
+  reescreve meses passados ("a partir de", sucessor, confirmação explícita), item
+  encerrado que não se estende, linha "Sem parceiro" no repasse, total do ano só até
+  o mês atual com os meses futuros como previsão, uma implementação só do repasse
+  por parceiro, nomes do relatório lembrados por aparelho, selo de atrasados vindo
+  com a casca da clínica, mudança de situação do retorno com um toque (uma linha por
+  vez, com "Desfazer"), desativação de paciente com retornos em aberto, navegação
+  com "Mais" no topo, títulos de documento por tela, "Compartilhar" e numeração de
+  páginas no relatório, limite de tamanho de requisição, endereços de clínica
+  reservados. Ficou para depois:
+  - **data de conclusão do retorno** (`closedOn`): a aba Concluídos não diz quando o
+    retorno foi concluído; precisa de coluna nova;
+  - `setFixedCostMonth` em mês passado grava sem confirmação (é uma escolha explícita
+    daquele mês), ao contrário de editar e encerrar;
+  - renomear um item de custo fixo que foi dividido ("a partir de") vale só para a
+    linha editada: o original e o sucessor podem ficar com nomes diferentes;
+  - numeração de páginas e nome do parceiro nas páginas seguintes do relatório usam
+    caixas de margem do `@page`: o Chrome/Edge imprimem (desde a versão 131), Firefox
+    e Safari deixam de fora;
+  - quando o navegador abandona um carregamento no meio (navegar de novo antes de a
+    tela anterior terminar de carregar), o console do navegador registra "Failed to
+    fetch"; nada é mostrado na tela;
+  - `listEntryFollowUps` (caso de uso) ficou sem server function: o detalhe do
+    lançamento já traz os retornos em uma leitura só;
+  - os demais refinamentos de interface apontados na conferência estão em
+    `backlog-ui.md`.

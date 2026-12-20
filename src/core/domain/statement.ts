@@ -49,34 +49,32 @@ export interface ProcedureRevenue {
 	kind: EntryKind;
 	/** Null gathers the entries of that kind without a procedure. */
 	procedureId: string | null;
-	procedureName: string | null;
 	entryCount: number;
 	revenueCents: Cents;
 }
 
 /**
- * Billed per procedure (entries without one are gathered per kind), largest
- * first.
+ * Billed per kind and procedure (entries without one are gathered per kind),
+ * largest first. A procedure used by both kinds gives two rows.
  *
- * Example: two "Limpeza" of 100,00 and a contract of 900,00 without procedure →
- * `[{ kind: "contract", procedureId: null, revenueCents: 90_000, ... },
- * { kind: "appointment", procedureName: "Limpeza", entryCount: 2, revenueCents: 20_000 }]`.
+ * Example: two entries of procedure "p1" of 100,00 and a contract of 900,00
+ * without procedure → `[{ kind: "contract", procedureId: null, revenueCents: 90_000, ... },
+ * { kind: "appointment", procedureId: "p1", entryCount: 2, revenueCents: 20_000 }]`.
  */
 export function revenueByProcedure(
 	entries: Iterable<{
 		kind: EntryKind;
 		amountCents: Cents;
 		procedureId: string | null;
-		procedureName: string | null;
 	}>,
 ): ProcedureRevenue[] {
 	const rows = new Map<string, ProcedureRevenue>();
 	for (const entry of entries) {
-		const key = entry.procedureId ?? `kind:${entry.kind}`;
+		// A procedure used by appointments and by contracts gives one row per kind.
+		const key = `${entry.kind}:${entry.procedureId ?? ""}`;
 		const row = rows.get(key) ?? {
 			kind: entry.kind,
 			procedureId: entry.procedureId,
-			procedureName: entry.procedureName,
 			entryCount: 0,
 			revenueCents: 0,
 		};

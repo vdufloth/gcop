@@ -3,6 +3,7 @@ import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
+import { clinicHead } from "../../../../lib/page-title.ts";
 import { getEntryDetail } from "../../../../server/entries.functions.ts";
 import { EntryForm } from "../-entry-form.tsx";
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
 	gcTime: 0,
 	preloadGcTime: 0,
 	preload: false,
+	head: ({ match }) => clinicHead("Editar lançamento", match.context),
 	component: EditEntry,
 	notFoundComponent: ClinicNotFound,
 });

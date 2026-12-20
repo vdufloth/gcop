@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { partnerReport } from "./partner-report.ts";
-import { monthlySummary, type SummaryEntry } from "./summary.ts";
+import {
+	isForecastMonth,
+	monthlySummary,
+	realizedTotals,
+	type SummaryEntry,
+	sumSummaries,
+} from "./summary.ts";
 
 const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 4000 };
 
-const entry = (partial: Partial<SummaryEntry>): SummaryEntry => ({
+/** A stored entry has more than a statement reads; the extras must not matter. */
+type StoredEntry = SummaryEntry & { id: string; kind: "appointment" } & typeof terms;
+
+const entry = (partial: Partial<StoredEntry>): StoredEntry => ({
 	id: "e",
 	kind: "appointment",
 	date: "2027-03-10",
@@ -101,20 +110,32 @@ describe("partnerReport", () => {
 					receiptId: "r1",
 					date: "2027-04-05",
 					amountCents: 20_000,
-					entry: { id: "e1", date: "2027-03-10" },
+					entry: { id: "e1", date: "2027-03-10", kind: "appointment" },
 					terms: { partnerId: "p1", ...terms },
 				},
 				{
 					receiptId: "r2",
 					date: "2027-04-06",
 					amountCents: 10_000,
-					entry: { id: "e9", date: "2027-04-06" },
+					entry: { id: "e9", date: "2027-04-06", kind: "appointment" },
 					terms: { partnerId: "p2", ...terms },
 				},
 			],
 			entries: [
-				{ id: "e1", date: "2027-03-10", partnerId: "p1", materialCents: 5000 },
-				{ id: "e3", date: "2027-04-20", partnerId: "p1", materialCents: 1500 },
+				{
+					id: "e1",
+					kind: "appointment",
+					date: "2027-03-10",
+					partnerId: "p1",
+					materialCents: 5000,
+				},
+				{
+					id: "e3",
+					kind: "contract",
+					date: "2027-04-20",
+					partnerId: "p1",
+					materialCents: 1500,
+				},
 			],
 		});
 		expect(report.commissions).toHaveLength(1);
@@ -123,8 +144,47 @@ describe("partnerReport", () => {
 			commissionCents: 8000,
 		});
 		expect(report.materials).toEqual([
-			{ entryId: "e3", entryDate: "2027-04-20", materialCents: 1500 },
+			{
+				entryId: "e3",
+				entryKind: "contract",
+				entryDate: "2027-04-20",
+				materialCents: 1500,
+			},
 		]);
 		expect(report.totalCents).toBe(9500);
+	});
+});
+
+describe("realizedTotals", () => {
+	const months = ["2027-02", "2027-03", "2027-04"].map((month) =>
+		monthlySummary({
+			month,
+			entries: [entry({ date: `${month}-10`, materialCents: 100 })],
+			receipts: [],
+			fixedCostsCents: 1000,
+		}),
+	);
+
+	it("adds only the months up to the current one", () => {
+		const totals = realizedTotals(months, "2027-03");
+		expect(totals).toMatchObject({
+			entryCount: 2,
+			revenueCents: 80_000,
+			fixedCostsCents: 2000,
+			netProfitCents: -2200,
+		});
+	});
+
+	it("adds the whole of a past year", () => {
+		expect(realizedTotals(months, "2028-01")).toEqual(sumSummaries(months));
+	});
+
+	it("has no realized total for months wholly ahead", () => {
+		expect(realizedTotals(months, "2027-01")).toBeNull();
+	});
+
+	it("tells a forecast month from one that has happened", () => {
+		expect(isForecastMonth("2027-04", "2027-03")).toBe(true);
+		expect(isForecastMonth("2027-03", "2027-03")).toBe(false);
 	});
 });

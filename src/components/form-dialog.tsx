@@ -1,8 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Button } from "./ui/button.tsx";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
@@ -27,6 +29,13 @@ export function failureOf(result: { message: string; code?: string }): SubmitOut
 	return { error: result.message, conflict: result.code === "conflict" };
 }
 
+/** A button that leaves the form for something else (see `FormDialogProps.exits`). */
+export interface FormExit {
+	label: string;
+	/** Runs after the dialog closed. */
+	onLeave: () => void;
+}
+
 interface FormDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -40,6 +49,12 @@ interface FormDialogProps {
 	/** Hides the submit button: the dialog only informs (see `NoticeDialog`). */
 	hideSubmit?: boolean;
 	cancelLabel?: string;
+	/**
+	 * Ways out of the form to another dialog ("Encerrar…", "Excluir…"). They
+	 * leave through the same question as closing: with something typed, the
+	 * dialog first asks "Descartar alterações?".
+	 */
+	exits?: FormExit[];
 	onSubmit: (form: FormData) => Promise<SubmitOutcome>;
 	/** The fields. They are unmounted when the dialog closes. */
 	children: ReactNode;
@@ -62,6 +77,7 @@ export function FormDialog({
 	failureMessage = "Não foi possível salvar. Tente de novo.",
 	hideSubmit = false,
 	cancelLabel = "Cancelar",
+	exits = [],
 	onSubmit,
 	children,
 }: FormDialogProps) {
@@ -74,12 +90,29 @@ export function FormDialog({
 	);
 	const [dirty, setDirty] = useState(false);
 	const [askingDiscard, setAskingDiscard] = useState(false);
+	/** Where an exit leads once the form was closed (or its discard confirmed). */
+	const afterClose = useRef<(() => void) | null>(null);
 
 	function close() {
 		setFailure(null);
 		setDirty(false);
 		setAskingDiscard(false);
 		onOpenChange(false);
+		afterClose.current?.();
+		afterClose.current = null;
+	}
+
+	function keepEditing() {
+		afterClose.current = null;
+		setAskingDiscard(false);
+	}
+
+	/** An exit closes the form like Escape does: it asks first when dirty. */
+	function leaveBy(exit: FormExit) {
+		if (pending) return;
+		afterClose.current = exit.onLeave;
+		if (dirty) return setAskingDiscard(true);
+		close();
 	}
 
 	/** Radix asks to close on Escape, a tap outside and the close button. */
@@ -118,7 +151,8 @@ export function FormDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
-			<DialogContent className="max-h-[90dvh] overflow-y-auto">
+			<DialogContent className="max-h-[90dvh] overflow-y-auto" showCloseButton={false}>
+				<CloseButton />
 				<form
 					className="flex flex-col gap-4"
 					onSubmit={handleSubmit}
@@ -141,8 +175,24 @@ export function FormDialog({
 							) : null}
 						</div>
 					) : null}
+					{exits.length > 0 && !askingDiscard ? (
+						<div className="flex flex-wrap gap-2 border-t pt-4">
+							{exits.map((exit) => (
+								<Button
+									key={exit.label}
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={pending}
+									onClick={() => leaveBy(exit)}
+								>
+									{exit.label}
+								</Button>
+							))}
+						</div>
+					) : null}
 					{askingDiscard ? (
-						<DiscardQuestion onKeep={() => setAskingDiscard(false)} onDiscard={close} />
+						<DiscardQuestion onKeep={keepEditing} onDiscard={close} />
 					) : (
 						<DialogFooter>
 							<Button
@@ -163,6 +213,19 @@ export function FormDialog({
 				</form>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+/**
+ * The dialog's close button, named in Portuguese (the generated component
+ * says "Close" and takes no label; it is switched off above).
+ */
+function CloseButton() {
+	return (
+		<DialogClose className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden [&_svg]:size-4">
+			<X aria-hidden="true" />
+			<span className="sr-only">Fechar</span>
+		</DialogClose>
 	);
 }
 

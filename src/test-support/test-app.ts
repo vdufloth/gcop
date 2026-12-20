@@ -1,4 +1,5 @@
 import { CLINIC_DEFAULTS } from "../core/domain/clinic.ts";
+import type { FollowUpStatus } from "../core/domain/follow-up.ts";
 import { newId } from "../core/domain/id.ts";
 import type { Repositories } from "../core/ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "../core/use-cases/context.ts";
@@ -22,11 +23,14 @@ export interface TestApp {
 	repos: Repositories;
 	/** Creates a clinic with one owner and returns that owner's context. */
 	seedClinic(slug: string, userId: string): Promise<ClinicContext>;
-	/** An unscheduled follow-up written straight to the table. */
+	/**
+	 * A follow-up written straight to the table (unscheduled unless `status`
+	 * says otherwise); answers its id.
+	 */
 	seedFollowUp(
 		clinicId: string,
-		link: { patientId: string; entryId: string | null },
-	): Promise<void>;
+		link: { patientId: string; entryId: string | null; status?: FollowUpStatus },
+	): Promise<string>;
 }
 
 export function createTestApp(): TestApp {
@@ -57,9 +61,11 @@ export function createTestApp(): TestApp {
 			});
 		},
 		async seedFollowUp(clinicId, link) {
+			const id = newId();
 			await db
 				.insert(schema.followUps)
-				.values({ id: newId(), clinicId, ...link, status: "unscheduled", version: 1 });
+				.values({ status: "unscheduled", ...link, id, clinicId, version: 1 });
+			return id;
 		},
 	};
 }

@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import type {
 	FollowUpFilter,
 	FollowUpListItem,
+	FollowUpListing,
 	FollowUpRecord,
 	FollowUpRepository,
 } from "../../../core/ports/follow-up.ts";
@@ -35,7 +36,18 @@ function conditionsOf(clinicId: string, filter: FollowUpFilter): SQL[] {
 	if (filter.dueBefore !== undefined) {
 		conditions.push(lt(followUps.dueDate, filter.dueBefore));
 	}
+	if (filter.dueWithin !== undefined) {
+		const { from, to } = filter.dueWithin;
+		conditions.push(between(followUps.dueDate, from, to));
+	}
 	return conditions;
+}
+
+/** How each listing order sorts; the id breaks ties so pages are stable. */
+function orderOf(order: FollowUpListing["order"]): SQL[] {
+	if (order === "due") return [asc(followUps.dueDate), desc(followUps.createdAt)];
+	const newestFirst = order === "created" ? followUps.createdAt : followUps.updatedAt;
+	return [desc(newestFirst)];
 }
 
 /** Follow-ups with their patient and the appointment they came from, within the clinic. */
@@ -44,6 +56,8 @@ function selectListItems(db: Db) {
 		.select({
 			...columns,
 			patientName: patients.name,
+			patientActive: patients.active,
+			patientBirthDate: patients.birthDate,
 			guardianName: patients.guardianName,
 			guardianPhone: patients.guardianPhone,
 			originDate: entries.date,
@@ -106,11 +120,9 @@ export function createFollowUpRepository(db: Db): FollowUpRepository {
 			return row ?? null;
 		},
 		async list(clinicId, { order, limit, ...filter }) {
-			const newestFirst =
-				order === "created" ? followUps.createdAt : followUps.updatedAt;
 			const query = selectListItems(db)
 				.where(and(...conditionsOf(clinicId, filter)))
-				.orderBy(desc(newestFirst), desc(followUps.id));
+				.orderBy(...orderOf(order), desc(followUps.id));
 			const rows = await (limit === undefined ? query : query.limit(limit));
 			return rows.map(listItemOf);
 		},
@@ -124,6 +136,19 @@ export function createFollowUpRepository(db: Db): FollowUpRepository {
 				.where(and(byId(clinicId, followUpId), eq(followUps.version, expectedVersion)))
 				.returning({ id: followUps.id });
 			return saved.length > 0;
+		},
+		async closeOpenOf(clinicId, patientId, { from, status }) {
+			const open = await db
+				.select({ id: followUps.id, version: followUps.version })
+				.from(followUps)
+				.where(and(...conditionsOf(clinicId, { patientId, statuses: from })));
+			for (const { id, version } of open) {
+				await db
+					.update(followUps)
+					.set({ status, version: version + 1 })
+					.where(byId(clinicId, id));
+			}
+			return open.length;
 		},
 		async delete(clinicId, followUpId) {
 			await db.delete(followUps).where(byId(clinicId, followUpId));

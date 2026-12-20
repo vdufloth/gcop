@@ -7,6 +7,7 @@ import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { counted } from "../../../core/domain/text.ts";
 import { OPEN_ENTRIES_MAX } from "../../../core/use-cases/entries.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { findOpenEntries } from "../../../server/entries.functions.ts";
 import { OPEN_PAGE, shownCount } from "./-open-page.ts";
 
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/em-aberto")({
 	loaderDeps: ({ search }) => ({ limit: search.show ?? OPEN_PAGE }),
 	loader: ({ params, deps }) =>
 		findOpenEntries({ data: { clinicSlug: params.clinic, input: deps } }),
+	head: ({ match }) => clinicHead("Em aberto", match.context),
 	component: OpenEntries,
 });
 

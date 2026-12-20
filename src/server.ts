@@ -1,0 +1,41 @@
+/*
+ * The server entry: every request (pages, server functions, API routes) comes
+ * through here. It is the framework's default entry plus two things, both of
+ * which have to happen before anything reads the request body:
+ *
+ * - a request that declares a body larger than the app ever reads is refused
+ *   (413) without reading it (`server/request-limits.ts`);
+ * - a browser that leaves in the middle of a request is not logged as a server
+ *   error (`server/client-abort.ts`). The body is received here; if the client
+ *   goes away first, or later while the answer is being made (the framework
+ *   then fails the request with the reason of its abort signal, outside any
+ *   request middleware), the request is answered quietly.
+ *
+ * There is no `src/start.ts`: without it the framework adds its same-origin
+ * (CSRF) check to server functions by itself.
+ */
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
+import { createServerEntry } from "@tanstack/react-start/server-entry";
+import {
+	clientGoneResponse,
+	quietOnClientAbort,
+	wholeRequest,
+} from "./server/client-abort.ts";
+import { refusalForBodySize } from "./server/request-limits.ts";
+
+const respond = createStartHandler(defaultStreamHandler);
+type RequestOptions = Parameters<typeof respond>[1];
+
+/** Refuses what is too large, waits for the body, then lets the app answer. */
+async function answer(request: Request, options: RequestOptions): Promise<Response> {
+	const refusal = refusalForBodySize(request);
+	if (refusal) return refusal;
+	const whole = await wholeRequest(request);
+	if (whole === null) return clientGoneResponse();
+	return respond(whole, options);
+}
+
+export default createServerEntry({
+	fetch: (request, options) =>
+		quietOnClientAbort(request, () => answer(request, options)),
+});

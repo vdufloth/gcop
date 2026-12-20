@@ -6,8 +6,19 @@ import {
 	settlement,
 } from "./entry.ts";
 import type { Cents } from "./money.ts";
+import {
+	type PartnerTransfer,
+	partnerTransfers,
+	sumTransfers,
+	transferLine,
+	transferTotal,
+} from "./transfers.ts";
 
-export interface SummaryEntry extends Entry {
+export type { PartnerTransfer } from "./transfers.ts";
+
+/** An entry as far as a statement needs it. */
+export interface SummaryEntry
+	extends Pick<Entry, "date" | "amountCents" | "materialCents" | "partnerId"> {
 	/** Everything received for this entry so far, in any month. */
 	receivedCents: Cents;
 }
@@ -17,13 +28,6 @@ export interface SummaryReceipt {
 	amountCents: Cents;
 	/** Frozen on the receipt when it was registered; never the entry's current terms. */
 	terms: ReceiptTerms;
-}
-
-export interface PartnerTransfer {
-	partnerId: string;
-	commissionCents: Cents;
-	materialCents: Cents;
-	transferCents: Cents;
 }
 
 export interface MonthlySummary {
@@ -47,11 +51,65 @@ export interface MonthlySummary {
 	taxCents: Cents;
 	/** Commissions of the month's receipts, whoever the partner is. */
 	commissionCents: Cents;
+	/** One line per partner with movement, plus the line without partner (`partnerTransfers`). */
 	partners: PartnerTransfer[];
+	/** Sum of `partners`: always `commissionCents + materialCents`. */
 	transferTotalCents: Cents;
 	profitBeforeFixedCostsCents: Cents;
 	fixedCostsCents: Cents;
 	netProfitCents: Cents;
+}
+
+type Billed = Pick<
+	MonthlySummary,
+	"revenueCents" | "openCents" | "overpaidCents" | "entryCount" | "materialCents"
+>;
+
+/** What follows the entry date: billed, balances, count and material. */
+function billedIn(month: YearMonth, entries: Iterable<SummaryEntry>): Billed {
+	const billed: Billed = {
+		revenueCents: 0,
+		openCents: 0,
+		overpaidCents: 0,
+		entryCount: 0,
+		materialCents: 0,
+	};
+	for (const entry of entries) {
+		if (!isInMonth(entry.date, month)) continue;
+		const settled = settlement(entry.amountCents, entry.receivedCents);
+		billed.revenueCents += entry.amountCents;
+		billed.openCents += settled.openCents;
+		billed.overpaidCents += settled.overpaidCents;
+		billed.entryCount += 1;
+		billed.materialCents += entry.materialCents;
+	}
+	return billed;
+}
+
+interface Cash {
+	receivedCents: Cents;
+	taxCents: Cents;
+	commissionCents: Cents;
+	profitCents: Cents;
+}
+
+/** What follows the receipt date, with the terms frozen on each receipt. */
+function cashIn(month: YearMonth, receipts: Iterable<SummaryReceipt>): Cash {
+	const cash: Cash = {
+		receivedCents: 0,
+		taxCents: 0,
+		commissionCents: 0,
+		profitCents: 0,
+	};
+	for (const receipt of receipts) {
+		if (!isInMonth(receipt.date, month)) continue;
+		const breakdown = receiptBreakdown(receipt.terms, receipt.amountCents);
+		cash.receivedCents += receipt.amountCents;
+		cash.taxCents += breakdown.taxCents;
+		cash.commissionCents += breakdown.commissionCents;
+		cash.profitCents += breakdown.profitCents;
+	}
+	return cash;
 }
 
 /**
@@ -66,70 +124,19 @@ export function monthlySummary(input: {
 	fixedCostsCents: Cents;
 }): MonthlySummary {
 	const { month, fixedCostsCents } = input;
-	const partners = new Map<string, PartnerTransfer>();
-	const partner = (partnerId: string): PartnerTransfer => {
-		let row = partners.get(partnerId);
-		if (!row) {
-			row = { partnerId, commissionCents: 0, materialCents: 0, transferCents: 0 };
-			partners.set(partnerId, row);
-		}
-		return row;
-	};
-
-	let revenueCents = 0;
-	let openCents = 0;
-	let overpaidCents = 0;
-	let entryCount = 0;
-	let materialCents = 0;
-	for (const entry of input.entries) {
-		if (!isInMonth(entry.date, month)) continue;
-		revenueCents += entry.amountCents;
-		const settled = settlement(entry.amountCents, entry.receivedCents);
-		openCents += settled.openCents;
-		overpaidCents += settled.overpaidCents;
-		entryCount += 1;
-		materialCents += entry.materialCents;
-		if (entry.partnerId !== null && entry.materialCents !== 0) {
-			partner(entry.partnerId).materialCents += entry.materialCents;
-		}
-	}
-
-	let receivedCents = 0;
-	let taxCents = 0;
-	let commissionCents = 0;
-	let receiptProfitCents = 0;
-	for (const receipt of input.receipts) {
-		if (!isInMonth(receipt.date, month)) continue;
-		const breakdown = receiptBreakdown(receipt.terms, receipt.amountCents);
-		receivedCents += receipt.amountCents;
-		taxCents += breakdown.taxCents;
-		commissionCents += breakdown.commissionCents;
-		receiptProfitCents += breakdown.profitCents;
-		if (receipt.terms.partnerId !== null && breakdown.commissionCents !== 0) {
-			partner(receipt.terms.partnerId).commissionCents += breakdown.commissionCents;
-		}
-	}
-
-	let transferTotalCents = 0;
-	for (const row of partners.values()) {
-		row.transferCents = row.commissionCents + row.materialCents;
-		transferTotalCents += row.transferCents;
-	}
-
-	const profitBeforeFixedCostsCents = receiptProfitCents - materialCents;
+	const entries = [...input.entries];
+	const receipts = [...input.receipts];
+	const billed = billedIn(month, entries);
+	const { profitCents, ...cash } = cashIn(month, receipts);
+	const partners = partnerTransfers({ month, entries, receipts });
+	const profitBeforeFixedCostsCents = profitCents - billed.materialCents;
 	return {
 		month,
-		revenueCents,
-		openCents,
-		overpaidCents,
-		nettedOpenCents: openCents - overpaidCents,
-		entryCount,
-		materialCents,
-		receivedCents,
-		taxCents,
-		commissionCents,
-		partners: [...partners.values()],
-		transferTotalCents,
+		...billed,
+		nettedOpenCents: billed.openCents - billed.overpaidCents,
+		...cash,
+		partners,
+		transferTotalCents: transferTotal(partners),
 		profitBeforeFixedCostsCents,
 		fixedCostsCents,
 		netProfitCents: profitBeforeFixedCostsCents - fixedCostsCents,
@@ -193,19 +200,6 @@ const SUMMED_COLUMNS = [
 	"netProfitCents",
 ] as const satisfies readonly (keyof SummaryTotals)[];
 
-function addTransfers(total: Map<string, PartnerTransfer>, row: PartnerTransfer): void {
-	const sum = total.get(row.partnerId) ?? {
-		partnerId: row.partnerId,
-		commissionCents: 0,
-		materialCents: 0,
-		transferCents: 0,
-	};
-	sum.commissionCents += row.commissionCents;
-	sum.materialCents += row.materialCents;
-	sum.transferCents += row.transferCents;
-	total.set(row.partnerId, sum);
-}
-
 /**
  * Adds monthly statements column by column, partners included: the total row
  * of a year is exactly the sum of the rows above it.
@@ -213,26 +207,51 @@ function addTransfers(total: Map<string, PartnerTransfer>, row: PartnerTransfer)
  * Example: `sumSummaries(months).netProfitCents` → the year's net profit.
  */
 export function sumSummaries(months: Iterable<MonthlySummary>): SummaryTotals {
-	const partners = new Map<string, PartnerTransfer>();
+	const rows = [...months];
 	const totals = Object.fromEntries(
 		SUMMED_COLUMNS.map((column) => [column, 0]),
 	) as Record<(typeof SUMMED_COLUMNS)[number], number>;
-	for (const month of months) {
+	for (const month of rows) {
 		for (const column of SUMMED_COLUMNS) totals[column] += month[column];
-		for (const row of month.partners) addTransfers(partners, row);
 	}
-	return { ...totals, partners: [...partners.values()] };
+	return { ...totals, partners: sumTransfers(rows.map((month) => month.partners)) };
 }
 
 /**
- * What one partner is owed in a statement; 0 when the partner is not in it.
+ * What one partner is owed in a statement (`null`: the line without partner);
+ * 0 when the partner is not in it.
  *
  * Example: `transferOf(march, partnerId)` → `13_000`.
  */
 export function transferOf(
 	summary: Pick<MonthlySummary, "partners">,
-	partnerId: string,
+	partnerId: string | null,
 ): Cents {
-	const row = summary.partners.find((partner) => partner.partnerId === partnerId);
-	return row?.transferCents ?? 0;
+	return transferLine(summary.partners, partnerId).transferCents;
+}
+
+/**
+ * Whether a month is still ahead of the clinic's current one: its figures are
+ * a forecast (fixed costs already count there), not a result.
+ *
+ * Example: `isForecastMonth("2027-04", "2027-03")` → `true`.
+ */
+export function isForecastMonth(month: YearMonth, currentMonth: YearMonth): boolean {
+	return month > currentMonth;
+}
+
+/**
+ * The totals of a year as far as it has happened: the sum of the months up to
+ * the clinic's current one. A past year adds all twelve; a year wholly ahead
+ * has no realized total (`null`), only forecasts.
+ *
+ * Example: in March 2027, `realizedTotals(months2027, "2027-03")` adds January
+ * to March; `realizedTotals(months2028, "2027-03")` → `null`.
+ */
+export function realizedTotals(
+	months: readonly MonthlySummary[],
+	currentMonth: YearMonth,
+): SummaryTotals | null {
+	const realized = months.filter((each) => !isForecastMonth(each.month, currentMonth));
+	return realized.length === 0 ? null : sumSummaries(realized);
 }

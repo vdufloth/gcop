@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { YEAR_RANGE } from "./month-labels.ts";
+import { StepSwitcher } from "./step-switcher.tsx";
 import { Button } from "./ui/button.tsx";
 
 /**
@@ -20,36 +20,19 @@ export function YearPicker({
 	onChange: (year: number) => void;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Ano anterior"
-				disabled={year <= YEAR_RANGE.first}
-				onClick={() => onChange(year - 1)}
-			>
-				<ChevronLeft aria-hidden="true" />
-			</Button>
-			<span
-				aria-live="polite"
-				className="min-w-16 text-center font-medium tabular-nums"
-			>
-				{year}
-			</span>
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label="Próximo ano"
-				disabled={year >= YEAR_RANGE.last}
-				onClick={() => onChange(year + 1)}
-			>
-				<ChevronRight aria-hidden="true" />
-			</Button>
+		<StepSwitcher
+			unit="Ano"
+			label={year}
+			labelClassName="min-w-16 tabular-nums"
+			canStepBack={year > YEAR_RANGE.first}
+			canStepForward={year < YEAR_RANGE.last}
+			onStep={(count) => onChange(year + count)}
+		>
 			{year === currentYear ? null : (
 				<Button variant="ghost" size="sm" onClick={() => onChange(currentYear)}>
 					Ano atual
 				</Button>
 			)}
-		</div>
+		</StepSwitcher>
 	);
 }

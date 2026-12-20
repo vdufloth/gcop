@@ -47,6 +47,18 @@ export interface ReceiptListItem extends ReceiptRecord {
 	entry: ReceiptEntry;
 }
 
+/** A receipt as far as statements and transfers need it, without any name. */
+export interface StatementReceipt {
+	id: string;
+	entryId: string;
+	date: IsoDate;
+	amountCents: Cents;
+	paymentMethodId: string | null;
+	terms: ReceiptTerms;
+	/** The kind of the entry it pays. */
+	entry: { kind: EntryKind };
+}
+
 export interface ReceiptFilter {
 	/** Receipt date within [from, to]; both or neither. */
 	from?: IsoDate;
@@ -63,6 +75,11 @@ export interface ReceiptRepository {
 	findById(clinicId: string, receiptId: string): Promise<ReceiptRecord | null>;
 	/** Oldest first. */
 	list(clinicId: string, filter: ReceiptFilter): Promise<ReceiptListItem[]>;
+	/** The receipts dated within [from, to] as statements read them. Oldest first. */
+	listForStatement(
+		clinicId: string,
+		period: { from: IsoDate; to: IsoDate },
+	): Promise<StatementReceipt[]>;
 	/**
 	 * Writes the changes only if the receipt is still at `expectedVersion`, and
 	 * moves it to the next one. False: nothing was written (someone else edited).

@@ -1,21 +1,21 @@
 import {
 	addMonths,
 	FIRST_MONTH,
-	isYearMonth,
+	isKnownMonth,
 	LAST_MONTH,
 	type YearMonth,
 } from "../core/domain/dates.ts";
 
 /**
  * The `month` of a monthly list's URL (`?month=2027-03`), or undefined when it
- * is absent or malformed; the server then takes the clinic's current month.
+ * is absent, malformed or outside the years the app works with; the server then takes the clinic's current month.
  *
  * Example: `monthFromSearch({ month: "2027-03" })` → `"2027-03"`.
  */
 export function monthFromSearch(
 	search: Record<string, unknown>,
 ): YearMonth | undefined {
-	return typeof search.month === "string" && isYearMonth(search.month)
+	return typeof search.month === "string" && isKnownMonth(search.month)
 		? search.month
 		: undefined;
 }
@@ -37,6 +37,5 @@ export function stepMonth(month: YearMonth, count: number): YearMonth {
 
 /** What a month field holds, as a month of the range; null when it is not one. */
 export function pickedMonth(value: string): YearMonth | null {
-	if (!isYearMonth(value)) return null;
-	return value < MONTH_RANGE.first || value > MONTH_RANGE.last ? null : value;
+	return isKnownMonth(value) ? value : null;
 }

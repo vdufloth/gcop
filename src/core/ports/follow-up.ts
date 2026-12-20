@@ -29,6 +29,10 @@ export interface FollowUpOrigin {
 
 export interface FollowUpListItem extends FollowUpRecord {
 	patientName: string;
+	/** False: the patient was deactivated; no new follow-up can be planned for them. */
+	patientActive: boolean;
+	/** With the guardian's name, what tells homonyms apart (`patientHint`). */
+	patientBirthDate: IsoDate | null;
 	guardianName: string | null;
 	/** WhatsApp number of the guardian, digits only. */
 	guardianPhone: string | null;
@@ -42,13 +46,18 @@ export interface FollowUpFilter {
 	entryId?: string;
 	/** Only follow-ups with a due date earlier than this one. */
 	dueBefore?: IsoDate;
+	/** Only follow-ups due within [from, to], both inclusive. */
+	dueWithin?: { from: IsoDate; to: IsoDate };
 }
 
 export interface FollowUpListing extends FollowUpFilter {
 	/** At most this many follow-ups. */
 	limit?: number;
-	/** "created": newest first; "changed": the most recently edited first. */
-	order: "created" | "changed";
+	/**
+	 * "created": newest first; "changed": the most recently edited first; "due":
+	 * earliest due date first (ties: newest first), undated ones last.
+	 */
+	order: "created" | "changed" | "due";
 }
 
 export interface FollowUpRepository {
@@ -70,5 +79,14 @@ export interface FollowUpRepository {
 		changes: FollowUpChanges,
 		expectedVersion: number,
 	): Promise<boolean>;
+	/**
+	 * Moves every follow-up of the patient that is in one of `from` to `status`,
+	 * each to its next version, and answers how many there were.
+	 */
+	closeOpenOf(
+		clinicId: string,
+		patientId: string,
+		change: { from: readonly FollowUpStatus[]; status: FollowUpStatus },
+	): Promise<number>;
 	delete(clinicId: string, followUpId: string): Promise<void>;
 }

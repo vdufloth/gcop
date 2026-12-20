@@ -17,6 +17,14 @@ logo, `/api/clinics/$clinic/logo`). Interface em pt-BR, pensada primeiro para ce
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
 
+A coluna Estado inclui a rodada de correção das fases 5–7 (roadmap 7.2).
+
+Toda tela define o título do documento (aba do navegador, histórico, nome do PDF):
+"<Tela> · <Clínica> · GCOP" (`clinicHead`). A ficha do paciente e o detalhe do
+lançamento usam "Paciente" e "Lançamento", sem nomes; o detalhe do mês, "Resumo de
+<mês>"; o relatório de um parceiro, "Repasse – <parceiro> – <AAAA-MM>" (é o nome
+sugerido para o PDF).
+
 ## Cabeçalho
 
 Em toda tela da clínica (`routes/$clinic/route.tsx`): o logo da clínica (até 32 px de
@@ -26,14 +34,16 @@ uma clínica. Cabeçalho e navegação não vão para o papel (`print:hidden`).
 
 ## Navegação
 
-Definida em `src/components/clinic-nav.tsx` (lista `NAV`), na ordem de uso: Início,
-Lançamentos, Recebimentos, Pacientes, Retornos, Resumo, Relatório do parceiro, Custos
-fixos, Contratos, Configurações. No celular, barra inferior com os quatro primeiros e
-o botão "Mais", que abre uma folha com os demais, na mesma ordem, e "Sair". Em telas
-largas (`md`), todos os destinos ficam abaixo do cabeçalho: uma linha a partir de
-1024 px (com ícones a partir de `xl`); mais estreito que isso a linha quebra em duas,
-nunca rola de lado. "Retornos" leva o selo com a quantidade de atrasados (no celular,
-também ao lado de "Mais"). Uma tela nova acrescenta sua linha em `NAV`.
+Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamentos,
+Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
+Custos fixos, Contratos, Configurações. Abaixo de `lg` (1024 px), celular e tablet em
+pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
+os demais, na mesma ordem, e "Sair". De `lg` para cima: uma linha abaixo do
+cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros quatro; a
+linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
+quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem
+com a casca da clínica, já no HTML do servidor. Uma tela nova acrescenta sua linha na
+lista de destinos.
 
 Endereço que não existe dentro da clínica, ou registro excluído, mostra "Página não
 encontrada" sem perder o cabeçalho e a navegação: `notFoundComponent` da rota `$clinic`
@@ -115,24 +125,30 @@ contagem; a aba fica em `?tab=` (`-tabs.ts`) e responde na hora (`useSearchFilte
 Atrasados vêm do mais atrasado ao mais recente; Próximos e Mais adiante, do mais
 próximo ao mais distante; Concluídos, os 100 alterados por último (os demais ficam na
 ficha do paciente). Cada item (`components/follow-up-list.tsx`) mostra o paciente (link
-para a ficha), "Previsto para dd/mm/aaaa · em N dias / atrasado há N dias / hoje /
+para a ficha; com uma segunda linha, "Resp. …" ou "Nasc. …", que distingue pacientes
+de mesmo nome, e o selo "Inativo" quando for o caso), "Previsto para dd/mm/aaaa · em N dias / atrasado há N dias / hoje /
 amanhã" (em vermelho quando atrasado; concluídos ficam só com a data), o atendimento
-de origem (link, procedimento e observações dele), as observações do retorno e o selo
-de situação.
+de origem (link, procedimento e observações dele), as observações do retorno
+(cortadas em três linhas, com "Ver tudo") e o selo de situação.
 
 Ações de cada item (`useFollowUpDialogs`, em `components/follow-up-dialogs.tsx`, usado
 também no detalhe do lançamento e na ficha do paciente):
 
-- um toque para "Agendado" (só em "Não agendado"), "Compareceu" e "Desistiu".
-  "Agendado" em retorno sem data abre o diálogo pedindo a data;
+- um toque para "Agendado" (só em "Não agendado"), "Compareceu" e "Desistiu" (botões
+  de 40 px de altura). "Agendado" em retorno sem data abre o diálogo pedindo a data.
+  Enquanto grava, os botões daquela linha ficam desativados com "Salvando…"; as
+  outras linhas continuam livres. O aviso de confirmação traz "Desfazer";
 - "Compareceu" (por um toque ou pelo diálogo de edição) oferece "Agendar o próximo
   retorno?", com a data em hoje + 6 meses e os atalhos de 3, 4 e 6 meses; "Agora não"
-  dispensa;
+  dispensa. Paciente inativo não recebe a oferta. O diálogo só abre quando há o que
+  oferecer e nunca fecha outro que a pessoa tenha aberto enquanto isso;
 - editar (lápis): data prevista (com os atalhos e "Sem data"), situação (as quatro) e
   observações; é por aqui que um concluído é reaberto;
 - excluir (lixeira), com confirmação;
 - "WhatsApp": abre `https://wa.me/<número>` do responsável em outra aba, sem texto
-  preenchido; só aparece quando o paciente tem telefone.
+  preenchido; só aparece quando o telefone do responsável é um celular.
+- editar e excluir dizem de quem é o retorno no nome acessível ("Editar retorno de
+  Paciente Teste (Resp. …)").
 
 "Novo retorno" (`components/follow-up-dialog.tsx`) escolhe o paciente com o
 `PatientPicker` (só ativos; dá para cadastrar na hora), data prevista opcional,
@@ -140,10 +156,10 @@ situação (Não agendado / Agendado) e observações. "Agendado" exige a data (
 consulta marcada): o campo Situação avisa, e salvar sem data responde "Informe a data
 para marcar o retorno como agendado.". A partir do lançamento ou da ficha, o
 paciente já vem fixo; a partir do lançamento os atalhos de meses contam da data do
-atendimento, nos outros casos de hoje.
+atendimento ("a partir do atendimento"), nos outros casos de hoje.
 
 O menu mostra a quantidade de retornos atrasados ao lado de "Retornos" (e em "Mais",
-no celular), relida a cada carregamento de tela (`components/follow-up-badge.tsx`).
+abaixo de `lg`); ver "Navegação".
 
 ## 5. Pacientes
 - Lista: busca por nome ignorando maiúsculas e acentos, no máximo 50 nomes. O nome
@@ -156,7 +172,9 @@ no celular), relida a cada carregamento de tela (`components/follow-up-badge.tsx
   responsável ou o nascimento de cada um, e a opção "Cadastrar/Salvar mesmo assim".
   Diálogos com algo digitado perguntam "Descartar alterações?" antes de fechar por
   Esc ou toque fora.
-- Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar";
+- Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar"
+  (desativar pede confirmação; com retornos em aberto, diz quantos são e oferece
+  marcá-los como "Desistiu" — desmarcado por padrão, eles continuam abertos);
   "Excluir" só quando não há lançamentos nem retornos; histórico de lançamentos
   do paciente (mais novo primeiro) com o atalho "Novo lançamento"; histórico de
   retornos do paciente (mais novo primeiro, qualquer situação, com as ações da tela
@@ -173,80 +191,120 @@ Ano em `?year=` (sem o parâmetro, o ano corrente da clínica), com `YearPicker`
 `?month=YYYY-MM` abre naquele mês (e no ano dele): é o link que vem do detalhe do mês
 no Resumo.
 
-- **Telas largas (`lg`):** grade item × 12 meses (`-cost-grid.tsx`), com total por
-  item (última coluna) e por mês (última linha). Valores sem "R$" (a legenda avisa).
-  Valor padrão em texto normal; valor digitado para o mês em negrito sublinhado; mês
-  que não conta, "—". Cada célula é um botão que abre o valor daquele mês. A partir de
-  `xl` a grade ocupa as margens da página; entre `lg` e `xl` rola de lado com a
-  primeira coluna fixa.
-- **Celular:** doze colunas não cabem, então um mês por vez (`-month-list.tsx`):
-  seletor de mês (anterior, lista dos doze, próximo), dois cartões (custos do mês e
-  total do ano) e a lista de itens com o valor do mês e a origem ("padrão", selo "valor
-  do mês" ou "não conta"). Tocar no item abre o valor do mês; o lápis abre o item.
+Se `month` e `year` discordarem, vale o mês.
+
+- **Telas largas (a partir de `xl`, 1280 px):** grade item × 12 meses
+  (`-cost-grid.tsx`), fora das margens da página, com total por item (última coluna)
+  e por mês (última linha). Valores sem "R$" (a legenda avisa). Valor padrão em texto
+  normal; valor digitado para o mês em negrito sublinhado; mês que não conta, "—".
+  Cada célula é um botão que abre o valor daquele mês. Um item cujo valor padrão
+  mudou "a partir de" um mês aparece em **duas linhas vizinhas** com o mesmo nome:
+  o período e o valor padrão de cada uma ficam sob o nome.
+- **Abaixo de `xl` (celular e tablet):** doze colunas não cabem, então um mês por vez
+  (`-month-list.tsx`): seletor de mês (anterior, lista dos doze, próximo; as setas
+  atravessam a virada do ano), dois cartões (custos do mês e total do ano) e a lista
+  dos itens que contam no mês, com o valor e a origem ("padrão" ou selo "valor do
+  mês"). Os que não contam naquele mês ficam recolhidos em "Não contam em <mês>
+  (N)". Tocar no item abre o valor do mês; o lápis abre o item.
 - **Valor do mês** (`-month-dialog.tsx`): digitar outro valor; campo vazio ou "Voltar
   ao valor padrão" desfaz. A dica diz qual é o padrão ou por que o mês não conta.
 - **Item** (`-item-dialog.tsx`): descrição, categoria (texto livre, com sugestão das
   categorias já usadas), valor padrão por mês (vazio = só conta o que for digitado mês
-  a mês), "Conta a partir de" (num item novo já vem o mês corrente) e "Último mês".
-  Na edição: "Encerrar…" (escolhe o mês a partir do qual deixa de contar) e
-  "Excluir…" (só quando o item não conta em nenhum mês anterior ao atual; senão um
-  aviso manda encerrar).
-- Itens cujo período fica todo fora do ano mostrado (e sem valor digitado nele)
-  aparecem numa lista à parte, "Fora de AAAA", só com o lápis.
+  a mês), "Conta a partir de" (obrigatório; num item novo já vem o mês corrente) e
+  "Último mês". Erros de preenchimento aparecem dentro do diálogo. Ao mudar o valor
+  padrão de um item com histórico surge "Novo valor vale a partir de" (mês atual
+  proposto; pode ser futuro): os meses anteriores ficam como estão. Se a alteração
+  mudar meses já passados, nada é gravado: o diálogo diz quantos meses mudam e o
+  botão passa a "Salvar e mudar meses passados" (`-past-confirmation.tsx`).
+  Na edição: "Encerrar…" (escolhe o mês a partir do qual deixa de contar; em item já
+  encerrado chama-se "Encerrar antes…" e só aceita meses até o último atual; a
+  partir de um mês passado pede a mesma confirmação, dizendo quantos meses mudam e
+  quantos valores digitados serão apagados) e "Excluir…" (só quando o item não conta
+  em nenhum mês anterior ao atual; senão um aviso manda encerrar). As duas saídas
+  perguntam "Descartar alterações?" quando há algo digitado.
+- Itens que não contam em nenhum mês do ano mostrado (período fora do ano, ou sem
+  valor padrão e sem valor digitado) aparecem numa lista à parte, "Sem valor em
+  AAAA", com o lápis e, para os que estão no período, "Digitar valor de <mês>".
 
 Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
 
 ## 8. Resumo
 - **Ano** (`/$clinic/resumo`, `?year=`): as colunas da aba Resumo Mensal
   (`-columns.ts`): lançamentos, faturamento, recebido, imposto, comissões, material,
-  uma coluna "Repasse <parceiro>" para cada parceiro com repasse no ano, lucro antes
-  dos custos fixos, custos fixos, lucro líquido e em aberto (só saldos positivos; o
-  número líquido da planilha não aparece). Em telas largas, tabela com uma linha por
-  mês e a linha de totais do ano (`-year-table.tsx`; valores sem "R$", negativos em
-  vermelho; o nome do mês abre o detalhe). No celular (`-month-cards.tsx`), o total do
-  ano como lista com todas as colunas e um cartão por mês com faturamento, recebido,
-  lucro líquido e em aberto; o cartão abre o detalhe, que tem todas as colunas.
+  uma coluna "Repasse <parceiro>" para cada parceiro ativo ou com movimento no ano,
+  "Repasse sem parceiro" quando há material sem parceiro, lucro antes dos custos
+  fixos, custos fixos, lucro líquido e em aberto (só saldos positivos; o número
+  líquido da planilha não aparece). A partir de `xl`, tabela com uma linha por mês e
+  a linha de totais (`-year-table.tsx`; valores sem "R$", negativos em vermelho; o
+  nome do mês abre o detalhe). **Meses que ainda não chegaram** aparecem em cinza e
+  itálico, com "(previsão)" ao lado do nome e sem vermelho, e ficam fora do total: a
+  linha de totais chama-se "<ano> até <mês atual>" no ano corrente e "<ano>" em ano
+  passado; ano que ainda não começou não tem linha de totais. Abaixo de `xl`
+  (`-month-cards.tsx`): "Total de <ano> até <mês>" como lista com todas as colunas
+  (em ano futuro, a frase "O ano ainda não começou: não há total realizado…"), "Mês
+  a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente)
+  e, à parte, "Previsão" com os meses futuros; o cartão abre o detalhe, que tem todas
+  as colunas.
 - **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
   (recebido − imposto − comissões − material = lucro antes dos custos fixos; − custos
-  fixos = lucro líquido); "Atendimentos e contratos" (faturado e recebido de cada
+  fixos = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
+  rótulo); logo depois, "Repasse por parceiro" (comissão + material; a linha inteira
+  do parceiro é o link para o relatório dele naquele mês, cujo total é o mesmo valor;
+  "Sem parceiro" para material de lançamentos sem parceiro, sem link; e "Total" =
+  comissões + material); "Atendimentos e contratos" (faturado e recebido de cada
   tipo, com links para os Lançamentos do mês, filtrados por tipo, e para os
-  Recebimentos do mês); faturamento por procedimento; recebido por forma de pagamento;
-  repasse por parceiro (comissão + material; o nome do parceiro abre o relatório
-  dele naquele mês, cujo total é o mesmo valor); custos fixos do mês, item a item, com o
-  selo "valor do mês" e o link para a tela de custos fixos naquele mês. `MonthPicker`
-  troca de mês. Mês inexistente na URL mostra "Página não encontrada".
+  Recebimentos do mês); faturamento por procedimento; recebido por forma de
+  pagamento; custos fixos do mês, item a item, com o selo "valor do mês" e o link
+  para a tela de custos fixos naquele mês. `MonthPicker` troca de mês. Mês futuro
+  traz o aviso de que é previsão. Mês fora de 2000–2099 ou malformado na URL mostra
+  "Página não encontrada".
 
 Os cartões do Início levam ao detalhe do mês corrente e mostram os mesmos números, ao
 centavo (mesmo cálculo: `monthlySummary`).
 
 ## 9. Relatório do parceiro
-`/$clinic/relatorios/parceiro` (em "Mais" no celular; também se chega pelo "Repasse
+`/$clinic/relatorios/parceiro` ("Relatórios", em "Mais"; também se chega pelo "Repasse
 por parceiro" do Resumo do mês). O endereço guarda o mês
-(`?month=`), o parceiro (`?partner=<id>`, nunca o nome) e `?names=initials`
+(`?month=`, de 2000-01 a 2099-12; fora disso, o mês atual), o parceiro
+(`?partner=<id>`, nunca o nome) e, só junto com um parceiro, `?names=initials`
 (`-report-search.ts`).
 
-- **Todos os parceiros** (sem `partner`): o total a repassar no mês e uma linha por
-  parceiro (comissões, material, total) que abre o relatório dele no mesmo mês.
-  Aparecem os parceiros ativos e os inativos que têm algo no mês. Sem parceiros:
+- **Todos os parceiros** (sem `partner`): três cartões (comissões, material e total a
+  repassar no mês, iguais aos do Resumo) e uma linha por parceiro (comissões,
+  material, total) que abre o relatório dele no mesmo mês. Aparecem os parceiros
+  ativos e os inativos que têm algo no mês — as mesmas linhas do "Repasse por
+  parceiro" do Resumo — e, quando há material de lançamento sem parceiro, a linha
+  "Sem parceiro" (sem link, com a explicação), para o total fechar. Sem parceiros:
   atalho para Configurações.
 - **Um parceiro:** cabeçalho (parceiro, mês, "Gerado em" = hoje no fuso da clínica),
   cartões Comissões / Material / Total a receber, a lista de comissões (uma linha por
-  recebimento: recebido em, paciente ou pagador, procedimento ou descrição, data do
-  atendimento, valor recebido, % e comissão), a lista de material e o quadro de
-  totais. No celular as listas são linhas empilhadas; em tela larga e no papel, tabelas
+  recebimento: recebido em, paciente ou pagador, procedimento ou contrato, "lançado
+  em", valor recebido, % e comissão; nas linhas empilhadas, "Atendimento de …" ou
+  "Contrato de …"), a lista de material e o quadro de totais. No celular as listas são linhas empilhadas; em tela larga e no papel, tabelas
   (`-statement.tsx` renderiza as duas e mostra uma). Parceiro inativo continua na
   escolha, marcado "(inativo)". Mês sem nada: "Nada a repassar…". Id de parceiro que
   não é da clínica: "Página não encontrada".
 - **Ocultar nomes dos pacientes:** troca o nome do paciente pelas iniciais ("P. T.")
   na tela e no PDF; o servidor já devolve só as iniciais. Pagador de contrato mantém o
   nome. O padrão é mostrar o nome completo: o parceiro atendeu aqueles pacientes (a
-  planilha também mostrava).
+  planilha também mostrava). A escolha é lembrada neste aparelho (por clínica e
+  usuário) e vale para os próximos relatórios abertos pela tela; ao voltar para
+  "Todos os parceiros", `names=initials` sai do endereço.
+- **Compartilhar:** envia pela folha de compartilhamento do aparelho (ou copia, onde
+  ela não existe) um resumo sem pacientes: parceiro, mês, comissões, material e
+  total a receber.
 - **Imprimir / salvar PDF:** botão que abre a impressão do navegador na mesma página,
   depois que as imagens carregaram (`printPage`). No papel: A4 com margens de 15 mm ×
   12 mm (`-print-style.tsx`, montado só nesta tela); no topo da primeira página, o
   logo da clínica (até 18 mm de altura; sem logo, só o nome) e o nome; sem cabeçalho
   do app, navegação, título da tela, filtros e botões; o cabeçalho das tabelas se
-  repete em cada página e nenhuma linha se parte entre páginas. Não há rota `/imprimir`: o que se vê é o que se imprime, e o celular
+  repete em cada página e nenhuma linha se parte entre páginas. Logo abaixo do
+  cabeçalho da primeira página vai "Total a receber: … (comissões … + material …)";
+  as páginas são numeradas ("Página 2 de 3") e, da segunda em diante, levam no topo
+  "<parceiro> – <mês>" (caixas de margem do `@page`: Chrome e Edge imprimem, outros
+  navegadores omitem). O quadro de totais nunca fica sozinho na última página: leva
+  junto as duas últimas linhas da tabela (e a seção de material, quando ela é só um
+  aviso de que não há material). Não há rota `/imprimir`: o que se vê é o que se imprime, e o celular
   imprime o mesmo documento.
 
 ## 10. Configurações

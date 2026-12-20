@@ -4,8 +4,12 @@ import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
 import { Label } from "../components/ui/label.tsx";
 import { authClient } from "../lib/auth-client.ts";
+import { pageTitle } from "../lib/page-title.ts";
 
-export const Route = createFileRoute("/login")({ component: Login });
+export const Route = createFileRoute("/login")({
+	head: () => ({ meta: [{ title: pageTitle("Entrar") }] }),
+	component: Login,
+});
 
 function Login() {
 	const navigate = useNavigate();

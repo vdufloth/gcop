@@ -4,6 +4,7 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getPatientRecord } from "../../../server/patients.functions.ts";
 import { EntryForm } from "./-entry-form.tsx";
 
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/novo")({
 	validateSearch,
 	loaderDeps: ({ search }) => ({ patient: search.patient }),
 	loader: ({ params, deps }) => preselectedPatient(params.clinic, deps.patient),
+	head: ({ match }) => clinicHead("Novo lançamento", match.context),
 	component: NewEntry,
 });
 

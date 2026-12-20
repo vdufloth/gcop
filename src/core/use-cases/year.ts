@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isKnownYear } from "../domain/dates.ts";
+import { isKnownYear, yearOf } from "../domain/dates.ts";
 import type { ClinicContext } from "./context.ts";
 
 /**
@@ -26,5 +26,5 @@ export const optionalYear = knownYear.optional();
  * Example: `currentYear(context)` → `2027` when `context.today` is "2027-03-15".
  */
 export function currentYear(context: ClinicContext): number {
-	return Number(context.today.slice(0, 4));
+	return yearOf(context.today);
 }

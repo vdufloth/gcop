@@ -17,6 +17,7 @@ import { monthOf } from "../../../core/domain/dates.ts";
 import type { EntryKind, SettlementStatus } from "../../../core/domain/entry.ts";
 import { counted } from "../../../core/domain/text.ts";
 import { billedToMatches, entryTotals } from "../../../core/domain/totals.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
 import { getEntries } from "../../../server/entries.functions.ts";
 import { ENTRY_KIND_OPTIONS } from "./-entry-kinds.ts";
 
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/")({
 			data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
 		});
 	},
+	head: ({ match }) => clinicHead("Lançamentos", match.context),
 	component: Entries,
 });
 

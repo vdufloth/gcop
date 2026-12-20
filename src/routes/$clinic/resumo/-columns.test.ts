@@ -1,20 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { monthlySummary } from "../../../core/domain/summary.ts";
-import { isQuietMonth, statementColumns } from "./-columns.ts";
+import {
+	isQuietMonth,
+	monthCardGroups,
+	statementColumns,
+	totalsLabel,
+} from "./-columns.ts";
 
 const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 4000 };
 const march = monthlySummary({
 	month: "2027-03",
 	entries: [
 		{
-			id: "e1",
-			kind: "appointment",
 			date: "2027-03-10",
 			partnerId: "p1",
 			amountCents: 40_000,
 			materialCents: 5000,
 			receivedCents: 20_000,
-			...terms,
+		},
+		{
+			date: "2027-03-12",
+			partnerId: null,
+			amountCents: 10_000,
+			materialCents: 700,
+			receivedCents: 0,
 		},
 	],
 	receipts: [
@@ -28,21 +37,25 @@ describe("statementColumns", () => {
 		const columns = statementColumns([
 			{ partnerId: "p1", name: "Parceira A" },
 			{ partnerId: "p2", name: "Parceira B" },
+			{ partnerId: null, name: null },
 		]);
 		expect(columns.map((column) => [column.label, column.value(march)])).toEqual([
-			["Lançamentos", 1],
-			["Faturamento", 40_000],
+			["Lançamentos", 2],
+			["Faturamento", 50_000],
 			["Recebido", 20_000],
 			["Imposto", 1200],
 			["Comissões", 8000],
-			["Material", 5000],
+			["Material", 5700],
 			["Repasse Parceira A", 13_000],
 			["Repasse Parceira B", 0],
-			["Lucro antes dos custos fixos", 5800],
+			["Repasse sem parceiro", 700],
+			["Lucro antes dos custos fixos", 5100],
 			["Custos fixos", 3000],
-			["Lucro líquido", 2800],
-			["Em aberto", 20_000],
+			["Lucro líquido", 2100],
+			["Em aberto", 30_000],
 		]);
+		// The transfer columns add up to commissions plus material.
+		expect(13_000 + 0 + 700).toBe(march.commissionCents + march.materialCents);
 		expect(columns.filter((column) => column.count)).toHaveLength(1);
 	});
 });
@@ -59,5 +72,67 @@ describe("isQuietMonth", () => {
 		expect(isQuietMonth(empty)).toBe(true);
 		expect(isQuietMonth(march)).toBe(false);
 		expect(isQuietMonth({ ...empty, fixedCostsCents: 1 })).toBe(false);
+	});
+});
+
+describe("totalsLabel", () => {
+	it("says up to which month a running year adds", () => {
+		expect(totalsLabel({ year: 2027, totalsThrough: "2027-03" })).toBe(
+			"2027 até março",
+		);
+	});
+
+	it("is just the year once the year is over, or when nothing is added", () => {
+		expect(totalsLabel({ year: 2026, totalsThrough: "2026-12" })).toBe("2026");
+		expect(totalsLabel({ year: 2028, totalsThrough: null })).toBe("2028");
+	});
+});
+
+describe("monthCardGroups", () => {
+	const monthsOf = (year: number, currentMonth: string) =>
+		Array.from({ length: 12 }, (_, index) => {
+			const month = `${year}-${String(index + 1).padStart(2, "0")}`;
+			return { ...march, month, forecast: month > currentMonth };
+		});
+	const names = (months: { month: string }[]) =>
+		months.map((each) => each.month.slice(5));
+
+	it("puts the current month first and the forecasts apart in the running year", () => {
+		const currentMonth = "2027-03";
+		const groups = monthCardGroups({
+			year: 2027,
+			currentMonth,
+			months: monthsOf(2027, currentMonth),
+		});
+		expect(names(groups.realized)).toEqual(["03", "02", "01"]);
+		expect(names(groups.forecast)).toEqual([
+			"04",
+			"05",
+			"06",
+			"07",
+			"08",
+			"09",
+			"10",
+			"11",
+			"12",
+		]);
+	});
+
+	it("keeps January first in a past year and forecasts all of a future one", () => {
+		const currentMonth = "2027-03";
+		const past = monthCardGroups({
+			year: 2026,
+			currentMonth,
+			months: monthsOf(2026, currentMonth),
+		});
+		expect(names(past.realized).slice(0, 2)).toEqual(["01", "02"]);
+		expect(past.forecast).toEqual([]);
+		const future = monthCardGroups({
+			year: 2028,
+			currentMonth,
+			months: monthsOf(2028, currentMonth),
+		});
+		expect(future.realized).toEqual([]);
+		expect(future.forecast).toHaveLength(12);
 	});
 });

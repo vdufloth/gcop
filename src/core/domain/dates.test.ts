@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	addDays,
 	addMonths,
 	addYears,
 	daysBetween,
@@ -7,12 +8,14 @@ import {
 	formatMonth,
 	isFarFromToday,
 	isIsoDate,
+	isKnownMonth,
 	isRecordDate,
 	lastDayOf,
 	latestRecordDate,
 	monthOf,
 	monthsOfYear,
 	todayIn,
+	yearOf,
 } from "./dates.ts";
 
 describe("dates", () => {
@@ -83,5 +86,26 @@ describe("record dates", () => {
 		expect(isFarFromToday("2026-03-15", "2027-03-15")).toBe(false);
 		expect(isFarFromToday("2026-03-14", "2027-03-15")).toBe(true);
 		expect(isFarFromToday("2028-03-16", "2027-03-15")).toBe(true);
+	});
+});
+
+describe("yearOf, isKnownMonth and addDays", () => {
+	it("reads the year of a month or a date", () => {
+		expect(yearOf("2027-03")).toBe(2027);
+		expect(yearOf("2027-03-15")).toBe(2027);
+	});
+
+	it("accepts only months of the years the app works with", () => {
+		expect(isKnownMonth("2000-01")).toBe(true);
+		expect(isKnownMonth("2099-12")).toBe(true);
+		expect(isKnownMonth("0001-01")).toBe(false);
+		expect(isKnownMonth("2100-01")).toBe(false);
+		expect(isKnownMonth("2027-13")).toBe(false);
+	});
+
+	it("moves a date by days across months and years", () => {
+		expect(addDays("2027-02-27", 3)).toBe("2027-03-02");
+		expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+		expect(addDays("2027-03-15", 0)).toBe("2027-03-15");
 	});
 });
