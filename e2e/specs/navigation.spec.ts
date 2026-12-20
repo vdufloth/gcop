@@ -36,7 +36,7 @@ function titleOf(screen: string): string {
 }
 
 function menu(page: Page): Locator {
-	return page.getByRole("navigation", { name: "Principal" });
+	return page.getByRole("navigation", { name: "Navegação principal" });
 }
 
 /** A menu entry by the start of its name: "Retornos" also carries the badge's text. */

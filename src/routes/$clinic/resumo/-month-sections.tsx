@@ -116,6 +116,7 @@ export function KindLines({
 		<Section title="Atendimentos e contratos">
 			<div className="overflow-x-auto rounded-lg border">
 				<table className="w-full text-sm tabular-nums">
+					<caption className="sr-only">Atendimentos e contratos</caption>
 					<thead>
 						<tr className="border-b text-left text-xs text-muted-foreground">
 							<th scope="col" className="px-4 py-2 font-medium">

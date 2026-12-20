@@ -105,8 +105,11 @@ test("when the app's code never arrives, the page offers a reload", async ({
 	});
 	await expect(stalled).toBeVisible({ timeout: 20_000 });
 
-	// The code is there again (the held requests stay held, unanswered).
-	await page.unrouteAll({ behavior: "ignoreErrors" });
+	// The code is there again for new requests; the held ones stay held, unanswered.
+	// (A route added later wins over the earlier one. Removing the hold instead
+	// could let the held code through and the app start, taking the bar away
+	// from under the click.)
+	await page.route(/\/assets\/.*\.js$/, (route) => route.continue());
 	await stalled.getByRole("link", { name: "Recarregar" }).click();
 	await expect(body(page)).not.toHaveAttribute("aria-busy", "true");
 	await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();

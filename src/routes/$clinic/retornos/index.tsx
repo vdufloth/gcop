@@ -4,9 +4,9 @@ import { EmptyState } from "../../../components/empty-state.tsx";
 import { useFollowUpDialogs } from "../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../components/follow-up-list.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
-import { ScrollTabsList } from "../../../components/scroll-tabs.tsx";
+import { ScrollTabsList, TabPanel } from "../../../components/scroll-tabs.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Tabs, TabsContent, TabsTrigger } from "../../../components/ui/tabs.tsx";
+import { Tabs, TabsTrigger } from "../../../components/ui/tabs.tsx";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import {
 	DONE_FOLLOW_UPS_SHOWN,
@@ -97,7 +97,7 @@ function FollowUps() {
 					))}
 				</ScrollTabsList>
 				{FOLLOW_UP_TABS.map(({ value, group }) => (
-					<TabsContent key={value} value={value} className="mt-2 flex flex-col gap-2">
+					<TabPanel key={value} value={value} className="mt-2 flex flex-col gap-2">
 						{board[group].length === 0 ? (
 							<EmptyState title={notes[value].empty} />
 						) : (
@@ -108,7 +108,7 @@ function FollowUps() {
 							/>
 						)}
 						<p className="text-sm text-muted-foreground">{notes[value].note}</p>
-					</TabsContent>
+					</TabPanel>
 				))}
 			</Tabs>
 			{followUps.dialogs}

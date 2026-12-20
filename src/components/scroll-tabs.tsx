@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
-import { TabsList } from "./ui/tabs.tsx";
+import { TabsContent, TabsList } from "./ui/tabs.tsx";
 
 /** Which sides of the row still have tabs out of sight. */
 interface Overflow {
@@ -125,4 +125,15 @@ function ScrollHint({
 			</button>
 		</div>
 	);
+}
+
+/**
+ * A tab's panel, without the tab stop Radix gives it: the panels start with
+ * their own links and buttons, and an extra stop with no visible focus only
+ * made Tab seem to get lost. Use it instead of `TabsContent`.
+ *
+ * Example: `<TabPanel value="partners">…</TabPanel>`.
+ */
+export function TabPanel(props: ComponentProps<typeof TabsContent>) {
+	return <TabsContent tabIndex={-1} {...props} />;
 }

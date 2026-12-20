@@ -13,6 +13,7 @@ import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
 	TableBody,
+	TableCaption,
 	TableCell,
 	TableHead,
 	TableHeader,
@@ -86,12 +87,19 @@ export function PartnersList({
 				</EmptyState>
 			) : (
 				<Table>
+					<TableCaption className="sr-only">Parceiros</TableCaption>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Nome</TableHead>
-							<TableHead className="text-right">Comissão</TableHead>
-							<TableHead className="w-0 text-right">Ativo</TableHead>
-							<TableHead className="w-0" />
+							<TableHead scope="col">Nome</TableHead>
+							<TableHead scope="col" className="text-right">
+								Comissão
+							</TableHead>
+							<TableHead scope="col" className="w-0 text-right">
+								Ativo
+							</TableHead>
+							<TableHead scope="col" className="w-0">
+								<span className="sr-only">Ações</span>
+							</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>

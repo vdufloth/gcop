@@ -200,7 +200,8 @@ test.describe("year table", () => {
 		const table = page.getByRole("table");
 		await expect(table.getByText("(previsão)")).toHaveCount(12);
 		await expect(table.getByRole("rowheader")).toHaveCount(12);
-		await expect(table).toContainText("O ano ainda não começou");
+		await expect(table).toHaveAccessibleName(`Resumo de ${CURRENT_YEAR + 1}`);
+		await expect(table).toHaveAccessibleDescription(/O ano ainda não começou/);
 	});
 
 	test("the month's name opens its detail", async ({ page }) => {

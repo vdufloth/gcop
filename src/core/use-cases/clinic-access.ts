@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../domain/account.ts";
 import { CLINIC_DEFAULTS, isClinicSlug } from "../domain/clinic.ts";
 import { newId } from "../domain/id.ts";
+import { returnPath } from "../domain/return-path.ts";
 import { compareNames } from "../domain/text.ts";
 import type {
 	AccountRegistry,
@@ -49,6 +50,30 @@ export async function listUserClinics(
 ): Promise<UserClinic[]> {
 	const clinics = await repos.clinics.listForUser(userId);
 	return clinics.sort((a, b) => compareNames(a.name, b.name));
+}
+
+/**
+ * Where a user goes right after signing in (or on opening the login page
+ * already signed in): the page they had asked for (`/login?redirect=…`) when
+ * it is a screen of one of their clinics, or `/` (their clinic, or "no clinic").
+ * See `core/domain/return-path.ts` for what is accepted.
+ *
+ * An exception to "every use case starts with `schema.parse(rawInput)`": the
+ * address is checked by `returnPath`, which never throws; anything it does not
+ * accept lands on `/` instead of being reported as invalid.
+ *
+ * Example: `await landingAfterSignIn(repos, "user-1", "/exemplo/resumo")` → `"/exemplo/resumo"`.
+ */
+export async function landingAfterSignIn(
+	repos: Pick<Repositories, "clinics">,
+	userId: string,
+	rawRedirect: unknown,
+): Promise<string> {
+	const clinics = await repos.clinics.listForUser(userId);
+	return returnPath(
+		rawRedirect,
+		clinics.map((clinic) => clinic.slug),
+	);
 }
 
 function assertPassword(password: string): void {

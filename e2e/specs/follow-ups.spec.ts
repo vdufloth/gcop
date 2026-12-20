@@ -254,10 +254,14 @@ test("long notes are folded, and deleting asks first", async ({ page }, testInfo
 	);
 	await dialog.getByRole("button", { name: "Cancelar" }).click();
 	await expect(row).toHaveCount(1);
-	await page.getByRole("button", { name: `Excluir retorno de ${name}` }).click();
+	const remove = page.getByRole("button", { name: `Excluir retorno de ${name}` });
+	await expect(remove).toBeFocused();
+	await remove.click();
 	await dialog.getByRole("button", { name: "Excluir" }).click();
 	await expect(toast(page, "Retorno excluído.")).toBeVisible();
 	await expect(row).toHaveCount(0);
+	// The button that opened the dialog went with the row: focus goes to the page's title.
+	await expect(page.getByRole("heading", { name: "Retornos", level: 1 })).toBeFocused();
 });
 
 test("an inactive patient keeps the follow-up, marked, and gets no offer of a next one", async ({

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
 	Table,
 	TableBody,
+	TableCaption,
 	TableCell,
 	TableHead,
 	TableHeader,
@@ -21,18 +22,25 @@ export function MembersList({
 		<div className="flex flex-col gap-3">
 			<h2 className="font-medium">Usuários com acesso</h2>
 			<Table>
+				<TableCaption className="sr-only">Usuários com acesso</TableCaption>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Nome</TableHead>
-						<TableHead>E-mail</TableHead>
-						<TableHead>Papel</TableHead>
+						<TableHead scope="col">Nome</TableHead>
+						<TableHead scope="col">E-mail</TableHead>
+						<TableHead scope="col">Papel</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{members.map((member) => (
 						<TableRow key={member.email}>
-							<TableCell>{member.name}</TableCell>
-							<TableCell>{member.email}</TableCell>
+							{/* Wrapped, never wider than the screen: a table that scrolls
+							    sideways with nothing to focus cannot be scrolled by keyboard. */}
+							<TableCell className="whitespace-normal wrap-anywhere">
+								{member.name}
+							</TableCell>
+							<TableCell className="whitespace-normal wrap-anywhere">
+								{member.email}
+							</TableCell>
 							<TableCell>{ROLE_LABEL[member.role]}</TableCell>
 						</TableRow>
 					))}

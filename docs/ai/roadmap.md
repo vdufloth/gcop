@@ -22,6 +22,7 @@ commit.
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | em andamento |
 | 9.1 | Web-app instalável: manifesto, ícones, service worker só com arquivos estáticos, página sem conexão, convite para instalar, áreas seguras | feito |
 | 9.2a | Atritos do dia a dia (`backlog-ui.md`): toque antes da hidratação, 16 px e 44 px no celular, abas que rolam, texto longo, diálogos com rodapé fixo, toasts embaixo, seletor de mês próprio, recarga após deploy, `/login` com sessão, títulos de erro, "Sair" único com confirmação, avisos ao ativar/desativar, contador de caracteres, "pago a mais" no ano, nascimento na lista de pacientes, retornos compactos no Início | feito |
+| 9.2b | Acessibilidade (`backlog-ui.md`): voltar à página pedida depois de entrar (`redirect` validado), foco devolvido a quem abriu o diálogo, "Pular para o conteúdo", descrição dos diálogos, prévia lida pelo leitor de tela, busca com setas (combobox), tabelas com legenda e `scope`, selos fora dos títulos, anel de foco visível, axe em todas as telas no e2e (contraste fica com o tema) | feito |
 | 10 | Hospedagem e deploy automático | a decidir |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
@@ -55,6 +56,11 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   tentativas de login conta por esse cabeçalho, como ele chega: sem isso, quem troca o
   valor a cada tentativa passa pelo limite. A suíte de navegador usa exatamente esse
   comportamento para dar um endereço a cada teste.
+  **E sem endereço nenhum é pior:** na revisão da 9.2b o servidor registrou "Rate
+  limiting could not determine a client IP" e o limite caiu num balde único,
+  compartilhado por todos. Em produção, configurar `advanced.ipAddress.ipAddressHeaders`
+  do better-auth (e o proxy como confiável) junto com o item acima; senão todos os
+  usuários dividem as 10 tentativas de login por minuto.
 
 - Testes de navegador (`e2e/`, fase 8.1): o que **não** está coberto, por decisão ou
   por depender de dados em massa:

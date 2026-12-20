@@ -52,6 +52,31 @@ Comum a todas as telas (fase 9.2a):
   uso. O campo não corta o que foi digitado ou colado.
 - **Texto longo sem espaços** quebra em vez de empurrar a tela de lado.
 
+Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
+`arquitetura.md`):
+
+- **Entrar volta à página pedida:** um endereço da clínica aberto sem sessão leva a
+  `/login?redirect=<caminho>`; depois de entrar, abre aquela página (com `?month=`,
+  `?year=` e afins), se for de uma clínica do usuário. Qualquer outra coisa vai a `/`.
+  O mesmo vale para a sessão que acaba no meio do uso.
+- **"Pular para o conteúdo":** o primeiro Tab de toda tela da clínica mostra o link,
+  que leva o foco ao conteúdo (`<main id="conteudo">`), depois do cabeçalho e do menu.
+- **Foco ao abrir um diálogo:** no primeiro campo (no celular, no próprio diálogo,
+  sem abrir o teclado); confirmação e aviso abrem em "Cancelar"/"Fechar".
+- **Foco ao trocar de tela:** no título da tela nova (também vindo da folha "Mais");
+  setas de mês e filtros não mexem no foco.
+- **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
+  foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela.
+- **Busca de paciente e de lançamento** (`SearchPicker`): setas percorrem os
+  resultados, Enter escolhe, Esc fecha a lista (e só o segundo Esc fecha o diálogo);
+  escolher leva o foco a "Trocar", e "Trocar" de volta à busca.
+- **Prévia do lançamento** é lida pelo leitor de tela quando os números param de
+  mudar (1,2 s), não a cada tecla.
+- **Aviso com "Fechar":** um só controle com esse nome (o X fica só para o toque e o
+  mouse).
+- **Tabelas** têm legenda (visível ou só para leitor de tela) e cabeçalhos com
+  `scope`; o selo "Inativo" fica ao lado do título, fora do nome dele.
+
 ## Cabeçalho
 
 Em toda tela da clínica (`routes/$clinic/route.tsx`): o logo da clínica (até 32 px de
@@ -67,7 +92,8 @@ Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro
 Custos fixos, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
 pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
 os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
-conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar. De `lg` para cima: uma linha abaixo do
+conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar (Esc devolve o
+foco a "Mais"). De `lg` para cima: uma linha abaixo do
 cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros cinco; a
 linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
 quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem

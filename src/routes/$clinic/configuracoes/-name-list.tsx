@@ -12,6 +12,7 @@ import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
 	TableBody,
+	TableCaption,
 	TableCell,
 	TableHead,
 	TableHeader,
@@ -94,11 +95,16 @@ export function NameList({
 				<EmptyState title={labels.empty} />
 			) : (
 				<Table>
+					<TableCaption className="sr-only">{labels.title}</TableCaption>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Nome</TableHead>
-							<TableHead className="w-0 text-right">Ativo</TableHead>
-							<TableHead className="w-0" />
+							<TableHead scope="col">Nome</TableHead>
+							<TableHead scope="col" className="w-0 text-right">
+								Ativo
+							</TableHead>
+							<TableHead scope="col" className="w-0">
+								<span className="sr-only">Ações</span>
+							</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>

@@ -58,6 +58,10 @@ Disponível hoje:
   diálogos com os botões sempre à vista, avisos embaixo, escolha de mês em português
   e contador nos campos com limite de caracteres. Enquanto a tela termina de
   carregar, os controles esperam: nada digitado se perde nem é enviado pela metade.
+- Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
+  ao botão que abriu um diálogo, busca de paciente com setas, prévia do lançamento
+  lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma
+  página depois de entrar. Verificado automaticamente (axe) em todas as telas.
 - Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
   janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da
   clínica fica guardado no aparelho (ver "Instalar no celular").

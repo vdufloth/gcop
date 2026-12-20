@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "../../../components/page-header.tsx";
-import { ScrollTabsList } from "../../../components/scroll-tabs.tsx";
-import { Tabs, TabsContent, TabsTrigger } from "../../../components/ui/tabs.tsx";
+import { ScrollTabsList, TabPanel } from "../../../components/scroll-tabs.tsx";
+import { Tabs, TabsTrigger } from "../../../components/ui/tabs.tsx";
 import { clinicHead } from "../../../lib/page-title.ts";
 import {
 	addPaymentMethod,
@@ -39,18 +39,18 @@ function Settings() {
 					<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
 					<TabsTrigger value="members">Usuários</TabsTrigger>
 				</ScrollTabsList>
-				<TabsContent value="clinic" className="mt-4 flex flex-col gap-8">
+				<TabPanel value="clinic" className="mt-4 flex flex-col gap-8">
 					<ClinicForm clinic={clinic} settings={settings.clinic} />
 					<LogoForm
 						clinic={clinic}
 						clinicName={settings.clinic.name}
 						logoVersion={settings.logoVersion}
 					/>
-				</TabsContent>
-				<TabsContent value="partners" className="mt-4">
+				</TabPanel>
+				<TabPanel value="partners" className="mt-4">
 					<PartnersList clinic={clinic} partners={settings.partners} />
-				</TabsContent>
-				<TabsContent value="procedures" className="mt-4">
+				</TabPanel>
+				<TabPanel value="procedures" className="mt-4">
 					<NameList
 						clinic={clinic}
 						items={settings.procedures}
@@ -68,8 +68,8 @@ function Settings() {
 							toggle: toggleProcedure,
 						}}
 					/>
-				</TabsContent>
-				<TabsContent value="payment-methods" className="mt-4">
+				</TabPanel>
+				<TabPanel value="payment-methods" className="mt-4">
 					<NameList
 						clinic={clinic}
 						items={settings.paymentMethods}
@@ -87,10 +87,10 @@ function Settings() {
 							toggle: togglePaymentMethod,
 						}}
 					/>
-				</TabsContent>
-				<TabsContent value="members" className="mt-4">
+				</TabPanel>
+				<TabPanel value="members" className="mt-4">
 					<MembersList clinic={clinic} members={settings.members} />
-				</TabsContent>
+				</TabPanel>
 			</Tabs>
 		</section>
 	);

@@ -1,6 +1,9 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { listUserClinics } from "../core/use-cases/clinic-access.ts";
+import {
+	landingAfterSignIn,
+	listUserClinics,
+} from "../core/use-cases/clinic-access.ts";
 import { getClinicLogoVersion } from "../core/use-cases/clinic-logo.ts";
 import { countOverdueFollowUps } from "../core/use-cases/follow-ups.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
@@ -14,7 +17,7 @@ import { currentUser, repositories } from "./session.ts";
 
 /**
  * Where "/" should send the visitor: their clinic, or the login page. Outside
- * a clinic, like `hasSession` (the list `OUTSIDE_A_CLINIC` of
+ * a clinic, like `loginLanding` (the list `OUTSIDE_A_CLINIC` of
  * server-functions.test.ts): it reads nothing but the user's own memberships.
  */
 export const resolveHome = createServerFn({ method: "GET" }).handler(async () => {
@@ -25,12 +28,27 @@ export const resolveHome = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 /**
- * Whether the request came with an open session: the login screen sends a
- * signed-in user on to the clinic instead of showing the form again.
+ * Where the login page sends the visitor: null without a session (show the
+ * form), otherwise the page they had asked for (`/login?redirect=…`) when it is
+ * a screen of one of their clinics, or `/`. Called by the login page on
+ * opening (already signed in) and right after signing in. Outside a clinic
+ * like `resolveHome`: it reads nothing but the user's own memberships. POST:
+ * the address it checks stays out of access logs.
  */
-export const hasSession = createServerFn({ method: "GET" }).handler(async () => {
-	return { signedIn: (await currentUser()) !== null };
-});
+export const loginLanding = createServerFn({ method: "POST" })
+	.validator((received: unknown): { redirect: unknown } => ({
+		redirect:
+			typeof received === "object" && received !== null
+				? (received as { redirect?: unknown }).redirect
+				: undefined,
+	}))
+	.handler(async ({ data }): Promise<{ landing: string | null }> => {
+		const user = await currentUser();
+		if (!user) return { landing: null };
+		return {
+			landing: await landingAfterSignIn(repositories(), user.id, data.redirect),
+		};
+	});
 
 export const getClinicShell = createServerFn({ method: "GET" })
 	.middleware([withClinic])

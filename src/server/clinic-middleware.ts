@@ -1,5 +1,6 @@
 import { isRedirect } from "@tanstack/react-router";
 import { createMiddleware } from "@tanstack/react-start";
+import { loginPath } from "../core/domain/return-path.ts";
 import { clinicSlugIn } from "./action.ts";
 import { requireClinicContext } from "./session.ts";
 
@@ -24,7 +25,10 @@ export const withClinic = createMiddleware({ type: "function" })
 		try {
 			return await next();
 		} catch (error) {
-			if (isRedirect(error) && typeof window !== "undefined") return leaveTo("/login");
+			if (isRedirect(error) && typeof window !== "undefined") {
+				const { pathname, search } = window.location;
+				return leaveTo(loginPath(`${pathname}${search}`));
+			}
 			throw error;
 		}
 	})
@@ -37,7 +41,8 @@ export const withClinic = createMiddleware({ type: "function" })
 
 /**
  * The only redirect a clinic server function answers is "sign in again" (the
- * session expired or was closed in another tab). The router follows it when a
+ * session expired or was closed in another tab). The login page comes back to
+ * the page shown (`loginPath`). The router follows it when a
  * screen is loading, but not when the call comes from a form or a button, where
  * it would surface as "could not save". So in the browser every such answer
  * loads the login page; the promise never settles because the page is going

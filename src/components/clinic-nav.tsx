@@ -16,7 +16,7 @@ import {
 	Wallet,
 	X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
 import { InstallAppMenuItem } from "./install-app.tsx";
 import {
@@ -34,6 +34,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "./ui/sheet.tsx";
+import { focusScreenTitle } from "./use-screen-focus.ts";
 
 interface NavItem {
 	to:
@@ -107,11 +108,13 @@ const NAV: NavItem[] = [
 /** How many destinations the wide menu shows in the row; the rest go under "Mais". */
 const TOP_ROW_ITEMS = 6;
 
-const barItem =
-	"flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-foreground";
+/** The same ring as `:focus-visible` in styles.css, for the triggers (Radix marks them with `data-slot`). */
+const FOCUS_RING =
+	"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
 
-const topItem =
-	"flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground";
+const barItem = `${FOCUS_RING} flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-foreground`;
+
+const topItem = `${FOCUS_RING} flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground`;
 
 interface NavProps {
 	clinic: string;
@@ -127,7 +130,10 @@ interface NavProps {
  */
 export function ClinicTopNav({ clinic, overdueFollowUps }: NavProps) {
 	return (
-		<nav aria-label="Principal" className="hidden border-b px-2 lg:flex print:hidden">
+		<nav
+			aria-label="Navegação principal"
+			className="hidden border-b px-2 lg:flex print:hidden"
+		>
 			{NAV.slice(0, TOP_ROW_ITEMS).map((item) => (
 				<Link
 					key={item.to}
@@ -150,15 +156,34 @@ export function ClinicTopNav({ clinic, overdueFollowUps }: NavProps) {
 
 /** The destinations that do not fit the wide row. */
 function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
+	/** A destination was chosen: on closing, focus goes to the new screen, not to "Mais". */
+	const leaving = useRef(false);
 	return (
-		<DropdownMenu>
+		<DropdownMenu
+			onOpenChange={(open) => {
+				if (open) leaving.current = false;
+			}}
+		>
 			<DropdownMenuTrigger className={`${topItem} data-[state=open]:text-foreground`}>
 				Mais
 				<ChevronDown aria-hidden="true" className="size-4 shrink-0" />
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start">
+			<DropdownMenuContent
+				align="start"
+				onCloseAutoFocus={(event) => {
+					if (!leaving.current) return;
+					event.preventDefault();
+					focusScreenTitle();
+				}}
+			>
 				{items.map((item) => (
-					<DropdownMenuItem key={item.to} asChild>
+					<DropdownMenuItem
+						key={item.to}
+						asChild
+						onSelect={() => {
+							leaving.current = true;
+						}}
+					>
 						<Link
 							to={item.to}
 							params={{ clinic }}
@@ -181,11 +206,13 @@ function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
  */
 export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 	const [moreOpen, setMoreOpen] = useState(false);
+	/** A destination was chosen: on closing, focus goes to the new screen, not to "Mais". */
+	const leaving = useRef(false);
 	const secondary = NAV.filter((item) => !item.primary);
 
 	return (
 		<nav
-			aria-label="Principal"
+			aria-label="Navegação principal"
 			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden print:hidden"
 		>
 			{NAV.filter((item) => item.primary).map((item) => (
@@ -213,8 +240,16 @@ export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 					side="bottom"
 					className="max-h-[85dvh] overflow-y-auto pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 					showCloseButton={false}
+					onOpenAutoFocus={() => {
+						leaving.current = false;
+					}}
+					onCloseAutoFocus={(event) => {
+						if (!leaving.current) return;
+						event.preventDefault();
+						focusScreenTitle();
+					}}
 				>
-					<SheetClose className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-md opacity-70 hover:opacity-100">
+					<SheetClose className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-md opacity-70 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50">
 						<X aria-hidden="true" className="size-4" />
 						<span className="sr-only">Fechar</span>
 					</SheetClose>
@@ -228,7 +263,10 @@ export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 								key={item.to}
 								to={item.to}
 								params={{ clinic }}
-								onClick={() => setMoreOpen(false)}
+								onClick={() => {
+									leaving.current = true;
+									setMoreOpen(false);
+								}}
 								className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent data-[status=active]:font-semibold"
 							>
 								<item.icon aria-hidden="true" className="size-5" />

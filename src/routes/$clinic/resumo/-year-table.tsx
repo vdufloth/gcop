@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useId } from "react";
 import { monthName } from "../../../components/month-labels.ts";
 import { STICKY_FIRST, WideTableFrame } from "../../../components/wide-table.tsx";
 import { formatAmount } from "../../../core/domain/money.ts";
@@ -80,7 +81,7 @@ function MonthRow({
 	);
 }
 
-function caption(statement: YearlyStatement): string {
+function legend(statement: YearlyStatement): string {
 	const basis =
 		"Valores em R$. Faturamento, lançamentos, material e em aberto seguem a data do lançamento; recebido, imposto, comissões e lucro, a data do pagamento.";
 	if (!statement.months.some((month) => month.forecast)) return basis;
@@ -105,12 +106,15 @@ export function YearTable({
 	statement: YearlyStatement;
 	columns: StatementColumn[];
 }) {
+	const legendId = useId();
 	return (
 		<WideTableFrame>
-			<table className="w-full border-collapse text-xs tabular-nums">
-				<caption className="caption-bottom px-3 py-2 text-left text-muted-foreground">
-					{caption(statement)}
-				</caption>
+			{/* A short name for the table; the legend (under it) is its description. */}
+			<table
+				className="w-full border-collapse text-xs tabular-nums"
+				aria-describedby={legendId}
+			>
+				<caption className="sr-only">Resumo de {statement.year}</caption>
 				<thead>
 					<tr className="border-b align-bottom text-muted-foreground">
 						<th scope="col" className={`${stickyFirst} font-medium`}>
@@ -148,6 +152,9 @@ export function YearTable({
 					</tfoot>
 				) : null}
 			</table>
+			<p id={legendId} className="px-3 py-2 text-xs text-muted-foreground">
+				{legend(statement)}
+			</p>
 		</WideTableFrame>
 	);
 }

@@ -83,22 +83,32 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       acima da barra e da área segura, rodapé fixo dos diálogos com o teclado aberto.
 
 ## Da revisão da fase 9.2a
-- [ ] **Fazer logo:** depois de entrar, voltar à página pedida (hoje um link
-      profundo aberto sem sessão leva ao login e de lá ao Início).
+- [x] **Fazer logo:** depois de entrar, voltar à página pedida: `/login?redirect=`
+      validado no servidor (só caminho de uma clínica do usuário e parâmetros
+      conhecidos; ver "Acessibilidade" em `arquitetura.md`) (9.2b).
 - [ ] Antes de o app assumir não há sinal visível no celular (só o cursor de espera
       no computador e o `aria-busy`): um indicador discreto de carregando.
 - [ ] Linha do seletor de mês (setas + mês + ano) apertada a 360 px.
 - [ ] Trocar de mês pelas setas substitui a entrada do histórico (`replace`): o
       "voltar" não volta ao mês anterior. Decidir o comportamento.
 - [ ] Rótulos da barra inferior encostados uns nos outros a 360 px.
-- [ ] Depois de Esc em "Sair da conta?", o foco volta ao `body` (bloco de
-      acessibilidade).
+- [x] Depois de Esc em "Sair da conta?", o foco volta ao `body`: volta a "Sair"
+      (`useReturnFocus`, 9.2b).
 - [ ] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
       TanStack Router expuser isso.
 - [ ] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
       nomes: extrair um `useToggleActive`.
 - [ ] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
       esperar um instante (debounce) antes de navegar.
+
+## Da revisão da fase 9.2b
+- [ ] A aba de Configurações não fica na URL (recarregar volta à primeira; o
+      `redirect` do login também não a leva).
+- [ ] Sessão que expira no meio de um salvar perde o que foi digitado no formulário
+      (a página vai ao login e volta vazia).
+- [ ] Teclas apertadas durante a animação de fechar de uma folha ou diálogo ainda
+      chegam ao conteúdo que está fechando.
+- [ ] "Mês atual" fica sozinho numa linha em 390 px.
 
 ## Impressão
 - [x] Folha de estilo de impressão do relatório do parceiro (A4 retrato, cabeçalho
@@ -112,7 +122,17 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Resumo (ano e mês) sem impressão nem exportação; quando tiver, levar o logo.
 
 ## Acessibilidade
-- [ ] Contraste AA, foco visível, rótulos em todos os campos, navegação por teclado.
+- [x] Foco visível (anel sólido em `:focus-visible` para links e controles do app),
+      rótulos em todos os campos, botões de ícone com `aria-label`, um `main`,
+      "Navegação principal", ordem dos títulos, navegação por teclado: axe em todas as
+      telas, 390 e 1280 px (`e2e/specs/accessibility.spec.ts`, 9.2b).
+- [ ] Contraste AA: fica com o tema por clínica (a regra `color-contrast` do axe está
+      desligada até lá).
+- [ ] **Obrigatório na fase do tema:** o anel de foco (`--ring`) tem contraste de
+      ~1,5:1 com o fundo, abaixo do mínimo de 3:1 para elementos não textuais. O
+      `--ring` do tema Lavanda (e de cada tema) precisa chegar a 3:1.
+- [ ] Conferir com leitor de tela de verdade (VoiceOver no iPhone, TalkBack no
+      Android): a busca com setas, a prévia lida, o foco depois dos diálogos.
 
 ## Achados da revisão da fase 4 (QA em navegador)
 
@@ -155,11 +175,14 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       sem cortar, recusado ao salvar com mensagem (9.2a).
 
 ### Acessibilidade
-- [ ] Foco perdido para o `body` depois de fechar diálogos.
-- [ ] Busca de paciente sem navegação por setas.
-- [ ] Sem link "pular para o conteúdo".
-- [ ] `aria-describedby` vazio nos diálogos.
-- [ ] Prévia do lançamento sem `aria-live`.
+- [x] Foco perdido para o `body` depois de fechar diálogos: volta a quem abriu, ou
+      ao título da tela se ele sumiu (`useReturnFocus`, 9.2b).
+- [x] Busca de paciente sem navegação por setas: combobox com setas, Enter e Esc
+      (`SearchPicker`, 9.2b).
+- [x] Sem link "pular para o conteúdo" (9.2b).
+- [x] `aria-describedby` vazio nos diálogos: sem descrição, sem o atributo (9.2b).
+- [x] Prévia do lançamento sem `aria-live`: região `status` lida depois de os
+      números pararem de mudar (9.2b).
 
 ## Achados da integração das fases 5 a 7
 
@@ -223,11 +246,11 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Seletores de mês/ano, abas e filtros substituem a entrada do histórico
       (voltar não desfaz a troca). Decidir tela a tela.
 - [x] "Sair" aparece no cabeçalho e também em "Mais": só no cabeçalho (9.2a).
-- [ ] Depois de Esc em um diálogo, o foco volta para o `body` em alguns casos, não
-      para o botão que abriu.
-- [ ] Tabelas do relatório do parceiro sem `caption` e sem `scope` nas células de
-      cabeçalho.
-- [ ] Falta o link "Pular para o conteúdo".
+- [x] Depois de Esc em um diálogo, o foco volta para o `body` em alguns casos, não
+      para o botão que abriu (9.2b).
+- [x] Tabelas do relatório do parceiro sem `caption` e sem `scope` nas células de
+      cabeçalho; também o mês do Resumo e as tabelas de Configurações (9.2b).
+- [x] Falta o link "Pular para o conteúdo" (9.2b).
 - [x] Lista de abas (`tablist`) sem rótulo: `ScrollTabsList` com `aria-label` (9.2a).
 - [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
       custos em uma tela só).
@@ -236,7 +259,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       tela de Retornos).
 - [ ] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;
       ver roadmap).
-- [ ] Os diálogos de aviso (`NoticeDialog`) têm dois controles chamados "Fechar" (o
-      X do canto e o botão).
+- [x] Os diálogos de aviso (`NoticeDialog`) têm dois controles chamados "Fechar" (o
+      X do canto e o botão): o X fica fora do Tab e do leitor de tela (9.2b).
+- [x] O selo "Inativo" ficava dentro do `<h2>` (relatório do parceiro, cartão do
+      pagador em Contratos): fica ao lado (9.2b).
 - [ ] Custos fixos: item dividido por "a partir de" aparece em duas linhas; avaliar
       uma linha só com o histórico de valores no detalhe.

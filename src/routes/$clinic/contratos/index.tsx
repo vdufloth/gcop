@@ -188,10 +188,11 @@ function PayerCard({
 		<li className="flex flex-col gap-3 rounded-lg border p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<h2 className="flex flex-wrap items-center gap-2 font-medium">
-						<span className="min-w-0 wrap-anywhere">{payer.name}</span>
+					{/* The badge beside the heading, not in it: the heading is the payer's name. */}
+					<div className="flex flex-wrap items-center gap-2">
+						<h2 className="min-w-0 font-medium wrap-anywhere">{payer.name}</h2>
 						<InactiveBadge active={payer.active} />
-					</h2>
+					</div>
 					{payer.notes ? (
 						<p className="mt-1 text-sm break-words text-muted-foreground">
 							{payer.notes}

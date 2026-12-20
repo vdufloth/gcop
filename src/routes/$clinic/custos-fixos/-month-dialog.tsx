@@ -80,7 +80,6 @@ export function MonthAmountDialog({
 					id="month-amount"
 					name="amount"
 					defaultCents={typed ? cell.amountCents : null}
-					autoFocus
 				/>
 			</FormField>
 			{typed ? (

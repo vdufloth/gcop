@@ -243,6 +243,8 @@ for (const list of NAMED_LISTS) {
 			await openSettings(page, SLUG, list.tab);
 			await addNamedItem(page, list.add, name);
 			await expect(page.getByText("Salvo.", { exact: true }).first()).toBeVisible();
+			// After saving, focus is back on the button that opened the form.
+			await expect(page.getByRole("button", { name: list.add })).toBeFocused();
 			expect(await list.offered(page)).toContain(name);
 
 			await openSettings(page, SLUG, list.tab);
@@ -253,6 +255,10 @@ for (const list of NAMED_LISTS) {
 			await submitDialog(page, { Nome: renamed });
 			await expect(settingsRow(page, renamed)).toBeVisible();
 			await expect(settingsRow(page, name)).toHaveCount(0);
+			// The row re-rendered with the new name; its button keeps the focus.
+			await expect(
+				page.getByRole("button", { name: `Renomear ${renamed}`, exact: true }),
+			).toBeFocused();
 			expect(await list.offered(page)).toContain(renamed);
 		});
 

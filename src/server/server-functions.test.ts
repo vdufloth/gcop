@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * through the `withClinic` middleware, which is the only way to a
  * `ClinicContext`. The few that work outside a clinic are listed by name.
  */
-const OUTSIDE_A_CLINIC = ["resolveHome", "hasSession"];
+const OUTSIDE_A_CLINIC = ["resolveHome", "loginLanding"];
 
 /**
  * Reads whose input is text a user typed about a person (part of a name). They

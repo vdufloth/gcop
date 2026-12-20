@@ -34,7 +34,7 @@ export async function fillAppointment(
 ): Promise<void> {
 	await openNewEntry(page, slug);
 	await page.getByLabel("Paciente", { exact: true }).fill(entry.patient);
-	await page.getByRole("button", { name: entry.patient }).first().click();
+	await page.getByRole("option", { name: entry.patient }).first().click();
 	await page.getByLabel("Valor", { exact: true }).fill(entry.amount);
 	await page
 		.getByLabel("Parceiro", { exact: true })

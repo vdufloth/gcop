@@ -257,13 +257,13 @@ test("the patient picker of a new follow-up ignores accents and leaves inactive 
 	const dialog = followUpDialog(page);
 	const search = dialog.getByLabel("Paciente");
 	await search.fill("agata");
-	await expect(dialog.getByRole("button", { name: "Ágata Exemplo" })).toBeVisible();
+	await expect(dialog.getByRole("option", { name: "Ágata Exemplo" })).toBeVisible();
 	await search.fill("paciente teste");
 	await expect(
-		dialog.getByRole("button", { name: "Paciente Teste Resp. Responsável Um" }),
+		dialog.getByRole("option", { name: "Paciente Teste Resp. Responsável Um" }),
 	).toBeVisible();
 	await expect(
-		dialog.getByRole("button", { name: "Paciente Teste Nasc. 17/05/2020" }),
+		dialog.getByRole("option", { name: "Paciente Teste Nasc. 17/05/2020" }),
 	).toBeVisible();
 	await search.fill("inativo");
 	await expect(dialog.getByText("Nenhum paciente encontrado.")).toBeVisible();

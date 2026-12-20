@@ -111,7 +111,11 @@ function bodyRows(section: Locator): Locator {
 async function expectRows(rows: Locator, expected: string[][]): Promise<void> {
 	await expect(rows).toHaveCount(expected.length);
 	for (const [index, cells] of expected.entries()) {
-		await expect(rows.nth(index).getByRole("cell")).toHaveText(cells);
+		const row = rows.nth(index);
+		// The total row starts with its header ("Total das comissões").
+		await expect(row.getByRole("rowheader").or(row.getByRole("cell"))).toHaveText(
+			cells,
+		);
 	}
 }
 
@@ -220,8 +224,10 @@ test("statement: an inactive partner is marked, and a month without movement say
 	page,
 }) => {
 	await openStatement(page, "C", "2027-03");
+	// The badge sits beside the heading: the heading's name is only the partner's.
+	await expect(statementHeading(page, "C")).toHaveAccessibleName(partnerName("C"));
 	await expect(
-		page.getByRole("heading", { level: 2 }).getByText("Inativo"),
+		page.getByRole("main").getByText("Inativo", { exact: true }),
 	).toBeVisible();
 	await openStatement(page, "B", "2027-01");
 	await expect(

@@ -1,8 +1,10 @@
 import {
 	createFileRoute,
 	isNotFound,
+	isRedirect,
 	notFound,
 	Outlet,
+	redirect,
 	rootRouteId,
 } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
@@ -13,6 +15,8 @@ import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Toaster } from "../../components/ui/sonner.tsx";
+import { useScreenFocus } from "../../components/use-screen-focus.ts";
+import { loginPath } from "../../core/domain/return-path.ts";
 import { authClient } from "../../lib/auth-client.ts";
 import { keepForOffline, keptWhileOffline } from "../../lib/offline.ts";
 import { clinicHead } from "../../lib/page-title.ts";
@@ -26,7 +30,7 @@ import { getClinicOptions, getClinicShell } from "../../server/clinic.functions.
 const OPTIONS_STALE_MS = 5 * 60 * 1000;
 
 export const Route = createFileRoute("/$clinic")({
-	beforeLoad: async ({ params }) => {
+	beforeLoad: async ({ params, location }) => {
 		try {
 			// Without connection, the last shell of this page keeps the header and
 			// menu; the screen itself then says "Sem conexão" (lib/offline.ts).
@@ -38,6 +42,10 @@ export const Route = createFileRoute("/$clinic")({
 			// Unknown clinic (or no access): there is no layout to keep, so the
 			// plain root page answers instead of this route's own "not found".
 			if (isNotFound(error)) throw notFound({ routeId: rootRouteId });
+			// No session (a page opened from a link or a bookmark): the login page,
+			// which comes back here afterwards. In the browser the middleware
+			// already did the same (`withClinic`).
+			if (isRedirect(error)) throw redirect({ href: loginPath(location.href) });
 			throw error;
 		}
 	},
@@ -64,6 +72,7 @@ function ClinicLayout() {
 	const options = Route.useLoaderData();
 	const params = Route.useParams();
 	const [askingSignOut, setAskingSignOut] = useState(false);
+	useScreenFocus();
 
 	// The first screen came as HTML: its shell and options were loaded on the
 	// server, so they are kept here for moving between screens offline.
@@ -86,6 +95,7 @@ function ClinicLayout() {
 
 	return (
 		<div className="flex min-h-dvh flex-col">
+			<SkipToContent />
 			{/* Header and navigation never go to paper (the partner report prints). */}
 			{/* Safe areas: under the notch and beside it in landscape (viewport-fit=cover). */}
 			<header className="flex items-center justify-between gap-3 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[calc(1rem+env(safe-area-inset-right))] pb-3 pl-[calc(1rem+env(safe-area-inset-left))] print:hidden">
@@ -102,7 +112,12 @@ function ClinicLayout() {
 				</Button>
 			</header>
 			<ClinicTopNav clinic={params.clinic} overdueFollowUps={shell.overdueFollowUps} />
-			<main className="mx-auto w-full max-w-5xl flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:pb-8">
+			{/* Focusable by script only: the skip link and a dialog whose opener is gone. */}
+			<main
+				id={MAIN_ID}
+				tabIndex={-1}
+				className="mx-auto outline-none w-full max-w-5xl flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:pb-8"
+			>
 				<Outlet />
 			</main>
 			<ClinicBottomNav
@@ -131,6 +146,32 @@ function ClinicLayout() {
 				}}
 			/>
 		</div>
+	);
+}
+
+/** The `id` of the clinic layout's `<main>`, target of "Pular para o conteúdo". */
+const MAIN_ID = "conteudo";
+
+/**
+ * "Pular para o conteúdo": the first thing Tab reaches, shown only while it
+ * has focus, so a keyboard or screen reader user skips the header and the
+ * menu. It moves focus by script: following `#conteudo` would put the hash in
+ * the address, which the router takes for a navigation.
+ */
+function SkipToContent() {
+	return (
+		<a
+			href={`#${MAIN_ID}`}
+			onClick={(event) => {
+				event.preventDefault();
+				const main = document.getElementById(MAIN_ID);
+				main?.focus();
+				main?.scrollIntoView({ block: "start" });
+			}}
+			className="sr-only z-50 rounded-md bg-background font-medium shadow-md focus:not-sr-only focus:px-4 focus:py-3 focus:fixed focus:top-[calc(0.5rem+env(safe-area-inset-top))] focus:left-[calc(0.5rem+env(safe-area-inset-left))] print:hidden"
+		>
+			Pular para o conteúdo
+		</a>
 	);
 }
 

@@ -121,8 +121,12 @@ test.describe("year grid (wide screen)", () => {
 				);
 			}
 		}
-		await expect(page.getByRole("table")).toContainText(
-			"Valores em R$. Normal: valor padrão. Sublinhado: valor digitado para o mês. —: não conta.",
+		// A short name; the legend under the table is its description.
+		await expect(page.getByRole("table")).toHaveAccessibleName(
+			/^Custos fixos de \d{4}$/,
+		);
+		await expect(page.getByRole("table")).toHaveAccessibleDescription(
+			/^Valores em R\$\. Normal: valor padrão\. Sublinhado: valor digitado para o mês\. —: não conta\./,
 		);
 	});
 

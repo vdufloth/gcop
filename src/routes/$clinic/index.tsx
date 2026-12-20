@@ -39,12 +39,17 @@ function Dashboard() {
 	return (
 		<section className="flex flex-col gap-4">
 			<h1 className="text-lg font-semibold">Resumo de {formatMonth(summary.month)}</h1>
-			<Link
-				to="/$clinic/resumo/$month"
-				params={{ clinic, month: summary.month }}
-				aria-label={`Ver o resumo de ${formatMonth(summary.month)} em detalhe`}
-				className="block rounded-lg hover:bg-accent/50"
-			>
+			{/* A tap on the cards opens the month. For the keyboard and screen readers
+			    the cards are plain figures and "Ver o resumo do mês" below is the link:
+			    a link named by all the figures would be read as one long name. */}
+			<div className="relative rounded-lg hover:bg-accent/50">
+				<Link
+					to="/$clinic/resumo/$month"
+					params={{ clinic, month: summary.month }}
+					tabIndex={-1}
+					aria-hidden="true"
+					className="absolute inset-0 z-10 rounded-lg"
+				/>
 				<StatCards
 					cards={[
 						{ label: "Faturamento", valueCents: summary.revenueCents },
@@ -61,7 +66,7 @@ function Dashboard() {
 						},
 					]}
 				/>
-			</Link>
+			</div>
 			<p className="text-sm text-muted-foreground">
 				{counted(summary.entryCount, "lançamento", "lançamentos")} no mês. Recebido e
 				Lucro líquido seguem a data do pagamento; Faturamento e Em aberto, a data do

@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { focusDialogStart, SAFE_ACTION_ATTRIBUTE } from "../lib/dialog-start.ts";
 import { focusFirstInvalid } from "../lib/focus-invalid.ts";
+import { isOpenCombobox } from "../lib/open-combobox.ts";
 import { Button } from "./ui/button.tsx";
 import {
 	Dialog,
@@ -12,6 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "./ui/dialog.tsx";
+import { useReturnFocus } from "./use-return-focus.ts";
 
 /**
  * What a submit handler answers: "done" closes the dialog, "stay" keeps it
@@ -83,6 +86,7 @@ export function FormDialog({
 	children,
 }: FormDialogProps) {
 	const router = useRouter();
+	const returnFocus = useReturnFocus();
 	const [pending, setPending] = useState(false);
 	/** Set synchronously: two taps in the same tick must not submit twice. */
 	const submitting = useRef(false);
@@ -162,8 +166,22 @@ export function FormDialog({
 				// sideways, or a long form at 360×640, would push them off screen).
 				className="flex max-h-[90dvh] max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex-col gap-0 overflow-hidden p-0"
 				showCloseButton={false}
+				onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+				onOpenAutoFocus={(event) => {
+					returnFocus.onOpenAutoFocus(event);
+					event.preventDefault();
+					if (event.target instanceof HTMLElement) focusDialogStart(event.target);
+				}}
+				// Escape in a picker with its list open folds the list, not the dialog
+				// (Radix hears Escape first, in the capture phase: lib/open-combobox.ts).
+				onEscapeKeyDown={(event) => {
+					if (isOpenCombobox(event)) event.preventDefault();
+				}}
+				// No description: say so, instead of pointing at an empty element.
+				{...(description ? {} : { "aria-describedby": undefined })}
 			>
-				<CloseButton />
+				{/* With "Fechar" in the footer the X would be a second "Fechar". */}
+				<CloseButton redundant={cancelLabel === "Fechar"} />
 				<form
 					method="post"
 					className="flex min-h-0 flex-1 flex-col"
@@ -176,11 +194,11 @@ export function FormDialog({
 						<DialogTitle className="break-words">{title}</DialogTitle>
 					</DialogHeader>
 					<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-2 pb-4">
-						<DialogDescription
-							className={`break-words ${description ? "" : "sr-only"}`}
-						>
-							{description ?? ""}
-						</DialogDescription>
+						{description ? (
+							<DialogDescription className="break-words">
+								{description}
+							</DialogDescription>
+						) : null}
 						{children}
 						{exits.length > 0 && !askingDiscard ? (
 							<div className="flex flex-wrap gap-2 border-t pt-4">
@@ -219,6 +237,7 @@ export function FormDialog({
 									variant="outline"
 									disabled={pending}
 									onClick={close}
+									{...{ [SAFE_ACTION_ATTRIBUTE]: "" }}
 								>
 									{cancelLabel}
 								</Button>
@@ -239,13 +258,18 @@ export function FormDialog({
 /**
  * The dialog's close button, named in Portuguese (the generated component
  * says "Close" and takes no label; it is switched off above). 44 px to tap on
- * a phone, smaller on wide screens.
+ * a phone, smaller on wide screens. `redundant`: the footer already has a
+ * "Fechar"; the X stays for the mouse and the finger but out of Tab and of
+ * screen readers, so the dialog has one control with that name.
  */
-function CloseButton() {
+function CloseButton({ redundant }: { redundant: boolean }) {
 	return (
-		<DialogClose className="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden sm:top-3 sm:right-3 sm:size-9 [&_svg]:size-4">
+		<DialogClose
+			{...(redundant ? { tabIndex: -1, "aria-hidden": true } : {})}
+			className="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden sm:top-3 sm:right-3 sm:size-9 [&_svg]:size-4"
+		>
 			<X aria-hidden="true" />
-			<span className="sr-only">Fechar</span>
+			{redundant ? null : <span className="sr-only">Fechar</span>}
 		</DialogClose>
 	);
 }

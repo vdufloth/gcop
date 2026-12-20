@@ -132,6 +132,14 @@ body {
        flex rows still need `min-w-0` on the item that holds the text. */
     overflow-wrap: break-word;
   }
+  /* Keyboard focus is always visible: links and the app's own elements get a
+     solid ring (the browser's default, tinted at 50%, was faint). shadcn's
+     components (they all carry `data-slot`) draw their own ring and are left
+     alone, so the two never stack (a tab's outline pushed 2 px out). */
+  :where(:focus-visible:not([data-slot])) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /*

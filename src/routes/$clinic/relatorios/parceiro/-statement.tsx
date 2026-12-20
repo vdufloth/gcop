@@ -100,13 +100,16 @@ function StatementHeading({
 	return (
 		<div className="flex flex-col gap-1">
 			<PaperLetterhead clinic={clinic} name={report.clinicName} />
-			<h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-				<span className="hidden print:inline">Relatório do parceiro —</span>
-				<span className="min-w-0 wrap-anywhere">{report.partner.name}</span>
+			{/* The badge sits beside the heading, not in it: the heading's name is the partner's. */}
+			<div className="flex flex-wrap items-center gap-2">
+				<h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
+					<span className="hidden print:inline">Relatório do parceiro — </span>
+					{report.partner.name}
+				</h2>
 				<span className="print:hidden">
 					<InactiveBadge active={report.partner.active} />
 				</span>
-			</h2>
+			</div>
 			<p className="text-sm">
 				Mês: <span className="font-medium">{formatMonth(report.month)}</span>
 				<span className="text-muted-foreground">
@@ -183,18 +186,38 @@ function CommissionItem({ line }: { line: CommissionRow }) {
 	);
 }
 
+/** Names a table for screen readers; the section's heading already shows it. */
+function Caption({ children }: { children: string }) {
+	return <caption className="sr-only">{children}</caption>;
+}
+
 function CommissionTable({ report }: { report: PartnerReportView }) {
 	return (
 		<table className={TABLE}>
+			<Caption>{`Comissões de ${report.partner.name} em ${formatMonth(report.month)}`}</Caption>
 			<thead>
 				<tr>
-					<th className={HEAD}>Recebido em</th>
-					<th className={HEAD}>Paciente / pagador</th>
-					<th className={HEAD}>Procedimento / contrato</th>
-					<th className={HEAD}>Lançado em</th>
-					<th className={`${HEAD} text-right`}>Recebido</th>
-					<th className={`${HEAD} text-right`}>%</th>
-					<th className={`${HEAD} text-right`}>Comissão</th>
+					<th scope="col" className={HEAD}>
+						Recebido em
+					</th>
+					<th scope="col" className={HEAD}>
+						Paciente / pagador
+					</th>
+					<th scope="col" className={HEAD}>
+						Procedimento / contrato
+					</th>
+					<th scope="col" className={HEAD}>
+						Lançado em
+					</th>
+					<th scope="col" className={`${HEAD} text-right`}>
+						Recebido
+					</th>
+					<th scope="col" className={`${HEAD} text-right`}>
+						%
+					</th>
+					<th scope="col" className={`${HEAD} text-right`}>
+						Comissão
+					</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -216,9 +239,9 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 					</tr>
 				))}
 				<tr className="font-semibold">
-					<td className={CELL} colSpan={4}>
+					<th scope="row" className={`${CELL} text-left`} colSpan={4}>
 						Total das comissões ({report.commissions.length})
-					</td>
+					</th>
 					<td className={`${CELL} ${MONEY}`}>{formatBRL(report.receivedTotalCents)}</td>
 					<td className={CELL} />
 					<td className={`${CELL} ${MONEY}`}>
@@ -277,12 +300,21 @@ function MaterialItem({ line }: { line: MaterialRow }) {
 function MaterialTable({ report }: { report: PartnerReportView }) {
 	return (
 		<table className={TABLE}>
+			<Caption>{`Material a repassar a ${report.partner.name} em ${formatMonth(report.month)}`}</Caption>
 			<thead>
 				<tr>
-					<th className={HEAD}>Lançado em</th>
-					<th className={HEAD}>Paciente / pagador</th>
-					<th className={HEAD}>Procedimento / contrato</th>
-					<th className={`${HEAD} text-right`}>Material</th>
+					<th scope="col" className={HEAD}>
+						Lançado em
+					</th>
+					<th scope="col" className={HEAD}>
+						Paciente / pagador
+					</th>
+					<th scope="col" className={HEAD}>
+						Procedimento / contrato
+					</th>
+					<th scope="col" className={`${HEAD} text-right`}>
+						Material
+					</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -297,9 +329,9 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 					</tr>
 				))}
 				<tr className="font-semibold">
-					<td className={CELL} colSpan={3}>
+					<th scope="row" className={`${CELL} text-left`} colSpan={3}>
 						Total do material ({report.materials.length})
-					</td>
+					</th>
 					<td className={`${CELL} ${MONEY}`}>{formatBRL(report.materialTotalCents)}</td>
 				</tr>
 			</tbody>

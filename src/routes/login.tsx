@@ -5,14 +5,25 @@ import { Input } from "../components/ui/input.tsx";
 import { Label } from "../components/ui/label.tsx";
 import { authClient } from "../lib/auth-client.ts";
 import { pageTitle } from "../lib/page-title.ts";
-import { hasSession } from "../server/clinic.functions.ts";
+import { loginLanding } from "../server/clinic.functions.ts";
+
+/**
+ * `redirect`: the page asked for before the session was asked for. Kept as
+ * text here; only the server decides whether it is followed (see
+ * `core/domain/return-path.ts`).
+ */
+interface LoginSearch {
+	redirect?: string;
+}
 
 export const Route = createFileRoute("/login")({
-	// Already signed in (a bookmark, "back" after entering): on to the clinic,
-	// which `/` picks (or says that the user has none).
-	beforeLoad: async () => {
-		const { signedIn } = await hasSession();
-		if (signedIn) throw redirect({ to: "/" });
+	validateSearch: (search: Record<string, unknown>): LoginSearch =>
+		typeof search.redirect === "string" ? { redirect: search.redirect } : {},
+	// Already signed in (a bookmark, "back" after entering): on to the page
+	// asked for, or to the clinic, which `/` picks (or says that the user has none).
+	beforeLoad: async ({ search }) => {
+		const { landing } = await loginLanding({ data: { redirect: search.redirect } });
+		if (landing !== null) throw redirect({ href: landing });
 	},
 	head: () => ({ meta: [{ title: pageTitle("Entrar") }] }),
 	component: Login,
@@ -20,6 +31,7 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
 	const navigate = useNavigate();
+	const search = Route.useSearch();
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState(false);
 
@@ -28,16 +40,28 @@ function Login() {
 		const form = new FormData(event.currentTarget);
 		setPending(true);
 		setError(null);
-		const result = await authClient.signIn.email({
-			email: String(form.get("email")),
-			password: String(form.get("password")),
-		});
-		setPending(false);
-		if (result.error) {
-			setError("E-mail ou senha incorretos.");
-			return;
+		try {
+			const result = await authClient.signIn.email({
+				email: String(form.get("email")),
+				password: String(form.get("password")),
+			});
+			if (result.error) {
+				setPending(false);
+				setError("E-mail ou senha incorretos.");
+				return;
+			}
+			// "Entrando…" stays until the next page shows.
+			// Signed in already: if the way back cannot be checked, the clinic's home.
+			const landing = await loginLanding({ data: { redirect: search.redirect } }).then(
+				(answer) => answer.landing,
+				() => null,
+			);
+			await navigate({ href: landing ?? "/" });
+		} catch {
+			// No connection, or the next page failed to load: the button comes back.
+			setPending(false);
+			setError("Não foi possível entrar agora. Tente de novo.");
 		}
-		await navigate({ to: "/" });
 	}
 
 	return (

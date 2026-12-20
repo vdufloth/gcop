@@ -1,4 +1,5 @@
 import { Pencil } from "lucide-react";
+import { useId } from "react";
 import { shortMonth } from "../../../components/month-labels.ts";
 import { Button } from "../../../components/ui/button.tsx";
 import { STICKY_FIRST, WideTableFrame } from "../../../components/wide-table.tsx";
@@ -109,16 +110,16 @@ export function CostGrid({
 	onEdit: (item: FixedCostRow) => void;
 	onEditMonth: (item: FixedCostRow, month: YearMonth) => void;
 }) {
+	const legendId = useId();
 	return (
 		<WideTableFrame>
-			<table className="w-full border-collapse text-xs tabular-nums">
-				<caption className="caption-bottom px-3 py-2 text-left text-muted-foreground">
-					Valores em R$. <span className="text-foreground">Normal</span>: valor padrão.{" "}
-					<span className="font-semibold text-foreground underline decoration-dotted underline-offset-4">
-						Sublinhado
-					</span>
-					: valor digitado para o mês. —: não conta. Clique em um valor para alterar.
-				</caption>
+			{/* A short name for the table; the legend (under it) is its description. */}
+			<table
+				className="w-full border-collapse text-xs tabular-nums"
+				aria-describedby={legendId}
+			>
+				<caption className="sr-only">Custos fixos de {year.year}</caption>
+
 				<thead>
 					<tr className="border-b text-muted-foreground">
 						<th scope="col" className={`${stickyFirst} px-3 py-2 font-medium`}>
@@ -159,6 +160,13 @@ export function CostGrid({
 					</tr>
 				</tfoot>
 			</table>
+			<p id={legendId} className="px-3 py-2 text-xs text-muted-foreground">
+				Valores em R$. <span className="text-foreground">Normal</span>: valor padrão.{" "}
+				<span className="font-semibold text-foreground underline decoration-dotted underline-offset-4">
+					Sublinhado
+				</span>
+				: valor digitado para o mês. —: não conta. Clique em um valor para alterar.
+			</p>
 		</WideTableFrame>
 	);
 }

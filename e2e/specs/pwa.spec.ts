@@ -174,7 +174,7 @@ test("moving between screens without connection keeps the menu and retries when 
 	await openScreen(page, ENTRIES, "Lançamentos");
 	// The screens' code comes from the worker's cache.
 	await waitForServiceWorker(page);
-	const menu = page.getByRole("navigation", { name: "Principal" });
+	const menu = page.getByRole("navigation", { name: "Navegação principal" });
 
 	await context.setOffline(true);
 	await menu.getByRole("link", { name: "Pacientes" }).click();
@@ -195,7 +195,7 @@ test("pages, server functions and the API are never stored", async ({ page }) =>
 	await openScreen(page, HOME, HOME_HEADING);
 	// A move inside the app: the screen's data comes from a server function.
 	await page
-		.getByRole("navigation", { name: "Principal" })
+		.getByRole("navigation", { name: "Navegação principal" })
 		.getByRole("link", { name: "Lançamentos" })
 		.click();
 	await expect(
@@ -253,7 +253,7 @@ test.describe("invitation to install", () => {
 			window.dispatchEvent(offered);
 		});
 
-		const bar = page.getByRole("navigation", { name: "Principal" });
+		const bar = page.getByRole("navigation", { name: "Navegação principal" });
 		await bar.getByRole("button", { name: /^Mais/ }).click();
 		const sheet = page.getByRole("dialog", { name: "Mais" });
 		await sheet.getByRole("button", { name: "Instalar app" }).click();
@@ -275,7 +275,7 @@ test.describe("invitation to install", () => {
 		await expect(section).toContainText(IOS_STEPS);
 
 		await iphone
-			.getByRole("navigation", { name: "Principal" })
+			.getByRole("navigation", { name: "Navegação principal" })
 			.getByRole("button", {
 				name: /^Mais/,
 			})
@@ -298,7 +298,7 @@ test.describe("invitation to install", () => {
 			});
 			await openScreen(iphone, ENTRIES, "Lançamentos");
 			await iphone
-				.getByRole("navigation", { name: "Principal" })
+				.getByRole("navigation", { name: "Navegação principal" })
 				.getByRole("button", { name: /^Mais/ })
 				.click();
 			const sheet = iphone.getByRole("dialog", { name: "Mais" });

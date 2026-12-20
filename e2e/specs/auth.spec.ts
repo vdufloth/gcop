@@ -29,7 +29,9 @@ async function expectNoClinicAt(page: Page, path: string): Promise<void> {
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
 	await expect(page).toHaveTitle(`${NOT_FOUND} · GCOP`);
-	await expect(page.getByRole("navigation", { name: "Principal" })).toHaveCount(0);
+	await expect(
+		page.getByRole("navigation", { name: "Navegação principal" }),
+	).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(0);
 }
 
@@ -82,6 +84,62 @@ test.describe("signed out", () => {
 			expect(new URL(page.url()).pathname).toBe("/login");
 		}
 		await expect(page.getByText("Paciente Teste")).toHaveCount(0);
+	});
+
+	test("after signing in, the page asked for opens @phone", async ({ page }) => {
+		const asked = `/${CLINIC.slug}/lancamentos?month=2027-02`;
+		await page.goto(asked);
+		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+		await page.getByLabel("E-mail").fill(MAIN_USER.email);
+		await page.getByLabel("Senha").fill(SUITE_PASSWORD);
+		await page.getByRole("button", { name: "Entrar" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Lançamentos", level: 1 }),
+		).toBeVisible();
+		const landed = new URL(page.url());
+		expect(`${landed.pathname}${landed.search}`).toBe(asked);
+	});
+
+	test("a session that ends while moving between screens comes back to the screen", async ({
+		page,
+	}) => {
+		await signIn(page, MAIN_USER);
+		await page.context().clearCookies();
+		await page
+			.getByRole("navigation", { name: "Navegação principal" })
+			.getByRole("link", { name: "Recebimentos" })
+			.click();
+		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+		await page.getByLabel("E-mail").fill(MAIN_USER.email);
+		await page.getByLabel("Senha").fill(SUITE_PASSWORD);
+		await page.getByRole("button", { name: "Entrar" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Recebimentos", level: 1 }),
+		).toBeVisible();
+		expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}/recebimentos`);
+	});
+
+	test("a way back that leaves the app, or the user's clinics, lands on the clinic's home", async ({
+		page,
+	}) => {
+		for (const redirect of [
+			"//evil.example",
+			"https://evil.example/exemplo",
+			"/\\evil.example",
+			`/${OTHER_CLINIC.slug}/pacientes`,
+			`/${CLINIC.slug}/../login`,
+		]) {
+			await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`);
+			await page.getByLabel("E-mail").fill(MAIN_USER.email);
+			await page.getByLabel("Senha").fill(SUITE_PASSWORD);
+			await page.getByRole("button", { name: "Entrar" }).click();
+			await expect(page.getByRole("heading", { name: /^Resumo de / })).toBeVisible();
+			const landed = new URL(page.url());
+			expect(landed.origin, redirect).toBe(suiteBaseUrl());
+			expect(landed.pathname, redirect).toBe(`/${CLINIC.slug}`);
+			// Signed in again by the next round: start each one without a session.
+			await page.context().clearCookies();
+		}
 	});
 
 	test("signing out asks first and ends the session @phone", async ({ page }) => {
@@ -146,6 +204,21 @@ test("the login screen with a session open goes on to the clinic @phone", async 
 	await expect(page).toHaveTitle(`Início · ${CLINIC.name} · GCOP`);
 	await expect(page.getByRole("button", { name: "Entrar" })).toHaveCount(0);
 	expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}`);
+});
+
+test("the login screen with a session open follows a way back only inside the user's clinics", async ({
+	page,
+}) => {
+	await page.goto(
+		`/login?redirect=${encodeURIComponent(`/${CLINIC.slug}/resumo?year=2026`)}`,
+	);
+	await expect(page.getByRole("heading", { name: "Resumo", level: 1 })).toBeVisible();
+	expect(new URL(page.url()).search).toBe("?year=2026");
+	await page.goto(`/login?redirect=${encodeURIComponent("//evil.example/x")}`);
+	await expect(
+		page.getByRole("heading", { name: "Resumo de março de 2027" }),
+	).toBeVisible();
+	expect(new URL(page.url()).origin).toBe(suiteBaseUrl());
 });
 
 test.describe("between clinics", () => {

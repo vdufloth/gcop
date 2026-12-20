@@ -176,7 +176,7 @@ test.describe("registering", () => {
 		await page.getByRole("link", { name: "Registrar recebimento" }).click();
 		const dialog = receiptDialog(page);
 		await dialog.getByLabel("Lançamento").fill(patient);
-		const option = dialog.getByRole("button", { name: patient });
+		const option = dialog.getByRole("option", { name: patient });
 		await expect(option).toContainText("15/03/2027 · saldo R$ 400,00");
 		await option.click();
 		await expect(dialog.getByLabel("Valor", { exact: true })).toHaveValue("400,00");
@@ -207,7 +207,7 @@ test.describe("registering", () => {
 			/.+/,
 		);
 		await dialog.getByLabel("Lançamento").fill(patient);
-		await expect(dialog.getByRole("button", { name: patient })).toContainText(
+		await expect(dialog.getByRole("option", { name: patient })).toContainText(
 			"saldo R$ 250,00",
 		);
 	});

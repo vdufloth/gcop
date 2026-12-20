@@ -166,6 +166,18 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 | `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
 | `FollowUpList` com `compact` | retornos em duas linhas (Início) |
 
+Desde a fase 9.2b (ver "Acessibilidade"):
+
+| Componente | Para quê |
+|---|---|
+| `useScreenFocus`, `focusScreenTitle` (`use-screen-focus.ts`) | foco no `h1` da tela nova ao trocar de rota |
+| `focusDialogStart` (`lib/dialog-start.ts`) | onde o foco começa num `FormDialog` |
+| `TabPanel` (`scroll-tabs.tsx`) | painel de aba sem parada de Tab própria |
+| `useReturnFocus` (`use-return-focus.ts`) | devolve o foco a quem abriu um diálogo aberto por estado; espalhe em `DialogContent`/`SheetContent` |
+| `isOpenCombobox` (`lib/open-combobox.ts`) | o Esc de uma busca com lista aberta não fecha o diálogo |
+| `returnPath`, `loginPath` (`core/domain/return-path.ts`) | o caminho de volta depois de entrar, validado |
+| `ForecastSummary` com `announce` | prévia lida pelo leitor de tela, sem repetir a cada tecla |
+
 Padrões de tela que as próximas fases devem repetir:
 
 - **Depois de gravar:** `await router.invalidate()` antes de navegar (ou logo depois,
@@ -585,6 +597,9 @@ ser `aria-busy`, a mesma marca que um leitor de tela anuncia (ver "Antes de o ap
 assumir a página"). Campos de mês são duas listas: use `pickMonth` e `expectMonth`
 de `support/screen.ts`; para sair, `signOut` de `fixtures.ts`.
 
+**Acessibilidade.** `specs/accessibility.spec.ts` roda o axe em todas as telas (ver
+"Acessibilidade"); tela nova entra na lista dele.
+
 **Projetos.** Sem marca, o teste roda só no `desktop`; com `@phone` no título, nos
 dois; com `@phone-only`, só no celular.
 
@@ -695,8 +710,117 @@ recarrega e o erro vai para a tela como os outros. O instante fica no
 `sessionStorage` da aba, medido por `performance.timeOrigin + performance.now()`.
 
 **Sair.** Um só "Sair" por leiaute, no cabeçalho, com a pergunta "Sair da conta?".
-`/login` com sessão aberta leva a `/` (`hasSession`, uma server function fora de
-clínica, listada em `server-functions.test.ts`), que leva à clínica.
+`/login` com sessão aberta não mostra o formulário: segue para a página pedida ou
+para `/`, que leva à clínica (`loginLanding`, ver "Voltar à página pedida").
+
+## Acessibilidade (fase 9.2b)
+
+**Voltar à página pedida depois de entrar.** Sem sessão, um endereço da clínica leva
+a `/login?redirect=<caminho>`: no servidor, o `beforeLoad` de `routes/$clinic/route.tsx`
+transforma o redirecionamento da casca (`getClinicShell`) em
+`redirect({ href: loginPath(location.href) })`; no navegador (sessão que acabou no
+meio do uso), o lado cliente do `withClinic` faz o mesmo com `window.location`. A
+página de login guarda o valor como texto e pergunta ao servidor para onde ir
+(`loginLanding`, server function POST fora de clínica, listada em
+`server-functions.test.ts`; caso de uso `landingAfterSignIn`), ao abrir (já com sessão)
+e logo depois de entrar. Regras (`core/domain/return-path.ts`, com testes):
+
+- só caminho do próprio app: começa com `/`, segmentos feitos só de letras, dígitos,
+  `-` e `_` (`//host`, `/\host`, `https:`, `javascript:`, `..`, `%`, `@`, `:` e
+  espaços ficam de fora por construção); no máximo 512 caracteres;
+- o primeiro segmento precisa ser um slug válido (`isClinicSlug`, que já recusa
+  `login`, `api` e os outros reservados) **e** uma clínica do usuário;
+- da consulta ficam só os parâmetros conhecidos das telas (`month`, `year`, `status`,
+  `kind`, `tab`, `show`, `partner`, `names`, `patient`, `new`), cada um com valor de
+  até 64 caracteres em `[A-Za-z0-9_-]` (ids, meses, anos, códigos), uma vez; o resto e
+  o `#` são descartados. Nenhum deles leva nome (nome nunca vai para o endereço; a
+  busca é POST). Parâmetro novo de tela só volta depois de entrar na lista;
+- qualquer outra coisa vai para `/`. Um redirecionamento aberto não é possível: o
+  destino é sempre montado a partir de um caminho que passou por essas regras.
+
+`landingAfterSignIn` é uma exceção à regra "todo caso de uso começa com
+`esquema.parse(rawInput)`": o valor chega como `unknown` (também no validador de
+`loginLanding`) e quem o confere é `returnPath`, que nunca lança erro; o que não passa
+vira `/`, sem mensagem de validação (não há o que mostrar a quem só quer entrar).
+
+**Foco depois de um diálogo.** O Radix só devolve o foco a um `DialogTrigger`; os
+diálogos do app são abertos por estado (`open`), de linhas de lista ou de outros
+diálogos, e o foco ia para o `<body>`. `useReturnFocus`
+(`components/use-return-focus.ts`) guarda o elemento focado ao abrir
+(`onOpenAutoFocus`) e volta a ele ao fechar (`onCloseAutoFocus`); se ele sumiu,
+tenta quem abriu o diálogo em que ele estava (saídas como "Excluir…") e depois o
+título da tela (`main h1`, com `tabindex="-1"`). Se o elemento sai da página logo
+depois de receber o foco (a lista ainda não tinha tirado a linha excluída), um
+`MutationObserver` de 2 s leva o foco ao título. Se outro diálogo abriu no lugar, ele
+fica com o foco. O `FormDialog` (e, com ele, `ConfirmDialog` e `NoticeDialog`) usa o
+hook; diálogo novo feito direto com `DialogContent` deve usá-lo também. A folha "Mais"
+e o menu "Mais" têm gatilho próprio e o Radix já devolve o foco.
+
+**Onde o foco começa num diálogo.** O `FormDialog` não deixa o Radix focar o X:
+`focusDialogStart` (`lib/dialog-start.ts`) põe o foco no primeiro campo; numa tela de
+toque (`pointer: coarse`), no próprio diálogo, para o teclado do aparelho não subir
+antes de a pessoa ler; sem campos (confirmação, aviso), no botão seguro ("Cancelar" ou
+"Fechar", marcado com `data-dialog-safe-action`). Não use `autoFocus` em campo de
+diálogo: o foco já foi para dentro antes de o diálogo saber quem o abriu.
+
+**Foco ao trocar de tela.** `useScreenFocus` (`components/use-screen-focus.ts`, no
+leiaute da clínica) leva o foco ao `h1` da tela nova quando a rota muda (a rota, não o
+endereço: as setas de mês de `/resumo/$month` e os filtros não tiram o foco do
+controle). Não age no primeiro carregamento, nem quando a tela nova já pôs o foco
+dentro do `main`, nem com um diálogo aberto. A folha e o menu "Mais", ao fechar depois
+de escolher um destino, chamam `focusScreenTitle` em vez de voltar a "Mais".
+
+**Descrição dos diálogos.** Sem `description`, o `FormDialog` não renderiza
+`DialogDescription` e passa `aria-describedby={undefined}` (o Radix então não aponta
+para um elemento vazio nem avisa no console). Com `cancelLabel="Fechar"`
+(`NoticeDialog`), o X fica fora do Tab e do leitor de tela (`tabIndex=-1`,
+`aria-hidden`): um só controle "Fechar".
+
+**Pular para o conteúdo.** O leiaute da clínica começa com o link (visível só com
+foco) e o `<main id="conteudo" tabIndex={-1}>`. O link move o foco por script: seguir
+`#conteudo` poria o hash no endereço, que o roteador trata como navegação.
+
+**Busca com lista (`SearchPicker`).** Padrão combobox da ARIA: o campo tem
+`role="combobox"`, `aria-expanded`, `aria-controls` e `aria-activedescendant`; a lista
+é `role="listbox"` ("Resultados") com `role="option"`. O foco fica no campo; setas,
+Enter (escolhe, nunca envia o formulário) e Esc (fecha a lista). O `FormDialog` ignora
+o Esc que vem de um combobox aberto (`isOpenCombobox`, `lib/open-combobox.ts`; depende de o Radix ouvir o Esc no documento, na fase de captura). Nos testes, os resultados são
+`getByRole("option")`.
+
+**Prévia do lançamento.** `ForecastSummary` com `announce`: uma região `role="status"`
+só para leitor de tela que repete a prévia em texto 1,2 s depois de os números pararem
+de mudar; nada é dito ao abrir o formulário.
+
+**Abas.** Use `TabPanel` (`scroll-tabs.tsx`) no lugar de `TabsContent`: o painel do
+Radix é uma parada de Tab sem foco visível; os painéis do app começam com os próprios
+controles, então o `TabPanel` tira essa parada (`tabIndex=-1`).
+
+**Anel de foco.** `styles.css` desenha o anel sólido em `:focus-visible` só no que
+não tem `data-slot` (links e elementos do app); os componentes do shadcn (todos com
+`data-slot`) têm o anel deles, e os dois não se somam. Gatilhos do Radix estilizados
+pelo app (barra e menu "Mais") repetem o anel por classe (`FOCUS_RING` em
+`clinic-nav.tsx`).
+
+**Tabelas e títulos.** Toda `<table>` tem `caption` curta (visível ou `sr-only` quando
+um título já está à vista; a legenda longa, como a do Resumo do ano e da grade de
+custos fixos, fica num parágrafo abaixo ligado por `aria-describedby`) e cabeçalhos com `scope` (`col`; `row` na primeira célula de
+linhas de total e de mês); coluna sem título (ações) tem o nome em `sr-only`. Selo
+("Inativo") fica ao lado do título, nunca dentro: o nome do título é o do registro.
+Tabela que rola de lado precisa de algo focável dentro ou de quebrar o texto (regra
+`scrollable-region-focusable` do axe). Cartões que levam a outra tela usam um link
+sobreposto `aria-hidden` e `tabIndex=-1`, com um link de texto para teclado e leitor
+de tela (o nome de um link não pode ser todos os números do cartão).
+
+**Marcos.** Um `main` por tela; as duas navegações (barra inferior e linha de cima,
+uma só visível por largura) se chamam "Navegação principal".
+
+**Verificação automática.** `e2e/specs/accessibility.spec.ts` roda o axe
+(`@axe-core/playwright`, WCAG 2.1 A e AA e boas práticas) em todas as telas, em todas
+as abas de Configurações, com diálogos e a folha "Mais" abertos e na página de login,
+em 390 e 1280 px. Falha com violação de impacto moderado ou maior (só "minor" passa).
+**Fora por enquanto:** `color-contrast`, porque o tema por clínica troca todas as
+cores; o contraste entra na fase do tema, tema a tema. O mesmo spec cobre o que o axe
+não vê: foco depois de diálogos, o link de pular, as setas da busca e a prévia lida.
 
 ## Web-app instalável (PWA)
 

@@ -245,6 +245,7 @@ export function MoneyTermsFields({
 			<section aria-label="Prévia" className="flex flex-col gap-2">
 				<h2 className="text-sm font-medium">Prévia</h2>
 				<ForecastSummary
+					announce
 					forecast={terms.preview}
 					hasInvoice={draft.hasInvoice}
 					taxRateBps={terms.taxRateBps}

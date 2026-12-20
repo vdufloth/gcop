@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { AccountRegistry, NewAccount } from "../ports/index.ts";
-import { grantClinicAccess, listUserClinics } from "./clinic-access.ts";
+import {
+	grantClinicAccess,
+	landingAfterSignIn,
+	listUserClinics,
+} from "./clinic-access.ts";
 
 /** Accounts kept in memory; `seedClinic` creates the matching user rows. */
 class FakeAccountRegistry implements AccountRegistry {
@@ -135,5 +139,22 @@ describe("listUserClinics", () => {
 			(clinic) => clinic.slug,
 		);
 		expect(slugs).toEqual(["agata", "zeta"]);
+	});
+});
+
+describe("landingAfterSignIn", () => {
+	it("returns to a screen of the user's own clinic", async () => {
+		await app.seedClinic("exemplo", "user-1");
+		expect(
+			await landingAfterSignIn(app.repos, "user-1", "/exemplo/resumo?year=2027"),
+		).toBe("/exemplo/resumo?year=2027");
+	});
+
+	it("lands on / for another clinic, another site or nothing", async () => {
+		await app.seedClinic("exemplo", "user-1");
+		await app.seedClinic("outra", "user-2");
+		for (const raw of ["/outra/resumo", "//evil.com", "https://evil.com", undefined]) {
+			expect(await landingAfterSignIn(app.repos, "user-1", raw)).toBe("/");
+		}
 	});
 });
