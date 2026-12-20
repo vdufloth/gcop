@@ -69,6 +69,19 @@ export function returnPathShape(raw: unknown): string | null {
 }
 
 /**
+ * The clinic a return address points at (its first segment), or null when
+ * `raw` is not a clinic screen's address. Says nothing about whether the
+ * clinic exists or who may open it.
+ *
+ * Example: `clinicOfReturnPath("/exemplo/resumo")` → `"exemplo"`;
+ * `clinicOfReturnPath("/")` → `null`; `clinicOfReturnPath("//evil.com")` → `null`.
+ */
+export function clinicOfReturnPath(raw: unknown): string | null {
+	const shape = returnPathShape(raw);
+	return shape === null ? null : (shape.split("/")[1] ?? null);
+}
+
+/**
  * Where to go after signing in: the address asked for when it is a clinic
  * screen of one of `memberOf` (the user's clinic slugs), or `/` otherwise.
  *

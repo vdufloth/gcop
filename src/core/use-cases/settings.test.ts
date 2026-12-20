@@ -40,11 +40,12 @@ beforeEach(async () => {
 });
 
 describe("clinic settings", () => {
-	it("updates name, tax rate and alert days of this clinic only", async () => {
+	it("updates name, tax rate, alert days and theme of this clinic only", async () => {
 		await updateClinicSettings(app.repos, context, {
 			name: "  Clínica Exemplo  ",
 			taxRateBps: 650,
 			followUpAlertDays: 30,
+			theme: "ceu",
 		});
 		const fresh = await resolveClinicContext(app.repos, {
 			clinicSlug: "exemplo",
@@ -54,13 +55,27 @@ describe("clinic settings", () => {
 			name: "Clínica Exemplo",
 			taxRateBps: 650,
 			followUpAlertDays: 30,
+			theme: "ceu",
 		});
 		const untouched = await app.repos.clinics.findBySlug(other.clinic.slug);
-		expect(untouched).toMatchObject({ name: "Clínica outra", taxRateBps: 600 });
+		expect(untouched).toMatchObject({
+			name: "Clínica outra",
+			taxRateBps: 600,
+			theme: "lavanda",
+		});
 	});
 
-	it("rejects rates outside 0–100% and bad alert days", async () => {
-		const valid = { name: "Clínica Exemplo", taxRateBps: 600, followUpAlertDays: 15 };
+	it("starts every clinic on Lavanda", () => {
+		expect(getClinicSettings(context).theme).toBe("lavanda");
+	});
+
+	it("rejects rates outside 0–100%, bad alert days and themes not offered", async () => {
+		const valid = {
+			name: "Clínica Exemplo",
+			taxRateBps: 600,
+			followUpAlertDays: 15,
+			theme: "menta",
+		};
 		for (const bad of [
 			{ taxRateBps: -1 },
 			{ taxRateBps: 10_001 },
@@ -68,6 +83,9 @@ describe("clinic settings", () => {
 			{ followUpAlertDays: -1 },
 			{ followUpAlertDays: 366 },
 			{ name: "   " },
+			{ theme: "pessego" },
+			{ theme: "Lavanda" },
+			{ theme: undefined },
 		]) {
 			await expect(
 				updateClinicSettings(app.repos, context, { ...valid, ...bad }),
@@ -178,6 +196,7 @@ describe("partners", () => {
 			name: "Clínica Exemplo",
 			taxRateBps: 900,
 			followUpAlertDays: 15,
+			theme: "lavanda",
 		});
 		expect(await app.repos.entries.findById(context.clinic.id, id)).toMatchObject({
 			taxRateBps: 600,

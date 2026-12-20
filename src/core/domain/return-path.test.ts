@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { loginPath, returnPath, returnPathShape } from "./return-path.ts";
+import {
+	clinicOfReturnPath,
+	loginPath,
+	returnPath,
+	returnPathShape,
+} from "./return-path.ts";
 
 const MINE = ["exemplo", "outra-clinica"];
 
@@ -124,5 +129,26 @@ describe("loginPath", () => {
 		expect(loginPath("/")).toBe("/login");
 		expect(loginPath("/login")).toBe("/login");
 		expect(loginPath("//evil.com")).toBe("/login");
+	});
+});
+
+describe("clinicOfReturnPath", () => {
+	it("is the first segment of a clinic screen's address", () => {
+		expect(clinicOfReturnPath("/exemplo/resumo?year=2027")).toBe("exemplo");
+		expect(clinicOfReturnPath("/exemplo")).toBe("exemplo");
+	});
+
+	it("is null for anything that is not one", () => {
+		for (const raw of [
+			"/",
+			"",
+			"//evil.com/x",
+			"https://evil.com",
+			"/api/x",
+			"/login",
+			3,
+		]) {
+			expect(clinicOfReturnPath(raw)).toBeNull();
+		}
 	});
 });

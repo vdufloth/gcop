@@ -177,3 +177,13 @@ export function fitWithin(size: Size, maxSide: number): Size {
 		height: Math.max(1, Math.round(size.height * scale)),
 	};
 }
+
+/**
+ * The public address of a logo image, from its token. The token is the whole
+ * permission: the address works without a session (the login shows it).
+ *
+ * Example: `publicLogoPath("9f86…")` → `"/api/logos/9f86…"`.
+ */
+export function publicLogoPath(token: string): string {
+	return `/api/logos/${encodeURIComponent(token)}`;
+}

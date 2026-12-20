@@ -69,6 +69,7 @@ describe("createEntry", () => {
 			name: context.clinic.name,
 			taxRateBps: 900,
 			followUpAlertDays: 15,
+			theme: "lavanda",
 		});
 
 		const saved = await repos.entries.findById(context.clinic.id, id);

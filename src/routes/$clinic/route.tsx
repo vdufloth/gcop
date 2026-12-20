@@ -37,7 +37,8 @@ export const Route = createFileRoute("/$clinic")({
 			const shell = await keptWhileOffline(`shell:${params.clinic}`, () =>
 				getClinicShell({ data: { clinicSlug: params.clinic } }),
 			);
-			return { shell };
+			// The root sets it on <html> (lib/clinic-theme.ts).
+			return { shell, clinicTheme: shell.clinic.theme };
 		} catch (error) {
 			// Unknown clinic (or no access): there is no layout to keep, so the
 			// plain root page answers instead of this route's own "not found".
@@ -94,11 +95,12 @@ function ClinicLayout() {
 	}
 
 	return (
-		<div className="flex min-h-dvh flex-col">
+		<div className="app-backdrop flex min-h-dvh flex-col">
 			<SkipToContent />
 			{/* Header and navigation never go to paper (the partner report prints). */}
 			{/* Safe areas: under the notch and beside it in landscape (viewport-fit=cover). */}
-			<header className="flex items-center justify-between gap-3 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[calc(1rem+env(safe-area-inset-right))] pb-3 pl-[calc(1rem+env(safe-area-inset-left))] print:hidden">
+			{/* The theme's band: its tint over the flowers (styles.css, `.app-band`). */}
+			<header className="app-band flex items-center justify-between gap-3 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[calc(1rem+env(safe-area-inset-right))] pb-3 pl-[calc(1rem+env(safe-area-inset-left))] print:hidden">
 				<ClinicBrand clinic={shell.clinic} />
 				{/* The only "Sair" of every layout; it asks first (a slip of the thumb). */}
 				<Button
@@ -116,7 +118,7 @@ function ClinicLayout() {
 			<main
 				id={MAIN_ID}
 				tabIndex={-1}
-				className="mx-auto outline-none w-full max-w-5xl flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:pb-8"
+				className="app-panel mx-auto outline-none w-full max-w-5xl flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:my-6 lg:px-8 lg:pt-6 lg:pb-8"
 			>
 				<Outlet />
 			</main>
@@ -178,28 +180,26 @@ function SkipToContent() {
 /**
  * The clinic in the header: its logo with the name beside it, or just the
  * name when there is no logo. With a logo the name is decoration for who
- * sees it (the image already says it to a screen reader).
+ * sees it (the image already says it to a screen reader). On a phone the
+ * logo takes at most 40% of the row and the name wraps to two lines.
  */
-function ClinicBrand({
-	clinic,
-}: {
-	clinic: { slug: string; name: string; logoVersion: string | null };
-}) {
-	const name = <span className="min-w-0 truncate font-semibold">{clinic.name}</span>;
-	if (clinic.logoVersion === null) return name;
+function ClinicBrand({ clinic }: { clinic: { name: string; logoUrl: string | null } }) {
+	const nameClass =
+		"min-w-0 line-clamp-2 font-heading text-base leading-tight font-semibold wrap-anywhere sm:text-lg";
+	const name = <span className={nameClass}>{clinic.name}</span>;
+	if (clinic.logoUrl === null) return name;
 	return (
 		<span className="flex min-w-0 items-center gap-3">
-			<ClinicLogo
-				clinic={clinic.slug}
-				name={clinic.name}
-				version={clinic.logoVersion}
-				className="h-8 max-w-32 shrink-0 sm:max-w-48"
-				fallback={name}
-			/>
-			<span
-				aria-hidden="true"
-				className="hidden min-w-0 truncate font-semibold sm:block"
-			>
+			{/* A light plate behind it: a logo drawn in a dark line stays visible on the tint. */}
+			<span className="flex max-w-[40%] shrink-0 items-center rounded-md bg-card/80 p-1 sm:max-w-none">
+				<ClinicLogo
+					src={clinic.logoUrl}
+					name={clinic.name}
+					className="h-auto max-h-8 max-w-full sm:h-8 sm:max-w-48"
+					fallback={<span className="sr-only">{clinic.name}</span>}
+				/>
+			</span>
+			<span aria-hidden="true" className={nameClass}>
 				{clinic.name}
 			</span>
 		</span>

@@ -28,10 +28,10 @@ import { Route as ClinicResumoIndexRouteImport } from './routes/$clinic/resumo/i
 import { Route as ClinicResumoMonthRouteImport } from './routes/$clinic/resumo/$month'
 import { Route as ClinicRetornosIndexRouteImport } from './routes/$clinic/retornos/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiLogosTokenRouteImport } from './routes/api/logos/$token'
 import { Route as ClinicLancamentosEntryIdIndexRouteImport } from './routes/$clinic/lancamentos/$entryId/index'
 import { Route as ClinicLancamentosEntryIdEditarRouteImport } from './routes/$clinic/lancamentos/$entryId/editar'
 import { Route as ClinicRelatoriosParceiroIndexRouteImport } from './routes/$clinic/relatorios/parceiro/index'
-import { Route as ApiClinicsClinicLogoRouteImport } from './routes/api/clinics/$clinic/logo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -131,6 +131,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLogosTokenRoute = ApiLogosTokenRouteImport.update({
+  id: '/api/logos/$token',
+  path: '/api/logos/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClinicLancamentosEntryIdIndexRoute =
   ClinicLancamentosEntryIdIndexRouteImport.update({
     id: '/lancamentos/$entryId/',
@@ -149,11 +154,6 @@ const ClinicRelatoriosParceiroIndexRoute =
     path: '/relatorios/parceiro/',
     getParentRoute: () => ClinicRouteRoute,
   } as any)
-const ApiClinicsClinicLogoRoute = ApiClinicsClinicLogoRouteImport.update({
-  id: '/api/clinics/$clinic/logo',
-  path: '/api/clinics/$clinic/logo',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -166,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/$clinic/pacientes/$patientId': typeof ClinicPacientesPatientIdRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/logos/$token': typeof ApiLogosTokenRoute
   '/$clinic/configuracoes/': typeof ClinicConfiguracoesIndexRoute
   '/$clinic/conta/': typeof ClinicContaIndexRoute
   '/$clinic/contratos/': typeof ClinicContratosIndexRoute
@@ -176,7 +177,6 @@ export interface FileRoutesByFullPath {
   '/$clinic/resumo/': typeof ClinicResumoIndexRoute
   '/$clinic/retornos/': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
-  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -190,6 +190,7 @@ export interface FileRoutesByTo {
   '/$clinic/pacientes/$patientId': typeof ClinicPacientesPatientIdRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/logos/$token': typeof ApiLogosTokenRoute
   '/$clinic/configuracoes': typeof ClinicConfiguracoesIndexRoute
   '/$clinic/conta': typeof ClinicContaIndexRoute
   '/$clinic/contratos': typeof ClinicContratosIndexRoute
@@ -200,7 +201,6 @@ export interface FileRoutesByTo {
   '/$clinic/resumo': typeof ClinicResumoIndexRoute
   '/$clinic/retornos': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
-  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -216,6 +216,7 @@ export interface FileRoutesById {
   '/$clinic/pacientes/$patientId': typeof ClinicPacientesPatientIdRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/logos/$token': typeof ApiLogosTokenRoute
   '/$clinic/configuracoes/': typeof ClinicConfiguracoesIndexRoute
   '/$clinic/conta/': typeof ClinicContaIndexRoute
   '/$clinic/contratos/': typeof ClinicContratosIndexRoute
@@ -226,7 +227,6 @@ export interface FileRoutesById {
   '/$clinic/resumo/': typeof ClinicResumoIndexRoute
   '/$clinic/retornos/': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
-  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -243,6 +243,7 @@ export interface FileRouteTypes {
     | '/$clinic/pacientes/$patientId'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
+    | '/api/logos/$token'
     | '/$clinic/configuracoes/'
     | '/$clinic/conta/'
     | '/$clinic/contratos/'
@@ -253,7 +254,6 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/'
     | '/$clinic/retornos/'
     | '/$clinic/lancamentos/$entryId/editar'
-    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/relatorios/parceiro/'
   fileRoutesByTo: FileRoutesByTo
@@ -267,6 +267,7 @@ export interface FileRouteTypes {
     | '/$clinic/pacientes/$patientId'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
+    | '/api/logos/$token'
     | '/$clinic/configuracoes'
     | '/$clinic/conta'
     | '/$clinic/contratos'
@@ -277,7 +278,6 @@ export interface FileRouteTypes {
     | '/$clinic/resumo'
     | '/$clinic/retornos'
     | '/$clinic/lancamentos/$entryId/editar'
-    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId'
     | '/$clinic/relatorios/parceiro'
   id:
@@ -292,6 +292,7 @@ export interface FileRouteTypes {
     | '/$clinic/pacientes/$patientId'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
+    | '/api/logos/$token'
     | '/$clinic/configuracoes/'
     | '/$clinic/conta/'
     | '/$clinic/contratos/'
@@ -302,7 +303,6 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/'
     | '/$clinic/retornos/'
     | '/$clinic/lancamentos/$entryId/editar'
-    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/relatorios/parceiro/'
   fileRoutesById: FileRoutesById
@@ -313,7 +313,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiClinicsClinicLogoRoute: typeof ApiClinicsClinicLogoRoute
+  ApiLogosTokenRoute: typeof ApiLogosTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -451,6 +451,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/logos/$token': {
+      id: '/api/logos/$token'
+      path: '/api/logos/$token'
+      fullPath: '/api/logos/$token'
+      preLoaderRoute: typeof ApiLogosTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$clinic/lancamentos/$entryId/': {
       id: '/$clinic/lancamentos/$entryId/'
       path: '/lancamentos/$entryId'
@@ -471,13 +478,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/$clinic/relatorios/parceiro/'
       preLoaderRoute: typeof ClinicRelatoriosParceiroIndexRouteImport
       parentRoute: typeof ClinicRouteRoute
-    }
-    '/api/clinics/$clinic/logo': {
-      id: '/api/clinics/$clinic/logo'
-      path: '/api/clinics/$clinic/logo'
-      fullPath: '/api/clinics/$clinic/logo'
-      preLoaderRoute: typeof ApiClinicsClinicLogoRouteImport
-      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -532,7 +532,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiClinicsClinicLogoRoute: ApiClinicsClinicLogoRoute,
+  ApiLogosTokenRoute: ApiLogosTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

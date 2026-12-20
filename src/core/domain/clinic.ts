@@ -1,10 +1,18 @@
-/** What a clinic starts with; the settings screen changes the first two later. */
-export const CLINIC_DEFAULTS = {
+import { type ClinicTheme, DEFAULT_CLINIC_THEME } from "./clinic-theme.ts";
+
+/** What a clinic starts with; the settings screen changes all but the time zone later. */
+export const CLINIC_DEFAULTS: {
+	taxRateBps: number;
+	followUpAlertDays: number;
+	timeZone: string;
+	theme: ClinicTheme;
+} = {
 	/** Tax on invoiced revenue: 6%. */
 	taxRateBps: 600,
 	followUpAlertDays: 15,
 	timeZone: "America/Sao_Paulo",
-} as const;
+	theme: DEFAULT_CLINIC_THEME,
+};
 
 export const CLINIC_SLUG_MAX_LENGTH = 80;
 

@@ -229,7 +229,12 @@ test("after 'Sair', the cache is emptied and 'back' shows no clinic screen @phon
 	await page.goBack();
 	await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Lançamentos" })).toHaveCount(0);
-	await expect(page.getByText(CLINIC.name)).toHaveCount(0);
+	await expect(
+		page.getByRole("navigation", { name: "Navegação principal" }),
+	).toHaveCount(0);
+	// The login names the clinic signed out of (its public branding, by the
+	// "last clinic" cookie): that is all of the clinic it shows.
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(CLINIC.name);
 
 	// The app's static files stay: they hold nothing of the clinic.
 	const caches = await cachedPaths(page);

@@ -6,15 +6,22 @@ import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
+import type { ClinicTheme } from "../../../core/domain/clinic-theme.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { saveClinicSettings } from "../../../server/settings.functions.ts";
+import { ThemePicker } from "./-theme-picker.tsx";
 
 export function ClinicForm({
 	clinic,
 	settings,
 }: {
 	clinic: string;
-	settings: { name: string; taxRateBps: number; followUpAlertDays: number };
+	settings: {
+		name: string;
+		taxRateBps: number;
+		followUpAlertDays: number;
+		theme: ClinicTheme;
+	};
 }) {
 	const router = useRouter();
 	const [pending, setPending] = useState(false);
@@ -38,6 +45,8 @@ export function ClinicForm({
 						name: String(form.get("name") ?? ""),
 						taxRateBps,
 						followUpAlertDays: Number(form.get("followUpAlertDays")),
+						// Checked by the use case against the offered themes.
+						theme: String(form.get("theme") ?? "") as ClinicTheme,
 					},
 				},
 			});
@@ -94,6 +103,7 @@ export function ClinicForm({
 					required
 				/>
 			</FormField>
+			<ThemePicker current={settings.theme} />
 			{error ? (
 				<p role="alert" className="text-sm text-destructive">
 					{error}

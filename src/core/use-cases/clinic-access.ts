@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../domain/account.ts";
 import { CLINIC_DEFAULTS, isClinicSlug } from "../domain/clinic.ts";
 import { newId } from "../domain/id.ts";
-import { returnPath } from "../domain/return-path.ts";
+import { clinicOfReturnPath, returnPath } from "../domain/return-path.ts";
 import { compareNames } from "../domain/text.ts";
 import type {
 	AccountRegistry,
@@ -74,6 +74,31 @@ export async function landingAfterSignIn(
 		rawRedirect,
 		clinics.map((clinic) => clinic.slug),
 	);
+}
+
+/**
+ * `landingAfterSignIn` plus the clinic that landing opens: the clinic of the
+ * page asked for, or, for `/`, the clinic `/` opens (the first by name).
+ * Null when the user has no clinic. The login remembers it ("last clinic"),
+ * so the next login shows that clinic's name, logo and theme.
+ *
+ * Example: `await signInLanding(repos, "user-1", undefined)` →
+ * `{ landing: "/", clinicSlug: "exemplo" }`.
+ */
+export async function signInLanding(
+	repos: Pick<Repositories, "clinics">,
+	userId: string,
+	rawRedirect: unknown,
+): Promise<{ landing: string; clinicSlug: string | null }> {
+	const clinics = await listUserClinics(repos, userId);
+	const landing = returnPath(
+		rawRedirect,
+		clinics.map((clinic) => clinic.slug),
+	);
+	return {
+		landing,
+		clinicSlug: clinicOfReturnPath(landing) ?? clinics[0]?.slug ?? null,
+	};
 }
 
 function assertPassword(password: string): void {

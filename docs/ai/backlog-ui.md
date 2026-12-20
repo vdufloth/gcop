@@ -4,9 +4,12 @@ Itens registrados para detalhar **no fim**, depois que todas as telas existirem.
 lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 
 ## Identidade visual
-- [ ] **Tema por clínica, escolhido em Configurações → Clínica** (decidido em
+- [x] **Tema por clínica, escolhido em Configurações → Clínica** (decidido em
       2026-12-20; tema padrão: **Lavanda**, escolhido em 2026-12-20 entre as
-      propostas de `temas-propostos.md`; os demais ficam como opção). Formato:
+      propostas de `temas-propostos.md`; os demais ficam como opção). Feito na fase
+      9.3 (`arquitetura.md`, "Tema por clínica"): Lavanda, Rosa Algodão, Menta e Céu.
+      O login mostra a clínica quando ela é conhecida (pelo `redirect` ou pela última
+      clínica deste navegador) e fica no tema padrão sem ela. Formato:
   - temas prontos (3 ou 4 bem conferidos), **não** cores livres;
   - coluna `theme` na clínica (migration), validada no caso de uso contra a lista de
     temas de `src/core`;
@@ -18,20 +21,31 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
     web-app), carregando só a família do tema escolhido;
   - conteúdo sempre em painel branco; papel de parede (flores) só nas margens e no
     cabeçalho;
-  - tela de login fica num tema neutro (a clínica ainda não é conhecida);
+  - tela de login no tema da clínica quando ela é conhecida, senão no padrão;
   - conferir cada tema em todas as telas: contraste, etiquetas de situação, vermelho
-    de atrasado; modo escuro dobra essa conferência (decidir se entra);
-  - avaliar a cor de acento da clínica no PDF do relatório do parceiro.
-- [ ] Paleta de cores da clínica (tokens em `src/styles.css`), claro e escuro.
-- [ ] Tipografia e escala de tamanhos.
-- [ ] Cores de estado: situação do lançamento (em aberto, parcial, pago) e urgência do
-      retorno (atrasado, próximo, sem data, concluído). Na planilha: vermelho para
-      atrasado, amarelo para próximo.
+    de atrasado (teste de contraste dos tokens e axe por tema); **sem modo escuro por
+    enquanto** (decidido na 9.3: dobraria a conferência);
+  - cor de acento da clínica no PDF do relatório do parceiro: títulos e linhas.
+- [x] Paleta de cores da clínica (tokens em `src/styles.css`, um bloco por tema).
+      Só claro: sem modo escuro por enquanto.
+- [x] Tipografia e escala de tamanhos: a fonte de texto e a de títulos de cada tema;
+      16 px de texto, `text-sm` para linhas secundárias, `text-xs` para selos e
+      dicas, `text-xl`/`text-2xl` para o título da tela.
+- [x] Cores de estado: situação do lançamento (em aberto amarelo, parcial azul, pago
+      verde), retorno agendado (pêssego), inativo (cinza) e urgência do retorno
+      (atrasado vermelho, próximo âmbar, sem data cinza, concluído verde), iguais em
+      todos os temas (`--status-*`, `--urgency-*`) e nunca a tinta do tema (na
+      revisão da 9.3, "Agendado" na tinta parecia "Pago" em Menta e "Parcial" em Céu).
+- [ ] Céu parece genérico (Figtree em tudo): considerar uma fonte de títulos mais
+      arredondada (`temas-propostos.md`, "Para depois").
 - [x] Ícone e nome do app: "GCOP" e um dente neutro (`public/icons/icon.svg`, PNG
       gerados por `mise run icons`). O logo da clínica não vira ícone: é dado da
       clínica e o manifesto é um só para todas (fase 9.1).
-- [ ] Logo no cabeçalho em tema escuro: logo com fundo transparente e traço escuro
-      some; avaliar um fundo claro atrás dele.
+- [x] Logo no cabeçalho: sem tema escuro por enquanto; o logo fica sobre uma placa
+      clara na faixa do cabeçalho, então um logo de traço escuro com fundo
+      transparente continua visível (9.3).
+- [ ] Logo e nome do app instalado por clínica: hoje "GCOP" e o dente para todas
+      (decisão de 2026-12-20; o manifesto é um só). Rever depois.
 
 ## Posicionamento e navegação
 - [ ] Navegação: barra inferior no celular, lateral no desktop; quais itens ficam na
@@ -126,11 +140,11 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       rótulos em todos os campos, botões de ícone com `aria-label`, um `main`,
       "Navegação principal", ordem dos títulos, navegação por teclado: axe em todas as
       telas, 390 e 1280 px (`e2e/specs/accessibility.spec.ts`, 9.2b).
-- [ ] Contraste AA: fica com o tema por clínica (a regra `color-contrast` do axe está
-      desligada até lá).
-- [ ] **Obrigatório na fase do tema:** o anel de foco (`--ring`) tem contraste de
-      ~1,5:1 com o fundo, abaixo do mínimo de 3:1 para elementos não textuais. O
-      `--ring` do tema Lavanda (e de cada tema) precisa chegar a 3:1.
+- [x] Contraste AA em todos os temas: `color-contrast` do axe ligado, por tema, e
+      `src/lib/theme-contrast.test.ts` sobre os tokens (9.3).
+- [x] O anel de foco (`--ring`) passou de ~1,5:1 para ao menos 3,98:1 sobre todas as
+      superfícies (branco, tons do tema, flores do cabeçalho) em todos os temas; o
+      dos componentes shadcn é desenhado sólido (9.3).
 - [ ] Conferir com leitor de tela de verdade (VoiceOver no iPhone, TalkBack no
       Android): a busca com setas, a prévia lida, o foco depois dos diálogos.
 

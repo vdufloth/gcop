@@ -7,18 +7,21 @@
  *   no-store`: the browser keeps no copy on disk, and Chromium keeps no such
  *   page in the back/forward cache, so "back" after "Sair" asks the server
  *   again (which answers the login);
- * - the clinic logo keeps its own private caching (it is versioned in the
- *   address), and the sign-out answer carries `Clear-Site-Data: "cache"`,
- *   which empties the browser's HTTP cache of this site, the logo included.
- *   The service worker's cache (Cache Storage) is not touched by it: it holds
- *   only the app's static files.
+ * - the clinic logo (`/api/logos/<token>`) keeps its own long public
+ *   caching: it is the clinic's public branding, never patient data, and its
+ *   token changes on every upload;
+ * - the sign-out answer carries `Clear-Site-Data: "cache"`, which empties the
+ *   browser's HTTP cache of this site. Nothing private is meant to be in it
+ *   (pages and data go with `no-store`); it stays as a second lock, for
+ *   anything a browser kept anyway. The service worker's cache (Cache
+ *   Storage) is not touched by it: it holds only the app's static files.
  */
 
 const SIGN_OUT_PATH = "/api/auth/sign-out";
 const SERVER_FUNCTION_PREFIX = "/_serverFn/";
 const API_PREFIX = "/api/";
-/** `/api/clinics/<slug>/logo`: answers its own `Cache-Control`. */
-const LOGO_PATH = /^\/api\/clinics\/[^/]+\/logo$/;
+/** `/api/logos/<token>`: answers its own `Cache-Control`. */
+const LOGO_PATH = /^\/api\/logos\/[^/]+$/;
 
 function mustNotBeStored(path: string, response: Response): boolean {
 	if (path.startsWith(SERVER_FUNCTION_PREFIX)) return true;

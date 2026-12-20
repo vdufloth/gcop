@@ -44,7 +44,7 @@ function Settings() {
 					<LogoForm
 						clinic={clinic}
 						clinicName={settings.clinic.name}
-						logoVersion={settings.logoVersion}
+						logoUrl={settings.logoUrl}
 					/>
 				</TabPanel>
 				<TabPanel value="partners" className="mt-4">

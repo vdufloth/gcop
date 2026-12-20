@@ -2,7 +2,8 @@
 
 Rota raiz de tudo que é da clínica: `/$clinic/...` (o slug da clínica). Fora disso só
 existem `/` (redireciona), `/login` e `/api/...` (autenticação, saúde e a imagem do
-logo, `/api/clinics/$clinic/logo`). Interface em pt-BR, pensada primeiro para celular.
+logo, `/api/logos/$token`, pública). Interface em pt-BR, pensada primeiro para celular,
+no tema da clínica (`arquitetura.md`, "Tema por clínica").
 
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
@@ -80,10 +81,26 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 ## Cabeçalho
 
 Em toda tela da clínica (`routes/$clinic/route.tsx`): o logo da clínica (até 32 px de
-altura, `alt` com o nome), com o nome ao lado em telas a partir de `sm`, e "Sair", o
-único da tela em qualquer largura, que pergunta "Sair da conta?" antes. Sem
-logo, ou se a imagem falhar, só o nome. A tela de login não mostra logo: ela não é de
-uma clínica. Cabeçalho e navegação não vão para o papel (`print:hidden`).
+altura, `alt` com o nome, sobre uma placa clara) com o nome ao lado, em qualquer
+largura, e "Sair", o único da tela em qualquer largura, que pergunta "Sair da conta?"
+antes. Sem logo, ou se a imagem falhar, só o nome. O cabeçalho é a faixa do tema (a
+cor clara do tema sobre as flores); a navegação de cima é branca, com o item atual na
+cor do tema; o conteúdo fica num painel branco (no computador, com as flores nas
+margens). Cabeçalho e navegação não vão para o papel (`print:hidden`).
+
+## Login
+
+`/login`: e-mail e senha. Com a clínica conhecida, mostra o logo dela (ou o dente do
+app, se não houver logo), o nome e "Entrar no GCOP", no tema dela, e o título da aba
+vira "Entrar · <Clínica> · GCOP". A clínica vem do endereço pedido
+(`?redirect=/<clínica>/…`) ou, sem ele, da última em que se entrou neste navegador
+(cookie com só o endereço da clínica, que "Sair" mantém). Sem nenhum dos dois, ou com
+uma clínica que não existe: o dente, "GCOP", "Gestão de Clínica Odontopediátrica" e o
+tema padrão (Lavanda). O dente vem na cor do tema, sobre uma placa branca. Um cartão
+só: no topo, a faixa do tema com o logo e o nome (um logo largo vai acima do nome);
+embaixo, o formulário. No celular o cartão ocupa a tela e o formulário fica logo
+abaixo da faixa; no computador, cartão no meio das flores (mais claras ali). Já com
+sessão, vai direto à página pedida.
 
 ## Navegação
 
@@ -369,14 +386,22 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
   imprime o mesmo documento.
 
 ## 10. Configurações
-Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno
-e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento e Usuários (lista
+Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno,
+tema e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento e Usuários (lista
 somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
 troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
 reativado."…), como a do paciente e a do pagador em Contratos.
 
-**Logo da clínica** (`-logo-form.tsx`, na aba Clínica): mostra o logo atual ou "Nenhum
+**Tema** (`-theme-picker.tsx`, no formulário da aba Clínica): Lavanda (padrão), Rosa
+Algodão, Menta e Céu, um cartão por tema desenhado nas cores e letras dele, com a
+faixa de flores e uma amostra de botão e selo. Vale ao "Salvar" (junto com nome,
+alíquota e alerta): muda as telas da clínica, o login dela, a cor da barra do
+navegador e os títulos do PDF do relatório do parceiro. O app instalado continua
+"GCOP" com o dente.
+
+**Logo da clínica** (`-logo-form.tsx`, na aba Clínica): é público (aparece também na
+tela de entrada, para quem tiver o endereço da clínica); mostra o logo atual ou "Nenhum
 logo cadastrado."; "Escolher imagem" / "Trocar imagem" abre o seletor de arquivo e
 envia na hora; "Remover" pede confirmação. Aceita PNG, JPEG e WebP, reconhecidos pelo
 conteúdo do arquivo (nome e extensão não contam; SVG é recusado). No navegador

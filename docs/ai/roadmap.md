@@ -23,6 +23,7 @@ commit.
 | 9.1 | Web-app instalável: manifesto, ícones, service worker só com arquivos estáticos, página sem conexão, convite para instalar, áreas seguras | feito |
 | 9.2a | Atritos do dia a dia (`backlog-ui.md`): toque antes da hidratação, 16 px e 44 px no celular, abas que rolam, texto longo, diálogos com rodapé fixo, toasts embaixo, seletor de mês próprio, recarga após deploy, `/login` com sessão, títulos de erro, "Sair" único com confirmação, avisos ao ativar/desativar, contador de caracteres, "pago a mais" no ano, nascimento na lista de pacientes, retornos compactos no Início | feito |
 | 9.2b | Acessibilidade (`backlog-ui.md`): voltar à página pedida depois de entrar (`redirect` validado), foco devolvido a quem abriu o diálogo, "Pular para o conteúdo", descrição dos diálogos, prévia lida pelo leitor de tela, busca com setas (combobox), tabelas com legenda e `scope`, selos fora dos títulos, anel de foco visível, axe em todas as telas no e2e (contraste fica com o tema) | feito |
+| 9.3 | Tema por clínica e marca no login (`backlog-ui.md`, `temas-propostos.md`): quatro temas prontos (Lavanda padrão, Rosa Algodão, Menta, Céu) escolhidos em Configurações e aplicados pelo servidor, fontes no próprio app, flores nas margens e no cabeçalho, cores de situação e urgência comuns a todos, contraste AA conferido por teste e pelo axe em cada tema, login com nome, logo e tema da clínica (pelo `redirect` ou pelo cookie da última clínica), logo público por token, cor de acento no PDF | feito |
 | 10 | Hospedagem e deploy automático | a decidir |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
@@ -61,6 +62,11 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   compartilhado por todos. Em produção, configurar `advanced.ipAddress.ipAddressHeaders`
   do better-auth (e o proxy como confiável) junto com o item acima; senão todos os
   usuários dividem as 10 tentativas de login por minuto.
+
+- **Fase 10, limite de requisições no login com marca (9.3):** `getLoginBranding`
+  responde sem sessão e diz se um slug existe (devolve nome, tema e logo; aceito pelo
+  dono). Pôr limite de requisições por endereço nela (e na rota `/api/logos/<token>`),
+  para ninguém varrer slugs.
 
 - Testes de navegador (`e2e/`, fase 8.1): o que **não** está coberto, por decisão ou
   por depender de dados em massa:

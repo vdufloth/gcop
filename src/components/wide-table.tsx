@@ -10,7 +10,8 @@ import type { ReactNode } from "react";
 /**
  * Shows `stacked` on narrow screens and `wide` from `xl` on; only one of the
  * two is ever visible. `breakout` lets the wide one take the page margins (a
- * table wider than the text column). `printWide` sends the wide one to paper
+ * table wider than the text column): it then reaches past the white panel,
+ * over the theme's flowers, so its frame is a white card of its own. `printWide` sends the wide one to paper
  * whatever the screen: a table is what repeats its header on every page.
  *
  * Example: `<WideOrStacked wide={<YearTable … />} stacked={<MonthCards … />} breakout />`.
@@ -48,14 +49,18 @@ export function WideOrStacked({
  * The first column of a wide table: it stays in place while the table scrolls
  * sideways. Add the cell's own padding and weight.
  */
-export const STICKY_FIRST = "sticky left-0 z-10 bg-background text-left";
+export const STICKY_FIRST = "sticky left-0 z-10 bg-card text-left";
 
 /**
- * The frame of a wide table: a border, and sideways scrolling kept inside it,
- * so the page itself never scrolls sideways.
+ * The frame of a wide table: a white card with a border, and sideways
+ * scrolling kept inside it, so the page itself never scrolls sideways.
  *
  * Example: `<WideTableFrame><table className="w-full …">…</table></WideTableFrame>`.
  */
 export function WideTableFrame({ children }: { children: ReactNode }) {
-	return <div className="overflow-x-auto rounded-lg border">{children}</div>;
+	return (
+		<div className="overflow-x-auto rounded-lg border bg-card shadow-panel print:shadow-none">
+			{children}
+		</div>
+	);
 }

@@ -107,7 +107,7 @@ function PartnerReportPage() {
 				onPartner={showPartner}
 				onNames={showNames}
 			/>
-			{report ? <PartnerStatement clinic={clinic} report={report} /> : null}
+			{report ? <PartnerStatement report={report} /> : null}
 			{transfers ? (
 				<TransfersOverview
 					clinic={clinic}

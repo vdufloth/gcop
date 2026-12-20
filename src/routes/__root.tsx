@@ -3,10 +3,17 @@ import {
 	type ErrorComponentProps,
 	HeadContent,
 	Scripts,
+	useRouterState,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AppError } from "../components/app-error.tsx";
 import { HOLD_INPUT_SCRIPT, useAppStarted } from "../lib/app-ready.ts";
+import {
+	THEME_COLORS,
+	THEME_TEXT_FONTS,
+	type ThemeMatch,
+	themeOfMatches,
+} from "../lib/clinic-theme.ts";
 import { NOT_FOUND_TITLE, rootTitle, type TitleMatch } from "../lib/page-title.ts";
 import { reloadOnStaleBuild } from "../lib/stale-build.ts";
 import { EARLY_INSTALL_PROMPT_SCRIPT, startWebApp } from "../lib/web-app.ts";
@@ -17,40 +24,50 @@ const PAGE_MAIN =
 	"mx-auto max-w-md py-6 pr-[calc(1.5rem+env(safe-area-inset-right))] pl-[calc(1.5rem+env(safe-area-inset-left))]";
 
 export const Route = createRootRoute({
-	head: ({ matches }) => ({
-		meta: [
-			{ charSet: "utf-8" },
-			// cover: the app draws under the notch; the clinic layout pads the safe areas.
-			{
-				name: "viewport",
-				content: "width=device-width, initial-scale=1, viewport-fit=cover",
-			},
-			{ name: "robots", content: "noindex, nofollow" },
-			// Installed app (PWA): colour of the browser bar and the iOS home-screen app.
-			{ name: "theme-color", content: "#ffffff" },
-			{ name: "mobile-web-app-capable", content: "yes" },
-			{ name: "apple-mobile-web-app-capable", content: "yes" },
-			{ name: "apple-mobile-web-app-title", content: "GCOP" },
-			{ name: "apple-mobile-web-app-status-bar-style", content: "default" },
-			// A screen below names itself; this one says when a page could not be shown.
-			{ title: rootTitle(matches as TitleMatch[]) },
-		],
-		links: [
-			{ rel: "stylesheet", href: appCss },
-			{ rel: "manifest", href: "/manifest.webmanifest" },
-			{ rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
-			{ rel: "icon", href: "/icons/favicon-32.png", type: "image/png", sizes: "32x32" },
-			{ rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
-		],
-		// Inline, before the app's scripts: Chromium may offer the install before
-		// the app starts (lib/web-app.ts), and keys and forms are held until the
-		// app takes over (lib/app-ready.ts).
-		// Phase 10's CSP must allow both (hash).
-		scripts: [
-			{ children: EARLY_INSTALL_PROMPT_SCRIPT },
-			{ children: HOLD_INPUT_SCRIPT },
-		],
-	}),
+	head: ({ matches }) => {
+		const theme = themeOfMatches(matches as ThemeMatch[]);
+		return {
+			meta: [
+				{ charSet: "utf-8" },
+				// cover: the app draws under the notch; the clinic layout pads the safe areas.
+				{
+					name: "viewport",
+					content: "width=device-width, initial-scale=1, viewport-fit=cover",
+				},
+				{ name: "robots", content: "noindex, nofollow" },
+				// Installed app (PWA): colour of the browser bar, the clinic header's tint.
+				// The manifest stays neutral (one for every clinic).
+				{ name: "theme-color", content: THEME_COLORS[theme] },
+				{ name: "mobile-web-app-capable", content: "yes" },
+				{ name: "apple-mobile-web-app-capable", content: "yes" },
+				{ name: "apple-mobile-web-app-title", content: "GCOP" },
+				{ name: "apple-mobile-web-app-status-bar-style", content: "default" },
+				// A screen below names itself; this one says when a page could not be shown.
+				{ title: rootTitle(matches as TitleMatch[]) },
+			],
+			links: [
+				{ rel: "stylesheet", href: appCss },
+				// The theme's text face is preloaded by RootDocument (first HTML only).
+				{ rel: "manifest", href: "/manifest.webmanifest" },
+				{ rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
+				{
+					rel: "icon",
+					href: "/icons/favicon-32.png",
+					type: "image/png",
+					sizes: "32x32",
+				},
+				{ rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+			],
+			// Inline, before the app's scripts: Chromium may offer the install before
+			// the app starts (lib/web-app.ts), and keys and forms are held until the
+			// app takes over (lib/app-ready.ts).
+			// Phase 10's CSP must allow both (hash).
+			scripts: [
+				{ children: EARLY_INSTALL_PROMPT_SCRIPT },
+				{ children: HOLD_INPUT_SCRIPT },
+			],
+		};
+	},
 	shellComponent: RootDocument,
 	errorComponent: RootError,
 	notFoundComponent: () => (
@@ -79,11 +96,27 @@ function RootDocument({ children }: { children: ReactNode }) {
 	useEffect(reloadOnStaleBuild, []);
 	// Busy until the app takes over the page: see lib/app-ready.ts.
 	const started = useAppStarted();
+	// The clinic's theme (styles.css), already in the server's HTML.
+	const theme = useRouterState({
+		select: (state) => themeOfMatches(state.matches as ThemeMatch[]),
+	});
+	// The theme's text face is on every screen: fetched with the stylesheet, for
+	// the theme of the first HTML only. A theme saved or a clinic opened later
+	// keeps it (from the head, a new preload would come after the font is
+	// already asked for, and the browser warns that it went unused).
+	const [preloadedFont] = useState(() => THEME_TEXT_FONTS[theme]);
 
 	return (
-		<html lang="pt-BR">
+		<html lang="pt-BR" data-theme={theme}>
 			<head>
 				<HeadContent />
+				<link
+					rel="preload"
+					href={preloadedFont}
+					as="font"
+					type="font/woff2"
+					crossOrigin="anonymous"
+				/>
 			</head>
 			<body aria-busy={started ? undefined : true}>
 				{children}

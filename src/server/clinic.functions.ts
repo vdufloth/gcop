@@ -1,10 +1,9 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import {
-	landingAfterSignIn,
-	listUserClinics,
-} from "../core/use-cases/clinic-access.ts";
-import { getClinicLogoVersion } from "../core/use-cases/clinic-logo.ts";
+import { publicLogoPath } from "../core/domain/logo.ts";
+import { listUserClinics, signInLanding } from "../core/use-cases/clinic-access.ts";
+import { loginBranding } from "../core/use-cases/clinic-branding.ts";
+import { getClinicLogoToken } from "../core/use-cases/clinic-logo.ts";
 import { countOverdueFollowUps } from "../core/use-cases/follow-ups.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
@@ -13,6 +12,7 @@ import { listProcedures } from "../core/use-cases/procedures.ts";
 import { getMonthlySummary } from "../core/use-cases/summaries.ts";
 import { clinicOnly } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
+import { readLastClinic, rememberLastClinic } from "./last-clinic.ts";
 import { currentUser, repositories } from "./session.ts";
 
 /**
@@ -27,26 +27,58 @@ export const resolveHome = createServerFn({ method: "GET" }).handler(async () =>
 	return { clinicSlug: first?.slug ?? null };
 });
 
-/**
- * Where the login page sends the visitor: null without a session (show the
- * form), otherwise the page they had asked for (`/login?redirect=…`) when it is
- * a screen of one of their clinics, or `/`. Called by the login page on
- * opening (already signed in) and right after signing in. Outside a clinic
- * like `resolveHome`: it reads nothing but the user's own memberships. POST:
- * the address it checks stays out of access logs.
- */
-export const loginLanding = createServerFn({ method: "POST" })
-	.validator((received: unknown): { redirect: unknown } => ({
+/** The `redirect` of `/login?redirect=…`, as the request carried it. */
+function redirectOf(received: unknown): { redirect: unknown } {
+	return {
 		redirect:
 			typeof received === "object" && received !== null
 				? (received as { redirect?: unknown }).redirect
 				: undefined,
-	}))
+	};
+}
+
+/**
+ * Where the login page sends the visitor: null without a session (show the
+ * form), otherwise the page they had asked for (`/login?redirect=…`) when it is
+ * a screen of one of their clinics, or `/`. Called by the login page on
+ * opening (already signed in) and right after signing in; it also remembers
+ * the clinic that landing opens (the "last clinic" cookie, `last-clinic.ts`).
+ * Outside a clinic like `resolveHome`: it reads nothing but the user's own
+ * memberships. POST: the address it checks stays out of access logs.
+ */
+export const loginLanding = createServerFn({ method: "POST" })
+	.validator(redirectOf)
 	.handler(async ({ data }): Promise<{ landing: string | null }> => {
 		const user = await currentUser();
 		if (!user) return { landing: null };
+		const { landing, clinicSlug } = await signInLanding(
+			repositories(),
+			user.id,
+			data.redirect,
+		);
+		if (clinicSlug !== null) rememberLastClinic(clinicSlug);
+		return { landing };
+	});
+
+/**
+ * What the login page shows before anyone signs in: the name, logo and theme
+ * of the clinic of the page asked for (`redirect`) or of the last clinic this
+ * browser signed in to; null for a neutral login (no clinic, or an unknown
+ * one). Outside a clinic, and without a session on purpose: it answers only
+ * the clinic's public face. POST, like `loginLanding`.
+ */
+export const getLoginBranding = createServerFn({ method: "POST" })
+	.validator(redirectOf)
+	.handler(async ({ data }) => {
+		const branding = await loginBranding(repositories(), {
+			redirect: data.redirect,
+			lastClinic: readLastClinic(),
+		});
+		if (branding === null) return null;
 		return {
-			landing: await landingAfterSignIn(repositories(), user.id, data.redirect),
+			name: branding.name,
+			theme: branding.theme,
+			logoUrl: branding.logoToken === null ? null : publicLogoPath(branding.logoToken),
 		};
 	});
 
@@ -55,8 +87,8 @@ export const getClinicShell = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [logoVersion, overdueFollowUps] = await Promise.all([
-			getClinicLogoVersion(repos, context),
+		const [logoToken, overdueFollowUps] = await Promise.all([
+			getClinicLogoToken(repos, context),
 			countOverdueFollowUps(repos, context),
 		]);
 		return {
@@ -64,7 +96,9 @@ export const getClinicShell = createServerFn({ method: "GET" })
 				slug: context.clinic.slug,
 				name: context.clinic.name,
 				/** Null: no logo, the header shows the name (see `components/clinic-logo.tsx`). */
-				logoVersion,
+				logoUrl: logoToken === null ? null : publicLogoPath(logoToken),
+				/** Set on `<html>` by the root, already in the server's HTML (no flash). */
+				theme: context.clinic.theme,
 			},
 			role: context.role,
 			/** Names what this user keeps on the device (see `lib/device-choices.ts`). */

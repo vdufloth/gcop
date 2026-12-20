@@ -33,6 +33,11 @@
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
 		"@biomejs/biome": "^2.6.11",
+		"@fontsource-variable/baloo-2": "^5.3.1",
+		"@fontsource-variable/figtree": "^5.3.1",
+		"@fontsource-variable/nunito": "^5.3.1",
+		"@fontsource-variable/nunito-sans": "^5.3.1",
+		"@fontsource-variable/quicksand": "^5.3.1",
 		"@playwright/test": "^1.66.1",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/react-form": "^1.33.6",

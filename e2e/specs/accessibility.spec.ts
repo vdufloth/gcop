@@ -3,12 +3,14 @@ import type { Locator, Page } from "@playwright/test";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
+import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 
 /*
  * Keyboard and screen reader use: an automatic check (axe) of every screen at
  * phone and desktop widths, and the behaviours axe cannot see: where focus
  * goes when a dialog closes, the skip link, the patient picker's arrows and
- * the entry preview read out. Read-only, on "exemplo".
+ * the entry preview read out. Read-only, on "exemplo" (and, for the login of
+ * each theme, on the brand clinics).
  */
 
 const HOME = `/${CLINIC.slug}`;
@@ -17,29 +19,30 @@ const HOME = `/${CLINIC.slug}`;
  * What axe checks: WCAG 2.1 A and AA plus its best practices. A violation
  * of impact "moderate" or above fails the test: besides the serious ones
  * (names, labels, roles), that keeps heading order, one `main` and content
- * inside landmarks, all clean today. Only "minor" findings pass.
- *
- * Left out, on purpose:
- * - `color-contrast`: the per-clinic theme (next phase) replaces every colour;
- *   contrast is checked with it, theme by theme.
+ * inside landmarks, all clean today. Only "minor" findings pass. Colour
+ * contrast is checked too, in every theme (`color-contrast`; the token pairs
+ * themselves are also checked by src/lib/theme-contrast.test.ts).
  */
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
-const AXE_SKIPPED_RULES = ["color-contrast"];
 const FAILING_IMPACTS = ["moderate", "serious", "critical"];
 
 /** The violations on the page as it is now, one line each (rule, impact, where). */
 async function axeViolations(page: Page): Promise<string[]> {
-	const result = await new AxeBuilder({ page })
-		.withTags(AXE_TAGS)
-		.disableRules(AXE_SKIPPED_RULES)
-		.analyze();
+	// A dialog still fading in would be measured half transparent.
+	await page.waitForFunction(() =>
+		document.getAnimations().every((animation) => animation.playState !== "running"),
+	);
+	const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
 	return result.violations
 		.filter((violation) => FAILING_IMPACTS.includes(violation.impact ?? ""))
 		.map(
 			(violation) =>
 				`${violation.id} (${violation.impact}): ${violation.nodes
 					.slice(0, 3)
-					.map((node) => `${node.target.join(" ")} ${node.html.slice(0, 160)}`)
+					.map(
+						(node) =>
+							`${node.target.join(" ")} ${node.html.slice(0, 160)} ${(node.failureSummary ?? "").replace(/\s+/g, " ").slice(0, 240)}`,
+					)
 					.join(" | ")}`,
 		);
 }
@@ -51,10 +54,27 @@ async function screenReady(page: Page): Promise<void> {
 	await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
-async function expectAccessible(page: Page, path: string): Promise<void> {
+/**
+ * Opens a screen and checks it. With `theme`, the screen is first drawn in
+ * that theme: "exemplo" stays read-only (its own theme is the default), so
+ * the test switches the page's `data-theme`, the attribute the server sets
+ * from the clinic's choice; the same CSS variables then apply (clinic-theme.spec.ts
+ * checks that the server sets it).
+ */
+async function expectAccessible(
+	page: Page,
+	path: string,
+	theme?: string,
+): Promise<void> {
 	await page.goto(path);
 	await screenReady(page);
-	expect(await axeViolations(page), path).toEqual([]);
+	if (theme !== undefined) {
+		await page.evaluate((id) => {
+			document.documentElement.dataset.theme = id;
+		}, theme);
+		await page.evaluate(() => document.fonts.ready);
+	}
+	expect(await axeViolations(page), `${path} ${theme ?? ""}`).toEqual([]);
 }
 
 /** The addresses of one entry with receipts and of one patient, read from the lists. */
@@ -160,10 +180,44 @@ test.describe("axe", () => {
 	test.describe("signed out", () => {
 		test.use({ storageState: SIGNED_OUT });
 
-		test("the login page @phone", async ({ page }) => {
+		test("the login page, neutral and in each clinic's theme @phone", async ({
+			page,
+		}) => {
 			await expectAccessible(page, "/login");
+			await expect(page.locator("html")).toHaveAttribute("data-theme", DEFAULT_THEME);
+			for (const clinic of BRAND_CLINICS) {
+				await expectAccessible(page, `/login?redirect=/${clinic.slug}`);
+				await expect(page.locator("html")).toHaveAttribute("data-theme", clinic.theme);
+			}
 		});
 	});
+});
+
+/**
+ * Every theme on the screens with the most colour: lists with status badges
+ * and urgencies, a record, a form, the settings with the theme previews,
+ * tables. The default theme goes through every screen above.
+ */
+test.describe("axe in every theme", () => {
+	for (const theme of THEMES.filter((candidate) => candidate.id !== DEFAULT_THEME)) {
+		test(`the main screens in ${theme.label} @phone`, async ({ page }) => {
+			test.setTimeout(90_000);
+			const { entry, patient } = await detailPaths(page);
+			for (const path of [
+				HOME,
+				`${HOME}/lancamentos`,
+				`${HOME}/lancamentos/novo`,
+				entry,
+				patient,
+				`${HOME}/retornos`,
+				`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
+				`${HOME}/resumo`,
+				`${HOME}/configuracoes`,
+			]) {
+				await expectAccessible(page, path, theme.id);
+			}
+		});
+	}
 });
 
 function mainMenu(page: Page): Locator {
@@ -325,6 +379,24 @@ test.describe("where focus starts", () => {
 			() => document.activeElement?.closest('[role="tabpanel"]') != null,
 		);
 		expect(insidePanel).toBe(true);
+	});
+
+	test("a tab pressed with the mouse shows no focus ring; the arrow keys bring it", async ({
+		page,
+	}) => {
+		await page.goto(`${HOME}/retornos`);
+		await screenReady(page);
+		const ringOf = (tab: Locator) =>
+			tab.evaluate((element) => getComputedStyle(element).boxShadow);
+		const upcoming = page.getByRole("tab", { name: /^Próximos/ });
+		await upcoming.click();
+		await expect(upcoming).toBeFocused();
+		expect(await ringOf(upcoming)).toBe("none");
+
+		await page.keyboard.press("ArrowRight");
+		const next = page.getByRole("tab", { name: /^Sem data/ });
+		await expect(next).toBeFocused();
+		expect(await ringOf(next)).not.toBe("none");
 	});
 });
 

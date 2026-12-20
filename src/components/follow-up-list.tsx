@@ -35,6 +35,20 @@ export function dueLine(followUp: FollowUpView, short = false): string {
 }
 
 /**
+ * The colour of the due line, by urgency (the same in every theme,
+ * styles.css): overdue in red, upcoming in amber, no date in grey, done in
+ * green; "later" in the text colour. The words say it too: colour is never
+ * the only sign.
+ */
+const URGENCY_TEXT: Record<FollowUpView["urgency"], string> = {
+	overdue: "font-medium text-urgency-overdue",
+	upcoming: "font-medium text-urgency-upcoming",
+	undated: "text-muted-foreground",
+	done: "text-urgency-done",
+	later: "",
+};
+
+/**
  * Follow-ups with their patient, the appointment they came from, the due date
  * and the day count. With `actions`, each one gets the one-tap status buttons,
  * edit and delete; the WhatsApp link shows whenever the guardian has a phone.
@@ -93,7 +107,6 @@ function FollowUpText({
 	followUp: FollowUpView;
 	hidePatient: boolean;
 }) {
-	const overdue = followUp.urgency === "overdue";
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
 			{hidePatient ? null : (
@@ -114,13 +127,7 @@ function FollowUpText({
 					{followUp.patientHint}
 				</span>
 			)}
-			<span
-				className={
-					overdue
-						? "text-sm font-medium break-words text-destructive"
-						: "text-sm break-words"
-				}
-			>
+			<span className={`text-sm break-words ${URGENCY_TEXT[followUp.urgency]}`}>
 				{dueLine(followUp)}
 			</span>
 			<FollowUpOriginLine clinic={clinic} followUp={followUp} />
@@ -161,11 +168,7 @@ function CompactFollowUpList({
 							</span>
 						</span>
 						{/* Wraps rather than cut: how late it is must stay in sight. */}
-						<span
-							className={`text-sm ${
-								followUp.urgency === "overdue" ? "font-medium text-destructive" : ""
-							}`}
-						>
+						<span className={`text-sm ${URGENCY_TEXT[followUp.urgency]}`}>
 							{dueLine(followUp, true)}
 						</span>
 					</div>

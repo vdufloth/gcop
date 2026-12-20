@@ -6,7 +6,9 @@
  * - ids are text (UUID v7), generated in the application;
  * - calendar dates are ISO text ("YYYY-MM-DD"), months are "YYYY-MM";
  * - money is an integer number of cents, rates are integer basis points;
- * - no SQL-side defaults or functions; defaults are set in the application;
+ * - no SQL-side functions, and defaults are set in the application; the one
+ *   exception is a constant default on a NOT NULL column added to a table that
+ *   already has rows (`clinics.theme`), which both databases accept;
  * - CHECK constraints use only comparisons, `and`/`or` and `is null`.
  *
  * Every business table carries `clinic_id` (multi-tenancy).
@@ -117,6 +119,15 @@ export const clinics = sqliteTable(
 		/** Tax on invoiced revenue, copied to each entry when it is created. */
 		taxRateBps: integer("tax_rate_bps").notNull(),
 		followUpAlertDays: integer("follow_up_alert_days").notNull(),
+		/**
+		 * One of `CLINIC_THEME_IDS` (core/domain/clinic-theme.ts), checked by the
+		 * use case, not here: a theme added later needs no migration. The default
+		 * is only for the clinics that existed before the column, and must stay
+		 * equal to `DEFAULT_CLINIC_THEME` (a literal, not the constant: changing
+		 * the constant must not silently produce a migration; new clinics get the
+		 * theme from `CLINIC_DEFAULTS`).
+		 */
+		theme: text("theme").notNull().default("lavanda"),
 		...timestamps,
 	},
 	(table) => [
@@ -167,8 +178,13 @@ export const clinicLogos = sqliteTable(
 		byteSize: integer("byte_size").notNull(),
 		width: integer("width").notNull(),
 		height: integer("height").notNull(),
-		/** A fresh id on every upload: the cache key of the image's address. */
-		version: text("version").notNull(),
+		/**
+		 * The logo's public token (the column keeps its first name, "version"):
+		 * 256 random bits, new on every upload, and the only way to the image
+		 * from outside (`/api/logos/<token>`, served without a session so the
+		 * login can show it). Never derived from the content or the slug.
+		 */
+		token: text("version").notNull(),
 		...timestamps,
 	},
 	(table) => [
@@ -176,6 +192,7 @@ export const clinicLogos = sqliteTable(
 			"clinic_logos_size_check",
 			sql`${table.byteSize} > 0 and ${table.byteSize} <= 1048576 and ${table.width} > 0 and ${table.height} > 0`,
 		),
+		uniqueIndex("clinic_logos_token_unique").on(table.token),
 	],
 );
 

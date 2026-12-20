@@ -33,14 +33,18 @@ describe("withPrivacyHeaders", () => {
 		expect(session.headers.get("cache-control")).toBe("no-store");
 	});
 
-	it("leaves the logo's own private caching alone", () => {
-		const logo = answer("/api/clinics/exemplo/logo?v=1", {
+	it("leaves the public logo's own caching alone, and nothing else under /api", () => {
+		const logo = answer(`/api/logos/${"a".repeat(64)}`, {
 			"content-type": "image/png",
-			"cache-control": "private, max-age=31536000, immutable",
+			"cache-control": "public, max-age=31536000, immutable",
 		});
 		expect(logo.headers.get("cache-control")).toBe(
-			"private, max-age=31536000, immutable",
+			"public, max-age=31536000, immutable",
 		);
+		for (const path of ["/api/logos/a/b", "/api/clinics/exemplo/logo", "/api/logos"]) {
+			const other = answer(path, { "cache-control": "public, max-age=60" });
+			expect(other.headers.get("cache-control"), path).toBe("no-store");
+		}
 	});
 
 	it("leaves static files alone", () => {

@@ -48,11 +48,14 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
     com dado de paciente;
   - páginas, server functions e `/api/*` saem com `Cache-Control: no-store`
     (`src/server/privacy-headers.ts`, aplicado em `src/server.ts`); só o logo, que
-    não é dado de paciente, tem cache próprio e privado;
-  - a resposta de "Sair" leva `Clear-Site-Data: "cache"` (esvazia o cache HTTP, o
-    logo incluído) e o app sai recarregando a página (`window.location`), sem
+    é identidade pública da clínica e nunca dado de paciente, tem cache próprio
+    (público, pelo endereço com token);
+  - a resposta de "Sair" leva `Clear-Site-Data: "cache"` (segunda trava: esvazia o
+    cache HTTP) e o app sai recarregando a página (`window.location`), sem
     memória do que foi visto; voltar ("back") pede a página ao servidor, que
     responde o login;
+  - "Sair" mantém o cookie `gcop-last-clinic` (só o endereço da clínica, para o
+    login seguinte mostrar o nome, o logo e o tema dela);
   - fora isso, o aparelho guarda só escolhas sem dado de paciente
     (`lib/device-choices.ts`). Sem conexão, nada é guardado para enviar depois.
 
@@ -110,8 +113,18 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
 - **Arquivos enviados** (hoje só o logo da clínica): server function com
   `.validator(clinicUpload)`, listada em `TAKE_FILES` no teste de guarda; o tipo é
   decidido pelos bytes em `src/core` (nunca por nome, extensão ou tipo declarado), com
-  limite de tamanho; SVG não. Imagem de clínica só sai por rota que confere a
-  clínica (`clinicLogoResponse`).
+  limite de tamanho; SVG não. O logo é **público**: identidade da clínica (aparece
+  no login, antes de entrar), nunca dado de paciente. Sai só por
+  `/api/logos/<token>` (`publicLogoResponse`), um token aleatório de 256 bits
+  trocado a cada envio e apagado ao remover; nunca derivado do conteúdo nem do
+  endereço da clínica. O token atual não é segredo (o login o mostra a quem souber o
+  slug); ele protege os logos trocados ou removidos. Arquivo com dado de paciente nunca vai por esse caminho:
+  precisaria de rota que confira a clínica e a sessão.
+- **Tema da clínica:** só temas prontos (`core/domain/clinic-theme.ts`, um bloco
+  `[data-theme]` em `src/styles.css`), nunca cor livre. Cor de tela vem de token
+  (`bg-primary`, `text-status-paid-foreground`, `text-urgency-overdue`), nunca de
+  paleta crua (`text-red-600`); tema novo passa no teste de contraste
+  (`src/lib/theme-contrast.test.ts`) e no axe de cada tema.
 - **Texto com contagem:** `counted(n, "lançamento", "lançamentos")`; nunca "(s)".
 - **Meses e anos:** de 2000 a 2099, definidos só em `core/domain/dates.ts`.
 - **Banco portável:** nada específico de SQLite no schema ou nas consultas (regras em

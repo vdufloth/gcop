@@ -5,6 +5,7 @@ import {
 	grantClinicAccess,
 	landingAfterSignIn,
 	listUserClinics,
+	signInLanding,
 } from "./clinic-access.ts";
 
 /** Accounts kept in memory; `seedClinic` creates the matching user rows. */
@@ -132,6 +133,7 @@ describe("listUserClinics", () => {
 			timeZone: "America/Sao_Paulo",
 			taxRateBps: 600,
 			followUpAlertDays: 15,
+			theme: "menta",
 		});
 		await app.repos.clinics.addMember("clinic-a", "user-1", "admin");
 		await app.seedClinic("outra", "user-2");
@@ -156,5 +158,52 @@ describe("landingAfterSignIn", () => {
 		for (const raw of ["/outra/resumo", "//evil.com", "https://evil.com", undefined]) {
 			expect(await landingAfterSignIn(app.repos, "user-1", raw)).toBe("/");
 		}
+	});
+});
+
+describe("signInLanding", () => {
+	/** user-1 in "zeta" and "exemplo" (in that order of creation). */
+	async function twoClinics() {
+		await app.seedClinic("zeta", "user-1");
+		await app.repos.clinics.insert({
+			id: "clinic-exemplo",
+			slug: "exemplo",
+			name: "Clínica exemplo",
+			timeZone: "America/Sao_Paulo",
+			taxRateBps: 600,
+			followUpAlertDays: 15,
+			theme: "lavanda",
+		});
+		await app.repos.clinics.addMember("clinic-exemplo", "user-1", "admin");
+	}
+
+	it("names the clinic of the page asked for", async () => {
+		await twoClinics();
+		expect(await signInLanding(app.repos, "user-1", "/zeta/resumo")).toEqual({
+			landing: "/zeta/resumo",
+			clinicSlug: "zeta",
+		});
+	});
+
+	it("for /, names the clinic / opens: the first by name", async () => {
+		await twoClinics();
+		await app.seedClinic("outra", "user-2");
+		for (const raw of [undefined, "/outra/resumo", "//evil.com"]) {
+			expect(await signInLanding(app.repos, "user-1", raw)).toEqual({
+				landing: "/",
+				clinicSlug: "exemplo",
+			});
+		}
+	});
+
+	it("names no clinic for a user without one", async () => {
+		await app.seedClinic("exemplo", "user-1");
+		const noClinics = {
+			clinics: { ...app.repos.clinics, listForUser: async () => [] },
+		};
+		expect(await signInLanding(noClinics, "user-9", "/exemplo")).toEqual({
+			landing: "/",
+			clinicSlug: null,
+		});
 	});
 });

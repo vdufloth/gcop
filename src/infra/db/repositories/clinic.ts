@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { clinicThemeOrDefault } from "../../../core/domain/clinic-theme.ts";
 import { newId } from "../../../core/domain/id.ts";
 import type { ClinicRepository } from "../../../core/ports/clinic.ts";
 import type { Db } from "../client.ts";
@@ -12,6 +13,7 @@ const clinicColumns = {
 	timeZone: clinics.timeZone,
 	taxRateBps: clinics.taxRateBps,
 	followUpAlertDays: clinics.followUpAlertDays,
+	theme: clinics.theme,
 };
 
 export function createClinicRepository(db: Db): ClinicRepository {
@@ -21,7 +23,8 @@ export function createClinicRepository(db: Db): ClinicRepository {
 				.select(clinicColumns)
 				.from(clinics)
 				.where(eq(clinics.slug, slug));
-			return row ?? null;
+			// A theme the app no longer offers is drawn as the default one.
+			return row ? { ...row, theme: clinicThemeOrDefault(row.theme) } : null;
 		},
 		async insert(clinic) {
 			await rejecting("unique", "Já existe uma clínica com esse endereço.", () =>
@@ -48,6 +51,7 @@ export function createClinicRepository(db: Db): ClinicRepository {
 					name: settings.name,
 					taxRateBps: settings.taxRateBps,
 					followUpAlertDays: settings.followUpAlertDays,
+					theme: settings.theme,
 				})
 				.where(eq(clinics.id, clinicId));
 		},

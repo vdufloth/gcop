@@ -41,8 +41,20 @@ const SMALL_PNG: PickedFile = {
 	buffer: pngFile(300, 120),
 };
 
-function logoPath(clinic: Workshop): string {
-	return `/api/clinics/${clinic.slug}/logo`;
+/** A logo's public address: a 256-bit token in hex, nothing of the clinic. */
+const PUBLIC_LOGO = /^\/api\/logos\/[0-9a-f]{64}$/;
+
+/** The address of the logo the header shows now; fails without one. */
+async function logoAddress(page: Page, clinic: Workshop): Promise<string> {
+	const address = await currentLogoAddress(page, clinic);
+	expect(address).toMatch(PUBLIC_LOGO);
+	return address ?? "";
+}
+
+/** The same address with its last hex digit changed: a token that was never issued. */
+function wrongToken(address: string): string {
+	const last = address.at(-1) === "0" ? "1" : "0";
+	return `${address.slice(0, -1)}${last}`;
 }
 
 function headerLogo(page: Page, clinic: Workshop): Locator {
@@ -162,12 +174,29 @@ function rawPost(
 	});
 }
 
-/** POSTs `size` bytes without declaring a length (chunked). */
+/**
+ * POSTs up to `size` bytes without declaring a length (chunked), one chunk at
+ * a time with a pause between them, and stops once the answer arrives. Writing
+ * everything at once left unread bytes on the server when it closed after
+ * refusing; the kernel then reset the connection, sometimes before the client
+ * had read the 413.
+ */
 function postInChunks(path: string, size: number): Promise<RawAnswer> {
-	const chunk = Buffer.alloc(64 * 1024, 0x61);
-	return rawPost(path, {}, (sending) => {
-		for (let sent = 0; sent < size; sent += chunk.length) sending.write(chunk);
-		sending.end();
+	const chunk = Buffer.alloc(16 * 1024, 0x61);
+	let answered = false;
+	const answer = rawPost(path, {}, (sending) => {
+		const writeNext = (sent: number) => {
+			if (answered || sending.destroyed) return;
+			if (sent >= size) {
+				sending.end();
+				return;
+			}
+			sending.write(chunk, () => setTimeout(() => writeNext(sent + chunk.length), 2));
+		};
+		writeNext(0);
+	});
+	return answer.finally(() => {
+		answered = true;
 	});
 }
 
@@ -207,12 +236,15 @@ test.describe("clinic logo", () => {
 		]);
 		expect(drawn).toEqual([300, 120]);
 
-		const served = await page.request.get(logoPath(clinic));
+		const served = await page.request.get(await logoAddress(page, clinic));
 		expect(served.status()).toBe(200);
 		expect(served.headers()["content-type"]).toBe("image/png");
 		expect(served.headers()["x-content-type-options"]).toBe("nosniff");
 		expect(served.headers()["content-security-policy"]).toBe(
 			"default-src 'none'; sandbox",
+		);
+		expect(served.headers()["cache-control"]).toBe(
+			"private, max-age=31536000, immutable",
 		);
 		expect((await served.body()).equals(SMALL_PNG.buffer)).toBe(true);
 
@@ -234,7 +266,7 @@ test.describe("clinic logo", () => {
 			buffer: pngFile(64, 32, 0x30),
 		};
 		await upload(page, clinic, renamed);
-		const served = await page.request.get(logoPath(clinic));
+		const served = await page.request.get(await logoAddress(page, clinic));
 		expect(served.headers()["content-type"]).toBe("image/png");
 		expect((await served.body()).equals(renamed.buffer)).toBe(true);
 	});
@@ -282,7 +314,8 @@ test.describe("clinic logo", () => {
 		const clinic = logoClinicOf(testInfo);
 		await openSettings(page, clinic.slug);
 		const uploadRequest = await upload(page, clinic, SMALL_PNG);
-		const kept = await page.request.get(logoPath(clinic));
+		const address = await logoAddress(page, clinic);
+		const kept = await page.request.get(address);
 		const send = (name: string, mimeType: string, buffer: Buffer) =>
 			sendToServer(page, uploadRequest, clinic, { name, mimeType, buffer });
 
@@ -304,7 +337,10 @@ test.describe("clinic logo", () => {
 		const answer = await send("enorme.png", "image/png", oversized);
 		expect(answer).toEqual({ status: 413, text: TOO_LARGE_REQUEST });
 
-		const after = await page.request.get(logoPath(clinic));
+		// Refused files changed nothing: the same address, the same image.
+		await page.reload();
+		expect(await logoAddress(page, clinic)).toBe(address);
+		const after = await page.request.get(address);
 		expect((await after.body()).equals(await kept.body())).toBe(true);
 	});
 
@@ -314,6 +350,7 @@ test.describe("clinic logo", () => {
 		const clinic = logoClinicOf(testInfo);
 		await openSettings(page, clinic.slug);
 		await upload(page, clinic, SMALL_PNG);
+		const address = await logoAddress(page, clinic);
 
 		await page.getByRole("button", { name: "Remover", exact: true }).click();
 		const dialog = page.getByRole("dialog");
@@ -329,28 +366,46 @@ test.describe("clinic logo", () => {
 		await expect(page.getByText("Nenhum logo cadastrado.")).toBeVisible();
 		await expect(headerLogo(page, clinic)).toHaveCount(0);
 		await expect(page.getByRole("banner").first()).toContainText(clinic.name);
-		expect((await page.request.get(logoPath(clinic))).status()).toBe(404);
+		// The address of the removed image no longer works.
+		expect((await page.request.get(address)).status()).toBe(404);
 	});
 
-	test("the image is served to members of the clinic only", async ({
+	test("the current image is public at its token address; a slug or wrong token is refused, and a new upload ends the old address", async ({
 		page,
 		openBrowser,
 	}, testInfo) => {
 		const clinic = logoClinicOf(testInfo);
 		await openSettings(page, clinic.slug);
 		await upload(page, clinic, SMALL_PNG);
-		const address = (await currentLogoAddress(page, clinic)) ?? "";
-		expect(address).toContain(`${logoPath(clinic)}?v=`);
-		expect((await page.request.get(address)).status()).toBe(200);
+		const address = await logoAddress(page, clinic);
+		expect(address).not.toContain(clinic.slug);
 
+		// Public branding: no session needed (the login shows it), any clinic's user too.
 		for (const storageState of [OTHER_STATE, SIGNED_OUT]) {
 			const stranger = await openBrowser({ storageState });
-			for (const path of [address, logoPath(clinic)]) {
-				const answer = await stranger.request.get(path, { maxRedirects: 0 });
-				expect(answer.status()).toBe(404);
-				expect((await answer.body()).length).toBe(0);
+			const answer = await stranger.request.get(address);
+			expect(answer.status()).toBe(200);
+			expect((await answer.body()).equals(SMALL_PNG.buffer)).toBe(true);
+			// Nothing else answers: a wrong token, the clinic's slug...
+			for (const path of [wrongToken(address), `/api/logos/${clinic.slug}`]) {
+				const refused = await stranger.request.get(path, { maxRedirects: 0 });
+				expect(refused.status(), path).toBe(404);
+				expect((await refused.body()).length, path).toBe(0);
 			}
+			// ...nor the address by slug of before: no image there any more (the
+			// app's own answer for an unknown screen: the login or "not found").
+			const before = await stranger.request.get(`/api/clinics/${clinic.slug}/logo`, {
+				maxRedirects: 0,
+			});
+			expect(before.status()).not.toBe(200);
+			expect(before.headers()["content-type"] ?? "").not.toMatch(/^image\//);
 		}
+
+		await upload(page, clinic, { ...SMALL_PNG, buffer: pngFile(300, 120, 0x22) });
+		const next = await logoAddress(page, clinic);
+		expect(next).not.toBe(address);
+		expect((await page.request.get(address)).status()).toBe(404);
+		expect((await page.request.get(next)).status()).toBe(200);
 	});
 });
 

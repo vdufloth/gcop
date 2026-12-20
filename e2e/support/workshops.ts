@@ -22,6 +22,7 @@ export const WORKSHOPS = {
 	followUps: { slug: "oficina-retornos", name: "Oficina Retornos" },
 	fixedCosts: { slug: "oficina-custos", name: "Oficina Custos" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },
+	theme: { slug: "oficina-tema", name: "Oficina Tema" },
 } satisfies Record<string, Workshop>;
 
 export type WorkshopKey = keyof typeof WORKSHOPS;

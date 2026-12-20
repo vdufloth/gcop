@@ -43,14 +43,24 @@ Disponível hoje:
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
   pacientes, compartilhamento do resumo e impressão ou PDF direto do navegador, com
   páginas numeradas.
-- Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho
-  e no topo do relatório do parceiro impresso.
+- Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho,
+  na tela de entrada e no topo do relatório do parceiro impresso. É público (a tela
+  de entrada o mostra antes do login), num endereço impossível de adivinhar que muda
+  a cada envio.
+- Tema por clínica, escolhido em Configurações: Lavanda (padrão), Rosa Algodão, Menta
+  ou Céu, com cores, letras e flores próprias; conteúdo sempre em painel branco e as
+  flores só nas margens e no cabeçalho. Cores de situação (em aberto, parcial, pago) e
+  de urgência dos retornos iguais em todos. Contraste conferido (WCAG AA) em todos os
+  temas; as fontes vêm do próprio sistema, sem serviço de terceiros.
+- Tela de entrada com a marca da clínica: logo, nome e tema da clínica do link aberto
+  ou da última em que se entrou neste navegador; sem isso, a tela neutra do GCOP. O
+  aplicativo instalado continua "GCOP" com o ícone do dente.
 - Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição, ficha
   com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
   excluir.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
   lançamentos de cada um.
-- Configurações: nome e logo da clínica, alíquota de nota fiscal, antecedência do
+- Configurações: nome, tema e logo da clínica, alíquota de nota fiscal, antecedência do
   alerta de retorno, parceiros e % de comissão, procedimentos, formas de pagamento e
   lista de usuários com acesso.
 - Navegação pensada para celular: barra inferior com os destinos principais e "Mais";
@@ -61,7 +71,8 @@ Disponível hoje:
 - Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
   ao botão que abriu um diálogo, busca de paciente com setas, prévia do lançamento
   lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma
-  página depois de entrar. Verificado automaticamente (axe) em todas as telas.
+  página depois de entrar. Verificado automaticamente (axe, contraste incluído) em
+  todas as telas e em cada tema.
 - Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
   janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da
   clínica fica guardado no aparelho (ver "Instalar no celular").
@@ -238,7 +249,8 @@ Sem internet, as telas mostram "Sem conexão" com "Tentar de novo" (e tentam de 
 sozinhas quando a conexão volta); nada é salvo para enviar depois. O aparelho guarda
 só os arquivos do próprio aplicativo (código, estilos, ícones): páginas e dados vão
 com `no-store`, e "Sair" limpa o cache do navegador e recarrega a página, então
-nenhum dado de paciente fica no aparelho depois de sair. Um deploy novo substitui
+nenhum dado de paciente fica no aparelho depois de sair. Fica só um cookie com o
+endereço da clínica, para a tela de entrada seguinte mostrar o logo e o nome dela. Um deploy novo substitui
 esses arquivos na próxima abertura.
 
 ## Dados e privacidade

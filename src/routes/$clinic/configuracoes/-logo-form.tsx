@@ -23,11 +23,11 @@ const UPLOAD_FAILED = "Não foi possível enviar a imagem. Tente de novo.";
 export function LogoForm({
 	clinic,
 	clinicName,
-	logoVersion,
+	logoUrl,
 }: {
 	clinic: string;
 	clinicName: string;
-	logoVersion: string | null;
+	logoUrl: string | null;
 }) {
 	const router = useRouter();
 	const picker = useRef<HTMLInputElement>(null);
@@ -79,17 +79,19 @@ export function LogoForm({
 					Logo da clínica
 				</h2>
 				<p className="text-xs text-muted-foreground">
-					Aparece no cabeçalho e no relatório do parceiro. PNG, JPEG ou WebP; imagens
-					grandes são reduzidas ao enviar.
+					Aparece no cabeçalho, na tela de entrada e no relatório do parceiro. É
+					pública: quem tiver o endereço da clínica vê o logo e o nome. PNG, JPEG ou
+					WebP; imagens grandes são reduzidas ao enviar.
 				</p>
 			</div>
 			<div className="flex min-h-24 items-center justify-center rounded-lg border bg-white p-3">
 				<ClinicLogo
-					clinic={clinic}
+					src={logoUrl}
 					name={`Logo de ${clinicName}`}
-					version={logoVersion}
 					className="max-h-24 max-w-full"
-					fallback={<p className="text-sm text-neutral-500">Nenhum logo cadastrado.</p>}
+					fallback={
+						<p className="text-sm text-muted-foreground">Nenhum logo cadastrado.</p>
+					}
 				/>
 			</div>
 			<input
@@ -114,9 +116,9 @@ export function LogoForm({
 					onClick={() => picker.current?.click()}
 				>
 					<ImageUp aria-hidden="true" />
-					{pending ? "Enviando…" : logoVersion ? "Trocar imagem" : "Escolher imagem"}
+					{pending ? "Enviando…" : logoUrl ? "Trocar imagem" : "Escolher imagem"}
 				</Button>
-				{logoVersion ? (
+				{logoUrl ? (
 					<Button
 						type="button"
 						variant="ghost"

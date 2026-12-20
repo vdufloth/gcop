@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLINIC_THEME_IDS, type ClinicTheme } from "../domain/clinic-theme.ts";
 import { compareNames } from "../domain/text.ts";
 import type { ClinicMember, ClinicSettings, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
@@ -13,18 +14,22 @@ export const updateClinicSettingsInput = z.object({
 		.int("A antecedência deve ser um número inteiro de dias.")
 		.min(0, "A antecedência deve ficar entre 0 e 365 dias.")
 		.max(365, "A antecedência deve ficar entre 0 e 365 dias."),
+	/** One of the ready-made themes (`core/domain/clinic-theme.ts`). */
+	theme: z.enum(CLINIC_THEME_IDS as [ClinicTheme, ...ClinicTheme[]], {
+		error: "Escolha um dos temas oferecidos.",
+	}),
 });
 
 export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsInput>;
 
 export function getClinicSettings(context: ClinicContext): ClinicSettings {
-	const { name, taxRateBps, followUpAlertDays } = context.clinic;
-	return { name, taxRateBps, followUpAlertDays };
+	const { name, taxRateBps, followUpAlertDays, theme } = context.clinic;
+	return { name, taxRateBps, followUpAlertDays, theme };
 }
 
 /**
- * Changes the clinic's name and parameters. Existing entries keep the tax rate
- * frozen on them.
+ * Changes the clinic's name, parameters and theme. Existing entries keep the
+ * tax rate frozen on them.
  */
 export async function updateClinicSettings(
 	repos: Pick<Repositories, "clinics">,

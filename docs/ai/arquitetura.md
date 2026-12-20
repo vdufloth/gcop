@@ -148,7 +148,7 @@ Desde as fases 5 a 7:
 | `useReportChoices` (`use-clinic.ts`, `lib/device-choices.ts`) | escolhas do relatório lembradas por aparelho, clínica e usuário, como as do lançamento |
 | `YearPicker` + `yearFromSearch` | troca de ano das telas anuais; o ano fica em `?year=` |
 | `monthName`, `shortMonth`, `shortMonthYear` (`month-labels.ts`) | nomes de mês para títulos, cabeçalhos de tabela e períodos |
-| `ClinicLogo` + `clinicLogoUrl` | o logo da clínica como `<img>`, com o que mostrar quando não há logo ou a imagem falha |
+| `ClinicLogo` | o logo da clínica como `<img>` (o `src` é o endereço público que o servidor manda, `publicLogoPath`), com o que mostrar quando não há logo ou a imagem falha |
 | `printPage`, `imagesSettled` (`lib/print-page.ts`) | abre a impressão depois que as imagens da página carregaram |
 | `counted` (`core/domain/text.ts`) | número com o substantivo no singular ou plural ("1 lançamento", "2 lançamentos"); nunca escreva "(s)" |
 
@@ -270,8 +270,8 @@ em `importacao-2026.md`.
    confere se o usuário é membro da clínica do slug enviado e entrega o
    `ClinicContext` em `context.clinicContext`. Clínica inexistente, slug fora do
    formato e clínica sem acesso respondem igual (404). Server function não tem outro
-   jeito de obter um `ClinicContext`, e sem ele não se chama caso de uso. (Fora das
-   server functions, só a rota da imagem do logo monta um; ver "Rotas HTTP de
+   jeito de obter um `ClinicContext`, e sem ele não se chama caso de uso. (A rota
+   pública do logo não monta um: o token é a permissão; ver "Rotas HTTP de
    clínica".)
 3. O handler chama o caso de uso passando `repositories()`, o `ClinicContext` e
    `data.input`.
@@ -290,20 +290,49 @@ os nomes que colidiriam com rotas e arquivos da raiz (`RESERVED_CLINIC_SLUGS`: `
 **Guarda automática.** `src/server/server-functions.test.ts` (roda no
 `mise run check`) falha se algum `createServerFn` de `src/server` não usar
 `withClinic` e um dos validadores (`clinicOnly`, `clinicRequest`, `clinicUpload`). As
-exceções ficam listadas por nome no teste: fora de clínica, só `resolveHome` (lê
-apenas as clínicas do próprio usuário); com arquivo, só `uploadClinicLogo`.
+exceções ficam listadas por nome no teste: fora de clínica, `resolveHome` e
+`loginLanding` (leem apenas as clínicas do próprio usuário) e `getLoginBranding`
+(sem sessão, devolve só nome, tema e endereço do logo de uma clínica; ver "Login com
+a marca da clínica"); com arquivo, só `uploadClinicLogo`.
 
-**Rotas HTTP de clínica.** Fora das server functions há uma rota que entrega dado de
-clínica: `GET /api/clinics/$clinic/logo` (`routes/api/clinics/$clinic/logo.ts`), usada
-como `src` de `<img>`. A resposta é montada por `clinicLogoResponse`
-(`server/clinic-logo-response.ts`, com teste), que passa pelo mesmo
-`resolveClinicContext`: sem sessão, clínica inexistente, usuário de outra clínica e
-clínica sem logo respondem o mesmo 404 sem corpo. A imagem vai com o tipo detectado no
-envio, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
-`Content-Security-Policy: default-src 'none'; sandbox` e cache sempre `private`: um
-ano e `immutable` quando o `?v=` é a versão atual (cada envio gera uma versão nova,
-logo um endereço novo), `no-cache` nos demais casos. Rota nova que entregue dado de
-clínica segue o mesmo desenho: função testável em `src/server`, rota só com a fiação.
+**Rotas HTTP de clínica.** Fora das server functions há uma rota que entrega algo
+de clínica: o logo, `GET /api/logos/$token` (`routes/api/logos/$token.ts`), usado
+como `src` de `<img>` no cabeçalho, no relatório e no login. O logo é **público**:
+identidade da clínica, nunca dado de paciente, e o login o mostra antes de alguém
+entrar. O token do logo atual **não é segredo**: o login de uma clínica o mostra a
+quem souber o slug. O que ele protege são os logos trocados ou removidos: o endereço
+de cada um não se adivinha e deixa de responder na hora. O token tem 256 bits aleatórios
+(`newSecretToken`, `core/domain/id.ts`), gravado a cada envio, trocado no envio
+seguinte e apagado com a remoção; não sai do conteúdo nem do slug, e a coluna tem
+índice único (`clinic_logos.version`, que guarda o token desde a migration
+`0001_clinic_theme`, que também sorteou um token novo para os logos que já
+existiam). A resposta é montada por `publicLogoResponse`
+(`server/public-logo-response.ts`, com teste): token fora do formato, antigo ou
+desconhecido respondem o mesmo 404 sem corpo (`no-store`); o logo vai com o tipo
+detectado no envio, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
+`Content-Security-Policy: default-src 'none'; sandbox`,
+`Cross-Origin-Resource-Policy: same-origin` e `Cache-Control: private,
+max-age=31536000, immutable` (um token é uma imagem para sempre; `private` deixa o
+logo fora de cache compartilhado e de CDN, onde um logo removido continuaria no ar). Esse caminho serve
+só para identidade pública: arquivo com dado de paciente precisaria de rota que
+conferisse sessão e clínica (`resolveClinicContext`), com cache `private`. Rota nova
+segue o mesmo desenho: função testável em `src/server`, rota só com a fiação.
+
+**Login com a marca da clínica.** O `/login` mostra o nome, o logo (ou o dente do
+app) e o tema da clínica antes de alguém entrar. A clínica vem, nesta ordem: do
+`redirect` (`/login?redirect=/<slug>/…`, `clinicOfReturnPath`), quando ela existe;
+senão do cookie `gcop-last-clinic` (`server/last-clinic.ts`: só o slug, `httpOnly`,
+`SameSite=Lax`, `Secure` quando o `BETTER_AUTH_URL` é https, como o cookie de sessão; 400 dias), gravado pelo `loginLanding` ao entrar
+(a clínica em que o login cai, `signInLanding`) e mantido no "Sair". Sem nenhum dos
+dois, ou com uma clínica que não existe, o login é neutro (dente, "GCOP", tema
+padrão; o dente na cor do tema). A decisão é `loginBranding` (`core/use-cases/clinic-branding.ts`), chamada
+por `getLoginBranding`, que devolve `{ name, theme, logoUrl }` ou `null` e nada
+mais. Ela revela, a quem souber ou tentar um slug, **se a clínica existe**, o nome, o
+tema e o endereço do logo atual (aceito pelo dono: é a identidade pública, sem dado de
+paciente). Sem limite de tentativas por enquanto: a fase 10 põe limite de requisições
+nela (roadmap). Clínica desconhecida custa
+uma consulta, e a conhecida duas (o token do logo); a diferença de tempo não revela
+nada que o próprio resultado já não mostre.
 
 **Entrada do servidor** (`src/server.ts`): toda requisição (telas, server functions,
 rotas de API) passa por ela antes de qualquer rota. É a entrada padrão do framework
@@ -412,13 +441,13 @@ de `infra/db` muda.
 ### Arquivos no banco
 
 O logo da clínica fica na tabela `clinic_logos` (tipo, bytes, tamanho, largura, altura
-e versão), não em arquivo no volume. Motivos: o isolamento por clínica é o mesmo das
+e o token público), não em arquivo no volume. Motivos: o isolamento por clínica é o mesmo das
 outras tabelas (uma chave, sem caminho de arquivo para montar ou escapar); o backup do
 banco já o inclui; e a troca para PostgreSQL leva junto (`blob` vira `bytea`). O custo
 é pequeno porque o arquivo é pequeno por regra: até 1 MB e 2000 px de lado
 (`core/domain/logo.ts`), e a tela reduz para 512 px antes de enviar
-(`lib/logo-file.ts`). As listas nunca leem os bytes: a casca da clínica lê só a
-`version` (`clinicLogos.versionOf`). Arquivos grandes ou numerosos (anexos de
+(`lib/logo-file.ts`). As listas nunca leem os bytes: a casca da clínica lê só
+o token (`clinicLogos.tokenOf`). Arquivos grandes ou numerosos (anexos de
 paciente, por exemplo) não devem seguir este caminho sem repensar.
 
 ### Portabilidade para PostgreSQL
@@ -428,7 +457,11 @@ Regras para a troca custar pouco:
 - ids em texto (UUID v7, `core/domain/id.ts`);
 - datas de calendário em texto ISO (`YYYY-MM-DD`), meses em `YYYY-MM`;
 - dinheiro em inteiro (centavos), percentuais em inteiro (pontos-base);
-- nenhum default ou função no SQL; defaults ficam na aplicação;
+- nenhuma função no SQL, e defaults ficam na aplicação; a exceção é um default
+  constante em coluna `NOT NULL` acrescentada a tabela que já tem linhas
+  (`clinics.theme`), aceito pelos dois bancos. A migration `0001_clinic_theme` usa
+  `randomblob` (só SQLite) uma vez, para sortear os tokens dos logos existentes; na
+  troca de banco as migrations são refeitas;
 - `CHECK` só com comparações, `and`/`or` e `is null`;
 - binário só em `clinic_logos.bytes` (`blob` no SQLite, `bytea` no PostgreSQL); o
   repositório entrega `Uint8Array`, nunca o `Buffer` do driver;
@@ -570,7 +603,10 @@ isolamento.
 - Spec que grava usa a sua **oficina** (`support/workshops.ts`: uma clínica por
   arquivo, com os mesmos cadastros de partida) e cria registros com nome único
   (`uniqueName`), para os arquivos rodarem em paralelo e o mesmo teste passar repetido
-  no mesmo banco (`--repeat-each`).
+  no mesmo banco (`--repeat-each`). O que é um só por clínica (o logo, o tema) usa um
+  pequeno grupo de clínicas, uma por repetição (`logoClinicOf`, `themeClinicOf`). As
+  clínicas "oficina-marca-*" (`support/theme-clinics.ts`, uma por tema, algumas com
+  logo) são só leitura, para o login e o axe de cada tema.
 - **Valores esperados independentes:** os specs não importam `src/core`. Os números
   saem de `model/calculator.ts`, escrito a partir de `regras-de-negocio.md`, e o
   mesmo número é comparado entre telas (Início × Resumo do mês × tabela do ano;
@@ -818,9 +854,100 @@ uma só visível por largura) se chamam "Navegação principal".
 (`@axe-core/playwright`, WCAG 2.1 A e AA e boas práticas) em todas as telas, em todas
 as abas de Configurações, com diálogos e a folha "Mais" abertos e na página de login,
 em 390 e 1280 px. Falha com violação de impacto moderado ou maior (só "minor" passa).
-**Fora por enquanto:** `color-contrast`, porque o tema por clínica troca todas as
-cores; o contraste entra na fase do tema, tema a tema. O mesmo spec cobre o que o axe
+O contraste (`color-contrast`) entra desde a fase 9.3: todas as telas no tema padrão,
+as telas de mais cor em cada outro tema (o spec troca o `data-theme` da página de
+"exemplo", que é só leitura) e o login de cada tema (as clínicas "oficina-marca-*",
+tema aplicado pelo servidor). Antes de medir, o spec espera as animações acabarem
+(um diálogo abrindo seria medido meio transparente). O mesmo spec cobre o que o axe
 não vê: foco depois de diálogos, o link de pular, as setas da busca e a prévia lida.
+
+## Tema por clínica (fase 9.3)
+
+- **Temas prontos, nunca cor livre.** A lista fica em `core/domain/clinic-theme.ts`
+  (`lavanda`, padrão; `rosa-algodao`; `menta`; `ceu`) com o nome em pt-BR. A clínica
+  guarda o seu em `clinics.theme` (migration `0001_clinic_theme`; as que existiam
+  ficaram com `lavanda`), editado em Configurações → Clínica (`ThemePicker`, um rádio
+  por tema, cada cartão desenhado no próprio tema) e validado por
+  `updateClinicSettings` contra a lista. Um valor que saia da lista é desenhado como o
+  padrão (`clinicThemeOrDefault`, no repositório).
+- **CSS.** Um bloco `[data-theme="<id>"]` por tema em `src/styles.css` com os tokens do
+  shadcn (`--background`, `--primary`, `--ring`, `--input`...), as fontes
+  (`--theme-font-text`, `--theme-font-heading`, viram `font-sans` e `font-heading`) e o
+  papel de parede (`--wallpaper`, SVG em data URI). `:root` é também Lavanda. Cores que
+  não mudam com o tema ficam em `:root` à parte: `--destructive`, a situação do
+  lançamento (`--status-open|partial|paid` e `-foreground`), o retorno agendado
+  (`--status-scheduled`, pêssego), o registro inativo (`--status-inactive`, cinza sem
+  matiz) e a urgência do retorno (`--urgency-overdue|upcoming|done`; "sem data" usa
+  `--muted-foreground`). Telas usam essas classes (`bg-status-paid
+  text-status-paid-foreground`, `text-urgency-overdue`), nunca paleta crua, e nenhum
+  selo de situação usa a tinta do tema (`secondary`): em Menta ela parecia "Pago", em
+  Céu "Parcial". O teste de contraste confere que cada selo fica a pelo menos 0,03 de
+  distância (OKLab) da `--secondary` de cada tema e dos outros selos. Os componentes
+  de `components/ui` seguem gerados; os ajustes ficam em `styles.css`, fora das
+  camadas: o anel de foco deles desenhado sólido (`ring-ring/50` não chega a 3:1 em
+  tema nenhum), menos em campo inválido (`aria-invalid`, que fica vermelho); o hover
+  do botão primário escurece (`--primary-hover`) em vez de clarear a 90% (o branco
+  caía para ~4:1); o texto da aba inativa com `--muted-foreground` (o
+  `text-foreground/60` deles fica abaixo de 4,5:1); e o anel da aba só com teclado (o
+  Radix foca a aba por script ao clicar, e o navegador desenhava o anel;
+  `ScrollTabsList` marca o clique com `data-pointer`). Os avisos (sonner) usam a fonte
+  do tema.
+- **Sem piscar.** O tema vai em `<html data-theme>` já no HTML do servidor: a rota da
+  clínica põe `clinicTheme` no contexto (da casca, `getClinicShell`), o login também
+  (da marca da clínica), e o `RootDocument` lê o da rota mais funda
+  (`themeOfMatches`, `lib/clinic-theme.ts`); sem tema, o padrão. O `head` da raiz faz
+  o mesmo para o `theme-color`. O `preload` da fonte de texto do tema vai só no
+  primeiro HTML (`RootDocument`, guardado no primeiro render): posto pelo `head` a
+  cada troca de tema, chegava depois da fonte e o navegador avisava que não foi usado.
+- **Moldura.** Conteúdo sempre em painel branco. `.app-band` (cabeçalho, e o topo do
+  cartão do login com o logo e o nome): `--secondary` a 70% sobre as flores.
+  `.app-backdrop` (a página): branca até `lg`; de `lg` em diante, `--muted` com as
+  flores nas margens, em volta do `.app-panel` (o `main`, cantos de 1,4rem e sombra
+  com o acento); no login, `.app-backdrop-quiet` deixa as flores mais claras e maiores
+  em volta do cartão pequeno. Tabela larga que sai do painel (Resumo e Custos fixos,
+  `WideOrStacked breakout`) é um cartão branco próprio, com borda e sombra
+  (`WideTableFrame`), nunca linhas sobre as flores. Navegação de cima branca; item
+  ativo com `--primary`. Menta escreve o texto em peso 500 (Quicksand fica fina em
+  tamanho pequeno). Sem flores na impressão; com
+  `prefers-reduced-transparency`, faixa lisa e sem flores.
+- **Contraste obrigatório (WCAG AA).** `src/lib/theme-contrast.test.ts` lê os tokens do
+  próprio `styles.css` (`test-support/theme-tokens.ts`; conversão oklch → sRGB →
+  luminância em `test-support/color.ts`) e confere, em cada tema: texto 4,5:1 (cor de
+  texto e texto suave sobre branco, fundo, `--muted`, `--secondary`, `--accent` e o
+  cabeçalho com flores; branco sobre `--primary`; `--primary` sobre branco), anel de
+  foco 3:1 sobre todas essas superfícies e sobre cada cor das flores do cabeçalho, e o
+  contorno dos campos (`--input`) 3:1. As cores comuns (situação, urgência, alerta)
+  4,5:1 sobre o próprio fundo e sobre branco. Também: branco sobre o hover do
+  primário, a primária sobre `--accent` e `--secondary` (link ou item ativo sobre linha
+  em hover) e o texto suave sobre o cabeçalho com flores (subtítulo do login). Para
+  isso a primária ficou mais escura que a proposta (L de 0,51 a 0,53 em vez de 0,58 a
+  0,63) e `--ring` é a primária.
+  O axe confere o resultado nas telas.
+- **Fontes no próprio app** (`@fontsource-variable/*`, sem Google Fonts: privacidade e
+  uso offline). `@font-face` escritos em `styles.css`: só latin e latin-ext, um
+  arquivo variável por família e subconjunto (todos os pesos), `font-display: swap`.
+  O navegador só baixa a face que o texto da tela usa, então a clínica baixa só as do
+  seu tema (a tela de configurações baixa as quatro, para as prévias). O service
+  worker guarda os dez arquivos (estão em `assets/`): 279.568 bytes no total. Por
+  tema (latin + latin-ext): Lavanda 119.556 (Baloo 2 60.572 + Nunito Sans 58.984),
+  Rosa Algodão 74.716 (Nunito), Menta 54.860 (Quicksand), Céu 30.436 (Figtree); na
+  prática só o arquivo latin de cada família é baixado.
+- **PDF do relatório do parceiro.** Só a primária, com moderação: títulos e as linhas
+  sob o timbre e sobre os totais (`-print-style.tsx`). Com 4,5:1 sobre branco, lê-se
+  também em cinza; os títulos de seção ("Comissões"...) em seminegrito, para a
+  hierarquia não depender da cor nem do peso da fonte do tema. O Chromium grava fontes variáveis no PDF como Type 3 (código de 1
+  byte, com mapa ToUnicode): o texto continua selecionável, e o leitor de PDF dos
+  testes (`e2e/support/pdf-text.ts`) entende os dois formatos.
+- **Logo e nome.** O cabeçalho mostra o logo (sobre uma placa clara, para um logo de
+  traço escuro não sumir na faixa) e o nome ao lado em todas as larguras; no celular o
+  logo ocupa no máximo 40% da linha e o nome quebra em até duas linhas. O login
+  mostra os dois (ver "Login com a marca da clínica"); sem logo, o dente do app na
+  primária do tema sobre uma placa branca (`ToothMark`). O app instalado continua
+  "GCOP" com o dente escuro: o manifesto e os ícones são um só.
+- **Sem modo escuro por enquanto.** O bloco `.dark` do shadcn saiu; cada tema é claro.
+  Entrar com modo escuro dobra a conferência de contraste.
+- **Fase 10 (CSP):** o papel de parede é `data:` em CSS (`img-src 'self' data:`) e as
+  fontes vêm do próprio site (`font-src 'self'`).
 
 ## Web-app instalável (PWA)
 
@@ -873,11 +1000,13 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   - `src/server/privacy-headers.ts`, aplicado a toda resposta em `src/server.ts`:
     páginas (HTML), server functions e `/api/*` com `Cache-Control: no-store`
     (nada no disco; o Chromium também não guarda essas páginas no *back/forward
-    cache*). O logo (`/api/clinics/<slug>/logo`) mantém o próprio cache privado
-    (versionado no endereço);
+    cache*). O logo (`/api/logos/<token>`) mantém o próprio cache, público: é
+    identidade da clínica, não dado de paciente, e o token muda a cada envio;
   - a resposta de `/api/auth/sign-out` leva `Clear-Site-Data: "cache"`: o
-    navegador esvazia o cache HTTP do site, o logo incluído. O Cache Storage do
-    worker (só arquivos estáticos) fica;
+    navegador esvazia o cache HTTP do site. Com páginas e dados em `no-store` e o
+    logo público, nada privado deveria estar lá; fica como segunda trava. O Cache
+    Storage do worker (só arquivos estáticos) fica. O cookie `gcop-last-clinic`
+    também fica (só o slug; o login seguinte mostra a clínica);
   - "Sair" termina com `window.location.assign("/login")`: a página é recarregada
     e nada do que estava na memória (telas, dados do roteador) sobrevive. "Voltar"
     pede a página ao servidor, que responde o login; uma página que ainda assim
@@ -902,7 +1031,9 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   em `__root.tsx`) o guarda em `window.__gcopInstallPrompt`, e `startWebApp` o
   recolhe. **Fase 10:** a CSP precisa liberar esse script pelo hash (ou trocar por
   um arquivo).
-- **Casca:** `viewport-fit=cover`, `theme-color`, `apple-touch-icon` e as metas
+- **Casca:** `viewport-fit=cover`, `theme-color` (a cor da faixa do cabeçalho do
+  tema da clínica, `THEME_COLORS` em `lib/clinic-theme.ts`; o manifesto continua um
+  só, neutro: "GCOP" e o dente), `apple-touch-icon` e as metas
   `apple-mobile-web-app-*` em `__root.tsx`; o cabeçalho, o `main` e a barra
   inferior do layout da clínica, a folha "Mais" (que também tem altura máxima de
   85dvh e rola), o `FormDialog`, o login e as páginas de erro somam

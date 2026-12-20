@@ -16,6 +16,7 @@ import { seedLogoWorkshop } from "./workshop-logo.ts";
 import { seedPatientsWorkshop } from "./workshop-patients.ts";
 import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
 import { seedSettingsWorkshop } from "./workshop-settings.ts";
+import { seedThemeWorkshop } from "./workshop-theme.ts";
 
 type WorkshopSeeder = (
 	kit: SeedKit,
@@ -35,6 +36,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	followUps: seedFollowUpsWorkshop,
 	fixedCosts: seedFixedCostsWorkshop,
 	logo: seedLogoWorkshop,
+	theme: seedThemeWorkshop,
 };
 
 /**

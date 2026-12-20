@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { publicLogoPath } from "../core/domain/logo.ts";
 import {
-	getClinicLogoVersion,
+	getClinicLogoToken,
 	removeClinicLogo,
 	saveClinicLogo,
 } from "../core/use-cases/clinic-logo.ts";
@@ -53,17 +54,17 @@ export const getSettings = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [partners, procedures, paymentMethods, members, logoVersion] =
+		const [partners, procedures, paymentMethods, members, logoToken] =
 			await Promise.all([
 				listPartners(repos, context),
 				listProcedures(repos, context),
 				listPaymentMethods(repos, context),
 				listClinicMembers(repos, context),
-				getClinicLogoVersion(repos, context),
+				getClinicLogoToken(repos, context),
 			]);
 		return {
 			clinic: getClinicSettings(context),
-			logoVersion,
+			logoUrl: logoToken === null ? null : publicLogoPath(logoToken),
 			partners,
 			procedures,
 			paymentMethods,

@@ -1,3 +1,4 @@
+import type { ClinicTheme } from "../domain/clinic-theme.ts";
 import type { BasisPoints } from "../domain/money.ts";
 
 export type Role = "owner" | "admin";
@@ -9,12 +10,15 @@ export interface Clinic {
 	timeZone: string;
 	taxRateBps: BasisPoints;
 	followUpAlertDays: number;
+	/** The look of the clinic's screens and of its login (`core/domain/clinic-theme.ts`). */
+	theme: ClinicTheme;
 }
 
 export interface ClinicSettings {
 	name: string;
 	taxRateBps: BasisPoints;
 	followUpAlertDays: number;
+	theme: ClinicTheme;
 }
 
 export interface ClinicMember {

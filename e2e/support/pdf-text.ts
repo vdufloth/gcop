@@ -5,7 +5,10 @@ import { inflateSync } from "node:zlib";
  * to check what a printed report says without adding a PDF library to the
  * project. It understands the PDFs Chromium writes (plain objects, deflated
  * streams, composite fonts with a ToUnicode map, one page tree level) and
- * says so, instead of guessing, when a file is not like that.
+ * says so, instead of guessing, when a file is not like that. Glyph codes
+ * are two bytes in composite fonts and one byte in the Type 3 fonts Chromium
+ * writes for variable fonts (the app's themes use them); each font's
+ * ToUnicode map says which (`codespacerange`).
  */
 
 export interface PdfText {
@@ -18,8 +21,12 @@ export interface PdfText {
 }
 
 type PdfObjects = Map<number, string>;
-/** Glyph code (four hex digits, upper case) → the text it stands for. */
-type GlyphMap = Map<string, string>;
+/** A font's glyph codes (hex, upper case) → the text each stands for, and the code width. */
+interface GlyphMap {
+	/** Hex digits per glyph code: 4 (composite fonts) or 2 (Type 3 fonts). */
+	digits: number;
+	text: Map<string, string>;
+}
 
 /** PDF bytes as text, one character per byte, so offsets and binary streams survive. */
 function latin1(bytes: Uint8Array): string {
@@ -68,22 +75,27 @@ function addRange(glyphs: GlyphMap, from: string, to: string, first: string): vo
 	const start = Number.parseInt(from, 16);
 	const firstCode = Number.parseInt(first, 16);
 	for (let code = start; code <= Number.parseInt(to, 16); code += 1) {
-		const key = code.toString(16).toUpperCase().padStart(4, "0");
-		glyphs.set(key, String.fromCharCode(firstCode + code - start));
+		const key = code.toString(16).toUpperCase().padStart(glyphs.digits, "0");
+		glyphs.text.set(key, String.fromCharCode(firstCode + code - start));
 	}
 }
 
 /** Reads a ToUnicode map: `<glyph> <text>` pairs and `<from> <to> <first>` ranges. */
 function readGlyphMap(cmap: string): GlyphMap {
-	const glyphs: GlyphMap = new Map();
+	const space = /begincodespacerange\s*<([0-9A-Fa-f]+)>/.exec(cmap);
+	const digits = space?.[1].length ?? 4;
+	const glyphs: GlyphMap = { digits, text: new Map() };
+	const code = `([0-9A-Fa-f]{${digits}})`;
 	for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-		for (const pair of block[1].matchAll(/<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]+)>/g)) {
-			glyphs.set(pair[1].toUpperCase(), textOfHex(pair[2]));
+		for (const pair of block[1].matchAll(
+			new RegExp(`<${code}>\\s*<([0-9A-Fa-f]+)>`, "g"),
+		)) {
+			glyphs.text.set(pair[1].toUpperCase(), textOfHex(pair[2]));
 		}
 	}
 	for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
 		const ranges = block[1].matchAll(
-			/<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]{4})>/g,
+			new RegExp(`<${code}>\\s*<${code}>\\s*<([0-9A-Fa-f]{4})>`, "g"),
 		);
 		for (const range of ranges) addRange(glyphs, range[1], range[2], range[3]);
 	}
@@ -107,9 +119,10 @@ function fontsOf(objects: PdfObjects, page: string): Map<string, GlyphMap> {
 }
 
 function glyphsText(hex: string, glyphs: GlyphMap | undefined): string {
+	if (!glyphs) return "";
 	let text = "";
-	for (let at = 0; at + 4 <= hex.length; at += 4) {
-		text += glyphs?.get(hex.slice(at, at + 4).toUpperCase()) ?? "";
+	for (let at = 0; at + glyphs.digits <= hex.length; at += glyphs.digits) {
+		text += glyphs.text.get(hex.slice(at, at + glyphs.digits).toUpperCase()) ?? "";
 	}
 	return text;
 }

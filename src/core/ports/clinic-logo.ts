@@ -7,17 +7,24 @@ export interface ClinicLogo {
 	width: number;
 	height: number;
 	/**
-	 * Changes on every upload (a fresh id, never reused): the address of the
-	 * image carries it, so a browser may keep each version for as long as it
-	 * likes.
+	 * The image's public address token (`newSecretToken`): new on every
+	 * upload, gone with the image on removal. It is the whole address of the
+	 * image (`/api/logos/<token>`), which works without a session so the login
+	 * can show the logo; a browser may keep each token's image for good.
 	 */
-	version: string;
+	token: string;
 }
 
 export interface ClinicLogoRepository {
 	find(clinicId: string): Promise<ClinicLogo | null>;
-	/** The stored logo's version without reading the image; null when there is none. */
-	versionOf(clinicId: string): Promise<string | null>;
+	/** The stored logo's token without reading the image; null when there is none. */
+	tokenOf(clinicId: string): Promise<string | null>;
+	/**
+	 * The logo whose current token is `token`, from any clinic, or null. The
+	 * one lookup not scoped by a clinic: the logo is public branding, and a
+	 * token replaced on every upload and removal ends the old images.
+	 */
+	findByToken(token: string): Promise<ClinicLogo | null>;
 	/** Rejects a second logo for the clinic: remove the old one first. */
 	insert(clinicId: string, logo: ClinicLogo): Promise<void>;
 	/** Does nothing when the clinic has no logo. */

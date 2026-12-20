@@ -1,8 +1,9 @@
 # Temas propostos (fase 9)
 
-Propostas simuladas em 2026-12-20 por CSS injetado sobre o app em execução; nada disto
-está aplicado no código. A dona da clínica vai escolher o tema padrão. Ver o item
-"Tema por clínica" em `backlog-ui.md`.
+Propostas simuladas em 2026-12-20 por CSS injetado sobre o app em execução. Escolhido
+o padrão (**Lavanda**) no mesmo dia, a fase 9.3 entregou quatro temas: ver "O que foi
+entregue" no fim. Ver também o item "Tema por clínica" em `backlog-ui.md` e "Tema por
+clínica" em `arquitetura.md`.
 
 As imagens das simulações ficam fora do repositório (usam dados reais).
 
@@ -50,6 +51,53 @@ Ladrilho SVG de 180×180 com quatro flores de cinco pétalas (círculos em volta
 miolo, raios 9, 7, 5 e 5), três folhas (elipses 9×3,6 giradas) e dois pontos soltos.
 É um desenho provisório: no tema escolhido, refazer com mais cuidado.
 
+## O que foi entregue (fase 9.3)
+
+| Tema | id | Primária entregue | Fontes (`@fontsource-variable`) | Bytes das fontes (latin + latin-ext) |
+|---|---|---|---|---|
+| Lavanda (padrão) | `lavanda` | `oklch(0.53 0.13 300)` | Baloo 2 (títulos) + Nunito Sans (texto) | 119.556 |
+| Rosa Algodão | `rosa-algodao` | `oklch(0.53 0.14 5)` | Nunito | 74.716 |
+| Menta | `menta` | `oklch(0.51 0.1 165)` | Quicksand | 54.860 |
+| Céu | `ceu` | `oklch(0.52 0.11 235)` | Figtree | 30.436 |
+
+Diferenças da proposta, todas por contraste (WCAG AA, conferido em
+`src/lib/theme-contrast.test.ts` e pelo axe):
+
+- primária mais escura (L 0,51–0,53 em vez de 0,58–0,63): o branco sobre ela (5,25 a
+  5,53) e ela sobre branco (5,40 a 5,70), sobre `--accent` (4,61 a 4,71) e sobre
+  `--secondary` passam de 4,5:1; o hover do botão escurece mais 0,05 (`--primary-hover`,
+  branco sobre ele 6,43 a 6,86); Céu com croma 0,11 (0,12 sai do sRGB);
+- `--ring` igual à primária (a proposta, `oklch(0.78 0.09 H)`, dava ~2:1): ao menos
+  4,57:1 sobre branco, tons do tema e cada cor das flores do cabeçalho;
+- `--input` em `oklch(0.63 0.04 H)` (a proposta, 0,9, dava 1,35:1): o contorno dos
+  campos tem 3,4–3,6:1;
+- `--destructive` e as cores de situação e de urgência são as mesmas em todos os temas;
+  nenhum selo usa a tinta do tema. "Agendado" é pêssego (`--status-scheduled`) e
+  "Inativo" cinza; "Parcial" e "Pago" ficaram mais saturados que a tinta de Céu e de
+  Menta. Um tema novo precisa manter cada selo a 0,03 (OKLab) da sua `--secondary`
+  (teste de contraste): **Pêssego (matiz 50) bate com "Agendado"** e pediria outra cor
+  para ele.
+
+Papel de parede refeito: pétalas em elipse em volta do miolo, folhas pontudas, as
+mesmas cores da tabela acima, 60% de opacidade, ladrilho de 180 px desenhado a 220 px.
+Fica só nas margens (de `lg` em diante) e no cabeçalho; nunca atrás do conteúdo.
+
+Pesos: as fontes variáveis têm todos os pesos num arquivo por subconjunto; o app usa
+400 a 700 (Baloo 2 e Nunito Sans até 800 declarados).
+
+## Não incluídos (podem entrar depois)
+
+**Pêssego**, **Jardim** e **Atual** (zinc do shadcn, fonte do sistema) ficaram de fora
+da 9.3. Para entrar: o id em `core/domain/clinic-theme.ts`, o bloco em
+`src/styles.css` (passando no teste de contraste: a primária de Pêssego, L 0,66,
+precisa escurecer como as outras), as fontes (`@fontsource-variable/fredoka` e
+`dm-sans` para Pêssego) e o login dele no axe (`e2e/support/theme-clinics.ts`).
+
+## Para depois
+
+- **Céu parece genérico** (Figtree em tudo): considerar uma fonte de títulos mais
+  arredondada (como Lavanda tem Baloo 2), conferindo bytes e contraste.
+
 ## Não conferido
 
-Contraste medido, modo escuro, telas além de Início, Lançamentos e Retornos.
+Modo escuro (fora por enquanto).

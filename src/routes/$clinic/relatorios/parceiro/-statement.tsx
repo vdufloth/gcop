@@ -32,19 +32,13 @@ const MONEY = "text-right whitespace-nowrap tabular-nums";
  * One partner's report of a month: commissions, material and the total to
  * receive. It is the printable area (`.partner-report`, see `-print-style.tsx`).
  *
- * Example: `<PartnerStatement clinic="exemplo" report={report} />`.
+ * Example: `<PartnerStatement report={report} />`.
  */
-export function PartnerStatement({
-	clinic,
-	report,
-}: {
-	clinic: string;
-	report: PartnerReportView;
-}) {
+export function PartnerStatement({ report }: { report: PartnerReportView }) {
 	const empty = report.commissions.length === 0 && report.materials.length === 0;
 	return (
 		<article className="partner-report flex flex-col gap-4">
-			<StatementHeading clinic={clinic} report={report} />
+			<StatementHeading report={report} />
 			<div className="print:hidden">
 				<StatCards
 					cards={[
@@ -75,14 +69,13 @@ export function PartnerStatement({
  * On paper the report opens with the clinic: its logo (when it has one) and
  * its name. On screen the app's header already shows both.
  */
-function PaperLetterhead({ clinic, name }: { clinic: string; name: string }) {
+function PaperLetterhead({ name }: { name: string }) {
 	const { shell } = clinicRoute.useRouteContext();
 	return (
-		<div className="hidden items-center gap-3 print:flex">
+		<div className="report-letterhead hidden items-center gap-3 print:flex">
 			<ClinicLogo
-				clinic={clinic}
+				src={shell.clinic.logoUrl}
 				name={name}
-				version={shell.clinic.logoVersion}
 				className="max-h-[18mm] max-w-[50mm]"
 			/>
 			<p className="text-sm">{name}</p>
@@ -90,16 +83,10 @@ function PaperLetterhead({ clinic, name }: { clinic: string; name: string }) {
 	);
 }
 
-function StatementHeading({
-	clinic,
-	report,
-}: {
-	clinic: string;
-	report: PartnerReportView;
-}) {
+function StatementHeading({ report }: { report: PartnerReportView }) {
 	return (
 		<div className="flex flex-col gap-1">
-			<PaperLetterhead clinic={clinic} name={report.clinicName} />
+			<PaperLetterhead name={report.clinicName} />
 			{/* The badge sits beside the heading, not in it: the heading's name is the partner's. */}
 			<div className="flex flex-wrap items-center gap-2">
 				<h2 className="min-w-0 text-lg font-semibold wrap-anywhere">

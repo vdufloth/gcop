@@ -112,9 +112,9 @@ const TOP_ROW_ITEMS = 6;
 const FOCUS_RING =
 	"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring";
 
-const barItem = `${FOCUS_RING} flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-foreground`;
+const barItem = `${FOCUS_RING} flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-primary`;
 
-const topItem = `${FOCUS_RING} flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground`;
+const topItem = `${FOCUS_RING} flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground data-[status=active]:border-primary data-[status=active]:text-primary`;
 
 interface NavProps {
 	clinic: string;
@@ -132,7 +132,7 @@ export function ClinicTopNav({ clinic, overdueFollowUps }: NavProps) {
 	return (
 		<nav
 			aria-label="Navegação principal"
-			className="hidden border-b px-2 lg:flex print:hidden"
+			className="hidden border-b bg-card px-2 lg:flex print:hidden"
 		>
 			{NAV.slice(0, TOP_ROW_ITEMS).map((item) => (
 				<Link

@@ -47,7 +47,12 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Resumo (ano) | `YearlyStatement` / `getYearlyStatement` | doze meses, totais e parceiros com repasse |
 | Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por tipo (`byKind`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e custos fixos |
 | Lucro antes dos custos fixos | `profitBeforeFixedCostsCents` | recebido − imposto − comissões − material |
-| Logo da clínica | `clinicLogo` (`clinic_logos`) | PNG, JPEG ou WebP; `version` muda a cada envio |
+| Logo da clínica | `clinicLogo` (`clinic_logos`) | PNG, JPEG ou WebP; público por `token` (coluna `version`), novo a cada envio |
+| Tema | `ClinicTheme` (`clinics.theme`) | `lavanda`, `rosa-algodao`, `menta`, `ceu`; `<html data-theme>` |
+| Marca no login | `loginBranding` / `getLoginBranding` | nome, logo e tema da clínica antes de entrar |
+| Última clínica | cookie `gcop-last-clinic` | só o slug; mantido no "Sair" |
+| Situação (cores) | `--status-open`, `--status-partial`, `--status-paid` | iguais em todos os temas |
+| Urgência (cores) | `--urgency-overdue`, `--urgency-upcoming`, `--urgency-done` | atrasado, próximo, concluído |
 | Ativo / Inativo | `active` | cadastros são desativados, não excluídos |
 | Alíquota de nota fiscal | `taxRateBps` | em pontos-base |
 | Antecedência do alerta de retorno | `followUpAlertDays` | |

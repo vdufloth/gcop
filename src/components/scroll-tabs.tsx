@@ -44,11 +44,26 @@ export function ScrollTabsList({
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
+		// Radix focuses a tab by script when it is pressed, which the browser
+		// takes for keyboard focus and rings; the row remembers how it was last
+		// used, and the ring shows for the keyboard only (styles.css).
+		const byPointer = () => {
+			element.dataset.pointer = "";
+		};
+		const byKey = () => {
+			delete element.dataset.pointer;
+		};
+		element.addEventListener("pointerdown", byPointer);
+		element.addEventListener("keydown", byKey);
 		// The chosen tab, when it starts out of sight (an address with `?tab=`).
 		element
 			.querySelector<HTMLElement>('[data-state="active"]')
 			?.scrollIntoView({ block: "nearest", inline: "nearest" });
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			element.removeEventListener("pointerdown", byPointer);
+			element.removeEventListener("keydown", byKey);
+		};
 	}, [measure]);
 
 	/** Brings the next tab hidden on that side fully into view, clear of the fade. */

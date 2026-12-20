@@ -18,6 +18,13 @@ import { cssString } from "./-report-labels.ts";
  * before it, otherwise the box would take only that note along. A section's
  * heading and note never stay behind on the page before its content.
  *
+ * The clinic's theme shows only in its primary colour, sparingly: the
+ * headings and the rules (under the letterhead, above the totals). That
+ * colour has at least 4.5:1 on white in every theme, so it stays legible on
+ * paper and printed in grey. The section headings ("Comissões", ...) are
+ * semibold, on screen too, so the hierarchy does not depend on the colour
+ * nor on how heavy the theme's heading face is.
+ *
  * `.partner-report` marks the printable area (see `-statement.tsx`).
  */
 function printRules(runningHead: string): string {
@@ -29,11 +36,15 @@ function printRules(runningHead: string): string {
 	@bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; color: #555; }
 }
 @page :first { @top-right { content: none; } }
+.partner-report h3 { font-weight: 600; }
 @media print {
 	html, body { background: #fff !important; }
 	[data-sonner-toaster] { display: none !important; }
 	main { max-width: none !important; padding: 0 !important; }
 	.partner-report { font-size: 10pt; }
+	.partner-report h2, .partner-report h3 { color: var(--primary); }
+	.partner-report .report-letterhead { border-bottom: 0.5mm solid var(--primary); padding-bottom: 2mm; margin-bottom: 1mm; }
+	.partner-report .report-totals { border-top: 0.5mm solid var(--primary); }
 	.partner-report thead { display: table-header-group; }
 	.partner-report tr { break-inside: avoid; page-break-inside: avoid; }
 	.partner-report h2, .partner-report h3 { break-after: avoid; page-break-after: avoid; }
