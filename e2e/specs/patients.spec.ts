@@ -1,0 +1,396 @@
+import type { Page, TestInfo } from "@playwright/test";
+import { settlementOf } from "../model/calculator.ts";
+import { CLINIC, ENTRIES, FOLLOW_UPS, PATIENTS } from "../model/dataset.ts";
+import { brDate, brl } from "../model/money.ts";
+import { expect, test } from "../support/fixtures.ts";
+import {
+	followUpDialog,
+	planFollowUp,
+	STATUS_LABELS,
+} from "../support/follow-up-screen.ts";
+import {
+	fillPatient,
+	openPatients,
+	patientDialog,
+	patientLinks,
+	registerPatient,
+	searchPatients,
+	startPatient,
+} from "../support/patient-screen.ts";
+import { figureOf, uniqueName } from "../support/screen.ts";
+import { WORKSHOPS } from "../support/workshops.ts";
+
+/*
+ * Patients: the list and its search, the registration dialog and the ficha.
+ * Tests that write work in "oficina-pacientes", each on a patient of its own;
+ * tests that only read use the seeded patients of "exemplo".
+ */
+
+const WORKSHOP = WORKSHOPS.patients.slug;
+const EXAMPLE = CLINIC.slug;
+const CONFLICT =
+	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
+const NOT_DELETABLE =
+	"Com lançamentos ou retornos, o paciente não pode ser excluído, só desativado.";
+
+function ownName(testInfo: TestInfo): string {
+	return uniqueName(testInfo, "Paciente Novo");
+}
+
+/** Opens the ficha of the seeded "Paciente Teste" whose guardian is "Responsável Um". */
+async function openSeededFicha(page: Page): Promise<void> {
+	await openPatients(page, EXAMPLE);
+	await page.getByRole("link", { name: /^Paciente Teste\s*Responsável Um/ }).click();
+	await expect(figureOf(page, "Responsável")).toHaveText("Responsável Um");
+}
+
+test.describe("list and search", () => {
+	test("registers a patient and opens the ficha from the toast @phone", async ({
+		page,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await openPatients(page, WORKSHOP);
+		const dialog = await startPatient(page, {
+			name,
+			birthDate: "2020-05-17",
+			guardianName: "Responsável Novo",
+			guardianPhone: "(11) 98765-4321",
+			notes: "Prefere atendimento pela manhã.",
+		});
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		await expect(page.getByText("Paciente cadastrado.")).toBeVisible();
+		// It stays on the list: the next patient is usually registered right after.
+		await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
+		await page.getByRole("button", { name: "Abrir ficha" }).click();
+		await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+		await expect(figureOf(page, "Data de nascimento")).toHaveText("17/05/2020");
+		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Novo");
+		await expect(figureOf(page, "WhatsApp do responsável")).toHaveText(
+			"(11) 98765-4321",
+		);
+		await expect(figureOf(page, "Observações")).toHaveText(
+			"Prefere atendimento pela manhã.",
+		);
+		await expect(page).toHaveTitle(`Paciente · ${WORKSHOPS.patients.name} · GCOP`);
+	});
+
+	test("requires only the name and refuses an invalid WhatsApp", async ({
+		page,
+	}, testInfo) => {
+		await openPatients(page, WORKSHOP);
+		const dialog = await startPatient(page, {
+			name: ownName(testInfo),
+			guardianPhone: "123",
+		});
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		await expect(dialog.getByRole("alert")).toHaveText(
+			"WhatsApp inválido: informe o DDD e o número.",
+		);
+		await fillPatient(dialog, { guardianPhone: "" });
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		await expect(page.getByText("Paciente cadastrado.")).toBeVisible();
+	});
+
+	test("search ignores accents and case, by POST, and keeps the name out of the address", async ({
+		page,
+	}) => {
+		await openPatients(page, EXAMPLE);
+		for (const query of ["agata", "ÁGATA EX", "gatá"]) {
+			const searched = page.waitForRequest((request) =>
+				request.url().includes("/_serverFn/"),
+			);
+			await searchPatients(page, query);
+			const request = await searched;
+			expect(request.method()).toBe("POST");
+			expect(decodeURIComponent(request.url()).toLowerCase()).not.toContain("gat");
+			await expect(patientLinks(page, "Ágata Exemplo")).toHaveCount(1);
+			await expect(patientLinks(page, "Paciente")).toHaveCount(0);
+			expect(decodeURIComponent(page.url()).toLowerCase()).not.toContain("gat");
+		}
+		await searchPatients(page, "nome que ninguém tem");
+		await expect(page.getByText("Nenhum paciente encontrado.")).toBeVisible();
+	});
+
+	test("lists homonyms as separate patients and shows the guardian", async ({
+		page,
+	}) => {
+		const homonyms = PATIENTS.filter((patient) => patient.name === "Paciente Teste");
+		await openPatients(page, EXAMPLE);
+		await searchPatients(page, "paciente teste");
+		await expect(patientLinks(page, "Paciente Teste")).toHaveCount(homonyms.length);
+		await expect(
+			page.getByRole("link", { name: /Responsável Um · \(11\) 98765-4321/ }),
+		).toHaveCount(1);
+	});
+
+	test("inactive patients only show with “Mostrar inativos”", async ({ page }) => {
+		await openPatients(page, EXAMPLE);
+		await expect(patientLinks(page, "Paciente Dois")).toHaveCount(1);
+		await expect(patientLinks(page, "Paciente Inativo")).toHaveCount(0);
+		await page.getByRole("switch", { name: "Mostrar inativos" }).click();
+		await expect(patientLinks(page, "Paciente Inativo")).toHaveCount(1);
+		await expect(patientLinks(page, "Paciente Inativo")).toContainText("Inativo");
+	});
+
+	test("an address of no patient answers “Página não encontrada”", async ({
+		page,
+		expectProblem,
+	}) => {
+		expectProblem(/HTTP 404: GET .*\/pacientes\/0199/);
+		await page.goto(`/${EXAMPLE}/pacientes/01990000-0000-7000-8000-000000000000`);
+		await expect(page.getByText("Página não encontrada")).toBeVisible();
+		// The clinic's header and navigation stay.
+		await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+	});
+});
+
+test.describe("registration dialog", () => {
+	test("a repeated name warns with the homonym and saves on “Cadastrar mesmo assim”", async ({
+		page,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name, guardianName: "Responsável Único" });
+		await openPatients(page, WORKSHOP);
+		// Case and accents do not make it another name.
+		const dialog = await startPatient(page, { name: name.toUpperCase() });
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		const warning = dialog.getByRole("alert");
+		await expect(warning).toContainText("Já existe paciente com esse nome:");
+		await expect(warning.getByRole("link", { name })).toBeVisible();
+		await expect(warning).toContainText("Resp. Responsável Único");
+		await dialog.getByRole("button", { name: "Cadastrar mesmo assim" }).click();
+		await expect(page.getByText("Paciente cadastrado.")).toBeVisible();
+		await searchPatients(page, name);
+		await expect(patientLinks(page, name)).toHaveCount(1);
+		await expect(
+			page.getByRole("link", { name: name.toUpperCase(), exact: true }),
+		).toHaveCount(1);
+	});
+
+	test("typing another name takes the warning back", async ({ page }, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name });
+		await openPatients(page, WORKSHOP);
+		const dialog = await startPatient(page, { name });
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		await expect(
+			dialog.getByRole("button", { name: "Cadastrar mesmo assim" }),
+		).toBeVisible();
+		await fillPatient(dialog, { name: `${name} Filho` });
+		await expect(dialog.getByRole("alert")).toHaveCount(0);
+		await expect(
+			dialog.getByRole("button", { name: "Cadastrar", exact: true }),
+		).toBeVisible();
+	});
+
+	test("with something typed, Escape asks “Descartar alterações?”", async ({
+		page,
+	}) => {
+		await openPatients(page, WORKSHOP);
+		const dialog = await startPatient(page, { name: "Paciente Que Não Fica" });
+		await page.keyboard.press("Escape");
+		const question = dialog.getByRole("alertdialog", { name: "Descartar alterações?" });
+		await question.getByRole("button", { name: "Continuar editando" }).click();
+		await expect(dialog.getByLabel("Nome", { exact: true })).toHaveValue(
+			"Paciente Que Não Fica",
+		);
+		await page.keyboard.press("Escape");
+		await question.getByRole("button", { name: "Descartar" }).click();
+		await expect(dialog).toBeHidden();
+		// Nothing typed: the dialog closes at once.
+		await page.getByRole("button", { name: "Novo paciente" }).click();
+		await expect(patientDialog(page).getByLabel("Nome", { exact: true })).toHaveValue(
+			"",
+		);
+		await page.keyboard.press("Escape");
+		await expect(patientDialog(page)).toBeHidden();
+	});
+});
+
+test.describe("ficha", () => {
+	test("edits the patient and warns when renaming onto another patient", async ({
+		page,
+	}, testInfo) => {
+		const taken = ownName(testInfo);
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name: taken });
+		await registerPatient(page, WORKSHOP, { name });
+		await page.getByRole("button", { name: "Editar" }).click();
+		const dialog = patientDialog(page, "Editar paciente");
+		await fillPatient(dialog, {
+			guardianName: "Responsável Editado",
+			guardianPhone: "11 91234 5678",
+		});
+		await dialog.getByRole("button", { name: "Salvar" }).click();
+		await expect(page.getByText("Paciente salvo.")).toBeVisible();
+		await expect(figureOf(page, "WhatsApp do responsável")).toHaveText(
+			"(11) 91234-5678",
+		);
+
+		await page.getByRole("button", { name: "Editar" }).click();
+		await expect(dialog.getByLabel("Responsável", { exact: true })).toHaveValue(
+			"Responsável Editado",
+		);
+		await fillPatient(dialog, { name: taken });
+		await dialog.getByRole("button", { name: "Salvar" }).click();
+		await expect(dialog.getByRole("alert")).toContainText(
+			"Já existe paciente com esse nome:",
+		);
+		await dialog.getByRole("button", { name: "Salvar mesmo assim" }).click();
+		await expect(page.getByRole("heading", { name: taken, level: 1 })).toBeVisible();
+	});
+
+	test("an edit over a copy changed in another tab is refused", async ({
+		page,
+		context,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name });
+		const otherTab = await context.newPage();
+		await otherTab.goto(page.url());
+		await page.getByRole("button", { name: "Editar" }).click();
+		const stale = patientDialog(page, "Editar paciente");
+		await fillPatient(stale, { guardianName: "Responsável Da Aba Antiga" });
+
+		await otherTab.getByRole("button", { name: "Editar" }).click();
+		const fresh = patientDialog(otherTab, "Editar paciente");
+		await fillPatient(fresh, { guardianName: "Responsável Da Outra Aba" });
+		await fresh.getByRole("button", { name: "Salvar" }).click();
+		await expect(otherTab.getByText("Paciente salvo.")).toBeVisible();
+
+		await stale.getByRole("button", { name: "Salvar" }).click();
+		await expect(stale.getByRole("alert")).toContainText(CONFLICT);
+		await stale.getByRole("button", { name: "Recarregar" }).click();
+		await expect(stale).toBeHidden();
+		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Da Outra Aba");
+	});
+
+	test("deactivates and reactivates a patient without follow-ups", async ({
+		page,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name });
+		await page.getByRole("button", { name: "Desativar" }).click();
+		await expect(page.getByText("Paciente desativado.")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Reativar" })).toBeVisible();
+		// Inactive: no new entry and no new follow-up from the ficha.
+		await expect(page.getByRole("link", { name: "Novo lançamento" })).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Novo retorno" })).toHaveCount(0);
+
+		await openPatients(page, WORKSHOP);
+		await searchPatients(page, name);
+		await expect(page.getByText("Nenhum paciente encontrado.")).toBeVisible();
+		await page.getByRole("switch", { name: "Mostrar inativos" }).click();
+		await patientLinks(page, name).click();
+		await page.getByRole("button", { name: "Reativar" }).click();
+		await expect(page.getByText("Paciente reativado.")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Novo retorno" })).toBeVisible();
+	});
+
+	test("deactivating with open follow-ups says how many and leaves them open by default", async ({
+		page,
+	}, testInfo) => {
+		await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+		await planFollowUp(page, { dueDate: "2027-03-20" });
+		await planFollowUp(page, {});
+		await page.getByRole("button", { name: "Desativar" }).click();
+		const dialog = page.getByRole("dialog", { name: "Desativar paciente?" });
+		await expect(dialog).toContainText("Este paciente tem 2 retornos em aberto.");
+		const close = dialog.getByRole("checkbox", {
+			name: /Marcar os 2 retornos em aberto como “Desistiu”/,
+		});
+		await expect(close).not.toBeChecked();
+		await dialog.getByRole("button", { name: "Desativar" }).click();
+		await expect(page.getByText("Paciente desativado.", { exact: true })).toBeVisible();
+		await expect(
+			page.getByText(STATUS_LABELS.unscheduled, { exact: true }),
+		).toHaveCount(2);
+		// Still open: each keeps its one-tap buttons.
+		await expect(page.getByRole("button", { name: "Compareceu" })).toHaveCount(2);
+	});
+
+	test("deactivating can mark the open follow-ups as “Desistiu”", async ({
+		page,
+	}, testInfo) => {
+		await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+		await planFollowUp(page, { dueDate: "2027-03-20" });
+		await page.getByRole("button", { name: "Desativar" }).click();
+		const dialog = page.getByRole("dialog", { name: "Desativar paciente?" });
+		await expect(dialog).toContainText("Este paciente tem 1 retorno em aberto.");
+		await dialog
+			.getByRole("checkbox", { name: /Marcar o retorno em aberto como “Desistiu”/ })
+			.check();
+		await dialog.getByRole("button", { name: "Desativar" }).click();
+		await expect(
+			page.getByText("Paciente desativado. 1 retorno marcado como “Desistiu”."),
+		).toBeVisible();
+		await expect(page.getByText(STATUS_LABELS.dropped, { exact: true })).toHaveCount(1);
+		await expect(
+			page.getByText(STATUS_LABELS.unscheduled, { exact: true }),
+		).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Compareceu" })).toHaveCount(0);
+	});
+
+	test("deletes a patient only while nothing points to it", async ({
+		page,
+	}, testInfo) => {
+		const kept = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name: kept });
+		await planFollowUp(page, {});
+		await expect(page.getByText(NOT_DELETABLE)).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Excluir", exact: true }),
+		).toHaveCount(0);
+
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name });
+		await expect(page.getByText(NOT_DELETABLE)).toHaveCount(0);
+		await page.getByRole("button", { name: "Excluir", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Excluir paciente?" });
+		await dialog.getByRole("button", { name: "Excluir" }).click();
+		await expect(page.getByText("Paciente excluído.")).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
+		await page.getByRole("switch", { name: "Mostrar inativos" }).click();
+		await searchPatients(page, name);
+		await expect(page.getByText("Nenhum paciente encontrado.")).toBeVisible();
+	});
+
+	test("shows the patient's entries, newest first, and follow-ups", async ({
+		page,
+	}) => {
+		const entries = ENTRIES.filter((entry) => entry.patient === "teste1").sort((a, b) =>
+			b.date.localeCompare(a.date),
+		);
+		const followUps = FOLLOW_UPS.filter((followUp) => followUp.patient === "teste1");
+		await openSeededFicha(page);
+		const rows = page
+			.getByRole("listitem")
+			.filter({ hasText: /Recebido|Nada recebido/ });
+		await expect(rows).toHaveCount(entries.length);
+		for (const [index, entry] of entries.entries()) {
+			const row = rows.nth(index);
+			await expect(row).toContainText(brDate(entry.date));
+			await expect(row).toContainText(brl(entry.amount));
+			await expect(row).toContainText(settlementOf(entry.key).status);
+		}
+		for (const followUp of followUps) {
+			const due = `Previsto para ${brDate(followUp.dueDate ?? "")}`;
+			const row = page.getByRole("listitem").filter({ hasText: due });
+			await expect(row).toContainText(STATUS_LABELS[followUp.status]);
+		}
+		await expect(page.getByText(NOT_DELETABLE)).toBeVisible();
+	});
+
+	test("the ficha plans a follow-up for the patient without asking who", async ({
+		page,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name });
+		await page.getByRole("button", { name: "Novo retorno" }).click();
+		const dialog = followUpDialog(page);
+		await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+		await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+		await expect(page.getByText("Nenhum retorno para este paciente.")).toBeVisible();
+	});
+});

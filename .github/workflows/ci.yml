@@ -26,6 +26,29 @@ jobs:
       - run: mise run check
       - run: mise run build
 
+  e2e:
+    # Browser tests against the production build. The database is temporary and
+    # seeded with invented data (e2e/server), so the report and the traces kept
+    # on failure cannot hold anything real.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run install
+      - name: Install Chromium and its system libraries
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: mise run e2e
+      - name: Keep the report and the traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
   docker:
     runs-on: ubuntu-latest
     env:

@@ -18,7 +18,8 @@ logo, `/api/clinics/$clinic/logo`). Interface em pt-BR, pensada primeiro para ce
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
 | 11 | Minha conta | `/$clinic/conta` | — | feito |
 
-A coluna Estado inclui a rodada de correção das fases 5–7 (roadmap 7.2).
+A coluna Estado inclui a rodada de correção das fases 5–7 (roadmap 7.2). Cada tela
+tem o seu spec de navegador em `e2e/specs/` (roadmap 8.1).
 
 Toda tela define o título do documento (aba do navegador, histórico, nome do PDF):
 "<Tela> · <Clínica> · GCOP" (`clinicHead`). A ficha do paciente e o detalhe do
@@ -174,8 +175,9 @@ abaixo de `lg`); ver "Navegação".
   Diálogos com algo digitado perguntam "Descartar alterações?" antes de fechar por
   Esc ou toque fora.
 - Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar"
-  (desativar pede confirmação; com retornos em aberto, diz quantos são e oferece
-  marcá-los como "Desistiu" — desmarcado por padrão, eles continuam abertos);
+  (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
+  confirmação, diz quantos são e oferece marcá-los como "Desistiu" — desmarcado por
+  padrão, eles continuam abertos);
   "Excluir" só quando não há lançamentos nem retornos; histórico de lançamentos
   do paciente (mais novo primeiro) com o atalho "Novo lançamento"; histórico de
   retornos do paciente (mais novo primeiro, qualquer situação, com as ações da tela

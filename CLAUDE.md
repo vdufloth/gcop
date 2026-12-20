@@ -11,6 +11,7 @@ mise install            # Node e pnpm nas versões do mise.toml
 mise run install        # dependências
 mise run dev            # http://localhost:3000 (lê .env)
 mise run check          # lint + tipos + testes — rode antes de concluir qualquer tarefa
+mise run e2e            # build + testes de navegador (Playwright); `pnpm e2e <arquivo>` roda um spec
 mise run format         # formata e aplica correções seguras
 mise run db:generate -- --name <nome>   # nova migration a partir do schema
 mise run db:migrate     # aplica migrations
@@ -105,6 +106,54 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   edite à mão. Componentes do app (`PageHeader`, `FormDialog`, `PercentInput`, ...)
   ficam em `src/components/`; reutilize antes de criar outro.
 - Versões: sempre a mais recente estável; Node e pnpm em `mise.toml`.
+
+## Testes de navegador (`e2e/`, detalhes em `docs/ai/arquitetura.md`)
+
+- **Tela nova ou regra alterada vem com spec em `e2e/specs/`** (um arquivo por área).
+  Mudou um número? Ele muda em `e2e/model/` (dataset ou calculadora), não no spec.
+- Os specs **não importam `src/core`**: os valores esperados saem de
+  `e2e/model/calculator.ts`, escrito à parte a partir das regras.
+- A clínica `exemplo` é somente leitura; spec que grava usa a sua oficina
+  (`e2e/support/workshops.ts`) e nomes únicos (`uniqueName`), e precisa passar com
+  `--repeat-each=2`.
+- **Banco:** a suíte cria o seu em `<tmp>/gcop-e2e-<porta>/` e passa o ambiente à mão
+  ao servidor. Nunca leia `DATABASE_URL` em `e2e/`: o `mise` carrega o `.env` e põe ali
+  o banco real, por cima do que foi exportado. O servidor de teste recusa subir com um
+  banco fora do diretório da suíte (`e2e/server/preload.ts`).
+- **Relógio:** servidor e navegador fixos em 15/03/2027 (`SUITE_NOW`), por um preload
+  que fica fora de `src/`. Não crie no app uma chave de "data de teste".
+- Seletores por papel, rótulo e texto, nunca por classe CSS; espere o conteúdo, não a
+  URL; o teste falha com erro de console, salvo o que declarar com `expectProblem`.
+- Não saia nem troque a senha das sessões compartilhadas (`e2e/support/sessions.ts`).
+
+## Processo: quando uma funcionalidade está pronta
+
+Uma funcionalidade (ou correção relevante) só é considerada pronta depois destes
+passos, nesta ordem. Não pule etapas nem avise "pronto" antes da última.
+
+1. **Implementar** com testes das regras (`src/core`) e, se muda tela ou regra visível,
+   com o spec de navegador correspondente em `e2e/`. Atualizar `docs/ai/` e o README.
+2. **Revisão independente:** um agente separado roda a skill
+   `vdufloth:review-current-work` sobre o trabalho (dê a ele o código, não as suas
+   conclusões; somente leitura). Aplique as correções que procedem e explique as que
+   não procedem.
+3. **E2E local:** `mise run check` e `mise run e2e` passando.
+4. **Revisão de interface:** um agente independente abre a tela no Chromium headless
+   contra o build de produção, em largura de celular (390) e de desktop (1280), usa a
+   funcionalidade de ponta a ponta, olha as capturas de tela e propõe ajustes. Defeito
+   funcional é corrigido agora; ajuste só de aparência vai para `docs/ai/backlog-ui.md`.
+5. **Fechar:** varredura de dados sensíveis (`git ls-files` sem planilha, banco, imagem
+   ou `.env`; nenhum nome real), um commit por funcionalidade, push e CI verde no GitHub.
+
+Regras para os agentes desse processo:
+
+- Banco e servidor de teste sempre próprios, em pasta temporária e porta própria. Nunca
+  ler nem gravar `data/` ou `.env` da pasta do projeto, que podem ter dados reais.
+- Nunca abrir banco passando por `mise` (ver "Comandos": o `.env` vence as variáveis
+  exportadas); chamar o `node` direto.
+- Agente que implementa não faz commit, push nem stash; quem orquestra confere e
+  commita.
+- Relatórios e saídas nunca citam nomes de pacientes, valores por linha ou totais reais.
 
 ## Documentação para agentes (`docs/ai/`)
 

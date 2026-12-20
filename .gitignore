@@ -26,5 +26,9 @@ data/
 .env.*
 !.env.example
 
+# Browser suite output (reports, traces, screenshots of invented data)
+e2e/test-results*/
+e2e/playwright-report*/
+
 # Agent worktrees
 .claude/worktrees/

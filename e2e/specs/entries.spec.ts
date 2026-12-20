@@ -1,0 +1,383 @@
+import type { Page } from "@playwright/test";
+import { share } from "../model/calculator.ts";
+import { brl } from "../model/money.ts";
+import {
+	createAppointment,
+	expectEntryPage,
+	expectForecast,
+	expectStatus,
+	fillEntry,
+	listRows,
+	openNewEntry,
+	openReady,
+	pickNewPatient,
+	saveEntryForm,
+} from "../support/entry-screens.ts";
+import {
+	FILTER_ENTRIES,
+	FILTER_MONTH,
+	type SeededEntry,
+} from "../support/entry-workshop-data.ts";
+import { expect, test } from "../support/fixtures.ts";
+import { figureOf, uniqueName } from "../support/screen.ts";
+import { WORKSHOPS } from "../support/workshops.ts";
+
+/*
+ * The entry form, the entry's page and the month list. Tests that write work
+ * in March 2027 ("today") with a patient of their own; the list filters and
+ * totals are read from May 2026, which only the seed wrote.
+ */
+
+const SLUG = WORKSHOPS.entries.slug;
+/** The workshop clinic keeps the defaults: 6% tax, Parceira A 40%, Parceira B 25%. */
+const TAX_BPS = 600;
+const RATE_A_BPS = 4000;
+
+const preview = (page: Page) => page.getByRole("region", { name: "Prévia" });
+
+test.describe("new entry", () => {
+	test("the preview follows what is typed and the entry is saved with it @phone", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Prévia");
+		// R$ 333,33 with invoice, Parceira A and R$ 30,00 of material:
+		// tax 6% = 19,9998 → 20,00; commission 40% = 133,332 → 133,33;
+		// transfer 133,33 + 30,00 = 163,33; profit 333,33 − 20,00 − 163,33 = 150,00.
+		const tax = share(33333, TAX_BPS);
+		const commission = share(33333, RATE_A_BPS);
+		const expected = {
+			taxLabel: "Imposto (6%)",
+			tax: brl(tax),
+			commissionLabel: "Comissão (40%)",
+			commission: brl(commission),
+			transfer: brl(commission + 3000),
+			profit: brl(33333 - tax - commission - 3000),
+		};
+		expect(expected.profit).toBe("R$ 150,00");
+
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		await fillEntry(page, {
+			procedure: "Limpeza",
+			amount: "333,33",
+			material: "30",
+			partner: "Parceira A",
+			invoice: true,
+		});
+		await expectForecast(preview(page), expected);
+		await saveEntryForm(page, patient);
+
+		await expect(page.getByText("Lançamento criado.")).toBeVisible();
+		await expectStatus(page, "Em aberto");
+		await expect(figureOf(page, "Valor")).toHaveText("R$ 333,33");
+		await expect(figureOf(page, "Recebido")).toHaveText("R$ 0,00");
+		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 333,33");
+		await expect(figureOf(page, "Procedimento")).toHaveText("Limpeza");
+		await expect(figureOf(page, "Parceiro")).toHaveText("Parceira A");
+		await expect(figureOf(page, "Nota fiscal")).toHaveText("Sim (6%)");
+		await expect(figureOf(page, "Material a repassar")).toHaveText("R$ 30,00");
+		await expectForecast(page, expected);
+		await expect(page.getByText("Nenhum recebimento registrado.")).toBeVisible();
+	});
+
+	test("without invoice and without partner there is no tax and no commission", async ({
+		page,
+	}) => {
+		await openNewEntry(page, SLUG);
+		await fillEntry(page, { amount: "250" });
+		await expectForecast(preview(page), {
+			taxLabel: "Imposto (sem nota)",
+			tax: "R$ 0,00",
+			commissionLabel: "Comissão (0%)",
+			commission: "R$ 0,00",
+			transfer: "R$ 0,00",
+			profit: "R$ 250,00",
+		});
+		await expect(page.getByLabel("Comissão", { exact: true })).toBeDisabled();
+		await expect(page.getByText("Sem parceiro não há comissão.")).toBeVisible();
+	});
+
+	test("a commission typed for the entry wins over the partner's, and an invalid one shows no figures", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Comissão");
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		await fillEntry(page, { amount: "333,33", partner: "Parceira A" });
+		const commission = page.getByLabel("Comissão", { exact: true });
+		await expect(commission).toHaveValue("40");
+
+		await commission.fill("150");
+		await expect(
+			page.getByText("Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5."),
+		).toBeVisible();
+		await expect(figureOf(preview(page), "Comissão")).toHaveText("—");
+		await expect(figureOf(preview(page), "Lucro previsto")).toHaveText("—");
+
+		// 37,5% of 333,33 = 124,99875 → 125,00; profit 333,33 − 125,00 = 208,33.
+		await commission.fill("37,5");
+		const typed = {
+			taxLabel: "Imposto (sem nota)",
+			tax: "R$ 0,00",
+			commissionLabel: "Comissão (37,5%)",
+			commission: brl(share(33333, 3750)),
+			transfer: "R$ 125,00",
+			profit: "R$ 208,33",
+		};
+		await expectForecast(preview(page), typed);
+		await saveEntryForm(page, patient);
+		await expectForecast(page, typed);
+
+		// The frozen rate comes back in the edit form; emptied, it says what it means.
+		await page.getByRole("link", { name: "Editar" }).click();
+		await expect(commission).toHaveValue("37,5");
+		await commission.fill("");
+		await expect(commission).toHaveAttribute("placeholder", "Padrão do parceiro (40%)");
+		await expect(figureOf(preview(page), "Comissão (40%)")).toHaveText("R$ 133,33");
+	});
+
+	test("material without a partner is warned about", async ({ page }) => {
+		await openNewEntry(page, SLUG);
+		await fillEntry(page, { amount: "100", material: "10" });
+		const warning = page
+			.getByRole("status")
+			.filter({ hasText: "Material sem parceiro" });
+		await expect(warning).toContainText(
+			"aparece como “Sem parceiro” no repasse do mês",
+		);
+		// Material leaves the profit even with nobody to receive it.
+		await expect(figureOf(preview(page), "Lucro previsto")).toHaveText("R$ 90,00");
+		await fillEntry(page, { partner: "Parceira B" });
+		await expect(warning).toBeHidden();
+	});
+
+	test('"Recebido agora" registers the receipt together with the entry', async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Recebido");
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		await fillEntry(page, { amount: "250", partner: "Parceira A", invoice: true });
+		await page.getByRole("switch", { name: "Recebido agora" }).check();
+		const received = page.getByLabel("Valor recebido");
+		await expect(received).toHaveValue("250,00");
+		// Untouched, it follows the entry's amount.
+		await fillEntry(page, { amount: "300" });
+		await expect(received).toHaveValue("300,00");
+		await page.getByLabel("Forma de pagamento").selectOption({ label: "Pix" });
+		await saveEntryForm(page, patient);
+
+		await expectStatus(page, "Pago");
+		await expect(figureOf(page, "Recebido")).toHaveText("R$ 300,00");
+		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 0,00");
+		// One receipt, dated as the entry: tax 18,00, commission 120,00, profit 162,00.
+		await expect(page.getByRole("button", { name: /^Editar recebimento/ })).toHaveCount(
+			1,
+		);
+		await expect(page.getByText("15/03/2027 · Pix")).toBeVisible();
+		await expect(
+			page.getByText("Imposto R$ 18,00 · Comissão R$ 120,00 · Lucro R$ 162,00"),
+		).toBeVisible();
+	});
+
+	test("a date more than a year away is saved only after a second confirmation", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Data");
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		await fillEntry(page, { date: "2028-06-01", amount: "80" });
+		const warning = page.getByText("A data 01/06/2028 está a mais de um ano de hoje.");
+		await expect(warning).toBeVisible();
+
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		const anyway = page.getByRole("button", { name: "Salvar mesmo assim" });
+		await expect(anyway).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+
+		// A normal date takes the warning and the confirmation away.
+		await fillEntry(page, { date: "2027-03-10" });
+		await expect(warning).toBeHidden();
+		await expect(anyway).toBeHidden();
+
+		// The same date again was already confirmed: the button goes straight to it.
+		await fillEntry(page, { date: "2028-06-01" });
+		await anyway.click();
+		await expectEntryPage(page, patient);
+		await expect(page.getByText("Atendimento · 01/06/2028")).toBeVisible();
+	});
+
+	test("a date outside the accepted range is refused", async ({ page }, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Fora");
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		// Today is 15/03/2027: the latest date is five years ahead.
+		await fillEntry(page, { date: "2040-01-01", amount: "80" });
+		// Refused at once: there is nothing to confirm about a date that cannot be saved.
+		await expect(page.getByRole("button", { name: "Salvar mesmo assim" })).toBeHidden();
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(
+			page.getByText("A data deve ficar entre 01/01/2000 e 15/03/2032."),
+		).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+	});
+
+	test("saving without a patient or with an invalid amount says what is missing", async ({
+		page,
+	}, testInfo) => {
+		await openNewEntry(page, SLUG);
+		await fillEntry(page, { amount: "abc" });
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(
+			page.getByText("Valor inválido. Use um número como 250,00."),
+		).toBeVisible();
+		await fillEntry(page, { amount: "50" });
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(page.getByText("Escolha o paciente.")).toBeVisible();
+		await pickNewPatient(page, uniqueName(testInfo, "Paciente Faltava"));
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(page.getByText("Lançamento criado.")).toBeVisible();
+	});
+});
+
+/** Totals of a set of seeded entries, as the month list shows them. */
+function listTotals(entries: SeededEntry[]) {
+	const received = (entry: SeededEntry) =>
+		entry.receipts.reduce((total, receipt) => total + receipt.amount, 0);
+	return {
+		billed: entries.reduce((total, entry) => total + entry.amount, 0),
+		received: entries.reduce((total, entry) => total + received(entry), 0),
+		// Only positive balances: an overpaid entry does not reduce what the others owe.
+		open: entries.reduce(
+			(total, entry) => total + Math.max(0, entry.amount - received(entry)),
+			0,
+		),
+		overpaid: entries.reduce(
+			(total, entry) => total + Math.max(0, received(entry) - entry.amount),
+			0,
+		),
+	};
+}
+
+async function expectListed(page: Page, entries: SeededEntry[], counted: string) {
+	const totals = listTotals(entries);
+	await expect(page.getByText(counted)).toBeVisible();
+	await expect(listRows(page)).toHaveCount(entries.length);
+	await expect(figureOf(page, "Faturado")).toHaveText(brl(totals.billed));
+	await expect(figureOf(page, "Recebido destes lançamentos")).toHaveText(
+		brl(totals.received),
+	);
+	await expect(figureOf(page, "Em aberto")).toHaveText(brl(totals.open));
+}
+
+test.describe("month list", () => {
+	const [paid, partial, contract, overpaid] = FILTER_ENTRIES;
+
+	test.beforeEach(async ({ page }) => {
+		await openReady(page, `/${SLUG}/lancamentos?month=${FILTER_MONTH}`, "Lançamentos");
+	});
+
+	test("lists the month with each entry's status and the totals @phone", async ({
+		page,
+	}) => {
+		// Faturado 1.600,00; recebido 510,00; em aberto 120,00 + 1.000,00; pago a mais 30,00.
+		expect(listTotals(FILTER_ENTRIES)).toEqual({
+			billed: 160000,
+			received: 51000,
+			open: 112000,
+			overpaid: 3000,
+		});
+		await expectListed(page, FILTER_ENTRIES, "4 lançamentos no mês");
+		await expect(page.getByText("pago a mais R$ 30,00", { exact: true })).toBeVisible();
+
+		const rows = listRows(page);
+		await expect(rows.filter({ hasText: "04/05/2026" })).toContainText("Pago");
+		await expect(rows.filter({ hasText: "11/05/2026" })).toContainText("Parcial");
+		await expect(rows.filter({ hasText: "11/05/2026" })).toContainText(
+			"Recebido R$ 80,00 · falta R$ 120,00",
+		);
+		await expect(rows.filter({ hasText: "18/05/2026" })).toContainText("Em aberto");
+		await expect(rows.filter({ hasText: "18/05/2026" })).toContainText("Nada recebido");
+		await expect(rows.filter({ hasText: "25/05/2026" })).toContainText(
+			"Recebido R$ 130,00 · pago a mais R$ 30,00",
+		);
+	});
+
+	test("filters by status, partner and kind, and keeps them in the address", async ({
+		page,
+	}) => {
+		await page.getByLabel("Situação").selectOption({ label: "Pago" });
+		await expectListed(page, [paid, overpaid], "2 lançamentos no filtro");
+		await expect(page).toHaveURL(/status=paid/);
+
+		await page.getByLabel("Situação").selectOption({ label: "Todas as situações" });
+		await page.getByLabel("Parceiro").selectOption({ label: "Parceira B" });
+		await expectListed(page, [partial], "1 lançamento no filtro");
+		await expect(page).toHaveURL(/partner=/);
+
+		await page.getByLabel("Parceiro").selectOption({ label: "Todos os parceiros" });
+		await page.getByLabel("Tipo").selectOption({ label: "Contrato / outra receita" });
+		await expectListed(page, [contract], "1 lançamento no filtro");
+		await expect(listRows(page)).toContainText("Prefeitura Exemplo");
+		await expect(page).toHaveURL(/kind=contract/);
+
+		await page.getByLabel("Situação").selectOption({ label: "Pago" });
+		await expect(page.getByText("Nenhum lançamento com esses filtros.")).toBeVisible();
+	});
+
+	test("the name filter narrows the list without going to the address", async ({
+		page,
+	}) => {
+		await page.getByLabel("Filtrar por paciente ou pagador").fill("filtro dois");
+		await expectListed(page, [partial], "1 lançamento no filtro");
+		expect(page.url()).not.toMatch(/filtro|dois/i);
+
+		// Accents and case do not matter; a payer is found like a patient.
+		await page.getByLabel("Filtrar por paciente ou pagador").fill("PREFEITURA");
+		await expectListed(page, [contract], "1 lançamento no filtro");
+		expect(page.url()).not.toMatch(/prefeitura/i);
+	});
+
+	test("an unknown partner or month in the address falls back to the default", async ({
+		page,
+	}) => {
+		await openReady(
+			page,
+			`/${SLUG}/lancamentos?month=1999-01&partner=nao-existe`,
+			"Lançamentos",
+		);
+		await expect(
+			page.getByText(
+				"O parceiro do endereço não existe nesta clínica; mostrando todos.",
+			),
+		).toBeVisible();
+		await expect(page.getByLabel("Parceiro")).toHaveValue("");
+		await expect(page.getByLabel("Ir para o mês")).toHaveValue("2027-03");
+	});
+
+	test("the month switcher adds up quick clicks", async ({ page }) => {
+		const next = page.getByRole("button", { name: "Próximo mês" });
+		await next.click();
+		await next.click();
+		await expect(page.getByLabel("Ir para o mês")).toHaveValue("2026-07");
+		await expect(page.getByText("Nenhum lançamento no mês.")).toBeVisible();
+		await expect(page).toHaveURL(/month=2026-07/);
+	});
+});
+
+test("a new appointment is listed in its month and found by name", async ({
+	page,
+}, testInfo) => {
+	const patient = uniqueName(testInfo, "Paciente Listado");
+	await createAppointment(page, SLUG, patient, { amount: "120", procedure: "Limpeza" });
+	await page.getByRole("link", { name: "Lançamentos" }).first().click();
+	await expect(
+		page.getByRole("heading", { name: "Lançamentos", level: 1 }),
+	).toBeVisible();
+	await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
+	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
+	const row = listRows(page);
+	await expect(row).toContainText("15/03/2027 · Limpeza");
+	await expect(row).toContainText("R$ 120,00");
+	await expect(row).toContainText("Em aberto");
+});

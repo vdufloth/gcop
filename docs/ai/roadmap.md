@@ -18,6 +18,7 @@ commit.
 | 7.1 | Integração das fases 5–7 (navegação, ligações entre telas, impressão) e logo da clínica | feito |
 | 7.2 | Rodada de correção das fases 5–7 (revisão de código e conferência no navegador) | feito |
 | 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | feito |
+| 8.1 | Testes de navegador versionados (`e2e/`, Playwright) e job próprio no CI | feito |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | a fazer |
 | 10 | Hospedagem e deploy automático | a decidir |
 
@@ -41,6 +42,30 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 ## Pendências técnicas conhecidas
 
+- **Fase 10 (hospedagem), obrigatório:** o proxy reverso precisa **sobrescrever**
+  `X-Forwarded-For` com o endereço real do cliente (ou o better-auth ser configurado,
+  em `advanced.ipAddress`, para ler só o cabeçalho que o proxy garante). O limite de
+  tentativas de login conta por esse cabeçalho, como ele chega: sem isso, quem troca o
+  valor a cada tentativa passa pelo limite. A suíte de navegador usa exatamente esse
+  comportamento para dar um endereço a cada teste.
+
+- Testes de navegador (`e2e/`, fase 8.1): o que **não** está coberto, por decisão ou
+  por depender de dados em massa:
+  - comparação de imagem (o tema vai mudar; a configuração já está pronta);
+  - relatório do parceiro com mais de uma página (numeração, cabeçalho repetido,
+    quadro de totais que não fica sozinho) e o logo no papel;
+  - limites de lista: 50 nomes de pacientes, 100 retornos concluídos, "Ver mais" e o
+    teto de 500 em "Em aberto", o corte "5 primeiros" dos alertas do Início;
+  - envio de logo em JPEG e WebP e a redução da imagem no navegador;
+  - teto de 30 tentativas de troca de senha por conta (o de 10 por sessão está);
+  - conflito entre abas em retorno e em recebimento (lançamento, paciente e custo fixo
+    estão); repetição do `POST` de recebimento (a do lançamento está);
+  - estilo: negrito/sublinhado do valor digitado, vermelho de negativos e atrasados,
+    transbordo horizontal em 360 px;
+  - importação da planilha (`import:xlsx`, coberta por testes de caso de uso) e
+    `user:create` (coberto pelo job `docker` do CI);
+  - só Chromium: Firefox e Safari não rodam na suíte.
+
 - Nitro em *release candidate*.
 - Fora do reforço da base (fase 4.1), por decisão:
   - **papéis:** `owner` e `admin` não têm diferença de permissão; nenhum caso de uso
@@ -51,10 +76,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - **backup do volume** `gcop-data`: manual, sem rotina;
   - **dependências:** sem Dependabot/Renovate nem `pnpm audit` no CI;
   - **GitHub Actions** referenciadas por tag, não por SHA;
-  - **Playwright versionado:** as telas são conferidas com roteiros descartáveis, fora
-    do repositório (regressão das fases 3–4 e as conferências da rodada de correção:
-    edição sem dado velho, termos do recebimento, criação repetida, conflito entre
-    abas, formulário sujo). Versionar e rodar no CI;
   - **`bigint` nas somas do PostgreSQL:** `coalesce(sum(...), 0)` é lido com `Number`;
     conferir ao trocar de banco.
 - Conhecido depois do reforço:
@@ -108,8 +129,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     clínica entra no topo, como no relatório do parceiro);
   - **papéis:** continuam sem efeito; trocar o logo, excluir custo fixo e ver o
     relatório do parceiro valem para qualquer membro;
-  - **Playwright versionado:** as conferências das fases 5–7 e do logo também foram
-    feitas com roteiros descartáveis;
   - o logo é conferido pelo cabeçalho do arquivo (formato e tamanho em pixels); os
     pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
     e CSP `default-src 'none'; sandbox`;

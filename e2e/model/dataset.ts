@@ -1,0 +1,439 @@
+/*
+ * The invented data of the clinic "exemplo", the one the specs only read.
+ * The seed (e2e/server/seed) writes exactly this through the real use cases,
+ * and the calculator (calculator.ts) derives every expected figure from it
+ * without importing any app code. Money is in integer cents, rates in basis
+ * points (40% = 4000), dates are ISO text.
+ *
+ * "Today" is 15/03/2027 (SUITE_NOW): January to March are realized, April
+ * onwards is forecast.
+ */
+
+export const TODAY = "2027-03-15";
+export const CURRENT_MONTH = "2027-03";
+export const CURRENT_YEAR = 2027;
+export const TAX_RATE_BPS = 600;
+export const FOLLOW_UP_ALERT_DAYS = 15;
+
+export const CLINIC = { slug: "exemplo", name: "Clínica Exemplo" };
+export const OTHER_CLINIC = { slug: "outra", name: "Clínica Outra" };
+
+export type PartnerKey = "A" | "B" | "C";
+export type PatientKey = "teste1" | "teste2" | "dois" | "inativo" | "agata";
+
+export interface ModelPartner {
+	key: PartnerKey;
+	name: string;
+	rateBps: number;
+	/** Parceira C is deactivated after her March entry: inactive with movement. */
+	active: boolean;
+}
+
+export const PARTNERS: ModelPartner[] = [
+	{ key: "A", name: "Parceira A", rateBps: 4000, active: true },
+	{ key: "B", name: "Parceira B", rateBps: 2500, active: true },
+	{ key: "C", name: "Parceira C", rateBps: 3000, active: false },
+];
+
+export const PROCEDURES = ["Limpeza", "Restauração"];
+export const PAYMENT_METHODS = ["Pix", "Dinheiro"];
+export const PAYER = "Prefeitura Exemplo";
+
+export interface ModelPatient {
+	key: PatientKey;
+	name: string;
+	birthDate?: string;
+	guardianName?: string;
+	/** Digits only. A mobile number has a WhatsApp link; a landline has none. */
+	guardianPhone?: string;
+	active: boolean;
+}
+
+export const PATIENTS: ModelPatient[] = [
+	{
+		key: "teste1",
+		name: "Paciente Teste",
+		guardianName: "Responsável Um",
+		guardianPhone: "11987654321",
+		active: true,
+	},
+	// Homonym of the first one: told apart by the birth date.
+	{ key: "teste2", name: "Paciente Teste", birthDate: "2020-05-17", active: true },
+	{
+		key: "dois",
+		name: "Paciente Dois",
+		guardianName: "Responsável Dois",
+		guardianPhone: "1133334444",
+		active: true,
+	},
+	{ key: "inativo", name: "Paciente Inativo", active: false },
+	{ key: "agata", name: "Ágata Exemplo", active: true },
+];
+
+/** What a receipt froze when it was registered. */
+export interface ReceiptTerms {
+	partner: PartnerKey | null;
+	commissionBps: number;
+	invoice: boolean;
+}
+
+export interface ModelReceipt {
+	date: string;
+	amount: number;
+	method: string | null;
+	terms: ReceiptTerms;
+}
+
+export interface ModelEntry {
+	key: string;
+	kind: "appointment" | "contract";
+	date: string;
+	patient?: PatientKey;
+	procedure?: string | null;
+	description?: string;
+	durationMinutes?: number;
+	/** The partner, invoice flag and commission the entry was created with. */
+	partner: PartnerKey | null;
+	invoice: boolean;
+	/** Commission typed for this entry; absent: the partner's rate. */
+	typedCommissionBps?: number;
+	amount: number;
+	material: number;
+	/** An edit made after the first receipt: the later receipts freeze these terms. */
+	editAfterFirstReceipt?: { partner: PartnerKey; invoice: boolean };
+	receipts: ModelReceipt[];
+}
+
+const A_INVOICED: ReceiptTerms = { partner: "A", commissionBps: 4000, invoice: true };
+const B_PLAIN: ReceiptTerms = { partner: "B", commissionBps: 2500, invoice: false };
+const NOBODY_INVOICED: ReceiptTerms = {
+	partner: null,
+	commissionBps: 0,
+	invoice: true,
+};
+
+export const ENTRIES: ModelEntry[] = [
+	// Old and still partly open: heads the open-entries list.
+	{
+		key: "oldOpen",
+		kind: "appointment",
+		date: "2026-11-10",
+		patient: "dois",
+		procedure: "Restauração",
+		partner: "B",
+		invoice: false,
+		amount: 15000,
+		material: 0,
+		receipts: [{ date: "2026-11-10", amount: 5000, method: "Pix", terms: B_PLAIN }],
+	},
+	// Billed last year, paid in January: the money counts in 2027, the entry in 2026.
+	{
+		key: "lastYear",
+		kind: "appointment",
+		date: "2026-12-20",
+		patient: "teste1",
+		procedure: "Limpeza",
+		partner: "A",
+		invoice: true,
+		amount: 20000,
+		material: 700,
+		receipts: [
+			{ date: "2027-01-05", amount: 20000, method: "Dinheiro", terms: A_INVOICED },
+		],
+	},
+	// Paid in two months. R$ 150,09 makes tax (9,0054) and commission (60,036) round.
+	{
+		key: "twoMonths",
+		kind: "appointment",
+		date: "2027-01-12",
+		patient: "teste1",
+		procedure: "Limpeza",
+		partner: "A",
+		invoice: true,
+		amount: 40009,
+		material: 5000,
+		receipts: [
+			{ date: "2027-01-12", amount: 15009, method: "Pix", terms: A_INVOICED },
+			{ date: "2027-02-10", amount: 25000, method: "Dinheiro", terms: A_INVOICED },
+		],
+	},
+	// Overpaid by R$ 16,67, in the month after the entry.
+	{
+		key: "overpaid",
+		kind: "appointment",
+		date: "2027-01-20",
+		patient: "dois",
+		procedure: "Restauração",
+		partner: "B",
+		invoice: false,
+		amount: 33333,
+		material: 0,
+		receipts: [{ date: "2027-02-02", amount: 35000, method: "Pix", terms: B_PLAIN }],
+	},
+	// Contract without partner, partly paid, one receipt without payment method.
+	{
+		key: "contractFebruary",
+		kind: "contract",
+		date: "2027-02-03",
+		description: "Horas de fevereiro",
+		durationMinutes: 1200,
+		partner: null,
+		invoice: true,
+		amount: 200000,
+		material: 0,
+		receipts: [
+			{ date: "2027-02-28", amount: 100000, method: null, terms: NOBODY_INVOICED },
+			{ date: "2027-03-10", amount: 50000, method: "Pix", terms: NOBODY_INVOICED },
+		],
+	},
+	// Moves from Parceira A (with invoice) to Parceira B (without) after the
+	// first receipt: each receipt keeps its own terms, the material follows B.
+	{
+		key: "movedPartner",
+		kind: "appointment",
+		date: "2027-02-12",
+		patient: "teste1",
+		procedure: "Limpeza",
+		partner: "A",
+		invoice: true,
+		amount: 12345,
+		material: 1234,
+		editAfterFirstReceipt: { partner: "B", invoice: false },
+		receipts: [
+			{ date: "2027-02-12", amount: 6173, method: "Pix", terms: A_INVOICED },
+			{ date: "2027-03-10", amount: 6172, method: "Dinheiro", terms: B_PLAIN },
+		],
+	},
+	// Material without partner ("Sem parceiro"), nothing received.
+	{
+		key: "noPartner",
+		kind: "appointment",
+		date: "2027-03-01",
+		patient: "teste2",
+		procedure: null,
+		partner: null,
+		invoice: false,
+		amount: 77777,
+		material: 1000,
+		receipts: [],
+	},
+	// Parceira C is inactive but has this movement in March.
+	{
+		key: "inactivePartner",
+		kind: "appointment",
+		date: "2027-03-02",
+		patient: "dois",
+		procedure: "Limpeza",
+		partner: "C",
+		invoice: false,
+		amount: 30000,
+		material: 0,
+		receipts: [
+			{
+				date: "2027-03-02",
+				amount: 30000,
+				method: "Pix",
+				terms: { partner: "C", commissionBps: 3000, invoice: false },
+			},
+		],
+	},
+	// Commission typed as 0% for this entry.
+	{
+		key: "zeroCommission",
+		kind: "appointment",
+		date: "2027-03-03",
+		patient: "teste1",
+		procedure: "Limpeza",
+		partner: "A",
+		invoice: false,
+		typedCommissionBps: 0,
+		amount: 10000,
+		material: 0,
+		receipts: [
+			{
+				date: "2027-03-03",
+				amount: 10000,
+				method: "Pix",
+				terms: { partner: "A", commissionBps: 0, invoice: false },
+			},
+		],
+	},
+	{
+		key: "contractMarch",
+		kind: "contract",
+		date: "2027-03-09",
+		description: "Horas de março",
+		partner: "A",
+		invoice: true,
+		amount: 150000,
+		material: 0,
+		receipts: [
+			{ date: "2027-03-09", amount: 150000, method: "Pix", terms: A_INVOICED },
+		],
+	},
+	// Dated in a month that has not come yet: a forecast month with revenue.
+	{
+		key: "nextMonth",
+		kind: "appointment",
+		date: "2027-04-05",
+		patient: "dois",
+		procedure: "Restauração",
+		partner: "B",
+		invoice: false,
+		amount: 50000,
+		material: 0,
+		receipts: [],
+	},
+];
+
+/**
+ * A fixed-cost row as the screen shows it. `until` is the last month that
+ * counts. "Internet" is two rows: the seed changes its standard amount "a
+ * partir de" March, which ends the first row in February and creates the
+ * second one.
+ */
+export interface ModelFixedCost {
+	key: string;
+	description: string;
+	category: string | null;
+	standard: number | null;
+	from: string;
+	until: string | null;
+	typed: Record<string, number>;
+}
+
+export const FIXED_COSTS: ModelFixedCost[] = [
+	{
+		key: "rent",
+		description: "Aluguel Exemplo",
+		category: "Imóvel",
+		standard: 250000,
+		from: "2026-01",
+		until: null,
+		typed: { "2027-02": 265000 },
+	},
+	{
+		key: "internetBefore",
+		description: "Internet",
+		category: "Serviços",
+		standard: 10000,
+		from: "2026-01",
+		until: "2027-02",
+		typed: {},
+	},
+	{
+		key: "internetAfter",
+		description: "Internet",
+		category: "Serviços",
+		standard: 12000,
+		from: "2027-03",
+		until: null,
+		typed: {},
+	},
+	// Ended: counts in January 2027 only.
+	{
+		key: "insurance",
+		description: "Seguro",
+		category: "Serviços",
+		standard: 8000,
+		from: "2026-01",
+		until: "2027-01",
+		typed: {},
+	},
+	// Whole period in 2026: listed under "Sem valor em 2027".
+	{
+		key: "course",
+		description: "Curso Exemplo",
+		category: "Serviços",
+		standard: 30000,
+		from: "2026-06",
+		until: "2026-08",
+		typed: {},
+	},
+	// No standard amount: only what is typed month by month.
+	{
+		key: "accountant",
+		description: "Contadora",
+		category: null,
+		standard: null,
+		from: "2026-01",
+		until: null,
+		typed: { "2027-01": 45000, "2027-03": 48050 },
+	},
+];
+
+export type FollowUpStatus = "unscheduled" | "scheduled" | "attended" | "dropped";
+
+export interface ModelFollowUp {
+	key: string;
+	patient: PatientKey;
+	/** Origin appointment, when the follow-up was created from an entry. */
+	entry?: string;
+	dueDate: string | null;
+	status: FollowUpStatus;
+	notes?: string;
+}
+
+export const FOLLOW_UPS: ModelFollowUp[] = [
+	// Overdue: due before today.
+	{
+		key: "overdueInactive",
+		patient: "inativo",
+		dueDate: "2027-02-20",
+		status: "unscheduled",
+	},
+	{
+		key: "overdueMobile",
+		patient: "teste1",
+		dueDate: "2027-03-01",
+		status: "unscheduled",
+	},
+	{
+		key: "overdueHomonym",
+		patient: "teste2",
+		dueDate: "2027-03-02",
+		status: "scheduled",
+	},
+	// Upcoming: today to today + 15 days (30/03), inclusive.
+	{ key: "dueToday", patient: "dois", dueDate: "2027-03-15", status: "unscheduled" },
+	{ key: "dueSoon", patient: "dois", dueDate: "2027-03-20", status: "scheduled" },
+	{
+		key: "lastAlertDay",
+		patient: "teste1",
+		dueDate: "2027-03-30",
+		status: "unscheduled",
+	},
+	// Later: after the alert window.
+	{
+		key: "firstLaterDay",
+		patient: "teste1",
+		dueDate: "2027-03-31",
+		status: "unscheduled",
+	},
+	{ key: "muchLater", patient: "dois", dueDate: "2027-09-15", status: "scheduled" },
+	// Without a date.
+	{ key: "undatedInactive", patient: "inativo", dueDate: null, status: "unscheduled" },
+	{
+		key: "undatedHomonym",
+		patient: "teste2",
+		dueDate: null,
+		status: "unscheduled",
+		notes: "Ligar para combinar o retorno.",
+	},
+	// Done: the date no longer matters.
+	{
+		key: "attendedFromEntry",
+		patient: "teste1",
+		entry: "twoMonths",
+		dueDate: "2027-02-12",
+		status: "attended",
+	},
+	{ key: "dropped", patient: "dois", dueDate: "2027-01-10", status: "dropped" },
+];
+
+/** What exists in the other clinic; none of it may show up in "exemplo". */
+export const OTHER_CLINIC_DATA = {
+	patient: "Paciente Da Outra",
+	partner: "Parceira Da Outra",
+	entryAmount: 98765,
+};

@@ -5,6 +5,7 @@ node_modules
 .nitro
 .tanstack
 docs
+e2e
 
 # Never commit real data, exports or secrets.
 # Patterns here are relative to the root, hence the **/ prefix.

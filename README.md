@@ -102,12 +102,41 @@ Outros comandos:
 | Comando | O que faz |
 |---|---|
 | `mise run check` | lint, verificação de tipos e testes |
+| `mise run e2e` | testes de navegador (ver abaixo) |
 | `mise run format` | formata o código |
 | `mise run build` / `mise run start` | build e execução de produção |
 | `mise run db:generate -- --name <nome>` | gera uma migration após mudar o schema |
 | `mise run db:migrate` | aplica as migrations pendentes |
+| `GCOP_PASSWORD=<senha> "$(mise which node)" e2e/server/seed.ts --database <arquivo novo>` | cria um banco de demonstração com dados fictícios (ver abaixo) |
 | `mise run import:xlsx -- --file <arquivo> --clinic <slug>` | importa a planilha de 2026 (ver abaixo) |
 | `mise run import:parity -- --file <arquivo> --clinic <slug>` | confere os números importados com os da planilha |
+
+### Testes de navegador
+
+```bash
+pnpm exec playwright install chromium   # uma vez (no Linux, com --with-deps)
+mise run e2e                            # build de produção + Playwright
+pnpm e2e e2e/specs/summary.spec.ts      # um arquivo, sobre o build que já existe
+```
+
+A suíte sobe o build de produção em uma porta própria (`E2E_PORT`, padrão 43117),
+com um banco temporário criado na hora, dados fictícios e a data fixa em 15/03/2027.
+Ela nunca usa o banco do `.env`: o caminho do banco é da própria suíte, e o servidor
+de teste recusa subir com qualquer outro. O relatório fica em `e2e/playwright-report/`
+(`pnpm exec playwright show-report e2e/playwright-report`). Detalhes em
+`docs/ai/arquitetura.md`, "Testes de navegador".
+
+### Banco de demonstração
+
+```bash
+GCOP_PASSWORD=<senha> "$(mise which node)" e2e/server/seed.ts --database /tmp/gcop-demo.db
+```
+
+Cria um banco **novo** com os dados fictícios da suíte de navegador (as datas giram em
+torno de março de 2027). O arquivo é sempre dito na linha de comando: `DATABASE_URL` é
+ignorada, e um arquivo que já existe é recusado sem ser aberto. Chame o `node` direto,
+como acima: pelo `mise run db:seed` as variáveis do `.env` vencem as exportadas (um
+`GCOP_PASSWORD` do `.env` seria usado no lugar do seu).
 
 ### Importar a planilha de 2026
 
@@ -198,6 +227,7 @@ src/routes    telas e rotas HTTP
 src/components componentes de interface
 src/test-support banco em memória para os testes
 scripts       migrations e criação de usuário
+e2e           testes de navegador (Playwright), com dados fictícios próprios
 drizzle       migrations
 docs/ai       documentação de regras, telas, arquitetura e roadmap
 ```

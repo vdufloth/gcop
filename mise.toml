@@ -25,6 +25,10 @@ run = "pnpm start"
 description = "Lint, type-check and test"
 run = ["pnpm lint", "pnpm typecheck", "pnpm test"]
 
+[tasks.e2e]
+description = "Browser tests (Playwright) against the production build, on a temporary database with invented data"
+run = ["pnpm build", "pnpm e2e"]
+
 [tasks.format]
 description = "Format and apply safe lint fixes"
 run = "pnpm format"
@@ -36,6 +40,10 @@ run = "pnpm db:generate"
 [tasks."db:migrate"]
 description = "Apply pending migrations"
 run = "pnpm db:migrate"
+
+[tasks."db:seed"]
+description = "Fill a NEW database file with invented demo data (--database <path>; DATABASE_URL is ignored). Prefer the direct form in the README: values from .env win over exported ones here"
+run = "pnpm db:seed"
 
 [tasks."user:create"]
 description = "Create a user and link it to a clinic"

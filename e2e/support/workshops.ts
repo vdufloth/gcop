@@ -1,0 +1,27 @@
+/*
+ * Workshop clinics: where specs that change data work. A spec file writes only
+ * to its own workshop; "exemplo" is read-only, because every figure asserted
+ * against the calculator depends on it staying as seeded.
+ *
+ * The names sort after "Clínica Exemplo", so "/" keeps opening "exemplo".
+ */
+
+export interface Workshop {
+	slug: string;
+	name: string;
+}
+
+export const WORKSHOPS = {
+	settings: { slug: "oficina-cadastros", name: "Oficina Cadastros" },
+	frozenRates: { slug: "oficina-percentuais", name: "Oficina Percentuais" },
+	patients: { slug: "oficina-pacientes", name: "Oficina Pacientes" },
+	entries: { slug: "oficina-lancamentos", name: "Oficina Lançamentos" },
+	entriesEdit: { slug: "oficina-edicao", name: "Oficina Edição" },
+	receipts: { slug: "oficina-recebimentos", name: "Oficina Recebimentos" },
+	contracts: { slug: "oficina-contratos", name: "Oficina Contratos" },
+	followUps: { slug: "oficina-retornos", name: "Oficina Retornos" },
+	fixedCosts: { slug: "oficina-custos", name: "Oficina Custos" },
+	logo: { slug: "oficina-logo", name: "Oficina Logo" },
+} satisfies Record<string, Workshop>;
+
+export type WorkshopKey = keyof typeof WORKSHOPS;

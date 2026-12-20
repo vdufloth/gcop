@@ -1,0 +1,53 @@
+import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
+import { MAIN_USER } from "../../support/accounts.ts";
+import { WORKSHOPS, type WorkshopKey } from "../../support/workshops.ts";
+import {
+	type SeedKit,
+	seedWorkshopRegistry,
+	type WorkshopRegistry,
+} from "./seed-kit.ts";
+import { seedContractsWorkshop } from "./workshop-contracts.ts";
+import { seedEntriesWorkshop } from "./workshop-entries.ts";
+import { seedEntriesEditWorkshop } from "./workshop-entries-edit.ts";
+import { seedFixedCostsWorkshop } from "./workshop-fixed-costs.ts";
+import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
+import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
+import { seedLogoWorkshop } from "./workshop-logo.ts";
+import { seedPatientsWorkshop } from "./workshop-patients.ts";
+import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
+import { seedSettingsWorkshop } from "./workshop-settings.ts";
+
+type WorkshopSeeder = (
+	kit: SeedKit,
+	context: ClinicContext,
+	registry: WorkshopRegistry,
+) => Promise<void>;
+
+/** What each workshop gets beyond the common registrations: one file per area. */
+const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
+	settings: seedSettingsWorkshop,
+	frozenRates: seedFrozenRatesWorkshop,
+	patients: seedPatientsWorkshop,
+	entries: seedEntriesWorkshop,
+	entriesEdit: seedEntriesEditWorkshop,
+	receipts: seedReceiptsWorkshop,
+	contracts: seedContractsWorkshop,
+	followUps: seedFollowUpsWorkshop,
+	fixedCosts: seedFixedCostsWorkshop,
+	logo: seedLogoWorkshop,
+};
+
+/**
+ * The workshop clinics: one per spec file that changes data, so the files can
+ * run in parallel and the figures of "exemplo" never move. Each starts with
+ * the same registrations (`seedWorkshopRegistry`) and then its area's own.
+ *
+ * Example: `await seedWorkshops(kit)`.
+ */
+export async function seedWorkshops(kit: SeedKit): Promise<void> {
+	for (const key of Object.keys(WORKSHOPS) as WorkshopKey[]) {
+		const context = await kit.openClinic(WORKSHOPS[key], MAIN_USER);
+		const registry = await seedWorkshopRegistry(kit.repos, context);
+		await AREA_SEEDERS[key](kit, context, registry);
+	}
+}
