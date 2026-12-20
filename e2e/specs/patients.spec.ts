@@ -17,7 +17,7 @@ import {
 	searchPatients,
 	startPatient,
 } from "../support/patient-screen.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import { escapeRegExp, figureOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -121,6 +121,14 @@ test.describe("list and search", () => {
 		await expect(
 			page.getByRole("link", { name: /Responsável Um · \(11\) 98765-4321/ }),
 		).toHaveCount(1);
+		// The homonym without a guardian is told apart by the birth date.
+		const bornOn = homonyms.find((patient) => patient.birthDate)?.birthDate ?? "";
+		expect(bornOn).not.toBe("");
+		await expect(
+			page.getByRole("link", {
+				name: new RegExp(`^Paciente Teste\\s*Nasc\\. ${escapeRegExp(brDate(bornOn))}$`),
+			}),
+		).toHaveCount(1);
 	});
 
 	test("inactive patients only show with “Mostrar inativos”", async ({ page }) => {
@@ -139,6 +147,8 @@ test.describe("list and search", () => {
 		expectProblem(/HTTP 404: GET .*\/pacientes\/0199/);
 		await page.goto(`/${EXAMPLE}/pacientes/01990000-0000-7000-8000-000000000000`);
 		await expect(page.getByText("Página não encontrada")).toBeVisible();
+		// The tab names the failure, never a patient: "Paciente" is not even left.
+		await expect(page).toHaveTitle(`Página não encontrada · ${CLINIC.name} · GCOP`);
 		// The clinic's header and navigation stay.
 		await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
 	});
@@ -165,6 +175,25 @@ test.describe("registration dialog", () => {
 		await expect(
 			page.getByRole("link", { name: name.toUpperCase(), exact: true }),
 		).toHaveCount(1);
+	});
+
+	test("on a 360×640 screen the homonym warning keeps its action in sight @phone-only", async ({
+		page,
+	}, testInfo) => {
+		const name = ownName(testInfo);
+		await registerPatient(page, WORKSHOP, { name, guardianName: "Responsável Único" });
+		await page.setViewportSize({ width: 360, height: 640 });
+		await openPatients(page, WORKSHOP);
+		const dialog = await startPatient(page, { name });
+		await dialog.getByRole("button", { name: "Cadastrar" }).click();
+		await expect(dialog.getByRole("alert")).toContainText(
+			"Já existe paciente com esse nome:",
+		);
+		await expect(
+			dialog.getByRole("button", { name: "Cadastrar mesmo assim" }),
+		).toBeInViewport();
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+		await expect(dialog).toBeHidden();
 	});
 
 	test("typing another name takes the warning back", async ({ page }, testInfo) => {

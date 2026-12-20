@@ -127,5 +127,93 @@ body {
   body {
     background-color: var(--background);
     color: var(--foreground);
+    /* A long word with no spaces (a name, a pasted link) breaks instead of
+       pushing the screen sideways. Inherited by everything, dialogs included;
+       flex rows still need `min-w-0` on the item that holds the text. */
+    overflow-wrap: break-word;
+  }
+}
+
+/*
+ * Toasts (routes/$clinic/route.tsx): on phones and tablets they sit above the
+ * bottom menu bar and the home indicator; from `lg` on there is no bar.
+ */
+:root {
+  --toast-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --toast-bottom: 1.5rem;
+  }
+}
+
+/*
+ * Before the app takes over the page (lib/app-ready.ts) the server's HTML is
+ * already on screen; its controls ignore taps until then (keys are refused by
+ * the inline script). Links still work: they load the page the ordinary way.
+ */
+body[aria-busy='true'] {
+  cursor: progress;
+}
+
+body[aria-busy='true']
+  :is(
+    button,
+    input,
+    select,
+    textarea,
+    label,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='combobox']
+  ) {
+  pointer-events: none;
+}
+
+/*
+ * Touch screens and phones. The shadcn components (`components/ui`) are
+ * generated and not edited by hand, and they are sized for a mouse: here,
+ * by their `data-slot`, they get
+ *
+ * - text of 16 px in fields: below that, iOS zooms the page in on focus;
+ * - at least 44 px of height (and width for icon buttons) to be tapped;
+ * - a switch keeps its look and gets a larger invisible tap area.
+ *
+ * Unlayered, so it wins over the components' utility classes; it only sets
+ * minimums, so a screen can still make a control larger.
+ */
+@media screen and (pointer: coarse), screen and (max-width: 47.99rem) {
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    select,
+    textarea,
+    [data-slot='select-trigger']
+  ) {
+    font-size: 16px;
+  }
+
+  :is(
+    [data-slot='input']:not([type='checkbox'], [type='radio'], [type='file']),
+    [data-slot='native-select'],
+    [data-slot='select-trigger'],
+    [data-slot='button']:not([data-size='xs'], [data-size='icon-xs'])
+  ) {
+    min-height: 44px;
+  }
+
+  [data-slot='button']:is([data-size='icon'], [data-size='icon-sm'], [data-size='icon-lg']) {
+    min-width: 44px;
+  }
+
+  [data-slot='switch'] {
+    position: relative;
+  }
+
+  [data-slot='switch']::after {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
   }
 }

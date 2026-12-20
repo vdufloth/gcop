@@ -1,4 +1,12 @@
 /**
+ * The longest texts the app keeps, in characters: names (patients, partners,
+ * procedures, the clinic, a fixed cost's description), free texts (notes, an
+ * entry's description) and a fixed cost's category. The forms count against
+ * them (`components/limited-field.tsx`).
+ */
+export const TEXT_LIMITS = { name: 120, text: 2000, category: 60 } as const;
+
+/**
  * Normalized form of a name, for search and duplicate checks: lowercase, no
  * accents, punctuation turned into single spaces. "  João d'Ávila " → "joao d avila".
  *

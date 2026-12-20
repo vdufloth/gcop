@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput } from "../../../components/limited-field.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
@@ -17,6 +17,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ActionResult, ClinicRequest } from "../../../server/action.ts";
 
 interface Item {
@@ -38,7 +39,15 @@ export function NameList({
 }: {
 	clinic: string;
 	items: Item[];
-	labels: { title: string; add: string; edit: string; empty: string };
+	labels: {
+		title: string;
+		add: string;
+		edit: string;
+		empty: string;
+		/** The toasts of the switch ("Procedimento reativado."). */
+		reactivated: string;
+		deactivated: string;
+	};
 	actions: {
 		add: Action<{ name: string }>;
 		rename: Action<{ id: string; name: string }>;
@@ -58,8 +67,8 @@ export function NameList({
 				})
 			: await actions.add({ data: { clinicSlug: clinic, input: { name } } });
 		if (!result.ok) return { error: result.message };
-		toast.success("Salvo.");
 		await router.invalidate();
+		toast.success("Salvo.");
 		return "done";
 	}
 
@@ -67,8 +76,9 @@ export function NameList({
 		const result = await actions.toggle({
 			data: { clinicSlug: clinic, input: { id: item.id, active } },
 		});
-		if (result.ok) await router.invalidate();
-		else toast.error(result.message);
+		if (!result.ok) return toast.error(result.message);
+		await router.invalidate();
+		toast.success(active ? labels.reactivated : labels.deactivated);
 	}
 
 	return (
@@ -94,8 +104,9 @@ export function NameList({
 					<TableBody>
 						{items.map((item) => (
 							<TableRow key={item.id}>
-								<TableCell>
-									<span className="mr-2">{item.name}</span>
+								{/* A long name wraps (anywhere) instead of widening the table. */}
+								<TableCell className="whitespace-normal">
+									<span className="mr-2 wrap-anywhere">{item.name}</span>
 									<InactiveBadge active={item.active} />
 								</TableCell>
 								<TableCell className="text-right">
@@ -129,11 +140,11 @@ export function NameList({
 				onSubmit={submit}
 			>
 				<FormField label="Nome" htmlFor="item-name">
-					<Input
+					<LimitedInput
 						id="item-name"
 						name="name"
 						defaultValue={current?.name ?? ""}
-						maxLength={120}
+						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
 					/>

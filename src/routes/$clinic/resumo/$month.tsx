@@ -28,7 +28,7 @@ export const Route = createFileRoute("/$clinic/resumo/$month")({
 	head: ({ match, loaderData }) =>
 		clinicHead(
 			loaderData ? `Resumo de ${formatMonth(loaderData.month)}` : "Resumo",
-			match.context,
+			match,
 		),
 	component: MonthDetail,
 	notFoundComponent: ClinicNotFound,

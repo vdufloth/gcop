@@ -1,11 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "../../../components/page-header.tsx";
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger,
-} from "../../../components/ui/tabs.tsx";
+import { ScrollTabsList } from "../../../components/scroll-tabs.tsx";
+import { Tabs, TabsContent, TabsTrigger } from "../../../components/ui/tabs.tsx";
 import { clinicHead } from "../../../lib/page-title.ts";
 import {
 	addPaymentMethod,
@@ -24,7 +20,7 @@ import { PartnersList } from "./-partners.tsx";
 
 export const Route = createFileRoute("/$clinic/configuracoes/")({
 	loader: ({ params }) => getSettings({ data: { clinicSlug: params.clinic } }),
-	head: ({ match }) => clinicHead("Configurações", match.context),
+	head: ({ match }) => clinicHead("Configurações", match),
 	component: Settings,
 });
 
@@ -36,15 +32,13 @@ function Settings() {
 		<section>
 			<PageHeader title="Configurações" />
 			<Tabs defaultValue="clinic">
-				<div className="overflow-x-auto">
-					<TabsList>
-						<TabsTrigger value="clinic">Clínica</TabsTrigger>
-						<TabsTrigger value="partners">Parceiros</TabsTrigger>
-						<TabsTrigger value="procedures">Procedimentos</TabsTrigger>
-						<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
-						<TabsTrigger value="members">Usuários</TabsTrigger>
-					</TabsList>
-				</div>
+				<ScrollTabsList aria-label="Áreas das configurações">
+					<TabsTrigger value="clinic">Clínica</TabsTrigger>
+					<TabsTrigger value="partners">Parceiros</TabsTrigger>
+					<TabsTrigger value="procedures">Procedimentos</TabsTrigger>
+					<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
+					<TabsTrigger value="members">Usuários</TabsTrigger>
+				</ScrollTabsList>
 				<TabsContent value="clinic" className="mt-4 flex flex-col gap-8">
 					<ClinicForm clinic={clinic} settings={settings.clinic} />
 					<LogoForm
@@ -65,6 +59,8 @@ function Settings() {
 							add: "Novo procedimento",
 							edit: "Renomear procedimento",
 							empty: "Nenhum procedimento cadastrado.",
+							reactivated: "Procedimento reativado.",
+							deactivated: "Procedimento desativado.",
 						}}
 						actions={{
 							add: addProcedure,
@@ -82,6 +78,8 @@ function Settings() {
 							add: "Nova forma de pagamento",
 							edit: "Renomear forma de pagamento",
 							empty: "Nenhuma forma de pagamento cadastrada.",
+							reactivated: "Forma de pagamento reativada.",
+							deactivated: "Forma de pagamento desativada.",
 						}}
 						actions={{
 							add: addPaymentMethod,

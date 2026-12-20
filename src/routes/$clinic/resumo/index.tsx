@@ -7,7 +7,7 @@ import { YearPicker } from "../../../components/year-picker.tsx";
 import { yearOf } from "../../../core/domain/dates.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getYearStatement } from "../../../server/summaries.functions.ts";
-import { statementColumns } from "./-columns.ts";
+import { hasOverpayment, statementColumns } from "./-columns.ts";
 import { MonthCards } from "./-month-cards.tsx";
 import { YearTable } from "./-year-table.tsx";
 
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/$clinic/resumo/")({
 	loaderDeps: ({ search }) => ({ year: search.year }),
 	loader: ({ params, deps }) =>
 		getYearStatement({ data: { clinicSlug: params.clinic, input: deps } }),
-	head: ({ match }) => clinicHead("Resumo", match.context),
+	head: ({ match }) => clinicHead("Resumo", match),
 	component: YearStatement,
 });
 
@@ -40,7 +40,9 @@ function YearStatement() {
 				replace: true,
 			}),
 	);
-	const columns = statementColumns(statement.partners);
+	const columns = statementColumns(statement.partners, {
+		overpaid: hasOverpayment(statement),
+	});
 
 	return (
 		<section className="flex flex-col gap-4">

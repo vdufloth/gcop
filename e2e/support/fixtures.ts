@@ -81,21 +81,21 @@ function watchProblems(context: BrowserContext, problems: string[]): void {
 	});
 }
 
-/** Runs in the page: whether React already owns something of what is shown. */
+/**
+ * Runs in the page: whether the app has taken over. Until then the body is
+ * `aria-busy` (what a screen reader announces as "loading") and the controls
+ * ignore taps (src/lib/app-ready.ts). A page the app does not render (the
+ * service worker's offline page) is never busy.
+ */
 function appHasStarted(): boolean {
-	const shown = document.querySelectorAll("h1, h2, main, form, button, a");
-	return Array.from(shown).some((node) =>
-		Object.keys(node).some((key) => key.startsWith("__reactProps")),
-	);
+	return document.body !== null && document.body.getAttribute("aria-busy") !== "true";
 }
 
 /**
  * Makes every page of the context wait, after `goto` and `reload`, until the
  * app has started on it. The server sends the whole screen as HTML, so a
- * button is visible before it works: a click or a text typed before that
- * moment is lost. Nothing on the screen tells when that is, so this looks for
- * the `__reactProps…` property React puts on the nodes it owns; it is the one
- * place of the suite that depends on something a user cannot see.
+ * button is visible before it works; the app ignores taps until then (and
+ * says so with `aria-busy` on the body), and this waits for that mark to go.
  */
 function waitForApp(context: BrowserContext): void {
 	const startedAfter = <Args extends unknown[]>(
@@ -223,4 +223,16 @@ export async function signIn(
 	await page.getByLabel("Senha").fill(password);
 	await page.getByRole("button", { name: "Entrar" }).click();
 	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+}
+
+/**
+ * Signs out through the header's "Sair", the only one on every layout, and
+ * its confirmation. Only for a session of the test's own (`signIn`).
+ *
+ * Example: `await signOut(page)`.
+ */
+export async function signOut(page: Page): Promise<void> {
+	await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
+	const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+	await asking.getByRole("button", { name: "Sair", exact: true }).click();
 }

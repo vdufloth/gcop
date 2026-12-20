@@ -27,7 +27,7 @@ export const Route = createFileRoute("/$clinic/custos-fixos/")({
 	loaderDeps: ({ search }) => ({ year: yearToLoad(search) }),
 	loader: ({ params, deps }) =>
 		getFixedCosts({ data: { clinicSlug: params.clinic, input: deps } }),
-	head: ({ match }) => clinicHead("Custos fixos", match.context),
+	head: ({ match }) => clinicHead("Custos fixos", match),
 	component: FixedCosts,
 });
 

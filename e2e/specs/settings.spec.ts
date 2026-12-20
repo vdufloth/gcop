@@ -169,6 +169,7 @@ test.describe("partners", () => {
 		await addPartner(page, name, "40");
 
 		await activeSwitch(page, name).click();
+		await expect(page.getByText("Parceiro desativado.").first()).toBeVisible();
 		await expect(settingsRow(page, name)).toContainText("Inativo");
 		await expect(activeSwitch(page, name)).toHaveAttribute("aria-checked", "false");
 
@@ -180,6 +181,7 @@ test.describe("partners", () => {
 		// Reactivated, it is offered again.
 		await openSettings(page, SLUG, "Parceiros");
 		await activeSwitch(page, name).click();
+		await expect(page.getByText("Parceiro reativado.").first()).toBeVisible();
 		await expect(settingsRow(page, name)).not.toContainText("Inativo");
 		await openNewEntry(page, SLUG);
 		expect(await optionTexts(page.getByLabel("Parceiro", { exact: true }))).toContain(
@@ -194,6 +196,8 @@ interface NamedList {
 	rename: string;
 	duplicate: string;
 	sample: string;
+	/** The toast after the switch turns the item off. */
+	deactivated: string;
 	/** Reads what the entry form offers for this list. */
 	offered(page: Page): Promise<string[]>;
 }
@@ -217,6 +221,7 @@ const NAMED_LISTS: NamedList[] = [
 		rename: "Renomear procedimento",
 		duplicate: "Já existe um procedimento com esse nome.",
 		sample: "Aplicação de Flúor",
+		deactivated: "Procedimento desativado.",
 		offered: offeredProcedures,
 	},
 	{
@@ -225,6 +230,7 @@ const NAMED_LISTS: NamedList[] = [
 		rename: "Renomear forma de pagamento",
 		duplicate: "Já existe uma forma de pagamento com esse nome.",
 		sample: "Cartão de Débito",
+		deactivated: "Forma de pagamento desativada.",
 		offered: offeredPaymentMethods,
 	},
 ];
@@ -278,6 +284,7 @@ for (const list of NAMED_LISTS) {
 			await addNamedItem(page, list.add, name);
 
 			await activeSwitch(page, name).click();
+			await expect(page.getByText(list.deactivated).first()).toBeVisible();
 			await expect(settingsRow(page, name)).toContainText("Inativo");
 			expect(await list.offered(page)).not.toContain(name);
 
@@ -287,6 +294,59 @@ for (const list of NAMED_LISTS) {
 		});
 	});
 }
+
+test("on a phone the tabs stay in one row that scrolls, 44 px tall @phone-only", async ({
+	page,
+}) => {
+	await openSettings(page, SLUG);
+	const tabs = page.getByRole("tablist", { name: "Áreas das configurações" });
+	const first = tabs.getByRole("tab", { name: "Clínica" });
+	const last = tabs.getByRole("tab", { name: "Usuários" });
+	const [firstBox, lastBox] = [await first.boundingBox(), await last.boundingBox()];
+	if (!firstBox || !lastBox) throw new Error("The tabs must be laid out.");
+	// One row: the last tab is beside the first, past the edge of a 390 px screen.
+	expect(lastBox.y).toBe(firstBox.y);
+	expect(firstBox.height).toBeGreaterThanOrEqual(44);
+	await expect(last).not.toBeInViewport();
+	await last.click();
+	await expect(last).toHaveAttribute("aria-selected", "true");
+	await expect(last).toBeInViewport();
+});
+
+test("at 360 px the arrow brings the hidden tabs fully in sight; the fade lets taps through @phone-only", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 640 });
+	await openSettings(page, SLUG);
+	const tabs = page.getByRole("tablist", { name: "Áreas das configurações" });
+	const last = tabs.getByRole("tab", { name: "Usuários" });
+	// The row that scrolls: its visible edges, where the fade and the arrow are.
+	const row = () =>
+		tabs.evaluate((list) => {
+			const box = (list.parentElement as HTMLElement).getBoundingClientRect();
+			return { left: box.left, right: box.right, middle: box.top + box.height / 2 };
+		});
+	const edge = await row();
+
+	// Under the fade, away from the arrow: the tap reaches the tab beneath.
+	await page.mouse.click(edge.right - 32, edge.middle);
+	await expect(tabs.getByRole("tab", { selected: true })).not.toHaveText("Clínica");
+
+	const fullyShown = async () => {
+		const box = await last.boundingBox();
+		return box !== null && box.x >= edge.left && box.x + box.width <= edge.right;
+	};
+	let taps = 0;
+	while (!(await fullyShown()) && taps < 6) {
+		await page.mouse.click(edge.right - 6, edge.middle);
+		taps += 1;
+		// The row scrolls smoothly; let it settle before measuring.
+		await page.waitForTimeout(500);
+	}
+	expect(await fullyShown()).toBe(true);
+	await last.click();
+	await expect(last).toHaveAttribute("aria-selected", "true");
+});
 
 test.describe("users", () => {
 	test("lists who has access, read-only, with the way to the account screen", async ({

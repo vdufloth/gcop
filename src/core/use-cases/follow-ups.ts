@@ -27,8 +27,8 @@ import {
 	clientId,
 	isoDate,
 	linkable,
+	notesText,
 	optionalId,
-	optionalText,
 	recordId,
 	recordVersion,
 } from "./shared.ts";
@@ -69,14 +69,14 @@ export const createFollowUpInput = z.object({
 	status: z
 		.enum(OPEN_FOLLOW_UP_STATUSES, { error: INVALID_STATUS })
 		.default("unscheduled"),
-	notes: optionalText,
+	notes: notesText,
 });
 export const updateFollowUpInput = z.object({
 	id: recordId,
 	version: recordVersion,
 	dueDate: optionalDueDate,
 	status: z.enum(FOLLOW_UP_STATUSES, { error: INVALID_STATUS }),
-	notes: optionalText,
+	notes: notesText,
 });
 export const followUpIdInput = z.object({ id: recordId });
 export const patientFollowUpsInput = z.object({ patientId: recordId });

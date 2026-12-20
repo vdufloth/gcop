@@ -7,7 +7,6 @@ import {
 	FileText,
 	HandCoins,
 	Home,
-	LogOut,
 	type LucideIcon,
 	Menu,
 	ReceiptText,
@@ -20,7 +19,6 @@ import {
 import { useState } from "react";
 import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
 import { InstallAppMenuItem } from "./install-app.tsx";
-import { Button } from "./ui/button.tsx";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -176,12 +174,12 @@ function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
 	);
 }
 
-/** Phones and tablets: bottom bar with the primary destinations and a "Mais" sheet. */
-export function ClinicBottomNav({
-	clinic,
-	overdueFollowUps,
-	onSignOut,
-}: NavProps & { onSignOut: () => void }) {
+/**
+ * Phones and tablets: bottom bar with the primary destinations and a "Mais"
+ * sheet. "Sair" is not here: it stays in the header, the one place on every
+ * layout.
+ */
+export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 	const [moreOpen, setMoreOpen] = useState(false);
 	const secondary = NAV.filter((item) => !item.primary);
 
@@ -241,14 +239,6 @@ export function ClinicBottomNav({
 							</Link>
 						))}
 						<InstallAppMenuItem onOpen={() => setMoreOpen(false)} />
-						<Button
-							variant="ghost"
-							className="min-h-12 justify-start gap-3 px-3"
-							onClick={onSignOut}
-						>
-							<LogOut aria-hidden="true" className="size-5" />
-							Sair
-						</Button>
 					</div>
 				</SheetContent>
 			</Sheet>

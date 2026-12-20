@@ -59,8 +59,15 @@ function transferIn(row: MonthSummary | YearTotals, key: TransferKey): number {
 	return typeof line === "number" ? line : line.total;
 }
 
-/** The figures of a row in the order of the table's columns, as plain cents. */
-function figuresOf(row: MonthSummary | YearTotals, keys: TransferKey[]): number[] {
+/**
+ * The figures of a row in the order of the table's columns, as plain cents;
+ * `overpaid` when the year has the "Pago a mais" column.
+ */
+function figuresOf(
+	row: MonthSummary | YearTotals,
+	keys: TransferKey[],
+	overpaid: boolean,
+): number[] {
 	return [
 		row.revenue,
 		row.received,
@@ -72,10 +79,11 @@ function figuresOf(row: MonthSummary | YearTotals, keys: TransferKey[]): number[
 		row.fixedCosts,
 		row.netProfit,
 		row.open,
+		...(overpaid ? [row.overpaid] : []),
 	];
 }
 
-function columnLabels(keys: TransferKey[]): string[] {
+function columnLabels(keys: TransferKey[], overpaid: boolean): string[] {
 	return [
 		"Lançamentos",
 		"Faturamento",
@@ -88,6 +96,7 @@ function columnLabels(keys: TransferKey[]): string[] {
 		"Custos fixos",
 		"Lucro líquido",
 		"Em aberto",
+		...(overpaid ? ["Pago a mais"] : []),
 	];
 }
 
@@ -96,8 +105,9 @@ function tableRow(
 	label: string,
 	row: MonthSummary | YearTotals,
 	keys: TransferKey[],
+	overpaid: boolean,
 ): string[] {
-	return [label, String(row.entries), ...figuresOf(row, keys).map(plain)];
+	return [label, String(row.entries), ...figuresOf(row, keys, overpaid).map(plain)];
 }
 
 function monthRowLabel(month: MonthSummary): string {
@@ -138,14 +148,16 @@ test.describe("year table", () => {
 		await openYear(page, CURRENT_YEAR);
 		const { headers, rows } = await readTable(page.getByRole("table"));
 
-		expect(headers).toEqual(["Mês", ...columnLabels(keys)]);
+		expect(headers).toEqual(["Mês", ...columnLabels(keys, statement.overpaid)]);
 		const months = statement.months.map((month) =>
-			tableRow(monthRowLabel(month), month, keys),
+			tableRow(monthRowLabel(month), month, keys, statement.overpaid),
 		);
 		// rows[0] is the header row: it has no row header and no cells of its own.
 		expect(rows.slice(-13, -1)).toEqual(months);
 		if (statement.totals === null) throw new Error("2027 must have totals.");
-		expect(rows.at(-1)).toEqual(tableRow("2027 até março", statement.totals, keys));
+		expect(rows.at(-1)).toEqual(
+			tableRow("2027 até março", statement.totals, keys, statement.overpaid),
+		);
 	});
 
 	test("forecast months carry revenue and fixed costs but stay out of the totals", () => {
@@ -169,11 +181,15 @@ test.describe("year table", () => {
 		await openYear(page, CURRENT_YEAR - 1);
 		const { headers, rows } = await readTable(page.getByRole("table"));
 
-		expect(headers).toEqual(["Mês", ...columnLabels(keys)]);
+		expect(headers).toEqual(["Mês", ...columnLabels(keys, statement.overpaid)]);
 		if (statement.totals === null) throw new Error("2026 must have totals.");
-		expect(rows.at(-1)).toEqual(tableRow("2026", statement.totals, keys));
+		expect(rows.at(-1)).toEqual(
+			tableRow("2026", statement.totals, keys, statement.overpaid),
+		);
 		const december = statement.months[11];
-		expect(rows.at(-2)).toEqual(tableRow("Dezembro", december, keys));
+		expect(rows.at(-2)).toEqual(
+			tableRow("Dezembro", december, keys, statement.overpaid),
+		);
 		await expect(page.getByText("(previsão)")).toHaveCount(0);
 	});
 
@@ -206,8 +222,8 @@ test.describe("year on a phone", () => {
 		await openYear(page, CURRENT_YEAR);
 
 		const totals = sectionOf(page, "Total de 2027 até março");
-		const labels = columnLabels(keys).slice(1);
-		const figures = figuresOf(statement.totals, keys);
+		const labels = columnLabels(keys, statement.overpaid).slice(1);
+		const figures = figuresOf(statement.totals, keys, statement.overpaid);
 		await expect(figureOf(totals, "Lançamentos")).toHaveText(
 			String(statement.totals.entries),
 		);
@@ -234,6 +250,30 @@ test.describe("year on a phone", () => {
 		).toBeVisible();
 		await expectCards(page, february);
 	});
+});
+
+test("the overpayment shows in the year: a column of the table and a note on the month's card @phone", async ({
+	page,
+	isPhone,
+}) => {
+	const statement = yearStatement(CURRENT_YEAR);
+	const january = statement.months[0];
+	// Guards the dataset: without an overpaid entry nothing here is tested.
+	expect(statement.overpaid).toBe(true);
+	expect(january.overpaid).toBeGreaterThan(0);
+	await openYear(page, CURRENT_YEAR);
+	if (isPhone) {
+		const card = sectionOf(page, "Mês a mês").getByRole("link", { name: /Janeiro/ });
+		await expect(card).toContainText(`pago a mais ${brl(january.overpaid)}`);
+		expect(statement.months[2].overpaid).toBe(0);
+		const march = sectionOf(page, "Mês a mês").getByRole("link", { name: /Março/ });
+		await expect(march).not.toContainText("pago a mais");
+		return;
+	}
+	const { headers, rows } = await readTable(page.getByRole("table"));
+	expect(headers.at(-1)).toBe("Pago a mais");
+	const row = rows.find((each) => each[0] === "Janeiro") ?? [];
+	expect(row.at(-1)).toBe(plain(january.overpaid));
 });
 
 test.describe("month detail", () => {

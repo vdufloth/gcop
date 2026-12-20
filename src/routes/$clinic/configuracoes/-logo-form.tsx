@@ -56,16 +56,16 @@ export function LogoForm({
 		const problem = await send(picked).catch(() => UPLOAD_FAILED);
 		setPending(false);
 		if (problem) return setError(problem);
-		toast.success("Logo salvo.");
 		await router.invalidate();
+		toast.success("Logo salvo.");
 	}
 
 	async function remove(): Promise<SubmitOutcome> {
 		const result = await deleteClinicLogo({ data: { clinicSlug: clinic } });
 		if (!result.ok) return { error: result.message };
 		setError(null);
-		toast.success("Logo removido.");
 		await router.invalidate();
+		toast.success("Logo removido.");
 		return "done";
 	}
 

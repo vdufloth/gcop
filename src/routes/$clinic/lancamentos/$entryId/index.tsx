@@ -34,7 +34,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
 		getEntryDetail({
 			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
 		}),
-	head: ({ match }) => clinicHead("Lançamento", match.context),
+	head: ({ match }) => clinicHead("Lançamento", match),
 	component: EntryDetail,
 	notFoundComponent: ClinicNotFound,
 });
@@ -222,7 +222,6 @@ function DeleteEntryButton({
 			data: { clinicSlug: clinic, input: { id: entry.id } },
 		});
 		if (!result.ok) return failureOf(result);
-		toast.success("Lançamento excluído.");
 		await navigate({
 			to: "/$clinic/lancamentos",
 			params: { clinic },
@@ -230,6 +229,7 @@ function DeleteEntryButton({
 		});
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();
+		toast.success("Lançamento excluído.");
 		return "done";
 	}
 

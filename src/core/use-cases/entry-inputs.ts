@@ -4,6 +4,7 @@ import {
 	clientId,
 	isoDate,
 	moneyCents,
+	notesText,
 	optionalId,
 	optionalMonth,
 	optionalText,
@@ -41,7 +42,7 @@ const commonFields = {
 	 * a new entry or a new partner, the frozen rate otherwise.
 	 */
 	commissionRateBps: rateBps.nullish(),
-	notes: optionalText,
+	notes: notesText,
 };
 
 const appointmentFields = {
@@ -54,7 +55,7 @@ const appointmentFields = {
 const contractFields = {
 	kind: z.literal("contract", { error: INVALID_KIND }),
 	payerId: requiredId("Escolha o pagador."),
-	description: optionalText,
+	description: optionalText("A descrição deve"),
 	durationMinutes: z
 		.number({ error: "Duração inválida." })
 		.int("Duração inválida.")

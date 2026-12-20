@@ -26,9 +26,9 @@ import {
 	isoDate,
 	linkable,
 	moneyCents,
+	notesText,
 	optionalId,
 	optionalMonth,
-	optionalText,
 	recordId,
 	recordVersion,
 } from "./shared.ts";
@@ -53,7 +53,7 @@ const receiptFields = {
 		"O valor do recebimento deve ser maior que zero.",
 	),
 	paymentMethodId: optionalId,
-	notes: optionalText,
+	notes: notesText,
 };
 
 export const registerReceiptInput = z.object({

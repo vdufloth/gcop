@@ -52,7 +52,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/novo")({
 	validateSearch,
 	loaderDeps: ({ search }) => ({ patient: search.patient }),
 	loader: ({ params, deps }) => preselectedPatient(params.clinic, deps.patient),
-	head: ({ match }) => clinicHead("Novo lançamento", match.context),
+	head: ({ match }) => clinicHead("Novo lançamento", match),
 	component: NewEntry,
 });
 

@@ -14,7 +14,8 @@
  */
 export function isOfflineError(
 	error: unknown,
-	online: boolean = typeof navigator === "undefined" || navigator.onLine,
+	// Node has a `navigator` without `onLine`: only an explicit false is offline.
+	online: boolean = typeof navigator === "undefined" || navigator.onLine !== false,
 ): boolean {
 	if (!online) return true;
 	if (!(error instanceof TypeError)) return false;

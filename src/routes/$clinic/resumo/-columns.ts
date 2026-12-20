@@ -23,10 +23,16 @@ export interface StatementColumn {
  * one for that material ("Repasse sem parceiro"), so the transfer columns add
  * up to commissions plus material.
  *
+ * "Pago a mais" (received beyond the amount of an entry) comes last, only in a
+ * year that has some: as in the month's detail, it is not taken off "Em aberto".
+ *
  * Example: `statementColumns([{ partnerId, name: "Parceira A" }])` has a
  * "Repasse Parceira A" column between "Material" and "Lucro antes dos custos fixos".
  */
-export function statementColumns(partners: StatementPartner[]): StatementColumn[] {
+export function statementColumns(
+	partners: StatementPartner[],
+	{ overpaid = false }: { overpaid?: boolean } = {},
+): StatementColumn[] {
 	const transfers = partners.map(
 		(partner): StatementColumn => ({
 			key: `transfer:${partner.partnerId ?? ""}`,
@@ -55,7 +61,23 @@ export function statementColumns(partners: StatementPartner[]): StatementColumn[
 		{ key: "fixed", label: "Custos fixos", value: (row) => row.fixedCostsCents },
 		{ key: "net", label: "Lucro líquido", value: (row) => row.netProfitCents },
 		{ key: "open", label: "Em aberto", value: (row) => row.openCents },
+		...(overpaid ? [OVERPAID_COLUMN] : []),
 	];
+}
+
+const OVERPAID_COLUMN: StatementColumn = {
+	key: "overpaid",
+	label: "Pago a mais",
+	value: (row) => row.overpaidCents,
+};
+
+/**
+ * Whether some month of the year received more than an entry's amount.
+ *
+ * Example: `hasOverpayment(statement2027)` → `true` when January has an overpaid entry.
+ */
+export function hasOverpayment(statement: Pick<YearlyStatement, "months">): boolean {
+	return statement.months.some((month) => month.overpaidCents > 0);
 }
 
 /**

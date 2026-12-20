@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ForecastSummary } from "../../../components/forecast-summary.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
 import { OptionSelect, type SelectOption } from "../../../components/option-select.tsx";
 import {
@@ -14,6 +15,7 @@ import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { hoursInputValue } from "../../../core/domain/duration.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
 import {
 	type EntryDraft,
@@ -90,11 +92,11 @@ export function ContractFields({
 			</FormField>
 			<div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
 				<FormField label="Descrição" htmlFor="entry-description">
-					<Input
+					<LimitedInput
 						id="entry-description"
 						name="description"
 						defaultValue={description}
-						maxLength={2000}
+						limit={TEXT_LIMITS.text}
 						autoComplete="off"
 					/>
 				</FormField>

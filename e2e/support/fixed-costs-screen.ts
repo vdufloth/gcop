@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { brl, monthName, plain } from "../model/money.ts";
 import { expect } from "./fixtures.ts";
-import { clinicPath, openScreen } from "./screen.ts";
+import { clinicPath, openScreen, pickMonth } from "./screen.ts";
 
 /*
  * Readers and actions of the fixed-costs screen, shared by its two spec files.
@@ -124,7 +124,7 @@ export async function fillCost(dialog: Locator, cost: Partial<NewCost>): Promise
 		await dialog.getByLabel("Valor padrão por mês").fill(cost.standard);
 	}
 	if (cost.from !== undefined) {
-		await dialog.getByLabel("Conta a partir de").fill(cost.from);
+		await pickMonth(dialog, "Conta a partir de", cost.from);
 	}
 }
 

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
 	gcTime: 0,
 	preloadGcTime: 0,
 	preload: false,
-	head: ({ match }) => clinicHead("Editar lançamento", match.context),
+	head: ({ match }) => clinicHead("Editar lançamento", match),
 	component: EditEntry,
 	notFoundComponent: ClinicNotFound,
 });

@@ -91,7 +91,7 @@ test("the home lists the same open entries and links to the view with the same t
 		await expectRow(rows.nth(index), entryOf(key));
 	}
 	const link = page.getByRole("link", {
-		name: `Ver os ${open.length} em aberto de todos os meses`,
+		name: `Ver ${open.length === 1 ? "o" : "os"} ${open.length} ${open.length === 1 ? "lançamento" : "lançamentos"} em aberto de todos os meses`,
 	});
 	await expect(link).toBeVisible();
 	await expect(page.getByText(`(${brl(openTotal)} a receber)`)).toBeVisible();

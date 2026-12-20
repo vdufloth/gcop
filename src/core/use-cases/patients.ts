@@ -3,14 +3,14 @@ import { EARLIEST_BIRTH_DATE, isIsoDate } from "../domain/dates.ts";
 import { OPEN_FOLLOW_UP_STATUSES } from "../domain/follow-up.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
-import { searchKey } from "../domain/text.ts";
+import { searchKey, TEXT_LIMITS } from "../domain/text.ts";
 import type { Patient, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
 	activeFlag,
 	assertSameVersion,
 	assertSaved,
-	optionalText,
+	notesText,
 	recordId,
 	recordName,
 	recordVersion,
@@ -37,7 +37,10 @@ const patientFields = {
 	guardianName: z
 		.string({ error: "Nome do responsável inválido." })
 		.trim()
-		.max(120, "O nome do responsável deve ter no máximo 120 caracteres.")
+		.max(
+			TEXT_LIMITS.name,
+			`O nome do responsável deve ter no máximo ${TEXT_LIMITS.name} caracteres.`,
+		)
 		.nullish()
 		.transform((value) => value || null),
 	/** WhatsApp of the guardian; any punctuation is accepted, digits are stored. */
@@ -57,7 +60,7 @@ const patientFields = {
 			}
 			return digits;
 		}),
-	notes: optionalText,
+	notes: notesText,
 };
 
 export const searchPatientsInput = z.object({

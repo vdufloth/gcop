@@ -28,7 +28,7 @@ export const Route = createFileRoute("/$clinic/")({
 		]);
 		return { summary, open, followUps };
 	},
-	head: ({ match }) => clinicHead("Início", match.context),
+	head: ({ match }) => clinicHead("Início", match),
 	component: Dashboard,
 });
 
@@ -103,7 +103,8 @@ function Dashboard() {
 						params={{ clinic }}
 						className="underline"
 					>
-						Ver os {open.total.count} em aberto de todos os meses
+						{seeAll(open.total.count, ["lançamento", "lançamentos"])} em aberto de todos
+						os meses
 					</Link>{" "}
 					({formatBRL(open.total.openCents)} a receber).
 				</p>
@@ -117,8 +118,8 @@ function Dashboard() {
 type Alerts = Awaited<ReturnType<typeof getFollowUpAlerts>>;
 
 /**
- * Overdue and upcoming follow-ups, the first few of each, with links to the
- * follow-up screen for the rest and for the actions.
+ * Overdue and upcoming follow-ups, the first few of each in two lines apiece,
+ * with links to the follow-up screen for the rest and for the actions.
  */
 function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) {
 	const { overdue, upcoming, overdueCount, upcomingCount } = alerts;
@@ -128,7 +129,7 @@ function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) 
 			{overdue.length === 0 ? (
 				<EmptyState title="Nenhum retorno atrasado." />
 			) : (
-				<FollowUpList clinic={clinic} followUps={overdue} />
+				<FollowUpList clinic={clinic} followUps={overdue} compact />
 			)}
 			<AlertsFooter
 				clinic={clinic}
@@ -141,7 +142,7 @@ function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) 
 			{upcoming.length === 0 ? (
 				<EmptyState title="Nenhum retorno previsto para os próximos dias." />
 			) : (
-				<FollowUpList clinic={clinic} followUps={upcoming} />
+				<FollowUpList clinic={clinic} followUps={upcoming} compact />
 			)}
 			<AlertsFooter
 				clinic={clinic}

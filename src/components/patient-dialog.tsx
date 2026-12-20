@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { patientHint } from "../core/domain/patient.ts";
 import { formatPhone } from "../core/domain/phone.ts";
+import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { addPatient, savePatient } from "../server/patients.functions.ts";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { LimitedInput, LimitedTextarea } from "./limited-field.tsx";
 import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 export interface PatientFormValues {
 	id: string;
@@ -121,11 +122,11 @@ export function PatientDialog({
 			onSubmit={submit}
 		>
 			<FormField label="Nome" htmlFor="patient-name">
-				<Input
+				<LimitedInput
 					id="patient-name"
 					name="name"
 					defaultValue={patient?.name ?? initialName}
-					maxLength={120}
+					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 					required
 					// A different name needs a new duplicate check.
@@ -144,11 +145,11 @@ export function PatientDialog({
 				/>
 			</FormField>
 			<FormField label="Responsável" htmlFor="patient-guardian-name">
-				<Input
+				<LimitedInput
 					id="patient-guardian-name"
 					name="guardianName"
 					defaultValue={patient?.guardianName ?? ""}
-					maxLength={120}
+					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 				/>
 			</FormField>
@@ -169,11 +170,11 @@ export function PatientDialog({
 				/>
 			</FormField>
 			<FormField label="Observações" htmlFor="patient-notes">
-				<Textarea
+				<LimitedTextarea
 					id="patient-notes"
 					name="notes"
 					defaultValue={patient?.notes ?? ""}
-					maxLength={2000}
+					limit={TEXT_LIMITS.text}
 					rows={3}
 				/>
 			</FormField>

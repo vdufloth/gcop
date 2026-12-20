@@ -9,15 +9,16 @@ import {
 	OPEN_FOLLOW_UP_STATUSES,
 } from "../core/domain/follow-up.ts";
 import { newId } from "../core/domain/id.ts";
+import { TEXT_LIMITS } from "../core/domain/text.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
 import { addFollowUp, saveFollowUp } from "../server/follow-ups.functions.ts";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { LimitedTextarea } from "./limited-field.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import { PatientPicker, type PickedPatient } from "./patient-picker.tsx";
 import { Button } from "./ui/button.tsx";
 import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 /** Who a new follow-up is for, and the appointment it comes from, when known. */
 export interface FollowUpTarget {
@@ -180,11 +181,11 @@ export function FollowUpDialog({
 				/>
 			</FormField>
 			<FormField label="Observações" htmlFor="follow-up-notes">
-				<Textarea
+				<LimitedTextarea
 					id="follow-up-notes"
 					name="notes"
 					defaultValue={followUp?.notes ?? ""}
-					maxLength={2000}
+					limit={TEXT_LIMITS.text}
 					rows={2}
 				/>
 			</FormField>

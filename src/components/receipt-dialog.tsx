@@ -7,10 +7,12 @@ import {
 import type { IsoDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import type { Cents } from "../core/domain/money.ts";
+import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { addReceipt, saveReceipt } from "../server/receipts.functions.ts";
 import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { LimitedTextarea } from "./limited-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import {
@@ -19,7 +21,6 @@ import {
 	TargetSummary,
 } from "./receipt-target.tsx";
 import { Input } from "./ui/input.tsx";
-import { Textarea } from "./ui/textarea.tsx";
 
 /** The receipt being edited. */
 export interface ReceiptFormValues {
@@ -211,11 +212,11 @@ export function ReceiptDialog({
 				/>
 			</FormField>
 			<FormField label="Observações" htmlFor="receipt-notes">
-				<Textarea
+				<LimitedTextarea
 					id="receipt-notes"
 					name="notes"
 					defaultValue={receipt?.notes ?? ""}
-					maxLength={2000}
+					limit={TEXT_LIMITS.text}
 					rows={2}
 				/>
 			</FormField>

@@ -3,15 +3,17 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConcernWarnings, SAVE_ANYWAY } from "../../../components/concern-warnings.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedTextarea } from "../../../components/limited-field.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
-import { Textarea } from "../../../components/ui/textarea.tsx";
 import { useEntryChoices } from "../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
 import { concernsKey, mustConfirm } from "../../../core/domain/confirmation.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
 import { newId } from "../../../core/domain/id.ts";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
+import { focusFirstInvalid } from "../../../lib/focus-invalid.ts";
 import { addEntry, saveEntry } from "../../../server/entries.functions.ts";
 import {
 	draftConcerns,
@@ -130,11 +132,13 @@ export function EntryForm({
 		});
 	}
 
-	async function saveAndLeave(input: EntryInputFields) {
+	async function saveAndLeave(input: EntryInputFields, form: HTMLFormElement) {
 		const saved = await save(input);
-		if ("error" in saved) return setFailure(saved);
+		if ("error" in saved) {
+			setFailure(saved);
+			return focusFirstInvalid(form);
+		}
 		remember();
-		toast.success(entry ? "Lançamento salvo." : "Lançamento criado.");
 		releaseGuard();
 		// Fresh data first: the detail must not open on what was cached.
 		await router.invalidate();
@@ -142,6 +146,7 @@ export function EntryForm({
 			to: "/$clinic/lancamentos/$entryId",
 			params: { clinic, entryId: saved.id },
 		});
+		toast.success(entry ? "Lançamento salvo." : "Lançamento criado.");
 	}
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -149,7 +154,8 @@ export function EntryForm({
 		if (event.target !== event.currentTarget) return;
 		event.preventDefault();
 		if (submitting.current) return;
-		const read = readEntryInput(new FormData(event.currentTarget), draft, partner);
+		const form = event.currentTarget;
+		const read = readEntryInput(new FormData(form), draft, partner);
 		if ("error" in read) return setFailure({ error: read.error, conflict: false });
 		if (mustConfirm(concerns, confirmedKey)) {
 			setFailure(null);
@@ -159,7 +165,7 @@ export function EntryForm({
 		setPending(true);
 		setFailure(null);
 		try {
-			await saveAndLeave(read.value);
+			await saveAndLeave(read.value, form);
 		} catch {
 			setFailure({
 				error: "Não foi possível salvar. Tente de novo.",
@@ -178,6 +184,7 @@ export function EntryForm({
 
 	return (
 		<form
+			method="post"
 			className="flex max-w-xl flex-col gap-4"
 			onSubmit={onSubmit}
 			onChange={() => setDirty(true)}
@@ -242,11 +249,11 @@ export function EntryForm({
 				/>
 			) : null}
 			<FormField label="Observações" htmlFor="entry-notes">
-				<Textarea
+				<LimitedTextarea
 					id="entry-notes"
 					name="notes"
 					defaultValue={entry?.notes ?? ""}
-					maxLength={2000}
+					limit={TEXT_LIMITS.text}
 					rows={3}
 				/>
 			</FormField>

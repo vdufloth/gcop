@@ -42,7 +42,7 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId")({
 		]);
 		return { patient, entries, followUps };
 	},
-	head: ({ match }) => clinicHead("Paciente", match.context),
+	head: ({ match }) => clinicHead("Paciente", match),
 	component: PatientDetail,
 	notFoundComponent: ClinicNotFound,
 });
@@ -146,8 +146,8 @@ function PatientDetail() {
 				open={editing}
 				onOpenChange={setEditing}
 				onSaved={async () => {
-					toast.success("Paciente salvo.");
 					await router.invalidate();
+					toast.success("Paciente salvo.");
 				}}
 			/>
 		</section>
@@ -178,8 +178,8 @@ function PatientLifecycle({
 		const input = { id: patient.id, active, closeFollowUps };
 		const result = await togglePatient({ data: { clinicSlug: clinic, input } });
 		if (!result.ok) return result;
-		toast.success(toggledMessage(active, result.value.closedFollowUps));
 		await router.invalidate();
+		toast.success(toggledMessage(active, result.value.closedFollowUps));
 		return result;
 	}
 
@@ -208,10 +208,10 @@ function PatientLifecycle({
 			data: { clinicSlug: clinic, input: { id: patient.id } },
 		});
 		if (!result.ok) return failureOf(result);
-		toast.success("Paciente excluído.");
 		await navigate({ to: "/$clinic/pacientes", params: { clinic } });
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();
+		toast.success("Paciente excluído.");
 		return "done";
 	}
 

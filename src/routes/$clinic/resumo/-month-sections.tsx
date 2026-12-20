@@ -266,7 +266,7 @@ function PartnerTransferLine({
 			>
 				<span className="min-w-0 break-words">
 					<span className="flex flex-wrap items-center gap-2">
-						<span className={linkStyle}>{partner.name}</span>
+						<span className={`min-w-0 wrap-anywhere ${linkStyle}`}>{partner.name}</span>
 						<InactiveBadge active={partner.active} />
 					</span>
 					<span className="block text-xs text-muted-foreground">

@@ -6,7 +6,7 @@ import {
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { MONTH_RANGE } from "../../../components/month-search.ts";
-import { Input } from "../../../components/ui/input.tsx";
+import { MonthSelect } from "../../../components/month-select.tsx";
 import { formatMonth, type YearMonth } from "../../../core/domain/dates.ts";
 import type { FixedCostRow } from "../../../core/use-cases/fixed-costs.ts";
 import { finishFixedCost } from "../../../server/fixed-costs.functions.ts";
@@ -89,15 +89,12 @@ export function EndCostDialog({
 						: `Até ${formatMonth(choices.max)}, o último mês em que ele conta hoje.`
 				}
 			>
-				<Input
+				<MonthSelect
 					id="end-from"
+					label="Deixa de contar a partir de"
 					name="fromMonth"
-					type="month"
-					className="w-auto self-start"
 					defaultValue={choices.start}
-					min={choices.min}
-					max={choices.max}
-					aria-required="true"
+					range={{ first: choices.min, last: choices.max }}
 					onChange={past.reset}
 				/>
 			</FormField>

@@ -6,7 +6,7 @@ import {
 	activeFlag,
 	type ListFilter,
 	listFilter,
-	optionalText,
+	notesText,
 	recordId,
 	recordName,
 } from "./shared.ts";
@@ -15,7 +15,7 @@ type Repos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Pagador não encontrado.";
 
-export const createPayerInput = z.object({ name: recordName, notes: optionalText });
+export const createPayerInput = z.object({ name: recordName, notes: notesText });
 export const updatePayerInput = createPayerInput.extend({ id: recordId });
 export const setPayerActiveInput = z.object({ id: recordId, active: activeFlag });
 

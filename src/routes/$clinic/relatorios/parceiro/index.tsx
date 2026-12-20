@@ -54,7 +54,7 @@ export const Route = createFileRoute("/$clinic/relatorios/parceiro/")({
 	head: ({ match, loaderData }) =>
 		loaderData?.report
 			? { meta: [{ title: reportTitle(loaderData.report) }] }
-			: clinicHead("Relatórios", match.context),
+			: clinicHead("Relatório do parceiro", match),
 	component: PartnerReportPage,
 	notFoundComponent: ClinicNotFound,
 });

@@ -13,15 +13,23 @@ import { withClinic } from "./clinic-middleware.ts";
 import { currentUser, repositories } from "./session.ts";
 
 /**
- * Where "/" should send the visitor: their clinic, or the login page. The only
- * server function outside a clinic: it reads nothing but the user's own
- * memberships.
+ * Where "/" should send the visitor: their clinic, or the login page. Outside
+ * a clinic, like `hasSession` (the list `OUTSIDE_A_CLINIC` of
+ * server-functions.test.ts): it reads nothing but the user's own memberships.
  */
 export const resolveHome = createServerFn({ method: "GET" }).handler(async () => {
 	const user = await currentUser();
 	if (!user) throw redirect({ to: "/login" });
 	const [first] = await listUserClinics(repositories(), user.id);
 	return { clinicSlug: first?.slug ?? null };
+});
+
+/**
+ * Whether the request came with an open session: the login screen sends a
+ * signed-in user on to the clinic instead of showing the form again.
+ */
+export const hasSession = createServerFn({ method: "GET" }).handler(async () => {
+	return { signedIn: (await currentUser()) !== null };
 });
 
 export const getClinicShell = createServerFn({ method: "GET" })

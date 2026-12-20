@@ -102,7 +102,7 @@ function StatementHeading({
 			<PaperLetterhead clinic={clinic} name={report.clinicName} />
 			<h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
 				<span className="hidden print:inline">Relatório do parceiro —</span>
-				{report.partner.name}
+				<span className="min-w-0 wrap-anywhere">{report.partner.name}</span>
 				<span className="print:hidden">
 					<InactiveBadge active={report.partner.active} />
 				</span>

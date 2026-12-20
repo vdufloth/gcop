@@ -12,6 +12,7 @@ import {
 	type YearMonth,
 } from "../domain/dates.ts";
 import { formatBRL, MAX_MONEY_CENTS } from "../domain/money.ts";
+import { TEXT_LIMITS } from "../domain/text.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 
 /*
@@ -71,14 +72,27 @@ export const recordName = z
 	.string({ error: "Informe o nome." })
 	.trim()
 	.min(1, "Informe o nome.")
-	.max(120, "O nome deve ter no máximo 120 caracteres.");
+	.max(TEXT_LIMITS.name, `O nome deve ter no máximo ${TEXT_LIMITS.name} caracteres.`);
 
-export const optionalText = z
-	.string({ error: "Texto inválido." })
-	.trim()
-	.max(2000, "O texto deve ter no máximo 2000 caracteres.")
-	.nullish()
-	.transform((value) => value || null);
+/**
+ * An optional free text (notes, an entry's description), empty becoming
+ * `null`. Past the limit the message names the field, since a form may have
+ * two of them: `subject` is the field with its verb.
+ *
+ * Example: `description: optionalText("A descrição deve")` → "A descrição deve
+ * ter no máximo 2000 caracteres."
+ */
+export function optionalText(subject: string) {
+	return z
+		.string({ error: "Texto inválido." })
+		.trim()
+		.max(TEXT_LIMITS.text, `${subject} ter no máximo ${TEXT_LIMITS.text} caracteres.`)
+		.nullish()
+		.transform((value) => value || null);
+}
+
+/** The notes of a record (`optionalText`). */
+export const notesText = optionalText("As observações devem");
 
 /** A rate between 0% and 100%, in basis points. */
 export const rateBps = z

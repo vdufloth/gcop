@@ -107,3 +107,52 @@ export async function readTable(
 	}
 	return { headers, rows };
 }
+
+/**
+ * A month field: two lists, "Mês" and "Ano", in a group named by the field's
+ * label (the app's `MonthSelect`).
+ *
+ * Example: `monthField(dialog, "Conta a partir de")`.
+ */
+export function monthField(scope: Scope, label: string): Locator {
+	return scope.getByRole("group", { name: label, exact: true });
+}
+
+/**
+ * Chooses a month in a month field ("" empties an optional one): the year
+ * first, then the month, as a user would.
+ *
+ * Example: `await pickMonth(dialog, "Conta a partir de", "2027-04")`.
+ */
+export async function pickMonth(
+	scope: Scope,
+	label: string,
+	month: string,
+): Promise<void> {
+	const field = monthField(scope, label);
+	if (month === "") {
+		await field.getByRole("combobox", { name: "Mês" }).selectOption("");
+		return;
+	}
+	await field.getByRole("combobox", { name: "Ano" }).selectOption(month.slice(0, 4));
+	await field.getByRole("combobox", { name: "Mês" }).selectOption(month.slice(5, 7));
+}
+
+/**
+ * Expects the month a month field shows ("2027-03", or "" when empty).
+ *
+ * Example: `await expectMonth(page, "Ir para o mês", "2027-03")`.
+ */
+export async function expectMonth(
+	scope: Scope,
+	label: string,
+	month: string,
+): Promise<void> {
+	const field = monthField(scope, label);
+	await expect(field.getByRole("combobox", { name: "Ano" })).toHaveValue(
+		month.slice(0, 4),
+	);
+	await expect(field.getByRole("combobox", { name: "Mês" })).toHaveValue(
+		month.slice(5, 7),
+	);
+}

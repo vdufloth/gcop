@@ -23,11 +23,13 @@ export interface FollowUpActions {
 
 /**
  * When a follow-up is due and how far that is: "Previsto para 20/03/2027 · em
- * 5 dias". Closed ones keep the date without the day count.
+ * 5 dias" (`short`: "20/03/2027 · em 5 dias"). Closed ones keep the date
+ * without the day count.
  */
-export function dueLine(followUp: FollowUpView): string {
+export function dueLine(followUp: FollowUpView, short = false): string {
 	if (followUp.dueDate === null) return "Sem data prevista";
-	const planned = `Previsto para ${formatDate(followUp.dueDate)}`;
+	const date = formatDate(followUp.dueDate);
+	const planned = short ? date : `Previsto para ${date}`;
 	if (followUp.daysRemaining === null) return planned;
 	return `${planned} · ${dueText(followUp.daysRemaining)}`;
 }
@@ -40,6 +42,10 @@ export function dueLine(followUp: FollowUpView): string {
  * same name are told apart by a second line (guardian or birth date), and an
  * inactive patient is marked.
  *
+ * `compact` (the home screen) keeps two lines per follow-up: patient and
+ * situation, then the due date and how far it is (no "Previsto para"), with
+ * the WhatsApp link as an icon.
+ *
  * Example: `<FollowUpList clinic={clinic} followUps={board.overdue}
  * actions={dialogs} />`.
  */
@@ -48,12 +54,15 @@ export function FollowUpList({
 	followUps,
 	actions,
 	hidePatient = false,
+	compact = false,
 }: {
 	clinic: string;
 	followUps: FollowUpView[];
 	actions?: FollowUpActions;
 	hidePatient?: boolean;
+	compact?: boolean;
 }) {
+	if (compact) return <CompactFollowUpList clinic={clinic} followUps={followUps} />;
 	return (
 		<ul className="divide-y rounded-lg border">
 			{followUps.map((followUp) => (
@@ -93,7 +102,7 @@ function FollowUpText({
 						to="/$clinic/pacientes/$patientId"
 						params={{ clinic, patientId: followUp.patientId }}
 						preload={false}
-						className="font-medium break-words underline-offset-4 hover:underline"
+						className="min-w-0 font-medium wrap-anywhere underline-offset-4 hover:underline"
 					>
 						{followUp.patientName}
 					</Link>
@@ -117,6 +126,64 @@ function FollowUpText({
 			<FollowUpOriginLine clinic={clinic} followUp={followUp} />
 			{followUp.notes ? <FollowUpNotes notes={followUp.notes} /> : null}
 		</div>
+	);
+}
+
+/** Two lines per follow-up, for the home screen (see `FollowUpList`). */
+function CompactFollowUpList({
+	clinic,
+	followUps,
+}: {
+	clinic: string;
+	followUps: FollowUpView[];
+}) {
+	return (
+		<ul className="divide-y rounded-lg border">
+			{followUps.map((followUp) => (
+				<li key={followUp.id} className="flex items-center gap-2 py-2 pr-2 pl-4">
+					<div className="flex min-w-0 flex-1 flex-col">
+						<span className="flex min-w-0 items-center gap-2">
+							<Link
+								to="/$clinic/pacientes/$patientId"
+								params={{ clinic, patientId: followUp.patientId }}
+								preload={false}
+								className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
+							>
+								{followUp.patientName}
+							</Link>
+							{followUp.patientHint ? (
+								<span className="min-w-0 shrink truncate text-sm text-muted-foreground">
+									{followUp.patientHint}
+								</span>
+							) : null}
+							<span className="ml-auto shrink-0">
+								<FollowUpStatusBadge status={followUp.status} />
+							</span>
+						</span>
+						{/* Wraps rather than cut: how late it is must stay in sight. */}
+						<span
+							className={`text-sm ${
+								followUp.urgency === "overdue" ? "font-medium text-destructive" : ""
+							}`}
+						>
+							{dueLine(followUp, true)}
+						</span>
+					</div>
+					{followUp.whatsAppUrl ? (
+						<Button variant="ghost" size="icon" className="size-10 shrink-0" asChild>
+							<a
+								href={followUp.whatsAppUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label={`WhatsApp do ${followUpLabel(followUp)}`}
+							>
+								<MessageCircle aria-hidden="true" />
+							</a>
+						</Button>
+					) : null}
+				</li>
+			))}
+		</ul>
 	);
 }
 

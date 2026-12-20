@@ -115,8 +115,8 @@ function PartnerItem({
 			className={`${ITEM} hover:bg-accent`}
 		>
 			<span className="flex min-w-0 flex-col gap-0.5">
-				<span className="flex flex-wrap items-center gap-2 font-medium break-words">
-					{partner.name}
+				<span className="flex flex-wrap items-center gap-2 font-medium">
+					<span className="min-w-0 wrap-anywhere">{partner.name}</span>
 					<InactiveBadge active={partner.active} />
 				</span>
 				<Amounts row={row} />

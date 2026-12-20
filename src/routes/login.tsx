@@ -1,12 +1,19 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { Button } from "../components/ui/button.tsx";
 import { Input } from "../components/ui/input.tsx";
 import { Label } from "../components/ui/label.tsx";
 import { authClient } from "../lib/auth-client.ts";
 import { pageTitle } from "../lib/page-title.ts";
+import { hasSession } from "../server/clinic.functions.ts";
 
 export const Route = createFileRoute("/login")({
+	// Already signed in (a bookmark, "back" after entering): on to the clinic,
+	// which `/` picks (or says that the user has none).
+	beforeLoad: async () => {
+		const { signedIn } = await hasSession();
+		if (signedIn) throw redirect({ to: "/" });
+	},
 	head: () => ({ meta: [{ title: pageTitle("Entrar") }] }),
 	component: Login,
 });
@@ -39,7 +46,7 @@ function Login() {
 			<p className="mt-1 text-sm text-muted-foreground">
 				Gestão de Clínica Odontopediátrica
 			</p>
-			<form className="mt-8 flex flex-col gap-4" onSubmit={onSubmit}>
+			<form method="post" className="mt-8 flex flex-col gap-4" onSubmit={onSubmit}>
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="email">E-mail</Label>
 					<Input

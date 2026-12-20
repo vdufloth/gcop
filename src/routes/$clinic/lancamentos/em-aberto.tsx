@@ -19,7 +19,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/em-aberto")({
 	loaderDeps: ({ search }) => ({ limit: search.show ?? OPEN_PAGE }),
 	loader: ({ params, deps }) =>
 		findOpenEntries({ data: { clinicSlug: params.clinic, input: deps } }),
-	head: ({ match }) => clinicHead("Em aberto", match.context),
+	head: ({ match }) => clinicHead("Em aberto", match),
 	component: OpenEntries,
 });
 

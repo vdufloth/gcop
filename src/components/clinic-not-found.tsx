@@ -1,4 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
+import { NOT_FOUND_TITLE } from "../lib/page-title.ts";
 
 /**
  * "Not found" shown inside the clinic layout. Set it as `notFoundComponent`
@@ -12,7 +13,7 @@ export function ClinicNotFound() {
 	const { clinic } = useParams({ strict: false });
 	return (
 		<section>
-			<h1 className="text-lg font-semibold">Página não encontrada</h1>
+			<h1 className="text-lg font-semibold">{NOT_FOUND_TITLE}</h1>
 			<p className="mt-1 text-sm text-muted-foreground">
 				O endereço não existe ou o registro foi excluído.
 			</p>

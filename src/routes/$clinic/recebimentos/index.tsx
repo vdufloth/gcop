@@ -39,7 +39,7 @@ export const Route = createFileRoute("/$clinic/recebimentos/")({
 	loaderDeps: ({ search }) => ({ month: search.month }),
 	loader: ({ params, deps }) =>
 		getReceipts({ data: { clinicSlug: params.clinic, input: deps } }),
-	head: ({ match }) => clinicHead("Recebimentos", match.context),
+	head: ({ match }) => clinicHead("Recebimentos", match),
 	component: Receipts,
 });
 

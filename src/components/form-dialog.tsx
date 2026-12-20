@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { focusFirstInvalid } from "../lib/focus-invalid.ts";
 import { Button } from "./ui/button.tsx";
 import {
 	Dialog,
@@ -129,13 +130,17 @@ export function FormDialog({
 		if (event.target !== event.currentTarget) return;
 		if (submitting.current) return;
 		submitting.current = true;
-		const form = new FormData(event.currentTarget);
+		const formElement = event.currentTarget;
+		const form = new FormData(formElement);
 		setPending(true);
 		setFailure(null);
 		try {
 			const outcome = await onSubmit(form);
 			if (outcome === "done") close();
-			else if (outcome !== "stay") setFailure(outcome);
+			else if (outcome !== "stay") {
+				setFailure(outcome);
+				focusFirstInvalid(formElement);
+			}
 		} catch {
 			setFailure({ error: failureMessage });
 		} finally {
@@ -152,68 +157,79 @@ export function FormDialog({
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
 			<DialogContent
-				// Narrow screens: the margins also clear the notch in landscape.
-				className="max-h-[90dvh] max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] overflow-y-auto"
+				// Narrow screens: the margins also clear the notch in landscape. The
+				// fields scroll; the buttons stay in sight below them (a phone held
+				// sideways, or a long form at 360×640, would push them off screen).
+				className="flex max-h-[90dvh] max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex-col gap-0 overflow-hidden p-0"
 				showCloseButton={false}
 			>
 				<CloseButton />
 				<form
-					className="flex flex-col gap-4"
+					method="post"
+					className="flex min-h-0 flex-1 flex-col"
 					onSubmit={handleSubmit}
 					onChange={() => setDirty(true)}
 				>
-					<DialogHeader>
+					{/* The title stays put above the fields, and the close button over it
+					    never sits on text scrolling by. */}
+					<DialogHeader className="shrink-0 px-6 pt-6 pr-14 pb-2 sm:pr-12">
 						<DialogTitle className="break-words">{title}</DialogTitle>
-						<DialogDescription className="break-words">
+					</DialogHeader>
+					<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pt-2 pb-4">
+						<DialogDescription
+							className={`break-words ${description ? "" : "sr-only"}`}
+						>
 							{description ?? ""}
 						</DialogDescription>
-					</DialogHeader>
-					{children}
-					{failure ? (
-						<div role="alert" className="flex flex-col items-start gap-2">
-							<p className="text-sm text-destructive">{failure.error}</p>
-							{failure.conflict ? (
-								<Button type="button" size="sm" variant="outline" onClick={reload}>
-									Recarregar
-								</Button>
-							) : null}
-						</div>
-					) : null}
-					{exits.length > 0 && !askingDiscard ? (
-						<div className="flex flex-wrap gap-2 border-t pt-4">
-							{exits.map((exit) => (
+						{children}
+						{exits.length > 0 && !askingDiscard ? (
+							<div className="flex flex-wrap gap-2 border-t pt-4">
+								{exits.map((exit) => (
+									<Button
+										key={exit.label}
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={pending}
+										onClick={() => leaveBy(exit)}
+									>
+										{exit.label}
+									</Button>
+								))}
+							</div>
+						) : null}
+					</div>
+					<div className="flex shrink-0 flex-col gap-3 border-t px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6">
+						{failure ? (
+							<div role="alert" className="flex flex-col items-start gap-2">
+								<p className="text-sm break-words text-destructive">{failure.error}</p>
+								{failure.conflict ? (
+									<Button type="button" size="sm" variant="outline" onClick={reload}>
+										Recarregar
+									</Button>
+								) : null}
+							</div>
+						) : null}
+						{askingDiscard ? (
+							<DiscardQuestion onKeep={keepEditing} onDiscard={close} />
+						) : (
+							<DialogFooter className="flex-row flex-wrap justify-end">
 								<Button
-									key={exit.label}
 									type="button"
 									variant="outline"
-									size="sm"
 									disabled={pending}
-									onClick={() => leaveBy(exit)}
+									onClick={close}
 								>
-									{exit.label}
+									{cancelLabel}
 								</Button>
-							))}
-						</div>
-					) : null}
-					{askingDiscard ? (
-						<DiscardQuestion onKeep={keepEditing} onDiscard={close} />
-					) : (
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								disabled={pending}
-								onClick={close}
-							>
-								{cancelLabel}
-							</Button>
-							{hideSubmit ? null : (
-								<Button type="submit" disabled={pending}>
-									{pending ? pendingLabel : submitLabel}
-								</Button>
-							)}
-						</DialogFooter>
-					)}
+								{hideSubmit ? null : (
+									<Button type="submit" disabled={pending}>
+										{pending ? pendingLabel : submitLabel}
+									</Button>
+								)}
+							</DialogFooter>
+						)}
+					</div>
 				</form>
 			</DialogContent>
 		</Dialog>
@@ -222,11 +238,12 @@ export function FormDialog({
 
 /**
  * The dialog's close button, named in Portuguese (the generated component
- * says "Close" and takes no label; it is switched off above).
+ * says "Close" and takes no label; it is switched off above). 44 px to tap on
+ * a phone, smaller on wide screens.
  */
 function CloseButton() {
 	return (
-		<DialogClose className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden [&_svg]:size-4">
+		<DialogClose className="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden sm:top-3 sm:right-3 sm:size-9 [&_svg]:size-4">
 			<X aria-hidden="true" />
 			<span className="sr-only">Fechar</span>
 		</DialogClose>

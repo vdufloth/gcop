@@ -6,11 +6,12 @@ import {
 	type SubmitOutcome,
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
-import { MONTH_RANGE } from "../../../components/month-search.ts";
-import { Input } from "../../../components/ui/input.tsx";
-import { isYearMonth, type YearMonth } from "../../../core/domain/dates.ts";
+import { MonthSelect } from "../../../components/month-select.tsx";
+import { isYearMonth, type YearMonth, yearOf } from "../../../core/domain/dates.ts";
 import { type Cents, formatBRL, readMoney } from "../../../core/domain/money.ts";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type {
 	CreateFixedCostInput,
 	FixedCostRow,
@@ -138,8 +139,6 @@ export function CostItemDialog({
 	);
 }
 
-const MONTH_FIELD = { type: "month", min: MONTH_RANGE.first, max: MONTH_RANGE.last };
-
 function CostFields({
 	item,
 	currentMonth,
@@ -154,11 +153,11 @@ function CostFields({
 	return (
 		<>
 			<FormField label="Descrição" htmlFor="cost-description">
-				<Input
+				<LimitedInput
 					id="cost-description"
 					name="description"
 					defaultValue={item?.description ?? ""}
-					maxLength={120}
+					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 					aria-required="true"
 				/>
@@ -197,12 +196,12 @@ function CategoryField({
 			htmlFor="cost-category"
 			hint="Opcional. Escreva uma nova ou escolha uma já usada."
 		>
-			<Input
+			<LimitedInput
 				id="cost-category"
 				name="category"
 				list="cost-categories"
 				defaultValue={item?.category ?? ""}
-				maxLength={60}
+				limit={TEXT_LIMITS.category}
 				autoComplete="off"
 			/>
 			<datalist id="cost-categories">
@@ -230,13 +229,11 @@ function NewAmountFrom({
 			htmlFor="cost-from-month"
 			hint={`Os meses anteriores continuam como estão (${before}). Na grade, o item passa a aparecer em duas linhas: uma até o mês anterior e outra com o novo valor.`}
 		>
-			<Input
+			<MonthSelect
 				id="cost-from-month"
+				label="Novo valor vale a partir de"
 				name="fromMonth"
-				className="w-auto self-start"
 				defaultValue={currentMonth}
-				aria-required="true"
-				{...MONTH_FIELD}
 			/>
 		</FormField>
 	);
@@ -249,24 +246,29 @@ function PeriodFields({
 	item: FixedCostRow | null;
 	currentMonth: YearMonth;
 }) {
+	const from = item ? (item.activeFrom ?? "") : currentMonth;
 	return (
 		<>
-			<div className="grid grid-cols-2 gap-3">
+			<div className="flex flex-col gap-4">
 				<FormField label="Conta a partir de" htmlFor="cost-from">
-					<Input
+					<MonthSelect
 						id="cost-from"
+						label="Conta a partir de"
 						name="activeFrom"
-						defaultValue={item ? (item.activeFrom ?? "") : currentMonth}
-						aria-required="true"
-						{...MONTH_FIELD}
+						defaultValue={from}
+						// An item imported without a first month starts empty; saving asks for one.
+						optional={from === ""}
+						fallbackYear={yearOf(currentMonth)}
 					/>
 				</FormField>
 				<FormField label="Último mês (opcional)" htmlFor="cost-until">
-					<Input
+					<MonthSelect
 						id="cost-until"
+						label="Último mês (opcional)"
 						name="activeUntil"
 						defaultValue={item?.activeUntil ?? ""}
-						{...MONTH_FIELD}
+						optional
+						fallbackYear={yearOf(currentMonth)}
 					/>
 				</FormField>
 			</div>

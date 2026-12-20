@@ -13,9 +13,9 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
-import { formatPhone } from "../../../core/domain/phone.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
+import { patientListDetails } from "./-patient-labels.ts";
 import { usePatientSearch } from "./-patient-search.ts";
 
 export const Route = createFileRoute("/$clinic/pacientes/")({
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/$clinic/pacientes/")({
 	// (`usePatientSearch`), so no name ever goes to the address.
 	loader: ({ params }) =>
 		findPatients({ data: { clinicSlug: params.clinic, input: {} } }),
-	head: ({ match }) => clinicHead("Pacientes", match.context),
+	head: ({ match }) => clinicHead("Pacientes", match),
 	component: Patients,
 });
 
@@ -44,6 +44,7 @@ function Patients() {
 
 	/** Stays on the list: the next patient is usually registered right after. */
 	async function created(patient: SavedPatient) {
+		await list.refresh();
 		toast.success("Paciente cadastrado.", {
 			action: {
 				label: "Abrir ficha",
@@ -54,7 +55,6 @@ function Patients() {
 					}),
 			},
 		});
-		await list.refresh();
 	}
 
 	return (
@@ -66,7 +66,7 @@ function Patients() {
 				</Button>
 			</PageHeader>
 			{/* biome-ignore lint/a11y/useSemanticElements: <search> lacks support in older browsers */}
-			<form role="search" className="mb-3 flex gap-2" onSubmit={search}>
+			<form method="post" role="search" className="mb-3 flex gap-2" onSubmit={search}>
 				<Input
 					name="q"
 					type="search"
@@ -125,10 +125,7 @@ function Patients() {
 }
 
 function PatientItem({ clinic, patient }: { clinic: string; patient: PatientRow }) {
-	const guardian = [
-		patient.guardianName,
-		patient.guardianPhone && formatPhone(patient.guardianPhone),
-	].filter(Boolean);
+	const details = patientListDetails(patient);
 	return (
 		<li>
 			<Link
@@ -137,14 +134,12 @@ function PatientItem({ clinic, patient }: { clinic: string; patient: PatientRow 
 				preload={false}
 				className="flex min-h-14 flex-col justify-center gap-0.5 px-4 py-2 hover:bg-accent"
 			>
-				<span className="flex min-w-0 flex-wrap items-center gap-2 font-medium break-words">
-					{patient.name}
+				<span className="flex min-w-0 flex-wrap items-center gap-2 font-medium">
+					<span className="min-w-0 break-words">{patient.name}</span>
 					<InactiveBadge active={patient.active} />
 				</span>
-				{guardian.length > 0 ? (
-					<span className="text-sm break-words text-muted-foreground">
-						{guardian.join(" · ")}
-					</span>
+				{details ? (
+					<span className="text-sm break-words text-muted-foreground">{details}</span>
 				) : null}
 			</Link>
 		</li>

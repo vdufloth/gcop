@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { CLINIC } from "../model/dataset.ts";
 import { MAIN_USER } from "../support/accounts.ts";
-import { expect, signIn, test } from "../support/fixtures.ts";
+import { expect, signIn, signOut, test } from "../support/fixtures.ts";
 import { clinicPath, openScreen } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 
@@ -221,7 +221,7 @@ test("after 'Sair', the cache is emptied and 'back' shows no clinic screen @phon
 	const signedOut = page.waitForResponse((response) =>
 		response.url().endsWith("/api/auth/sign-out"),
 	);
-	await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
+	await signOut(page);
 	// `allHeaders`: `headers()` leaves out the ones the browser acts on itself.
 	expect((await (await signedOut).allHeaders())["clear-site-data"]).toBe('"cache"');
 	await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
@@ -304,10 +304,10 @@ test.describe("invitation to install", () => {
 			const sheet = iphone.getByRole("dialog", { name: "Mais" });
 			await expect(sheet).toContainText(IOS_STEPS);
 			await expect(sheet.getByRole("heading", { name: "Mais" })).toBeInViewport();
-			// The sheet scrolls: its last line can be reached.
-			const signOut = sheet.getByRole("button", { name: "Sair" });
-			await signOut.scrollIntoViewIfNeeded();
-			await expect(signOut).toBeInViewport();
+			// The sheet scrolls: its last line, the end of the steps, can be reached.
+			const lastStep = sheet.getByText(IOS_STEPS);
+			await lastStep.scrollIntoViewIfNeeded();
+			await expect(lastStep).toBeInViewport();
 		}
 	});
 

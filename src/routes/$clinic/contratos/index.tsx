@@ -10,12 +10,12 @@ import {
 	type SubmitOutcome,
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput, LimitedTextarea } from "../../../components/limited-field.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
-import { Textarea } from "../../../components/ui/textarea.tsx";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getEntriesOf, getPayerEntries } from "../../../server/entries.functions.ts";
 import {
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/$clinic/contratos/")({
 		]);
 		return { payers, entries };
 	},
-	head: ({ match }) => clinicHead("Contratos", match.context),
+	head: ({ match }) => clinicHead("Contratos", match),
 	component: Payers,
 });
 
@@ -60,8 +60,8 @@ function Payers() {
 				})
 			: await addPayer({ data: { clinicSlug: clinic, input: fields } });
 		if (!result.ok) return failureOf(result);
-		toast.success(current ? "Pagador salvo." : "Pagador cadastrado.");
 		await router.invalidate();
+		toast.success(current ? "Pagador salvo." : "Pagador cadastrado.");
 		return "done";
 	}
 
@@ -69,8 +69,9 @@ function Payers() {
 		const result = await togglePayer({
 			data: { clinicSlug: clinic, input: { id: payer.id, active } },
 		});
-		if (result.ok) await router.invalidate();
-		else toast.error(result.message);
+		if (!result.ok) return toast.error(result.message);
+		await router.invalidate();
+		toast.success(active ? "Pagador reativado." : "Pagador desativado.");
 	}
 
 	return (
@@ -109,21 +110,21 @@ function Payers() {
 				onSubmit={submit}
 			>
 				<FormField label="Nome" htmlFor="payer-name">
-					<Input
+					<LimitedInput
 						id="payer-name"
 						name="name"
 						defaultValue={current?.name ?? ""}
-						maxLength={120}
+						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
 					/>
 				</FormField>
 				<FormField label="Observações" htmlFor="payer-notes">
-					<Textarea
+					<LimitedTextarea
 						id="payer-notes"
 						name="notes"
 						defaultValue={current?.notes ?? ""}
-						maxLength={2000}
+						limit={TEXT_LIMITS.text}
 						rows={3}
 					/>
 				</FormField>
@@ -187,8 +188,8 @@ function PayerCard({
 		<li className="flex flex-col gap-3 rounded-lg border p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<h2 className="flex flex-wrap items-center gap-2 font-medium break-words">
-						{payer.name}
+					<h2 className="flex flex-wrap items-center gap-2 font-medium">
+						<span className="min-w-0 wrap-anywhere">{payer.name}</span>
 						<InactiveBadge active={payer.active} />
 					</h2>
 					{payer.notes ? (

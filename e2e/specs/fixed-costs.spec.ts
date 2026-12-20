@@ -11,7 +11,7 @@ import {
 	openFixedCosts,
 } from "../support/fixed-costs-screen.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { uniqueName } from "../support/screen.ts";
+import { expectMonth, monthField, pickMonth, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -70,28 +70,24 @@ test.describe("creating", () => {
 		await openFixedCosts(page, SLUG);
 		await page.getByRole("button", { name: "Novo custo" }).click();
 		const dialog = page.getByRole("dialog", { name: "Novo custo fixo" });
-		await expect(dialog.getByLabel("Conta a partir de")).toHaveValue("2027-03");
-		await expect(dialog.getByLabel("Último mês (opcional)")).toHaveValue("");
+		await expectMonth(dialog, "Conta a partir de", "2027-03");
+		await expectMonth(dialog, "Último mês (opcional)", "");
 
 		await save(dialog);
 		await expect(dialog.getByRole("alert")).toHaveText("Informe a descrição.");
 		await fillCost(dialog, { description: name, standard: "abc" });
 		await save(dialog);
 		await expect(dialog.getByRole("alert")).toHaveText("Valor padrão inválido.");
-		await fillCost(dialog, { standard: "123,45", from: "" });
-		await save(dialog);
-		await expect(dialog.getByRole("alert")).toHaveText(
-			"Informe o mês em que o custo começa a contar.",
-		);
-		await fillCost(dialog, { from: "2027-03" });
-		await dialog.getByLabel("Último mês (opcional)").fill("2027-01");
+		// The first month cannot be left empty: it is two lists with no blank choice.
+		await fillCost(dialog, { standard: "123,45" });
+		await pickMonth(dialog, "Último mês (opcional)", "2027-01");
 		await save(dialog);
 		await expect(dialog.getByRole("alert")).toHaveText(
 			"O último mês (janeiro de 2027) não pode ser anterior ao primeiro (março de 2027).",
 		);
 		await expect(costRow(page, name)).toHaveCount(0);
 
-		await dialog.getByLabel("Último mês (opcional)").fill("2027-10");
+		await pickMonth(dialog, "Último mês (opcional)", "2027-10");
 		await fillCost(dialog, { category: "Categoria Nova" });
 		await save(dialog);
 		await expect(toast(page, "Custo fixo cadastrado.")).toBeVisible();
@@ -100,6 +96,68 @@ test.describe("creating", () => {
 			"Categoria Nova · mar/27 a out/27 · padrão R$ 123,45",
 		);
 		await expectRowCells(row, cellsBetween(12345, 3, 10));
+	});
+
+	test("description and category count near their limits and refuse more, nothing cut", async ({
+		page,
+	}) => {
+		await openFixedCosts(page, SLUG);
+		await page.getByRole("button", { name: "Novo custo" }).click();
+		const dialog = page.getByRole("dialog", { name: "Novo custo fixo" });
+		const description = dialog.getByLabel("Descrição");
+		await description.fill("a".repeat(100));
+		await expect(
+			dialog.getByText("100 de 120 caracteres", { exact: true }),
+		).toBeVisible();
+		await description.fill("a".repeat(125));
+		// Kept whole: the field does not cut what was typed or pasted.
+		await expect(description).toHaveValue("a".repeat(125));
+		await expect(
+			dialog.getByText("125 de 120 caracteres: encurte o texto em 5."),
+		).toBeVisible();
+		await expect(description).toHaveAttribute("aria-invalid", "true");
+		const category = dialog.getByLabel("Categoria");
+		await category.fill("c".repeat(61));
+		await expect(
+			dialog.getByText("61 de 60 caracteres: encurte o texto em 1."),
+		).toBeVisible();
+		// One save names every field past its limit and goes to the first one.
+		await description.blur();
+		await save(dialog);
+		await expect(dialog.getByRole("alert").first()).toHaveText(
+			"A descrição deve ter no máximo 120 caracteres. A categoria deve ter no máximo 60 caracteres.",
+		);
+		await expect(description).toBeFocused();
+
+		await description.fill("Custo com nome curto");
+		await expect(dialog.getByText(/de 120 caracteres/)).toHaveCount(0);
+		await save(dialog);
+		await expect(dialog.getByRole("alert").first()).toHaveText(
+			"A categoria deve ter no máximo 60 caracteres.",
+		);
+		await expect(category).toBeFocused();
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+		await expect(dialog).toBeHidden();
+	});
+
+	test("on a 360×640 screen the item dialog scrolls and its buttons stay in sight @phone-only", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 640 });
+		await openFixedCosts(page, SLUG);
+		await page.getByRole("button", { name: "Novo custo" }).click();
+		const dialog = page.getByRole("dialog", { name: "Novo custo fixo" });
+		await expect(dialog.getByRole("button", { name: "Salvar" })).toBeInViewport();
+		await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeInViewport();
+		// The last field is below the fold, and the buttons stay while it is reached.
+		const last = monthField(dialog, "Último mês (opcional)");
+		await last.scrollIntoViewIfNeeded();
+		await expect(last).toBeInViewport();
+		await expect(dialog.getByRole("button", { name: "Salvar" })).toBeInViewport();
+		// The close button is a 44 px target on a phone.
+		const close = await dialog.getByRole("button", { name: "Fechar" }).boundingBox();
+		expect(close?.height).toBeGreaterThanOrEqual(44);
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
 	});
 
 	test("an item without standard amount waits for a typed month", async ({
@@ -216,11 +274,9 @@ test.describe("new standard amount", () => {
 		const name = uniqueName(testInfo, "Custo Sucessor");
 		const row = await createCostWithHistory(page, name);
 		const dialog = await openCostEditor(row);
-		await expect(dialog.getByLabel("Novo valor vale a partir de")).toBeHidden();
+		await expect(monthField(dialog, "Novo valor vale a partir de")).toBeHidden();
 		await fillCost(dialog, { standard: "150" });
-		await expect(dialog.getByLabel("Novo valor vale a partir de")).toHaveValue(
-			"2027-03",
-		);
+		await expectMonth(dialog, "Novo valor vale a partir de", "2027-03");
 		await expect(dialog).toContainText(
 			"Os meses anteriores continuam como estão (R$ 100,00).",
 		);
@@ -243,7 +299,7 @@ test.describe("new standard amount", () => {
 		await typeMonth(row, "2027-08", "210");
 		const dialog = await openCostEditor(row);
 		await fillCost(dialog, { standard: "160" });
-		await dialog.getByLabel("Novo valor vale a partir de").fill("2027-06");
+		await pickMonth(dialog, "Novo valor vale a partir de", "2027-06");
 		await save(dialog);
 		await expect(costRow(page, name)).toHaveCount(2);
 		const before = costRow(page, name, "jan/26 a mai/27 · padrão R$ 100,00");
@@ -259,7 +315,7 @@ test.describe("new standard amount", () => {
 		const row = await createCostWithHistory(page, name);
 		const dialog = await openCostEditor(row);
 		await fillCost(dialog, { standard: "130" });
-		await dialog.getByLabel("Novo valor vale a partir de").fill("2027-01");
+		await pickMonth(dialog, "Novo valor vale a partir de", "2027-01");
 		await save(dialog);
 		const warning = dialog.getByRole("alert");
 		await expect(warning).toContainText("Esta alteração muda meses já passados.");
@@ -282,10 +338,10 @@ test.describe("new standard amount", () => {
 		// Changing the form makes the question stale: it is asked again.
 		const again = await openCostEditor(costRow(page, name));
 		await fillCost(again, { standard: "130" });
-		await again.getByLabel("Novo valor vale a partir de").fill("2027-01");
+		await pickMonth(again, "Novo valor vale a partir de", "2027-01");
 		await save(again);
 		await expect(confirm).toBeVisible();
-		await again.getByLabel("Novo valor vale a partir de").fill("2027-02");
+		await pickMonth(again, "Novo valor vale a partir de", "2027-02");
 		await expect(confirm).toBeHidden();
 		await save(again);
 		await expect(again.getByRole("alert")).toContainText(
@@ -314,9 +370,8 @@ test.describe("ending and deleting", () => {
 		await expect(ending).toContainText(
 			"A partir do mês escolhido este custo deixa de contar.",
 		);
-		const from = ending.getByLabel("Deixa de contar a partir de");
-		await expect(from).toHaveValue("2027-03");
-		await from.fill("2027-04");
+		await expectMonth(ending, "Deixa de contar a partir de", "2027-03");
+		await pickMonth(ending, "Deixa de contar a partir de", "2027-04");
 		await save(ending, "Encerrar");
 		await expect(toast(page, "Custo fixo encerrado.")).toBeVisible();
 		await expect(row).toContainText("jan/26 a mar/27 · padrão R$ 100,00");
@@ -332,7 +387,7 @@ test.describe("ending and deleting", () => {
 		const row = await createCostWithHistory(page, name);
 		await typeMonth(row, "2027-02", "90");
 		const first = await openEnding(row, "Encerrar…", name);
-		await first.getByLabel("Deixa de contar a partir de").fill("2027-04");
+		await pickMonth(first, "Deixa de contar a partir de", "2027-04");
 		await save(first, "Encerrar");
 		await expect(row).toContainText("jan/26 a mar/27");
 
@@ -346,9 +401,11 @@ test.describe("ending and deleting", () => {
 		await expect(ending).toContainText(
 			"Até março de 2027, o último mês em que ele conta hoje.",
 		);
-		const from = ending.getByLabel("Deixa de contar a partir de");
-		await expect(from).toHaveAttribute("max", "2027-03");
-		await from.fill("2027-02");
+		// Months after the last one it counts cannot be chosen.
+		const from = monthField(ending, "Deixa de contar a partir de");
+		await expect(from.getByRole("option", { name: "Abril" })).toBeDisabled();
+		await expect(from.getByRole("option", { name: "Março" })).toBeEnabled();
+		await pickMonth(ending, "Deixa de contar a partir de", "2027-02");
 		await save(ending, "Encerrar");
 		await expect(ending.getByRole("alert")).toContainText(
 			"Isto muda 1 mês já passado: o Resumo desse mês muda junto. 1 valor digitado em mês já passado será apagado.",

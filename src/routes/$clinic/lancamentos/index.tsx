@@ -50,7 +50,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/")({
 			data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
 		});
 	},
-	head: ({ match }) => clinicHead("Lançamentos", match.context),
+	head: ({ match }) => clinicHead("Lançamentos", match),
 	component: Entries,
 });
 

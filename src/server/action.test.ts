@@ -77,6 +77,21 @@ describe("runAction", () => {
 		expect(invalid).toEqual({ ok: false, message: "Informe o nome." });
 	});
 
+	it("names every problem of the input at once, each once", async () => {
+		const schema = z.object({
+			description: z.string().max(2, "A descrição é longa."),
+			notes: z.string().max(2, "As observações são longas."),
+			other: z.string().max(2, "As observações são longas."),
+		});
+		const invalid = await runAction(async () =>
+			schema.parse({ description: "abc", notes: "abc", other: "abc" }),
+		);
+		expect(invalid).toEqual({
+			ok: false,
+			message: "A descrição é longa. As observações são longas.",
+		});
+	});
+
 	it("sends a request whose session ended to the login page", async () => {
 		const thrown = await runAction(async () => {
 			throw new SessionEndedError();

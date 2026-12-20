@@ -2,9 +2,11 @@ import { useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { saveClinicSettings } from "../../../server/settings.functions.ts";
 
 export function ClinicForm({
@@ -43,8 +45,8 @@ export function ClinicForm({
 				setError(result.message);
 				return;
 			}
-			toast.success("Configurações salvas.");
 			await router.invalidate();
+			toast.success("Configurações salvas.");
 		} catch {
 			setError("Não foi possível salvar. Tente de novo.");
 		} finally {
@@ -53,13 +55,13 @@ export function ClinicForm({
 	}
 
 	return (
-		<form className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
+		<form method="post" className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
 			<FormField label="Nome da clínica" htmlFor="clinic-name">
-				<Input
+				<LimitedInput
 					id="clinic-name"
 					name="name"
 					defaultValue={settings.name}
-					maxLength={120}
+					limit={TEXT_LIMITS.name}
 					required
 				/>
 			</FormField>

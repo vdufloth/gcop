@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { CLINIC, OTHER_CLINIC, OTHER_CLINIC_DATA } from "../model/dataset.ts";
 import { MAIN_USER, OTHER_USER, SUITE_PASSWORD } from "../support/accounts.ts";
-import { expect, signIn, test } from "../support/fixtures.ts";
+import { expect, signIn, signOut, test } from "../support/fixtures.ts";
 import { OTHER_STATE, SIGNED_OUT } from "../support/sessions.ts";
 import { suiteBaseUrl } from "../support/suite-env.ts";
 
@@ -28,6 +28,7 @@ async function expectNoClinicAt(page: Page, path: string): Promise<void> {
 	const response = await page.goto(path);
 	expect(response?.status()).toBe(404);
 	await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+	await expect(page).toHaveTitle(`${NOT_FOUND} · GCOP`);
 	await expect(page.getByRole("navigation", { name: "Principal" })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(0);
 }
@@ -83,15 +84,18 @@ test.describe("signed out", () => {
 		await expect(page.getByText("Paciente Teste")).toHaveCount(0);
 	});
 
-	test("signing out ends the session @phone", async ({ page, isPhone }) => {
+	test("signing out asks first and ends the session @phone", async ({ page }) => {
 		await signIn(page, MAIN_USER);
-		if (isPhone) {
-			// The phone also has "Sair" at the end of the "Mais" sheet.
-			await page.getByRole("button", { name: /^Mais/ }).click();
-			await page.getByRole("dialog").getByRole("button", { name: "Sair" }).click();
-		} else {
-			await page.getByRole("button", { name: "Sair" }).click();
-		}
+		// One "Sair" per layout, in the header; the phone's "Mais" sheet has none.
+		await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(1);
+		// A slip of the thumb is undone with "Cancelar".
+		await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
+		const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+		await asking.getByRole("button", { name: "Cancelar" }).click();
+		await expect(asking).toBeHidden();
+		await expect(page.getByRole("heading", { name: /^Resumo de / })).toBeVisible();
+
+		await signOut(page);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 		const session = await page.request.get("/api/auth/get-session");
 		expect(await session.text()).toBe("null");
@@ -130,6 +134,18 @@ test.describe("signed out", () => {
 		});
 		expect(signedIn.status()).toBe(401);
 	});
+});
+
+test("the login screen with a session open goes on to the clinic @phone", async ({
+	page,
+}) => {
+	await page.goto("/login");
+	await expect(
+		page.getByRole("heading", { name: "Resumo de março de 2027" }),
+	).toBeVisible();
+	await expect(page).toHaveTitle(`Início · ${CLINIC.name} · GCOP`);
+	await expect(page.getByRole("button", { name: "Entrar" })).toHaveCount(0);
+	expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}`);
 });
 
 test.describe("between clinics", () => {

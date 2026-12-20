@@ -84,10 +84,10 @@ export function useQuickStatus(clinic: string): QuickStatus {
 	function change(followUp: FollowUpView, status: FollowUpStatus): Promise<boolean> {
 		return guarded(followUp.id, async () => {
 			if (!(await write(followUp, followUp.version, status))) return false;
+			await router.invalidate();
 			toast.success(`Retorno marcado como “${FOLLOW_UP_STATUS_LABELS[status]}”.`, {
 				action: { label: "Desfazer", onClick: () => void undo(followUp) },
 			});
-			await router.invalidate();
 			return true;
 		});
 	}

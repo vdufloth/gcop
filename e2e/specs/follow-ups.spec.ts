@@ -290,7 +290,12 @@ test("a follow-up planned on the appointment counts the shortcuts from its date"
 	await openPatients(page, SLUG);
 	await searchPatients(page, FOLLOW_UP_ORIGIN.patient);
 	await patientLinks(page, FOLLOW_UP_ORIGIN.patient).click();
-	await page.getByRole("link", { name: /10\/03\/2027/ }).click();
+	// The entry itself, not a follow-up planned from it ("Atendimento de
+	// 10/03/2027"), which other runs of this test leave on the record.
+	await page
+		.getByRole("link", { name: /10\/03\/2027/ })
+		.filter({ hasNotText: "Atendimento de" })
+		.click();
 	await page.getByRole("button", { name: "Agendar retorno" }).click();
 	const dialog = followUpDialog(page);
 	await expect(dialog).toContainText(

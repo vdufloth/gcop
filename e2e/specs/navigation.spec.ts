@@ -28,8 +28,11 @@ const WIDE_ROW = 6;
 const PHONE_BAR = 4;
 const OVERDUE = followUpGroups().overdue.length;
 
+/** Where a screen's heading differs from its menu entry, the title follows the heading. */
+const HEADINGS: Record<string, string> = { Relatórios: "Relatório do parceiro" };
+
 function titleOf(screen: string): string {
-	return `${screen} · ${CLINIC.name} · GCOP`;
+	return `${HEADINGS[screen] ?? screen} · ${CLINIC.name} · GCOP`;
 }
 
 function menu(page: Page): Locator {
@@ -106,7 +109,7 @@ test.describe("phone", () => {
 		}
 	});
 
-	test("the sheet lists the other destinations and 'Sair' @phone-only", async ({
+	test("the sheet lists the other destinations, without 'Sair' @phone-only", async ({
 		page,
 	}) => {
 		await openHome(page);
@@ -118,7 +121,9 @@ test.describe("phone", () => {
 		expect(links.map((text) => text.split("\n")[0].trim())).toEqual(
 			DESTINATIONS.slice(PHONE_BAR),
 		);
-		await expect(sheet.getByRole("button", { name: "Sair" })).toBeVisible();
+		// "Sair" stays in the header only, and the sheet does not start on it.
+		await expect(sheet.getByRole("button", { name: "Sair" })).toHaveCount(0);
+		await expect(sheet.getByRole("button", { name: "Fechar" })).toBeFocused();
 		await sheet.getByRole("button", { name: "Fechar" }).click();
 		await expect(sheet).toBeHidden();
 	});
@@ -199,6 +204,8 @@ test.describe("addresses", () => {
 				page.getByRole("banner").getByRole("button", { name: "Sair" }),
 			).toBeVisible();
 			await expect(entryOf(menu(page), "link", "Início")).toBeVisible();
+			// The tab says so too, with the clinic, as every screen of it.
+			await expect(page).toHaveTitle(titleOf("Página não encontrada"));
 		}
 		await page.getByRole("link", { name: "Voltar ao início" }).click();
 		await expect(page).toHaveTitle(titleOf("Início"));

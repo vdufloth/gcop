@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { monthlySummary } from "../../../core/domain/summary.ts";
 import {
+	hasOverpayment,
 	isQuietMonth,
 	monthCardGroups,
 	statementColumns,
@@ -57,6 +58,25 @@ describe("statementColumns", () => {
 		// The transfer columns add up to commissions plus material.
 		expect(13_000 + 0 + 700).toBe(march.commissionCents + march.materialCents);
 		expect(columns.filter((column) => column.count)).toHaveLength(1);
+	});
+
+	it("adds “Pago a mais” last, only when asked (a year with an overpayment)", () => {
+		const overpaid = { ...march, overpaidCents: 2500 };
+		const columns = statementColumns([], { overpaid: true });
+		expect(columns.at(-1)?.label).toBe("Pago a mais");
+		expect(columns.at(-1)?.value(overpaid)).toBe(2500);
+		expect(statementColumns([]).map((column) => column.label)).not.toContain(
+			"Pago a mais",
+		);
+	});
+});
+
+describe("hasOverpayment", () => {
+	it("tells whether some month received more than an entry's amount", () => {
+		expect(hasOverpayment({ months: [{ ...march, forecast: false }] })).toBe(false);
+		expect(
+			hasOverpayment({ months: [{ ...march, overpaidCents: 1, forecast: false }] }),
+		).toBe(true);
 	});
 });
 

@@ -25,12 +25,38 @@ Toda tela define o título do documento (aba do navegador, histórico, nome do P
 "<Tela> · <Clínica> · GCOP" (`clinicHead`). A ficha do paciente e o detalhe do
 lançamento usam "Paciente" e "Lançamento", sem nomes; o detalhe do mês, "Resumo de
 <mês>"; o relatório de um parceiro, "Repasse – <parceiro> – <AAAA-MM>" (é o nome
-sugerido para o PDF).
+sugerido para o PDF). Uma tela que não pôde ser mostrada diz por quê no lugar do nome
+dela: "Página não encontrada", "Sem conexão" ou "Algo deu errado" (`failedScreen` em
+`lib/page-title.ts`), com a clínica quando ela existe; fora de uma clínica,
+"Página não encontrada · GCOP".
+
+Comum a todas as telas (fase 9.2a):
+
+- **Antes de o app assumir a página**, os controles não respondem ao toque e o
+  `<body>` fica `aria-busy` (ver "Antes de o app assumir a página" em
+  `arquitetura.md`).
+- **Celular e tela de toque:** campos com texto de 16 px (o iOS não dá zoom) e
+  controles com pelo menos 44 px de altura (botões de ícone também de largura);
+  interruptores com área de toque maior que o desenho.
+- **Avisos (toasts):** embaixo, acima da barra inferior e da área segura, no celular e
+  no tablet; no canto inferior direito a partir de `lg`. Nunca cobrem o cabeçalho.
+- **Diálogos de formulário:** os campos rolam e os botões ficam fixos embaixo, à
+  vista mesmo em 360×640; o X de fechar tem 44 px no celular.
+- **Abas** (Configurações, Retornos): uma linha só, que rola de lado no celular, com
+  esmaecido e seta no lado que ainda tem abas.
+- **Escolha de mês:** duas listas, mês em português e ano (2000 a 2099), em vez do
+  campo de mês do navegador (`MonthSelect`); nos seletores de mês das listas, com as
+  setas de mês anterior e próximo ao lado.
+- **Textos com limite** (nomes 120, textos 2000, categoria 60): contador perto do
+  limite; passou, o campo fica inválido e salvar responde com a mensagem do caso de
+  uso. O campo não corta o que foi digitado ou colado.
+- **Texto longo sem espaços** quebra em vez de empurrar a tela de lado.
 
 ## Cabeçalho
 
 Em toda tela da clínica (`routes/$clinic/route.tsx`): o logo da clínica (até 32 px de
-altura, `alt` com o nome), com o nome ao lado em telas a partir de `sm`, e "Sair". Sem
+altura, `alt` com o nome), com o nome ao lado em telas a partir de `sm`, e "Sair", o
+único da tela em qualquer largura, que pergunta "Sair da conta?" antes. Sem
 logo, ou se a imagem falhar, só o nome. A tela de login não mostra logo: ela não é de
 uma clínica. Cabeçalho e navegação não vão para o papel (`print:hidden`).
 
@@ -40,8 +66,8 @@ Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamen
 Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
 Custos fixos, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
 pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
-os demais, na mesma ordem, "Instalar app" (quando o aparelho permite; ver "Minha
-conta") e "Sair". De `lg` para cima: uma linha abaixo do
+os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
+conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar. De `lg` para cima: uma linha abaixo do
 cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros cinco; a
 linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
 quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem
@@ -62,12 +88,13 @@ link como "Ver o resumo do mês"; atalhos "Novo lançamento" e "Registrar recebi
 Recebimentos com o diálogo aberto); os 10 lançamentos mais antigos com saldo a
 receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total. Depois,
 "Retornos atrasados" e "Próximos retornos": os 5 primeiros de cada (mais atrasado e
-mais próximo primeiro), com o link do WhatsApp, a contagem e o link para a tela de
-Retornos (as ações ficam lá).
+mais próximo primeiro), em duas linhas cada (paciente e situação; data prevista com
+quanto falta ou o atraso, sem "Previsto para", e o WhatsApp como ícone), com a contagem e o link para a tela de Retornos (as ações, o
+atendimento de origem e as observações ficam lá).
 
 ## 2. Lançamentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
-  com mês anterior/próximo, um campo para ir a qualquer mês e "Mês atual"
+  com mês anterior/próximo, as listas de mês e ano para ir a qualquer mês e "Mês atual"
   (`MonthPicker`). Filtros por situação (`status`), parceiro (`partner`) e tipo
   (`kind`), também na URL; os controles respondem na hora e cliques seguidos se somam
   (`useSearchFilters`). Mês ou parceiro desconhecido na URL cai no padrão, e os
@@ -167,7 +194,9 @@ abaixo de `lg`); ver "Navegação".
 ## 5. Pacientes
 - Lista: busca por nome ignorando maiúsculas e acentos, no máximo 50 nomes. O nome
   buscado não vai para a URL (a busca é um POST, `-patient-search.ts`). "Mostrar
-  inativos" inclui os desativados. "Novo paciente" cadastra e fica na lista, com um
+  inativos" inclui os desativados. A segunda linha de cada paciente traz o que se
+  sabe dele: responsável, WhatsApp e "Nasc. dd/mm/aaaa" (`patientListDetails`), o que
+  separa homônimos. "Novo paciente" cadastra e fica na lista, com um
   toast que leva à ficha.
 - Cadastro e edição em diálogo (`components/patient-dialog.tsx`, reutilizável no
   formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. Nome
@@ -238,7 +267,8 @@ Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
   uma coluna "Repasse <parceiro>" para cada parceiro ativo ou com movimento no ano,
   "Repasse sem parceiro" quando há material sem parceiro, lucro antes dos custos
   fixos, custos fixos, lucro líquido e em aberto (só saldos positivos; o número
-  líquido da planilha não aparece). A partir de `xl`, tabela com uma linha por mês e
+  líquido da planilha não aparece) e, só num ano em que algum lançamento recebeu mais
+  que o valor, "Pago a mais" por último (`hasOverpayment`). A partir de `xl`, tabela com uma linha por mês e
   a linha de totais (`-year-table.tsx`; valores sem "R$", negativos em vermelho; o
   nome do mês abre o detalhe). **Meses que ainda não chegaram** aparecem em cinza e
   itálico, com "(previsão)" ao lado do nome e sem vermelho, e ficam fora do total: a
@@ -248,7 +278,8 @@ Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
   (em ano futuro, a frase "O ano ainda não começou: não há total realizado…"), "Mês
   a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente)
   e, à parte, "Previsão" com os meses futuros; o cartão abre o detalhe, que tem todas
-  as colunas.
+  as colunas. O cartão de um mês com pagamento a mais diz "Pago a mais R$ …" abaixo
+  dos quatro números, como o cartão "Em aberto" do detalhe.
 - **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
   (recebido − imposto − comissões − material = lucro antes dos custos fixos; − custos
   fixos = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
@@ -315,7 +346,9 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno
 e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento e Usuários (lista
 somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
-chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo".
+chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
+troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
+reativado."…), como a do paciente e a do pagador em Contratos.
 
 **Logo da clínica** (`-logo-form.tsx`, na aba Clínica): mostra o logo atual ou "Nenhum
 logo cadastrado."; "Escolher imagem" / "Trocar imagem" abre o seletor de arquivo e

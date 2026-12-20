@@ -4,7 +4,9 @@ import {
 	isKnownMonth,
 	LAST_MONTH,
 	type YearMonth,
+	yearOf,
 } from "../core/domain/dates.ts";
+import { monthName } from "./month-labels.ts";
 
 /**
  * The `month` of a monthly list's URL (`?month=2027-03`), or undefined when it
@@ -20,8 +22,89 @@ export function monthFromSearch(
 		: undefined;
 }
 
+/** The first and the last month a month field or picker offers. */
+export interface MonthRange {
+	first: YearMonth;
+	last: YearMonth;
+}
+
 /** The first and the last month the month picker goes to. */
-export const MONTH_RANGE = { first: FIRST_MONTH, last: LAST_MONTH };
+export const MONTH_RANGE: MonthRange = { first: FIRST_MONTH, last: LAST_MONTH };
+
+/**
+ * `month` moved into the range: before it becomes the first month, after it
+ * the last.
+ *
+ * Example: `clampMonth("2027-01", { first: "2027-03", last: "2027-12" })` → `"2027-03"`.
+ */
+export function clampMonth(month: YearMonth, range: MonthRange): YearMonth {
+	if (month < range.first) return range.first;
+	if (month > range.last) return range.last;
+	return month;
+}
+
+/** One choice of the month field's month list: "03" shown as "Março". */
+export interface MonthChoice {
+	/** Two digits, "01" to "12". */
+	value: string;
+	label: string;
+	/** Outside the range in the year chosen. */
+	disabled: boolean;
+}
+
+const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) =>
+	String(index + 1).padStart(2, "0"),
+);
+
+/**
+ * The twelve months of `year` for the month list, the ones outside the range
+ * disabled.
+ *
+ * Example: `monthChoices(2027, { first: "2027-03", last: "2099-12" })[0]` →
+ * `{ value: "01", label: "Janeiro", disabled: true }`.
+ */
+export function monthChoices(year: number, range: MonthRange): MonthChoice[] {
+	return MONTH_NUMBERS.map((number) => {
+		const month = `${year}-${number}`;
+		return {
+			value: number,
+			label: monthName(month),
+			disabled: month < range.first || month > range.last,
+		};
+	});
+}
+
+/**
+ * The years of the range, in order, for the year list.
+ *
+ * Example: `yearChoices({ first: "2026-11", last: "2027-02" })` → `[2026, 2027]`.
+ */
+export function yearChoices(range: MonthRange): number[] {
+	const first = yearOf(range.first);
+	return Array.from(
+		{ length: yearOf(range.last) - first + 1 },
+		(_, index) => first + index,
+	);
+}
+
+/**
+ * The month after choosing another year (same month) or another month (same
+ * year), kept in the range.
+ *
+ * Example: `withYear("2027-03", 2030, MONTH_RANGE)` → `"2030-03"`;
+ * `withMonthNumber("2027-03", "11", MONTH_RANGE)` → `"2027-11"`.
+ */
+export function withYear(month: YearMonth, year: number, range: MonthRange): YearMonth {
+	return clampMonth(`${year}-${month.slice(5, 7)}`, range);
+}
+
+export function withMonthNumber(
+	month: YearMonth,
+	number: string,
+	range: MonthRange,
+): YearMonth {
+	return clampMonth(`${month.slice(0, 4)}-${number}`, range);
+}
 
 /**
  * The month `count` months away, kept within `MONTH_RANGE`.
@@ -29,13 +112,5 @@ export const MONTH_RANGE = { first: FIRST_MONTH, last: LAST_MONTH };
  * Example: `stepMonth("2027-01", -1)` → `"2026-12"`.
  */
 export function stepMonth(month: YearMonth, count: number): YearMonth {
-	const moved = addMonths(month, count);
-	if (moved < MONTH_RANGE.first) return MONTH_RANGE.first;
-	if (moved > MONTH_RANGE.last) return MONTH_RANGE.last;
-	return moved;
-}
-
-/** What a month field holds, as a month of the range; null when it is not one. */
-export function pickedMonth(value: string): YearMonth | null {
-	return isKnownMonth(value) ? value : null;
+	return clampMonth(addMonths(month, count), MONTH_RANGE);
 }

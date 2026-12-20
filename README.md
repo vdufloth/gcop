@@ -37,7 +37,7 @@ Disponível hoje:
   celular e no tablet. Mudar o valor padrão vale "a partir de" um mês: os meses
   passados não são reescritos sem confirmação.
 - Resumo: o ano mês a mês (faturamento, recebido, imposto, comissões, material,
-  repasse por parceiro, custos fixos, lucro líquido e em aberto) e o detalhe de cada
+  repasse por parceiro, custos fixos, lucro líquido, em aberto e pago a mais) e o detalhe de cada
   mês, por tipo, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
@@ -53,7 +53,11 @@ Disponível hoje:
 - Configurações: nome e logo da clínica, alíquota de nota fiscal, antecedência do
   alerta de retorno, parceiros e % de comissão, procedimentos, formas de pagamento e
   lista de usuários com acesso.
-- Navegação pensada para celular: barra inferior com os destinos principais e "Mais".
+- Navegação pensada para celular: barra inferior com os destinos principais e "Mais";
+  campos de 16 px (sem zoom no iPhone) e toques de 44 px, abas que rolam de lado,
+  diálogos com os botões sempre à vista, avisos embaixo, escolha de mês em português
+  e contador nos campos com limite de caracteres. Enquanto a tela termina de
+  carregar, os controles esperam: nada digitado se perde nem é enviado pela metade.
 - Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
   janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da
   clínica fica guardado no aparelho (ver "Instalar no celular").

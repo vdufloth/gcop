@@ -4,13 +4,9 @@ import { EmptyState } from "../../../components/empty-state.tsx";
 import { useFollowUpDialogs } from "../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../components/follow-up-list.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
+import { ScrollTabsList } from "../../../components/scroll-tabs.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger,
-} from "../../../components/ui/tabs.tsx";
+import { Tabs, TabsContent, TabsTrigger } from "../../../components/ui/tabs.tsx";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import {
 	DONE_FOLLOW_UPS_SHOWN,
@@ -25,7 +21,7 @@ export const Route = createFileRoute("/$clinic/retornos/")({
 		tab: tabFromSearch(search),
 	}),
 	loader: ({ params }) => getFollowUps({ data: { clinicSlug: params.clinic } }),
-	head: ({ match }) => clinicHead("Retornos", match.context),
+	head: ({ match }) => clinicHead("Retornos", match),
 	component: FollowUps,
 });
 
@@ -89,17 +85,17 @@ function FollowUps() {
 				</Button>
 			</PageHeader>
 			<Tabs value={tab} onValueChange={showTab}>
-				{/* Five tabs do not fit a phone in one row: they wrap instead of scrolling. */}
-				<TabsList className="h-auto! w-full flex-wrap justify-start">
+				{/* Five tabs do not fit a phone in one row: the row scrolls, with a hint. */}
+				<ScrollTabsList aria-label="Retornos por situação">
 					{FOLLOW_UP_TABS.map(({ value, label, group }) => (
-						<TabsTrigger key={value} value={value} className="min-h-9 flex-none">
+						<TabsTrigger key={value} value={value}>
 							{label}
 							<span className="tabular-nums text-muted-foreground">
 								{board.counts[group]}
 							</span>
 						</TabsTrigger>
 					))}
-				</TabsList>
+				</ScrollTabsList>
 				{FOLLOW_UP_TABS.map(({ value, group }) => (
 					<TabsContent key={value} value={value} className="mt-2 flex flex-col gap-2">
 						{board[group].length === 0 ? (

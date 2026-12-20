@@ -19,7 +19,7 @@ import {
 	type SeededEntry,
 } from "../support/entry-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import { expectMonth, figureOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -352,14 +352,14 @@ test.describe("month list", () => {
 			),
 		).toBeVisible();
 		await expect(page.getByLabel("Parceiro")).toHaveValue("");
-		await expect(page.getByLabel("Ir para o mês")).toHaveValue("2027-03");
+		await expectMonth(page, "Ir para o mês", "2027-03");
 	});
 
 	test("the month switcher adds up quick clicks", async ({ page }) => {
 		const next = page.getByRole("button", { name: "Próximo mês" });
 		await next.click();
 		await next.click();
-		await expect(page.getByLabel("Ir para o mês")).toHaveValue("2026-07");
+		await expectMonth(page, "Ir para o mês", "2026-07");
 		await expect(page.getByText("Nenhum lançamento no mês.")).toBeVisible();
 		await expect(page).toHaveURL(/month=2026-07/);
 	});

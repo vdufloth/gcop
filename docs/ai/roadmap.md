@@ -21,6 +21,7 @@ commit.
 | 8.1 | Testes de navegador versionados (`e2e/`, Playwright) e job próprio no CI | feito |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | em andamento |
 | 9.1 | Web-app instalável: manifesto, ícones, service worker só com arquivos estáticos, página sem conexão, convite para instalar, áreas seguras | feito |
+| 9.2a | Atritos do dia a dia (`backlog-ui.md`): toque antes da hidratação, 16 px e 44 px no celular, abas que rolam, texto longo, diálogos com rodapé fixo, toasts embaixo, seletor de mês próprio, recarga após deploy, `/login` com sessão, títulos de erro, "Sair" único com confirmação, avisos ao ativar/desativar, contador de caracteres, "pago a mais" no ano, nascimento na lista de pacientes, retornos compactos no Início | feito |
 | 10 | Hospedagem e deploy automático | a decidir |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada

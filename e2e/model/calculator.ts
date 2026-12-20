@@ -307,16 +307,25 @@ export interface YearStatement {
 	totals: YearTotals | null;
 	/** The last month in the totals. */
 	totalsThrough: string | null;
+	/**
+	 * Some month received more than an entry's amount: the table then has a
+	 * last column, "Pago a mais", which "Em aberto" does not net.
+	 */
+	overpaid: boolean;
 }
 
 /** The year table: forecast months stay out of the totals. */
 export function yearStatement(year: number): YearStatement {
 	const months = monthsOf(year).map(monthSummary);
+	const overpaid = months.some((month) => month.overpaid > 0);
 	const realized = months.filter((month) => !month.forecast);
-	if (realized.length === 0) return { months, totals: null, totalsThrough: null };
+	if (realized.length === 0) {
+		return { months, totals: null, totalsThrough: null, overpaid };
+	}
 	const totals = emptyTotals();
 	for (const month of realized) addMonth(totals, month);
-	return { months, totals, totalsThrough: realized[realized.length - 1].month };
+	const totalsThrough = realized[realized.length - 1].month;
+	return { months, totals, totalsThrough, overpaid };
 }
 
 /** Partners with a transfer column or row in a set of months: active, or with movement. */

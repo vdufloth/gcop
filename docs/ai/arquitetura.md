@@ -152,6 +152,20 @@ Desde as fases 5 a 7:
 | `printPage`, `imagesSettled` (`lib/print-page.ts`) | abre a impressão depois que as imagens da página carregaram |
 | `counted` (`core/domain/text.ts`) | número com o substantivo no singular ou plural ("1 lançamento", "2 lançamentos"); nunca escreva "(s)" |
 
+Desde a fase 9.2a (ver "Comportamento comum das telas"):
+
+| Componente | Para quê |
+|---|---|
+| `MonthSelect` (`month-select.tsx`) | escolha de mês em duas listas (mês em português, ano), com faixa (`range`), vazio opcional e `name` para formulários; use no lugar de `<input type="month">` |
+| `monthChoices`, `yearChoices`, `withYear`, `withMonthNumber`, `clampMonth` (`month-search.ts`) | a conta do `MonthSelect`, por texto, sem `Date` |
+| `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular; dê um `aria-label` |
+| `LimitedInput`, `LimitedTextarea` (`limited-field.tsx`), `charCount` | campo com limite de caracteres (`TEXT_LIMITS` de `core/domain/text.ts`), contador perto do limite, sem `maxLength` |
+| `useAppStarted`, `HOLD_INPUT_SCRIPT` (`lib/app-ready.ts`) | o `<body>` ocupado até o app assumir a página; teclas e envio segurados; barra de recarregar |
+| `focusFirstInvalid` (`lib/focus-invalid.ts`) | depois de um salvar com erro, foco no primeiro campo inválido |
+| `reloadOnStaleBuild` (`lib/stale-build.ts`) | recarrega uma vez no `vite:preloadError` |
+| `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
+| `FollowUpList` com `compact` | retornos em duas linhas (Início) |
+
 Padrões de tela que as próximas fases devem repetir:
 
 - **Depois de gravar:** `await router.invalidate()` antes de navegar (ou logo depois,
@@ -566,8 +580,10 @@ imagem por enquanto (o tema vai mudar); a configuração já tem
 `snapshotPathTemplate` para quando houver. Neste roteador o endereço muda antes de a
 tela nova aparecer: espere o conteúdo, não a URL. E o servidor manda a tela inteira em
 HTML: um botão aparece antes de funcionar. Por isso `page.goto` e `page.reload` já
-esperam o app assumir a página (`waitForApp` em `fixtures.ts`, o único ponto da suíte
-que olha algo que o usuário não vê: a marca que o React põe nos elementos).
+esperam o app assumir a página (`waitForApp` em `fixtures.ts`): o `<body>` deixa de
+ser `aria-busy`, a mesma marca que um leitor de tela anuncia (ver "Antes de o app
+assumir a página"). Campos de mês são duas listas: use `pickMonth` e `expectMonth`
+de `support/screen.ts`; para sair, `signOut` de `fixtures.ts`.
 
 **Projetos.** Sem marca, o teste roda só no `desktop`; com `@phone` no título, nos
 dois; com `@phone-only`, só no celular.
@@ -581,6 +597,106 @@ comando nunca migra nem grava em um banco que não criou.
 
 **Porta ocupada.** `launch.ts` confere se a porta está livre antes de apagar o
 diretório: duas execuções na mesma porta não se atropelam (use `E2E_PORT`).
+
+## Comportamento comum das telas (fase 9.2a)
+
+**Antes de o app assumir a página.** O servidor manda a tela inteira em HTML; até o
+React assumir no navegador (a hidratação), um botão aparece mas não funciona, e uma
+tecla num campo muda o que se vê sem o app saber (um mês trocado com a seta, um
+filtro digitado: depois o campo mostra uma coisa e os dados são de outra). Num
+celular lento isso dura o bastante para alguém tocar. A solução é uma só, para o app todo, sem mexer nas telas:
+
+- `RootDocument` renderiza `<body aria-busy="true">` no servidor e no primeiro render
+  do navegador (os dois precisam bater) e tira o atributo no efeito que roda quando
+  o app assumiu (`useAppStarted` em `lib/app-ready.ts`). Leitores de tela anunciam a
+  página como carregando;
+- `styles.css`: com o `body` ocupado, botões, campos, selects, rótulos, abas,
+  interruptores e combos têm `pointer-events: none` (o toque não chega) e o cursor é
+  de espera. Links continuam funcionando: carregam a página do jeito comum;
+- um script inline no `<head>` (`HOLD_INPUT_SCRIPT`), enquanto o `body` estiver
+  ocupado: recusa teclas (`keydown`, menos Tab) e digitação (`beforeinput`) em
+  controles de formulário, então o que aparece no campo é o que o app vai ler (o
+  `change` não se cancela; por isso a tecla é barrada antes); e cancela o `submit`,
+  que mandaria o formulário do jeito do navegador. Todo `<form>` do app tem também
+  `method="post"`: se um dia sair assim mesmo, a senha ou o nome não vão para o
+  endereço. **Fase 10:** a CSP precisa liberar o script pelo hash, como o do convite
+  de instalação;
+- se o app não assumir em 12 s (o código não chegou), o mesmo script mostra uma barra
+  "O app não terminou de carregar." com um link "Recarregar" (link: funciona com a
+  página ocupada); o app a tira quando assume.
+
+Foi escolhido em vez de formulários com *progressive enhancement* (cada formulário
+teria de funcionar sem JS, com outra rota de gravação) e de botões `disabled` tela a
+tela (fácil de esquecer num formulário novo). Os testes de navegador esperam a
+mesma marca que o leitor de tela (`waitForApp` em `e2e/support/fixtures.ts`), e
+`app-shell.spec.ts` prova que, com o JS segurado, o toque, as teclas e o Enter não
+fazem nada, nada vai para o endereço e a barra de recarregar aparece.
+
+**Celular e toque** (`styles.css`, `@media screen and (pointer: coarse), screen and
+(max-width: 47.99rem)`; a impressão não recebe).
+Os componentes de `components/ui` são do shadcn e não se editam à mão; eles são
+medidos para mouse (36 px, texto de 14 px). Uma folha sem camada, pelos `data-slot`,
+dá: texto de 16 px em campos e selects (abaixo disso o iOS dá zoom ao focar), 44 px
+de altura mínima em campos, selects e botões (e de largura nos botões de ícone), e
+uma área de toque invisível maior nos interruptores (`::after`). Só mínimos: uma
+tela ainda pode aumentar um controle. No computador com mouse nada muda. O X do
+`FormDialog` (nosso, não do shadcn) tem 44 px abaixo de `sm`.
+
+**Avisos (toasts).** Um `Toaster` no layout da clínica, embaixo à direita, com o
+deslocamento em `--toast-bottom` (`styles.css`): acima da barra inferior e da área
+segura abaixo de `lg`, 1,5 rem a partir de `lg`. O aviso de sucesso vem depois do
+`await router.invalidate()` (`useSaved` e os demais): quando aparece, a tela já
+mostra o dado novo.
+
+**Diálogos de formulário.** O `FormDialog` tem altura máxima de 90dvh: o título fica
+fixo em cima (com o X, que nunca cobre texto rolando), o corpo (descrição, campos,
+saídas) rola e o rodapé (erro, Cancelar/Salvar ou a pergunta "Descartar
+alterações?") fica fixo embaixo. O `LimitedTextarea` cresce com o texto até
+`max-h-48` e então rola por dentro. Se salvar falhar, o foco vai ao primeiro campo
+`aria-invalid` (`focusFirstInvalid`, `lib/focus-invalid.ts`; o formulário de
+lançamento também).
+
+**Escolha de mês.** `<input type="month">` mostra o rótulo na língua do navegador
+("December 2026") e é texto livre no Firefox e no Safari de computador. O app usa o
+`MonthSelect`: duas listas nativas, mês em português e ano, com os limites de
+`core/domain/dates.ts` (2000 a 2099) ou uma faixa menor (`range`); mês fora da
+faixa fica desabilitado, e trocar o ano mantém o mês (levado à ponta da faixa se
+cair fora). A conta é por texto (`"2027-03"`), sem `Date`. Em formulário, um
+`<input type="hidden">` leva o valor; o campo opcional ("Último mês") tem a escolha
+vazia "—". O `MonthPicker` das listas mensais põe o `MonthSelect` entre as setas.
+**`type="date"` fica:** no iPhone e no Android abre a roda/calendário do sistema, na
+língua do aparelho, e no Firefox e no Safari de computador já tem seletor próprio
+(desde o Firefox 57 e o Safari 14.1); conferir num iPhone de verdade está no backlog.
+
+**Textos com limite.** Os limites ficam em `TEXT_LIMITS` (`core/domain/text.ts`), usados
+pelos esquemas Zod e pelos campos (`LimitedInput`, `LimitedTextarea`). O campo não
+tem `maxLength` (o navegador cortaria um texto colado sem avisar): perto do limite
+aparece "110 de 120 caracteres"; passou, o campo fica `aria-invalid`, o contador
+pede para encurtar e salvar responde com a mensagem do caso de uso, que nomeia o
+campo (`optionalText("A descrição deve")`, `notesText`). `runAction` junta todas as
+mensagens do Zod (sem repetir), então um salvar só aponta todos os campos passados do
+limite. Campos de busca mantêm `maxLength`.
+
+**Texto longo.** O `body` tem `overflow-wrap: break-word` (herdado por tudo, diálogos
+inclusive). Em linhas flex, o item que leva o nome precisa de `min-w-0` (e
+`wrap-anywhere` quando o nome está ao lado de um selo), e uma célula de tabela com
+nome usa `whitespace-normal`.
+
+**Título.** Toda tela usa `clinicHead(tela, match)`; com o `match` ele sabe quando a
+tela não pôde ser mostrada (`status` "notFound"/"error") e diz "Página não
+encontrada", "Sem conexão" ou "Algo deu errado" no lugar do nome. A raiz usa
+`rootTitle(matches)`.
+
+**Depois de um deploy.** Uma página aberta antes do deploy pede um pedaço de código
+que não existe mais ao trocar de tela; o Vite dispara `vite:preloadError`.
+`reloadOnStaleBuild` (`lib/stale-build.ts`, ligado pelo `RootDocument`) recarrega a
+página uma vez; se falhar de novo em até 30 s (o servidor é que está quebrado), não
+recarrega e o erro vai para a tela como os outros. O instante fica no
+`sessionStorage` da aba, medido por `performance.timeOrigin + performance.now()`.
+
+**Sair.** Um só "Sair" por leiaute, no cabeçalho, com a pergunta "Sair da conta?".
+`/login` com sessão aberta leva a `/` (`hasSession`, uma server function fora de
+clínica, listada em `server-functions.test.ts`), que leva à clínica.
 
 ## Web-app instalável (PWA)
 

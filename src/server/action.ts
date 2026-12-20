@@ -20,7 +20,9 @@ export async function runAction<T>(action: () => Promise<T>): Promise<ActionResu
 			return { ok: false, message: error.message, code: error.code };
 		}
 		if (error instanceof ZodError) {
-			return { ok: false, message: error.issues[0]?.message ?? "Dados inválidos." };
+			// Every problem at once (two texts past their limit): one save shows them all.
+			const messages = [...new Set(error.issues.map((issue) => issue.message))];
+			return { ok: false, message: messages.join(" ") || "Dados inválidos." };
 		}
 		// Same answer as the clinic middleware gives a request with no session:
 		// its browser side then loads the login page.

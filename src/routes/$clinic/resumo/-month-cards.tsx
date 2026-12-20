@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import { overpaidNote } from "../../../components/entry-list.tsx";
 import { monthName } from "../../../components/month-labels.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary, SummaryTotals } from "../../../core/domain/summary.ts";
@@ -63,23 +64,34 @@ function cardNote(month: StatementMonth): string {
 	return month.forecast ? `previsão · ${entries}` : entries;
 }
 
-/** The four main figures; a forecast is muted and never red (nothing was lost yet). */
+/**
+ * The four main figures; a forecast is muted and never red (nothing was lost
+ * yet). An overpayment is noted under them, as on the month's own cards.
+ */
 function Headlines({ month }: { month: StatementMonth }) {
+	const overpaid = overpaidNote(month.overpaidCents);
 	return (
-		<dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-			{HEADLINES.map((headline) => (
-				<div key={headline.label} className="min-w-0">
-					<dt className="text-xs text-muted-foreground">{headline.label}</dt>
-					<dd
-						className={`text-sm font-medium whitespace-nowrap tabular-nums ${
-							headline.value(month) < 0 && !month.forecast ? "text-destructive" : ""
-						}`}
-					>
-						{formatBRL(headline.value(month))}
-					</dd>
-				</div>
-			))}
-		</dl>
+		<>
+			<dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+				{HEADLINES.map((headline) => (
+					<div key={headline.label} className="min-w-0">
+						<dt className="text-xs text-muted-foreground">{headline.label}</dt>
+						<dd
+							className={`text-sm font-medium whitespace-nowrap tabular-nums ${
+								headline.value(month) < 0 && !month.forecast ? "text-destructive" : ""
+							}`}
+						>
+							{formatBRL(headline.value(month))}
+						</dd>
+					</div>
+				))}
+			</dl>
+			{overpaid ? (
+				<p className="mt-2 text-xs text-muted-foreground first-letter:uppercase">
+					{overpaid}
+				</p>
+			) : null}
+		</>
 	);
 }
 

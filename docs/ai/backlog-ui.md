@@ -45,7 +45,9 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 
 ## Mobile
 - [ ] Revisão de todas as telas em 360 px de largura.
-- [ ] Áreas de toque de pelo menos 44 px.
+- [x] Áreas de toque de pelo menos 44 px (9.2a: campos, selects, botões, botões de
+      ícone, abas, interruptores e o X do diálogo, por `data-slot` em `styles.css`).
+      Falta conferir em aparelho de verdade.
 - [x] Áreas seguras (notch, barra de gestos): `viewport-fit=cover` e
       `env(safe-area-inset-*)` no cabeçalho, no `main` e na barra inferior (9.1).
       Falta conferir em aparelho de verdade.
@@ -64,20 +66,47 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       de clínica na interface.
 - [ ] Ícone monocromático (`purpose: "monochrome"`) para os ícones temáticos do
       Android.
-- [ ] Depois de um deploy, uma página aberta pode pedir um pedaço de código que não
-      existe mais: recarregar no `vite:preloadError`.
+- [x] Depois de um deploy, uma página aberta pode pedir um pedaço de código que não
+      existe mais: recarrega uma vez no `vite:preloadError`, sem laço
+      (`lib/stale-build.ts`, 9.2a).
 
 ## Achados da revisão da fase 9.1
-- [ ] O rótulo do seletor de mês nativo sai em inglês ("December 2026") no
-      Chromium, mesmo com `lang="pt-BR"`.
+- [x] O rótulo do seletor de mês nativo sai em inglês ("December 2026") no
+      Chromium, mesmo com `lang="pt-BR"`: trocado pelo `MonthSelect` (9.2a).
+
+## Fase 9.2a (atritos do dia a dia), além dos itens marcados acima
+- [x] Toque ou texto antes de o React assumir a página se perdia (e um Enter mandava
+      o formulário como GET, com o que foi digitado no endereço): `body` ocupado
+      até o app assumir (`lib/app-ready.ts`).
+- [x] Homônimos na lista de pacientes: a segunda linha traz "Nasc. dd/mm/aaaa".
+- [ ] Conferir num iPhone de verdade: zoom ao focar (16 px), áreas de toque, toasts
+      acima da barra e da área segura, rodapé fixo dos diálogos com o teclado aberto.
+
+## Da revisão da fase 9.2a
+- [ ] **Fazer logo:** depois de entrar, voltar à página pedida (hoje um link
+      profundo aberto sem sessão leva ao login e de lá ao Início).
+- [ ] Antes de o app assumir não há sinal visível no celular (só o cursor de espera
+      no computador e o `aria-busy`): um indicador discreto de carregando.
+- [ ] Linha do seletor de mês (setas + mês + ano) apertada a 360 px.
+- [ ] Trocar de mês pelas setas substitui a entrada do histórico (`replace`): o
+      "voltar" não volta ao mês anterior. Decidir o comportamento.
+- [ ] Rótulos da barra inferior encostados uns nos outros a 360 px.
+- [ ] Depois de Esc em "Sair da conta?", o foco volta ao `body` (bloco de
+      acessibilidade).
+- [ ] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
+      TanStack Router expuser isso.
+- [ ] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
+      nomes: extrair um `useToggleActive`.
+- [ ] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
+      esperar um instante (debounce) antes de navegar.
 
 ## Impressão
 - [x] Folha de estilo de impressão do relatório do parceiro (A4 retrato, cabeçalho
       das tabelas repetido, sem navegação, logo da clínica no topo).
 - [ ] Relatório do parceiro em PDF: larguras fixas de coluna (hoje variam com o
       conteúdo de cada mês).
-- [ ] Nome do arquivo do PDF: vem de `document.title`, que é sempre "GCOP"; usar
-      "Relatório <parceiro> <mês>".
+- [x] Nome do arquivo do PDF: vem de `document.title`, que agora é
+      "Repasse – <parceiro> – <AAAA-MM>" (feito na rodada 7.2, conferido na 9.2a).
 - [ ] Visão "Todos os parceiros" do relatório não tem leiaute de impressão.
 - [ ] O quadro de totais do relatório pode cair sozinho na última página.
 - [ ] Resumo (ano e mês) sem impressão nem exportação; quando tiver, levar o logo.
@@ -88,34 +117,42 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ## Achados da revisão da fase 4 (QA em navegador)
 
 ### Toque e celular
-- [ ] Áreas de toque abaixo de 44 px: campos (36 px), botões de ícone (36 px),
-      interruptores, abas (29 px), fechar do diálogo (16 px).
+- [x] Áreas de toque abaixo de 44 px: campos (36 px), botões de ícone (36 px),
+      interruptores, abas (29 px), fechar do diálogo (16 px) (9.2a).
 - [ ] Rótulos da barra inferior encostando um no outro em 360 px.
-- [ ] Abas de Configurações cortadas no celular, sem indicação de rolagem.
+- [x] Abas de Configurações cortadas no celular, sem indicação de rolagem: rolam de
+      lado com esmaecido e seta (`ScrollTabsList`, 9.2a).
 - [ ] Os três filtros de Lançamentos empilhados (~130 px): virar uma linha "Filtros"
       ou chips.
-- [ ] Selects com 14 px no celular (o iOS dá zoom): usar 16 px.
-- [ ] Texto longo sem espaços estourando listas, ficha e Contratos (`break-words`,
-      `min-w-0`, truncar). O nome longo da clínica que empurrava "Sair" para fora já
+- [x] Selects com 14 px no celular (o iOS dá zoom): 16 px em campos e selects (9.2a).
+- [x] Texto longo sem espaços estourando listas, ficha e Contratos: `overflow-wrap`
+      no `body`, `min-w-0`/`wrap-anywhere` nos nomes ao lado de selos e células de
+      nome que quebram (9.2a). O nome longo da clínica que empurrava "Sair" para fora já
       foi corrigido (`routes/$clinic/route.tsx`).
-- [ ] Placeholder da busca cortado em 360 px.
-- [ ] Diálogo de paciente repetido: a ação fica abaixo da dobra em 360 px.
-- [ ] O campo de mês (`<input type="month">`) vira texto livre no Firefox e no Safari
-      de computador: avaliar um seletor próprio.
+- [x] Placeholder da busca cortado em 360 px (cabe com o campo de 16 px e 44 px; 9.2a).
+- [x] Diálogo de paciente repetido: a ação fica abaixo da dobra em 360 px. O
+      `FormDialog` rola os campos e fixa os botões embaixo (9.2a).
+- [x] O campo de mês (`<input type="month">`) vira texto livre no Firefox e no Safari
+      de computador: `MonthSelect`, duas listas (mês e ano), em todo lugar (9.2a).
 
 ### Computador
 - [ ] Cartões de totais ocupando 3 de 4 colunas.
 - [ ] Formulário de lançamento estreito e alinhado à esquerda.
 
 ### Avisos e fluxo
-- [ ] Toasts no topo cobrindo o cabeçalho.
-- [ ] Sem toast ao ativar/desativar cadastros (paciente já tem).
-- [ ] "Sair" com um toque, sem confirmação, e com o foco inicial nele na folha "Mais".
+- [x] Toasts no topo cobrindo o cabeçalho: embaixo, acima da barra inferior; no
+      canto inferior direito a partir de `lg` (9.2a).
+- [x] Sem toast ao ativar/desativar cadastros (paciente já tem): parceiros,
+      procedimentos, formas de pagamento e pagadores (9.2a).
+- [x] "Sair" com um toque, sem confirmação, e com o foco inicial nele na folha "Mais":
+      só no cabeçalho, com "Sair da conta?" (9.2a).
 - [ ] Balões de validação do navegador e erros na página: dois estilos.
 - [ ] A aba de Configurações não fica na URL.
-- [ ] `/login` com sessão aberta mostra o formulário.
-- [ ] Título do documento sempre "GCOP".
-- [ ] Observações com limite de caracteres sem contador.
+- [x] `/login` com sessão aberta mostra o formulário: leva à clínica (9.2a).
+- [x] Título do documento sempre "GCOP": cada tela tem o seu desde a 7.2; na 9.2a,
+      também "Página não encontrada", "Sem conexão" e "Algo deu errado".
+- [x] Observações com limite de caracteres sem contador: contador perto do limite,
+      sem cortar, recusado ao salvar com mensagem (9.2a).
 
 ### Acessibilidade
 - [ ] Foco perdido para o `body` depois de fechar diálogos.
@@ -135,11 +172,12 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       com o selo).
 - [ ] Rótulos da barra inferior encostando um no outro em 360 px ("Lançamentos" e
       "Recebimentos").
-- [ ] Toasts no topo cobrem o cabeçalho e parte da navegação por alguns segundos.
+- [x] Toasts no topo cobrem o cabeçalho e parte da navegação por alguns segundos (9.2a).
 
 ### Início e Retornos
-- [ ] Os blocos de retornos do Início ficam longos no celular (até 5 atrasados e 5
-      próximos, cada um com várias linhas): resumir ou recolher.
+- [x] Os blocos de retornos do Início ficam longos no celular (até 5 atrasados e 5
+      próximos, cada um com várias linhas): duas linhas por retorno, com o link para
+      todos (9.2a).
 - [ ] Linha de retorno sem WhatsApp: editar e excluir ficam sozinhos em uma linha.
 
 ### Resumo
@@ -159,8 +197,12 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Diálogo do valor do mês: setas para ir ao mês anterior e ao próximo sem fechar.
 
 ### Campos
-- [ ] `type="month"` e `type="date"` sem alternativa fora do Chromium (viram texto
-      livre no Firefox e no Safari de computador).
+- [x] `type="month"` e `type="date"` sem alternativa fora do Chromium (viram texto
+      livre no Firefox e no Safari de computador). Mês: `MonthSelect` (9.2a). Data:
+      fica `type="date"`, que hoje tem seletor no Firefox e no Safari de computador e
+      abre o do sistema no celular.
+- [ ] Conferir `type="date"` num iPhone de verdade (roda do sistema, idioma, campo
+      vazio opcional).
 
 ### Logo
 - [ ] O envio é imediato ao escolher o arquivo, sem recorte nem prévia antes de
@@ -169,23 +211,24 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       128 px de largura por 32 px de altura).
 
 ### Da conferência das fases 5–7 (rodada 7.2), deixado para a fase 9
-- [ ] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
-      celular.
+- [x] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
+      celular: uma linha que rola, 44 px (9.2a).
 - [ ] Coluna do selo de situação apertada em 360 px nas listas de retorno.
-- [ ] Diálogo do item de custo fixo em 360×640: "Cancelar" e "Salvar" ficam abaixo
-      da dobra (o diálogo rola).
-- [ ] Descrição (120) e categoria (60) de custo fixo são cortadas pelo campo sem
-      aviso.
-- [ ] Tabela do ano e cartões de mês do Resumo não mostram o "pago a mais".
+- [x] Diálogo do item de custo fixo em 360×640: "Cancelar" e "Salvar" ficam abaixo
+      da dobra (o diálogo rola). Rodapé fixo no `FormDialog` (9.2a).
+- [x] Descrição (120) e categoria (60) de custo fixo são cortadas pelo campo sem
+      aviso: contador e mensagem, sem cortar (9.2a).
+- [x] Tabela do ano e cartões de mês do Resumo não mostram o "pago a mais": coluna
+      "Pago a mais" no ano que tem, e a nota no cartão do mês (9.2a).
 - [ ] Seletores de mês/ano, abas e filtros substituem a entrada do histórico
       (voltar não desfaz a troca). Decidir tela a tela.
-- [ ] "Sair" aparece no cabeçalho e também em "Mais".
+- [x] "Sair" aparece no cabeçalho e também em "Mais": só no cabeçalho (9.2a).
 - [ ] Depois de Esc em um diálogo, o foco volta para o `body` em alguns casos, não
       para o botão que abriu.
 - [ ] Tabelas do relatório do parceiro sem `caption` e sem `scope` nas células de
       cabeçalho.
 - [ ] Falta o link "Pular para o conteúdo".
-- [ ] Lista de abas (`tablist`) sem rótulo.
+- [x] Lista de abas (`tablist`) sem rótulo: `ScrollTabsList` com `aria-label` (9.2a).
 - [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
       custos em uma tela só).
 - [ ] Marcar o repasse como pago (ver "repasse pago em <data>" no roadmap).

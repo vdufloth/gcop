@@ -8,7 +8,7 @@ import { PasswordForm } from "./-password-form.tsx";
 
 export const Route = createFileRoute("/$clinic/conta/")({
 	loader: ({ params }) => getMyAccount({ data: { clinicSlug: params.clinic } }),
-	head: ({ match }) => clinicHead("Minha conta", match.context),
+	head: ({ match }) => clinicHead("Minha conta", match),
 	component: MyAccount,
 });
 

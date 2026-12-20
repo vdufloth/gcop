@@ -5,10 +5,10 @@ import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
@@ -19,6 +19,7 @@ import {
 	TableRow,
 } from "../../../components/ui/table.tsx";
 import { formatPercent } from "../../../core/domain/money.ts";
+import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import {
 	addPartner,
 	savePartner,
@@ -56,8 +57,8 @@ export function PartnersList({
 				})
 			: await addPartner({ data: { clinicSlug: clinic, input: fields } });
 		if (!result.ok) return { error: result.message };
-		toast.success(current ? "Parceiro salvo." : "Parceiro cadastrado.");
 		await router.invalidate();
+		toast.success(current ? "Parceiro salvo." : "Parceiro cadastrado.");
 		return "done";
 	}
 
@@ -65,8 +66,9 @@ export function PartnersList({
 		const result = await togglePartner({
 			data: { clinicSlug: clinic, input: { id: partner.id, active } },
 		});
-		if (result.ok) await router.invalidate();
-		else toast.error(result.message);
+		if (!result.ok) return toast.error(result.message);
+		await router.invalidate();
+		toast.success(active ? "Parceiro reativado." : "Parceiro desativado.");
 	}
 
 	return (
@@ -95,8 +97,9 @@ export function PartnersList({
 					<TableBody>
 						{partners.map((partner) => (
 							<TableRow key={partner.id}>
-								<TableCell>
-									<span className="mr-2">{partner.name}</span>
+								{/* A long name wraps (anywhere) instead of widening the table. */}
+								<TableCell className="whitespace-normal">
+									<span className="mr-2 wrap-anywhere">{partner.name}</span>
 									<InactiveBadge active={partner.active} />
 								</TableCell>
 								<TableCell className="text-right tabular-nums">
@@ -134,11 +137,11 @@ export function PartnersList({
 				onSubmit={submit}
 			>
 				<FormField label="Nome" htmlFor="partner-name">
-					<Input
+					<LimitedInput
 						id="partner-name"
 						name="name"
 						defaultValue={current?.name ?? ""}
-						maxLength={120}
+						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
 					/>

@@ -222,11 +222,21 @@ test("the home lists the overdue and the upcoming follow-ups with their counts @
 		GROUPS.upcoming.length,
 	);
 	// Most overdue first; the actions stay on the follow-up screen.
-	await expect(rows.filter({ hasText: "· atrasado há" }).first()).toContainText(
-		"20/02/2027",
+	// Short: the date and how late, without "Previsto para", whole even at 360 px.
+	const mostOverdue = rows.filter({ hasText: "· atrasado há" }).first();
+	await expect(mostOverdue).toContainText("20/02/2027 · atrasado há 23 dias");
+	await expect(mostOverdue).not.toContainText("Previsto para");
+	await page.setViewportSize({ width: 360, height: 640 });
+	const lateness = mostOverdue.getByText("20/02/2027 · atrasado há 23 dias");
+	await expect(lateness).toBeVisible();
+	// Nothing cut off: the line holds all of its text.
+	expect(await lateness.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(
+		true,
 	);
 	await expect(page.getByRole("button", { name: "Compareceu" })).toHaveCount(0);
-	await expect(page.getByRole("link", { name: "WhatsApp" }).first()).toHaveAttribute(
+	// Two lines each: the appointment it came from and the notes stay on Retornos.
+	await expect(page.getByRole("link", { name: /^Atendimento de / })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: /^WhatsApp/ }).first()).toHaveAttribute(
 		"href",
 		"https://wa.me/5511987654321",
 	);

@@ -49,7 +49,7 @@ export function PasswordForm({ clinic, email }: { clinic: string; email: string 
 	}
 
 	return (
-		<form className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
+		<form method="post" className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
 			{/* Tells a password manager which account these passwords belong to. */}
 			<input
 				type="text"

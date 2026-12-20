@@ -14,6 +14,7 @@ export function StepSwitcher({
 	labelClassName,
 	canStepBack = true,
 	canStepForward = true,
+	announce,
 	onStep,
 	children,
 }: {
@@ -23,33 +24,53 @@ export function StepSwitcher({
 	labelClassName: string;
 	canStepBack?: boolean;
 	canStepForward?: boolean;
+	/**
+	 * Said by screen readers when it changes, for a `label` that is not plain
+	 * text (fields): the label itself is then not announced.
+	 */
+	announce?: string;
 	onStep: (count: -1 | 1) => void;
 	children?: ReactNode;
 }) {
 	const noun = unit.toLowerCase();
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label={`${unit} anterior`}
-				disabled={!canStepBack}
-				onClick={() => onStep(-1)}
-			>
-				<ChevronLeft aria-hidden="true" />
-			</Button>
-			<span aria-live="polite" className={`text-center font-medium ${labelClassName}`}>
-				{label}
-			</span>
-			<Button
-				variant="outline"
-				size="icon"
-				aria-label={`Próximo ${noun}`}
-				disabled={!canStepForward}
-				onClick={() => onStep(1)}
-			>
-				<ChevronRight aria-hidden="true" />
-			</Button>
+			{/* The arrows stay beside what they move; only the extra controls wrap. */}
+			<div className="flex min-w-0 items-center gap-2">
+				<Button
+					variant="outline"
+					size="icon"
+					aria-label={`${unit} anterior`}
+					disabled={!canStepBack}
+					onClick={() => onStep(-1)}
+				>
+					<ChevronLeft aria-hidden="true" />
+				</Button>
+				{announce === undefined ? (
+					<span
+						aria-live="polite"
+						className={`text-center font-medium ${labelClassName}`}
+					>
+						{label}
+					</span>
+				) : (
+					<>
+						<span className={labelClassName}>{label}</span>
+						<span aria-live="polite" className="sr-only">
+							{announce}
+						</span>
+					</>
+				)}
+				<Button
+					variant="outline"
+					size="icon"
+					aria-label={`Próximo ${noun}`}
+					disabled={!canStepForward}
+					onClick={() => onStep(1)}
+				>
+					<ChevronRight aria-hidden="true" />
+				</Button>
+			</div>
 			{children}
 		</div>
 	);

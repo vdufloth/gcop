@@ -18,7 +18,7 @@ import {
 } from "../domain/fixed-cost.ts";
 import { newId } from "../domain/id.ts";
 import { type Cents, sumCents } from "../domain/money.ts";
-import { compareNames } from "../domain/text.ts";
+import { compareNames, TEXT_LIMITS } from "../domain/text.ts";
 import type {
 	FixedCostChanges,
 	FixedCostRecord,
@@ -63,11 +63,17 @@ const fixedCostFields = z.object({
 		.string({ error: "Informe a descrição." })
 		.trim()
 		.min(1, "Informe a descrição.")
-		.max(120, "A descrição deve ter no máximo 120 caracteres."),
+		.max(
+			TEXT_LIMITS.name,
+			`A descrição deve ter no máximo ${TEXT_LIMITS.name} caracteres.`,
+		),
 	category: z
 		.string({ error: "Categoria inválida." })
 		.trim()
-		.max(60, "A categoria deve ter no máximo 60 caracteres.")
+		.max(
+			TEXT_LIMITS.category,
+			`A categoria deve ter no máximo ${TEXT_LIMITS.category} caracteres.`,
+		)
 		.nullish()
 		.transform((value) => value || null),
 	/** Null: the item has no standard amount, only what is typed month by month. */
