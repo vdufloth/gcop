@@ -40,7 +40,8 @@ Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamen
 Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
 Custos fixos, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
 pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
-os demais, na mesma ordem, e "Sair". De `lg` para cima: uma linha abaixo do
+os demais, na mesma ordem, "Instalar app" (quando o aparelho permite; ver "Minha
+conta") e "Sair". De `lg` para cima: uma linha abaixo do
 cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros cinco; a
 linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
 quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem
@@ -347,4 +348,22 @@ certa.
   a senha certa. Erros de preenchimento não contam como tentativa.
 - Sessão encerrada em outro aparelho: ao enviar, a tela vai para o login.
 - A senha vai no corpo de um `POST`, nunca no endereço, e não é registrada em log.
+
+**Instalar app** (`components/install-app.tsx`), abaixo da senha e também na folha
+"Mais" do celular: no Chrome/Android, o botão "Instalar app" abre o pedido de
+instalação do navegador (uma vez; some depois da resposta); no iPhone e no iPad, o
+texto "Toque em Compartilhar e depois em Adicionar à Tela de Início." (vale para
+Safari, Chrome e Firefox no iOS). Tocar em "Instalar app" na folha "Mais" a fecha.
+Não aparece quando o app já roda instalado nem em navegador que não instala.
+
+## Sem conexão
+
+`/offline.html`, estático, mostrado pelo service worker no lugar de qualquer página
+quando falta conexão ao abrir um endereço: "Sem conexão", uma frase e "Tentar de
+novo" (recarrega o mesmo endereço). Não mostra nada da clínica.
+
+Trocando de tela dentro do app sem conexão, a tela dá lugar ao aviso "Sem conexão"
+com "Tentar de novo" (`components/app-error.tsx`), com o cabeçalho e o menu no lugar;
+quando a conexão volta, a tela carrega sozinha. Outro erro inesperado mostra "Algo
+deu errado" no mesmo lugar.
 

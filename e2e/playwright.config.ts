@@ -42,6 +42,10 @@ export default defineConfig({
 		locale: "pt-BR",
 		timezoneId: "America/Sao_Paulo",
 		trace: "retain-on-failure",
+		// The app's service worker stays out of the specs: Playwright's request
+		// interception (`page.route`) does not see what a worker answers.
+		// `pwa.spec.ts` turns it on for itself.
+		serviceWorkers: "block",
 		screenshot: "only-on-failure",
 	},
 	projects: [

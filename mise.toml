@@ -29,6 +29,10 @@ run = ["pnpm lint", "pnpm typecheck", "pnpm test"]
 description = "Browser tests (Playwright) against the production build, on a temporary database with invented data"
 run = ["pnpm build", "pnpm e2e"]
 
+[tasks.icons]
+description = "Render the app icons (public/icons/*.png) from public/icons/icon.svg with Playwright's Chromium"
+run = "node tools/generate-icons.ts"
+
 [tasks.format]
 description = "Format and apply safe lint fixes"
 run = "pnpm format"

@@ -19,7 +19,8 @@ commit.
 | 7.2 | Rodada de correção das fases 5–7 (revisão de código e conferência no navegador) | feito |
 | 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | feito |
 | 8.1 | Testes de navegador versionados (`e2e/`, Playwright) e job próprio no CI | feito |
-| 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | a fazer |
+| 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | em andamento |
+| 9.1 | Web-app instalável: manifesto, ícones, service worker só com arquivos estáticos, página sem conexão, convite para instalar, áreas seguras | feito |
 | 10 | Hospedagem e deploy automático | a decidir |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
@@ -41,6 +42,11 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - Backup automático do banco.
 
 ## Pendências técnicas conhecidas
+
+- **Web-app (9.1), conferir em aparelho de verdade** depois da fase 10: instalação
+  no Android (Chrome) e no iPhone (Safari) com HTTPS, ícone mascarável no
+  lançador, áreas seguras com notch e barra de gestos, página "Sem conexão" e a
+  troca do cache depois de um deploy. Só foram testados no Chromium headless.
 
 - **Fase 10 (hospedagem), obrigatório:** o proxy reverso precisa **sobrescrever**
   `X-Forwarded-For` com o endereço real do cliente (ou o better-auth ser configurado,
@@ -136,7 +142,8 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     de ler o corpo); envio sem tamanho declarado (em pedaços) é contado enquanto
     chega e interrompido com 413 ao passar do limite (`bodyWithin`);
   - o logo não aparece na tela de login (ela não é de uma clínica) nem como ícone do
-    app instalado (fase 9).
+    app instalado (o ícone é neutro e único; ver "Web-app instalável" em
+    `arquitetura.md`).
 - Rodada de correção das fases 5 a 7 (7.2, feita): edição de custo fixo que não
   reescreve meses passados ("a partir de", sucessor, confirmação explícita), item
   encerrado que não se estende, linha "Sem parceiro" no repasse, total do ano só até

@@ -28,8 +28,13 @@ src/
   components/           componentes do app, pequenos e reutilizáveis
     ui/                 componentes shadcn/ui (gerados; não editar à mão)
   lib/                  o que só existe no navegador (escolhas do aparelho, preparo
-                        do logo, impressão) e o cliente de autenticação
+                        do logo, impressão, web-app: web-app.ts e o modelo do
+                        service worker, service-worker.js) e o cliente de autenticação
 scripts/                tarefas de manutenção, rodam com `node` puro
+tools/                  build e desenvolvimento, nunca em produção: plugin do Vite
+                        que gera /sw.js e o gerador dos ícones
+public/                 estáticos servidos na raiz: manifest.webmanifest,
+                        offline.html e icons/ (as únicas imagens versionadas)
 e2e/                    testes de navegador (Playwright); ver "Testes de navegador"
 drizzle/                migrations versionadas
 ```
@@ -576,6 +581,98 @@ comando nunca migra nem grava em um banco que não criou.
 
 **Porta ocupada.** `launch.ts` confere se a porta está livre antes de apagar o
 diretório: duas execuções na mesma porta não se atropelam (use `E2E_PORT`).
+
+## Web-app instalável (PWA)
+
+O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
+
+- **Manifesto** (`public/manifest.webmanifest`, estático): nome "GCOP", `lang`
+  pt-BR, `display: standalone`, cores do tema neutro (branco, `#ffffff`), ícones
+  192, 512, 512 mascarável e o SVG.
+- **`start_url: "/"` e `scope: "/"`.** A raiz já leva cada pessoa ao lugar certo
+  (`routes/index.tsx` → `resolveHome`): conectada, à primeira clínica a que tem
+  acesso; desconectada, a `/login`. Assim um arquivo estático serve todas as
+  clínicas e nunca leva slug nem nome de clínica (que seria dado de uma clínica num
+  arquivo público, e errado para quem tem acesso a outra). O escopo `/` cobre
+  `/login` e todas as clínicas, então entrar e sair não abre o navegador. Um
+  manifesto por clínica (com `start_url` da clínica e o logo como ícone) fica para
+  quando houver troca de clínica na interface.
+- **Ícones** (`public/icons/`): um SVG neutro (um dente) é a fonte; `mise run icons`
+  (`tools/generate-icons.ts`, Chromium do Playwright) gera os PNG, que são
+  versionados. O logo da clínica não vira ícone: é dado da clínica.
+- **Service worker.** O modelo é `src/lib/service-worker.js`; o plugin
+  `tools/service-worker-plugin.ts`, só no `vite build` e só no ambiente `client`,
+  preenche a lista do que guardar e a versão e grava `/sw.js` na saída do cliente
+  (`.output/public/`), que o Nitro serve como os outros estáticos. Em
+  desenvolvimento não há `/sw.js`.
+  - **O que fica no cache:** só a lista fixada na build: os arquivos de `assets/`
+    do bundle do cliente (JS e CSS com hash, fontes), os ícones, o manifesto e
+    `offline.html`. É baixada inteira na instalação (os arquivos com hash podem vir
+    do cache HTTP; os outros, com `cache: "reload"`, sempre do servidor); nada
+    entra em tempo de execução (não há `cache.put`). Nunca: HTML de telas, server
+    functions (`/_serverFn`), `/api/*` (logo da clínica incluído) ou qualquer dado.
+  - **Pedidos:** navegação vai sempre à rede (com *navigation preload*); sem
+    conexão, responde `offline.html` ("Sem conexão", "Tentar de novo" recarrega o
+    mesmo endereço). Arquivo da lista vem do cache (ou da rede, se faltar). O resto
+    não é tocado pelo worker. Escrita sem conexão falha como antes; nada é
+    enfileirado.
+  - **Atualização:** a versão é um hash (com separador `\0`) dos nomes do bundle (que já têm hash), do
+    conteúdo dos arquivos públicos e do próprio modelo; o cache se chama
+    `gcop-static-<versão>`. Deploy novo → `/sw.js` diferente → o worker novo baixa
+    a lista, assume na hora (`skipWaiting` + `clients.claim`) e apaga **todos** os
+    outros caches no `activate`. Como o HTML nunca vem do cache, a página sempre
+    aponta para os arquivos do deploy atual.
+  - **Registro** (`startWebApp` em `lib/web-app.ts`, chamado pelo `RootDocument`):
+    só em build de produção (`import.meta.env.PROD`), só em contexto seguro (HTTPS
+    ou localhost) e depois do `load`. Falha no registro é ignorada: o app funciona
+    sem worker.
+  - O modelo é JS puro com `// @ts-check` e os tipos de worker; o `pnpm typecheck`
+    o confere com `tools/tsconfig.service-worker.json` (o tsconfig principal tem os
+    tipos do DOM).
+- **Nada de paciente no aparelho depois de "Sair"** (além do cache acima):
+  - `src/server/privacy-headers.ts`, aplicado a toda resposta em `src/server.ts`:
+    páginas (HTML), server functions e `/api/*` com `Cache-Control: no-store`
+    (nada no disco; o Chromium também não guarda essas páginas no *back/forward
+    cache*). O logo (`/api/clinics/<slug>/logo`) mantém o próprio cache privado
+    (versionado no endereço);
+  - a resposta de `/api/auth/sign-out` leva `Clear-Site-Data: "cache"`: o
+    navegador esvazia o cache HTTP do site, o logo incluído. O Cache Storage do
+    worker (só arquivos estáticos) fica;
+  - "Sair" termina com `window.location.assign("/login")`: a página é recarregada
+    e nada do que estava na memória (telas, dados do roteador) sobrevive. "Voltar"
+    pede a página ao servidor, que responde o login; uma página que ainda assim
+    volte do *back/forward cache* é recarregada (`pageshow` com `persisted`, em
+    `lib/web-app.ts`).
+- **Sem conexão dentro do app** (`lib/offline.ts`, `components/app-error.tsx`): ao
+  trocar de tela sem conexão, a falha (`navigator.onLine` falso ou o `TypeError`
+  do `fetch`) vira "Sem conexão" com "Tentar de novo", e a tela tenta de novo
+  sozinha quando a conexão volta (evento `online`). `AppError` é o
+  `defaultErrorComponent` do roteador, então dentro da clínica aparece no lugar da
+  tela, com cabeçalho e menu. Para isso o `beforeLoad` e o `loader` de `$clinic`
+  usam `keptWhileOffline`: sem conexão, respondem a casca e as opções que a página
+  já tinha (só na memória da página, nunca no servidor, e apagadas no "Sair").
+- **Convite para instalar** (`components/install-app.tsx`, em "Mais" no celular e
+  em "Minha conta"): no Chromium, o `beforeinstallprompt` é guardado (sem o banner
+  do navegador) e "Instalar app" o abre uma vez (fecha a folha "Mais"; recusa do
+  navegador é ignorada); no iPhone/iPad (Safari, Chrome ou Firefox), o texto
+  "Compartilhar → Adicionar à Tela de Início"; nada quando já roda instalado
+  (`display-mode: standalone` ou `navigator.standalone`). A decisão é
+  `installOfferFor`, testada em `web-app.test.ts`. O evento pode vir antes de o
+  React começar: um **script inline** no `<head>` (`EARLY_INSTALL_PROMPT_SCRIPT`,
+  em `__root.tsx`) o guarda em `window.__gcopInstallPrompt`, e `startWebApp` o
+  recolhe. **Fase 10:** a CSP precisa liberar esse script pelo hash (ou trocar por
+  um arquivo).
+- **Casca:** `viewport-fit=cover`, `theme-color`, `apple-touch-icon` e as metas
+  `apple-mobile-web-app-*` em `__root.tsx`; o cabeçalho, o `main` e a barra
+  inferior do layout da clínica, a folha "Mais" (que também tem altura máxima de
+  85dvh e rola), o `FormDialog`, o login e as páginas de erro somam
+  `env(safe-area-inset-*)` ao espaçamento.
+- **Testes:** `e2e/specs/pwa.spec.ts` confere manifesto e ícones, o registro, a
+  página sem conexão, a troca de tela sem conexão, que o cache só tem arquivos
+  estáticos, os cabeçalhos `no-store` e `Clear-Site-Data`, que "voltar" depois de
+  sair não mostra a clínica e o convite para instalar. Nos outros specs o worker
+  fica bloqueado (`serviceWorkers: "block"` no `playwright.config.ts`, e no
+  `openBrowser`): o `page.route` não intercepta o que um worker responde.
 
 ## API e MCP (futuro)
 

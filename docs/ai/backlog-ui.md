@@ -5,8 +5,8 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 
 ## Identidade visual
 - [ ] **Tema por clínica, escolhido em Configurações → Clínica** (decidido em
-      2026-12-20; o tema padrão será o que a dona da clínica escolher entre as
-      propostas de `temas-propostos.md`). Formato:
+      2026-12-20; tema padrão: **Lavanda**, escolhido em 2026-12-20 entre as
+      propostas de `temas-propostos.md`; os demais ficam como opção). Formato:
   - temas prontos (3 ou 4 bem conferidos), **não** cores livres;
   - coluna `theme` na clínica (migration), validada no caso de uso contra a lista de
     temas de `src/core`;
@@ -27,8 +27,9 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 - [ ] Cores de estado: situação do lançamento (em aberto, parcial, pago) e urgência do
       retorno (atrasado, próximo, sem data, concluído). Na planilha: vermelho para
       atrasado, amarelo para próximo.
-- [ ] Ícone e nome do app (o logo da clínica já existe e aparece no cabeçalho e no
-      relatório impresso; avaliar usá-lo no ícone do app instalado).
+- [x] Ícone e nome do app: "GCOP" e um dente neutro (`public/icons/icon.svg`, PNG
+      gerados por `mise run icons`). O logo da clínica não vira ícone: é dado da
+      clínica e o manifesto é um só para todas (fase 9.1).
 - [ ] Logo no cabeçalho em tema escuro: logo com fundo transparente e traço escuro
       some; avaliar um fundo claro atrás dele.
 
@@ -45,14 +46,30 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 ## Mobile
 - [ ] Revisão de todas as telas em 360 px de largura.
 - [ ] Áreas de toque de pelo menos 44 px.
-- [ ] Áreas seguras (notch, barra de gestos).
+- [x] Áreas seguras (notch, barra de gestos): `viewport-fit=cover` e
+      `env(safe-area-inset-*)` no cabeçalho, no `main` e na barra inferior (9.1).
+      Falta conferir em aparelho de verdade.
 
 ## Web-app instalável (PWA)
-- [ ] `manifest.webmanifest` (nome, ícones, cores, `start_url` da clínica).
-- [ ] Ícones em todos os tamanhos e ícone mascarável.
-- [ ] Service worker: cache do shell do app; decidir o comportamento sem conexão
-      (só leitura ou aviso).
-- [ ] Convite de instalação no Android e instruções para iOS.
+Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
+
+- [x] `manifest.webmanifest` (nome, ícones, cores). `start_url` é `/`, que leva à
+      clínica de quem está conectado: o arquivo é estático e não leva a clínica.
+- [x] Ícones em todos os tamanhos e ícone mascarável.
+- [x] Service worker: só arquivos estáticos versionados no cache (nunca telas nem
+      dados); sem conexão, página de aviso "Sem conexão" com "Tentar de novo".
+- [x] Convite de instalação no Android ("Instalar app" em "Mais" e em "Minha conta")
+      e instruções para iOS.
+- [ ] Manifesto por clínica (nome e logo da clínica no ícone), quando houver troca
+      de clínica na interface.
+- [ ] Ícone monocromático (`purpose: "monochrome"`) para os ícones temáticos do
+      Android.
+- [ ] Depois de um deploy, uma página aberta pode pedir um pedaço de código que não
+      existe mais: recarregar no `vite:preloadError`.
+
+## Achados da revisão da fase 9.1
+- [ ] O rótulo do seletor de mês nativo sai em inglês ("December 2026") no
+      Chromium, mesmo com `lang="pt-BR"`.
 
 ## Impressão
 - [x] Folha de estilo de impressão do relatório do parceiro (A4 retrato, cabeçalho

@@ -5,6 +5,7 @@
 		"includes": [
 			"src/**",
 			"scripts/**",
+			"tools/**",
 			"e2e/**",
 			"*.ts",
 			"*.json",

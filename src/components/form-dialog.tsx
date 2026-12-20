@@ -151,7 +151,11 @@ export function FormDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
-			<DialogContent className="max-h-[90dvh] overflow-y-auto" showCloseButton={false}>
+			<DialogContent
+				// Narrow screens: the margins also clear the notch in landscape.
+				className="max-h-[90dvh] max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] overflow-y-auto"
+				showCloseButton={false}
+			>
 				<CloseButton />
 				<form
 					className="flex flex-col gap-4"

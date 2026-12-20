@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
+import { InstallAppMenuItem } from "./install-app.tsx";
 import { Button } from "./ui/button.tsx";
 import {
 	DropdownMenu,
@@ -187,7 +188,7 @@ export function ClinicBottomNav({
 	return (
 		<nav
 			aria-label="Principal"
-			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden print:hidden"
 		>
 			{NAV.filter((item) => item.primary).map((item) => (
 				<Link
@@ -212,7 +213,7 @@ export function ClinicBottomNav({
 				{/* The generated close button says "Close": ours says it in Portuguese. */}
 				<SheetContent
 					side="bottom"
-					className="pb-[env(safe-area-inset-bottom)]"
+					className="max-h-[85dvh] overflow-y-auto pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 					showCloseButton={false}
 				>
 					<SheetClose className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-md opacity-70 hover:opacity-100">
@@ -239,6 +240,7 @@ export function ClinicBottomNav({
 								) : null}
 							</Link>
 						))}
+						<InstallAppMenuItem onOpen={() => setMoreOpen(false)} />
 						<Button
 							variant="ghost"
 							className="min-h-12 justify-start gap-3 px-3"

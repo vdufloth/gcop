@@ -34,7 +34,7 @@ function Login() {
 	}
 
 	return (
-		<main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-6">
+		<main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center py-6 pr-[calc(1.5rem+env(safe-area-inset-right))] pl-[calc(1.5rem+env(safe-area-inset-left))]">
 			<h1 className="text-2xl font-semibold">GCOP</h1>
 			<p className="mt-1 text-sm text-muted-foreground">
 				Gestão de Clínica Odontopediátrica

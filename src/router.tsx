@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import { AppError } from "./components/app-error.tsx";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
@@ -7,6 +8,8 @@ export function getRouter() {
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
+		// Inside a clinic the error takes the screen's place, under the header and menu.
+		defaultErrorComponent: AppError,
 	});
 
 	return router;

@@ -1,0 +1,14 @@
+{
+	"//": "Type-checks the service worker (src/lib/service-worker.js) with the worker's types; the main tsconfig has the DOM's.",
+	"files": ["../src/lib/service-worker.js"],
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "WebWorker"],
+		"allowJs": true,
+		"checkJs": true,
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"types": []
+	}
+}

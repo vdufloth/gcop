@@ -184,9 +184,11 @@ export const test = base.extend<SuiteFixtures>({
 		await use(context);
 	},
 
-	openBrowser: async ({ browser, problems }, use, testInfo) => {
+	openBrowser: async ({ browser, problems, serviceWorkers }, use, testInfo) => {
 		const opened: BrowserContext[] = [];
 		await use(async (options = {}) => {
+			// Same service-worker setting as the test's own browser, unless given.
+			options = { serviceWorkers, ...options };
 			// An address of its own, like the test's: its sign-ins get their own limit.
 			const address = { "x-forwarded-for": nextClientAddress(testInfo) };
 			const context = await newWatchedContext(

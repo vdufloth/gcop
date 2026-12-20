@@ -21,6 +21,18 @@ jobs:
             echo "Data or secret files must never be committed." >&2
             exit 1
           fi
+      - name: No images or PDFs outside the allowed folders
+        # A picture or a PDF can show a patient or a clinic's real data (a
+        # screenshot, a scanned document, a logo, a printed report). Only the
+        # app's own icons (generated from public/icons/icon.svg) and the browser
+        # suite's screenshot baselines (invented data) are versioned.
+        run: |
+          images='\.(png|jpe?g|gif|webp|avif|heic|heif|bmp|tiff?|ico|svg|pdf)$'
+          allowed='^(public/icons/[^/]+|e2e/specs/__screenshots__/.+)$'
+          if git ls-files | grep -Ei "$images" | grep -Ev "$allowed"; then
+            echo "Images and PDFs may only be committed under public/icons/ or e2e/specs/__screenshots__/." >&2
+            exit 1
+          fi
       - uses: jdx/mise-action@v5
       - run: mise run install
       - run: mise run check

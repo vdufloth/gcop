@@ -13,6 +13,10 @@
  *   then fails the request with the reason of its abort signal, outside any
  *   request middleware), the request is answered quietly.
  *
+ * Every answer of the app then gets the privacy headers (`no-store` on pages,
+ * server functions and `/api`; `Clear-Site-Data` on sign-out), from
+ * `server/privacy-headers.ts`.
+ *
  * There is no `src/start.ts`: without it the framework adds its same-origin
  * (CSRF) check to server functions by itself.
  */
@@ -23,6 +27,7 @@ import {
 	quietOnClientAbort,
 	wholeRequest,
 } from "./server/client-abort.ts";
+import { withPrivacyHeaders } from "./server/privacy-headers.ts";
 import { refusalForBodySize } from "./server/request-limits.ts";
 
 const respond = createStartHandler(defaultStreamHandler);
@@ -35,7 +40,7 @@ async function answer(request: Request, options: RequestOptions): Promise<Respon
 	const whole = await wholeRequest(request);
 	if (whole === null) return clientGoneResponse();
 	if (whole instanceof Response) return whole;
-	return respond(whole, options);
+	return withPrivacyHeaders(whole, await respond(whole, options));
 }
 
 export default createServerEntry({

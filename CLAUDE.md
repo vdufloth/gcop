@@ -13,6 +13,7 @@ mise run dev            # http://localhost:3000 (lê .env)
 mise run check          # lint + tipos + testes — rode antes de concluir qualquer tarefa
 mise run e2e            # build + testes de navegador (Playwright); `pnpm e2e <arquivo>` roda um spec
 mise run format         # formata e aplica correções seguras
+mise run icons          # PNG do ícone do app a partir de public/icons/icon.svg
 mise run db:generate -- --name <nome>   # nova migration a partir do schema
 mise run db:migrate     # aplica migrations
 mise run user:create -- --email <e> --name "<n>" --clinic <slug>
@@ -34,6 +35,26 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   clínica `exemplo`).
 - Não registre dados de pacientes em log. Saída de comando (`scripts/`) cita aba e
   número de linha, contagens e diferenças; nunca nome, valor de linha ou total.
+- **Imagens e PDF:** só os ícones do app (`public/icons/`, gerados de `icon.svg` por
+  `mise run icons`) e as referências de captura dos testes de navegador
+  (`e2e/specs/__screenshots__/`, só dados inventados) são versionados; o CI recusa
+  imagem ou PDF em qualquer outro lugar. Uma captura, um logo ou um relatório pode
+  mostrar dado real: não versione.
+- **Nada de paciente fica no aparelho depois de "Sair".** O que garante isso:
+  - o service worker (`src/lib/service-worker.js`) guarda só a lista fixada na
+    build (JS/CSS com hash, fontes, ícones, manifesto e a página sem conexão, sem
+    dado); nada entra em tempo de execução (sem `cache.put`). Nunca guarde HTML de
+    tela, resposta de server function ou de `/api/*`, o logo da clínica nem nada
+    com dado de paciente;
+  - páginas, server functions e `/api/*` saem com `Cache-Control: no-store`
+    (`src/server/privacy-headers.ts`, aplicado em `src/server.ts`); só o logo, que
+    não é dado de paciente, tem cache próprio e privado;
+  - a resposta de "Sair" leva `Clear-Site-Data: "cache"` (esvazia o cache HTTP, o
+    logo incluído) e o app sai recarregando a página (`window.location`), sem
+    memória do que foi visto; voltar ("back") pede a página ao servidor, que
+    responde o login;
+  - fora isso, o aparelho guarda só escolhas sem dado de paciente
+    (`lib/device-choices.ts`). Sem conexão, nada é guardado para enviar depois.
 
 ## Arquitetura (detalhes em `docs/ai/arquitetura.md`)
 
@@ -45,7 +66,10 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   específico de uma planilha real (ex.: qual procedimento é contrato) chega por
   argumento, nunca fica no código.
 - `src/lib/` é o que só existe no navegador (escolhas do aparelho, preparo do logo,
-  impressão).
+  impressão, web-app e o modelo do service worker).
+- `tools/` é ferramenta de build e de desenvolvimento (plugin do Vite que gera o
+  `/sw.js`, gerador dos ícones); nunca roda em produção. `public/` são os arquivos
+  estáticos (manifesto, página sem conexão, ícones), sem nada de uma clínica.
 - `src/server/*.functions.ts` são adaptadores finos: toda server function que toca
   dados da clínica usa `.middleware([withClinic])` e lê `context.clinicContext`; uma
   server function não tem outro caminho para um `ClinicContext`. Um teste (`server-functions.test.ts`)
@@ -125,6 +149,8 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
 - Seletores por papel, rótulo e texto, nunca por classe CSS; espere o conteúdo, não a
   URL; o teste falha com erro de console, salvo o que declarar com `expectProblem`.
 - Não saia nem troque a senha das sessões compartilhadas (`e2e/support/sessions.ts`).
+- O service worker fica bloqueado na suíte (`serviceWorkers: "block"`: o
+  `page.route` não vê o que ele responde); só `pwa.spec.ts` o liga.
 
 ## Processo: quando uma funcionalidade está pronta
 
@@ -142,8 +168,9 @@ passos, nesta ordem. Não pule etapas nem avise "pronto" antes da última.
    contra o build de produção, em largura de celular (390) e de desktop (1280), usa a
    funcionalidade de ponta a ponta, olha as capturas de tela e propõe ajustes. Defeito
    funcional é corrigido agora; ajuste só de aparência vai para `docs/ai/backlog-ui.md`.
-5. **Fechar:** varredura de dados sensíveis (`git ls-files` sem planilha, banco, imagem
-   ou `.env`; nenhum nome real), um commit por funcionalidade, push e CI verde no GitHub.
+5. **Fechar:** varredura de dados sensíveis (`git ls-files` sem planilha, banco ou
+   `.env`, e sem imagem ou PDF fora de `public/icons/` e `e2e/specs/__screenshots__/`;
+   nenhum nome real), um commit por funcionalidade, push e CI verde no GitHub.
 
 Regras para os agentes desse processo:
 

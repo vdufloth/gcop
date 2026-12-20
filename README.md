@@ -54,6 +54,9 @@ Disponível hoje:
   alerta de retorno, parceiros e % de comissão, procedimentos, formas de pagamento e
   lista de usuários com acesso.
 - Navegação pensada para celular: barra inferior com os destinos principais e "Mais".
+- Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
+  janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da
+  clínica fica guardado no aparelho (ver "Instalar no celular").
 - Regras de cálculo em um núcleo sem framework, todas com teste: imposto sobre nota
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
   mensal, custos fixos, urgência de retornos e relatório de comissão por parceiro.
@@ -64,7 +67,6 @@ Disponível hoje:
 Planejado (em ordem):
 
 - Refinamento visual e de uso no celular.
-- Instalação como aplicativo no celular (PWA).
 - API e servidor MCP para integrações.
 
 ## Tecnologias
@@ -104,6 +106,7 @@ Outros comandos:
 | `mise run check` | lint, verificação de tipos e testes |
 | `mise run e2e` | testes de navegador (ver abaixo) |
 | `mise run format` | formata o código |
+| `mise run icons` | gera os PNG do ícone do app a partir de `public/icons/icon.svg` |
 | `mise run build` / `mise run start` | build e execução de produção |
 | `mise run db:generate -- --name <nome>` | gera uma migration após mudar o schema |
 | `mise run db:migrate` | aplica as migrations pendentes |
@@ -210,12 +213,34 @@ docker compose exec gcop node scripts/create-user.ts \
 
 A plataforma de hospedagem e o deploy automático ainda serão definidos.
 
+## Instalar no celular
+
+O sistema pode ser instalado como aplicativo a partir do navegador. Precisa estar
+publicado com HTTPS (ver "Como hospedar").
+
+- **Android (Chrome):** abra o sistema, entre e toque em "Mais" → "Instalar app"
+  (também em "Minha conta"). Se o botão não aparecer, use o menu do Chrome →
+  "Instalar app" ou "Adicionar à tela inicial".
+- **iPhone e iPad (Safari; também Chrome e Firefox):** abra o sistema, toque em
+  Compartilhar e depois em "Adicionar à Tela de Início". As instruções aparecem também em "Mais" e em "Minha
+  conta".
+
+O aplicativo abre em `/`, que leva à clínica de quem está conectado (ou ao login).
+Sem internet, as telas mostram "Sem conexão" com "Tentar de novo" (e tentam de novo
+sozinhas quando a conexão volta); nada é salvo para enviar depois. O aparelho guarda
+só os arquivos do próprio aplicativo (código, estilos, ícones): páginas e dados vão
+com `no-store`, e "Sair" limpa o cache do navegador e recarrega a página, então
+nenhum dado de paciente fica no aparelho depois de sair. Um deploy novo substitui
+esses arquivos na próxima abertura.
+
 ## Dados e privacidade
 
 Este repositório é público e **não contém dados de nenhuma clínica**. Bancos de dados,
 planilhas e arquivos `.env` são ignorados pelo git, ficam fora da imagem Docker e são
-barrados no CI (a mesma lista nos três lugares). Ao contribuir, use
-apenas dados fictícios em testes e exemplos.
+barrados no CI (a mesma lista nos três lugares). O CI também recusa imagens e PDF
+fora de `public/icons/` (os ícones do aplicativo, gerados de `public/icons/icon.svg`)
+e de `e2e/specs/__screenshots__/` (capturas com dados inventados). Ao
+contribuir, use apenas dados fictícios em testes e exemplos.
 
 ## Estrutura
 
@@ -227,6 +252,8 @@ src/routes    telas e rotas HTTP
 src/components componentes de interface
 src/test-support banco em memória para os testes
 scripts       migrations e criação de usuário
+tools         ferramentas de build e desenvolvimento (service worker, ícones)
+public        arquivos estáticos: manifesto, página sem conexão e ícones do app
 e2e           testes de navegador (Playwright), com dados fictícios próprios
 drizzle       migrations
 docs/ai       documentação de regras, telas, arquitetura e roadmap

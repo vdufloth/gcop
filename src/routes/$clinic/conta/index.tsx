@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { InstallAppSection } from "../../../components/install-app.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Section } from "../../../components/section.tsx";
 import { clinicHead } from "../../../lib/page-title.ts";
@@ -13,7 +14,10 @@ export const Route = createFileRoute("/$clinic/conta/")({
 
 const ROLE_LABEL = { owner: "Responsável", admin: "Administrador" } as const;
 
-/** The signed-in user's own account: who they are here and their password. */
+/**
+ * The signed-in user's own account: who they are here and their password; on
+ * a device that can install the app, the invitation to do it.
+ */
 function MyAccount() {
 	const account = Route.useLoaderData();
 	const { clinic } = Route.useParams();
@@ -37,6 +41,7 @@ function MyAccount() {
 			>
 				<PasswordForm clinic={clinic} email={account.email} />
 			</Section>
+			<InstallAppSection />
 		</section>
 	);
 }
