@@ -7,6 +7,8 @@ um núcleo sem framework; telas, API e scripts são adaptadores.
 src/
   core/                 regras puras: sem React, sem banco, sem framework
     domain/             cálculos e tipos (dinheiro, datas, texto, lançamento, resumo, ...)
+      spreadsheet/      leitura da planilha de 2026 a partir de grades simples, plano
+                        de importação e paridade (importacao-2026.md)
     ports/              interfaces de repositório: um arquivo por agregado + index.ts
     use-cases/          um arquivo por caso de uso ou por agregado; entrada validada
                         com Zod; shared.ts (validações comuns e locale pt do Zod)
@@ -15,6 +17,7 @@ src/
                         restrição, migrations
       repositories/     um arquivo por agregado + index.ts (createRepositories)
     auth/               better-auth (auth.ts) e o registro de contas (accounts.ts)
+    xlsx/               .xlsx → grades simples; o único lugar que conhece a biblioteca
   server/               sessão, clinic-middleware.ts, action.ts e um
                         <área>.functions.ts por área
   test-support/         createTestApp(): banco em memória com as migrations reais
@@ -202,6 +205,14 @@ Um formulário de página que contém um diálogo com formulário próprio (o
 `PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
 alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 
+**Importação de planilha.** A planilha de 2026 entra por três camadas: `infra/xlsx`
+lê o arquivo e entrega grades (`SpreadsheetGrids`: valor de cada célula e se é
+fórmula); `core/domain/spreadsheet` transforma as grades em um plano (ou na lista de
+problemas, por aba e linha) sem tocar em banco; `core/use-cases/spreadsheet-import.ts`
+grava o plano chamando os casos de uso de sempre dentro de uma transação. O `core`
+não importa a biblioteca de planilha (o Biome barra `hucre` em `src/core`). Detalhes
+em `importacao-2026.md`.
+
 ## Regras de dependência
 
 - `core/` não importa nada de `infra/`, `server/`, `routes/`, `components/` nem de
@@ -265,8 +276,9 @@ mais duas coisas que precisam acontecer antes de o corpo ser lido:
 - **limite de tamanho** (`server/request-limits.ts`): requisição que declara
   (`Content-Length`) mais que `MAX_REQUEST_BYTES` — o maior logo aceito mais uma
   folga para o formulário — é recusada com 413 **sem ler o corpo**. Envio sem
-  `Content-Length` (em pedaços) não é barrado aqui: o limite do proxy cobre esse
-  caso (README) e o caso de uso continua recusando o arquivo grande demais;
+  `Content-Length` (em pedaços) é contado enquanto chega (`bodyWithin`) e
+  interrompido com o mesmo 413 ao passar do limite, antes de autenticação, em
+  qualquer caminho; o limite do proxy continua recomendado (README);
 - **cliente que desiste** (`server/client-abort.ts`): navegador que fecha a aba ou
   navega no meio de um envio faz o Node falhar a leitura do corpo com
   `Error: aborted` (`ECONNRESET`), e o framework e o better-auth registram isso

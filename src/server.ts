@@ -4,7 +4,9 @@
  * which have to happen before anything reads the request body:
  *
  * - a request that declares a body larger than the app ever reads is refused
- *   (413) without reading it (`server/request-limits.ts`);
+ *   (413) without reading it, and one that declares no size (sent in chunks)
+ *   is refused the same way as soon as what arrived passes that limit
+ *   (`server/request-limits.ts`);
  * - a browser that leaves in the middle of a request is not logged as a server
  *   error (`server/client-abort.ts`). The body is received here; if the client
  *   goes away first, or later while the answer is being made (the framework
@@ -32,6 +34,7 @@ async function answer(request: Request, options: RequestOptions): Promise<Respon
 	if (refusal) return refusal;
 	const whole = await wholeRequest(request);
 	if (whole === null) return clientGoneResponse();
+	if (whole instanceof Response) return whole;
 	return respond(whole, options);
 }
 

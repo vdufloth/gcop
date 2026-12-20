@@ -105,10 +105,11 @@ describe("wholeRequest", () => {
 			body: '{"email":"teste@example.com"}',
 		});
 		const whole = await wholeRequest(request);
-		expect(whole?.method).toBe("POST");
-		expect(whole?.url).toBe(request.url);
-		expect(whole?.headers.get("x-forwarded-for")).toBe("203.0.113.7");
-		expect(await whole?.json()).toEqual({ email: "teste@example.com" });
+		if (!(whole instanceof Request)) throw new Error("expected the request back");
+		expect(whole.method).toBe("POST");
+		expect(whole.url).toBe(request.url);
+		expect(whole.headers.get("x-forwarded-for")).toBe("203.0.113.7");
+		expect(await whole.json()).toEqual({ email: "teste@example.com" });
 	});
 
 	it("keeps following the client's abort signal", async () => {
@@ -120,11 +121,51 @@ describe("wholeRequest", () => {
 		});
 		const whole = await wholeRequest(request);
 		controller.abort();
-		expect(whole?.signal.aborted).toBe(true);
+		expect(whole instanceof Request && whole.signal.aborted).toBe(true);
 	});
 
 	it("answers null when the client left before the body arrived", async () => {
 		expect(await wholeRequest(requestFailingWith(aborted()))).toBeNull();
+	});
+
+	it("refuses a streamed body past the limit without receiving the rest", async () => {
+		let sent = 0;
+		let cancelled = false;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				sent += 1;
+				controller.enqueue(new Uint8Array(1024));
+			},
+			cancel() {
+				cancelled = true;
+			},
+		});
+		const init = { method: "POST", body, duplex: "half" };
+		const endless = new Request("http://localhost/_serverFn/x", init);
+		const answer = await wholeRequest(endless, 10 * 1024);
+		expect(answer instanceof Response && answer.status).toBe(413);
+		expect(cancelled).toBe(true);
+		// A few chunks of read-ahead at most: the stream is endless.
+		expect(sent).toBeLessThan(20);
+	});
+
+	it("accepts a streamed body of exactly the limit", async () => {
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(new Uint8Array(600));
+				controller.enqueue(new Uint8Array(424));
+				controller.close();
+			},
+		});
+		const init = { method: "POST", body, duplex: "half" };
+		const whole = await wholeRequest(new Request("http://localhost/x", init), 1024);
+		if (!(whole instanceof Request)) throw new Error("expected the request back");
+		expect((await whole.arrayBuffer()).byteLength).toBe(1024);
+	});
+
+	it("hands a GET back without reading whatever body came with it", async () => {
+		const withBody = { method: "GET", body: "unexpected" } as unknown as Request;
+		expect(await wholeRequest(withBody)).toBe(withBody);
 	});
 
 	it("lets another failure of the read through", async () => {

@@ -15,6 +15,8 @@ mise run format         # formata e aplica correções seguras
 mise run db:generate -- --name <nome>   # nova migration a partir do schema
 mise run db:migrate     # aplica migrations
 mise run user:create -- --email <e> --name "<n>" --clinic <slug>
+mise run import:xlsx -- --file <planilha> --clinic <slug> [--dry-run]   # planilha de 2026
+mise run import:parity -- --file <planilha> --clinic <slug>             # confere com a planilha
 ```
 
 ## Privacidade (repositório público, dados reais de pacientes)
@@ -24,13 +26,18 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
 - Nunca escreva nomes reais de pacientes, parceiros ou valores reais em código, testes,
   docs, commits ou exemplos. Use dados inventados ("Paciente Teste", "Parceira A",
   clínica `exemplo`).
-- Não registre dados de pacientes em log.
+- Não registre dados de pacientes em log. Saída de comando (`scripts/`) cita aba e
+  número de linha, contagens e diferenças; nunca nome, valor de linha ou total.
 
 ## Arquitetura (detalhes em `docs/ai/arquitetura.md`)
 
 - `src/core/` são as regras, sem framework e sem banco. Regra de negócio nova entra em
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
   server function.
+- **Planilha (`.xlsx`):** só `src/infra/xlsx` conhece a biblioteca; `src/core` recebe
+  grades simples (`core/domain/spreadsheet`) e grava pelos casos de uso. O que é
+  específico de uma planilha real (ex.: qual procedimento é contrato) chega por
+  argumento, nunca fica no código.
 - `src/lib/` é o que só existe no navegador (escolhas do aparelho, preparo do logo,
   impressão).
 - `src/server/*.functions.ts` são adaptadores finos: toda server function que toca
@@ -103,7 +110,7 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
 | `arquitetura.md` | camadas, fluxo, multi-clínica, banco, portabilidade |
 | `roadmap.md` | fases, estado e pendências |
 | `glossario.md` | termos em português ↔ nomes no código |
-| `importacao-2026.md` | como importar a planilha de 2026 e conferir a paridade |
+| `importacao-2026.md` | comandos, regras de conversão e paridade da planilha de 2026 |
 | `backlog-ui.md` | refinamentos de interface, mobile e PWA (fase final) |
 
 Ao concluir uma fase: atualize `roadmap.md`, `telas.md` (coluna Estado) e o

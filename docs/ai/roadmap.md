@@ -17,7 +17,7 @@ commit.
 | 7 | Relatório do parceiro, impresso pelo navegador | feito |
 | 7.1 | Integração das fases 5–7 (navegação, ligações entre telas, impressão) e logo da clínica | feito |
 | 7.2 | Rodada de correção das fases 5–7 (revisão de código e conferência no navegador) | feito |
-| 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | a fazer |
+| 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | feito |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | a fazer |
 | 10 | Hospedagem e deploy automático | a decidir |
 
@@ -72,7 +72,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
     para o fim; `sort_order` já existe);
   - a busca de pacientes mostra no máximo 50 nomes, sem paginação;
-  - a importação (fase 8) deve gravar pelos casos de uso, que preenchem
+  - (feito na fase 8) a importação grava pelos casos de uso, que preenchem
     `patients.search_name` e `name_key`.
 - Fase 4, deixado para depois:
   - a ficha do paciente carrega todos os lançamentos do paciente, sem paginação;
@@ -107,7 +107,8 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
     e CSP `default-src 'none'; sandbox`;
   - o servidor recusa pelo `Content-Length` a requisição grande demais (413, antes
-    de ler o corpo); envio sem tamanho declarado só é barrado pelo proxy (ver README);
+    de ler o corpo); envio sem tamanho declarado (em pedaços) é contado enquanto
+    chega e interrompido com 413 ao passar do limite (`bodyWithin`);
   - o logo não aparece na tela de login (ela não é de uma clínica) nem como ícone do
     app instalado (fase 9).
 - Rodada de correção das fases 5 a 7 (7.2, feita): edição de custo fixo que não
@@ -136,3 +137,22 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     lançamento já traz os retornos em uma leitura só;
   - os demais refinamentos de interface apontados na conferência estão em
     `backlog-ui.md`.
+- Fase 8 (importação de 2026), deixado para depois ou para decisão de quem usa:
+  - **linhas sem valor:** atendimentos sem valor do serviço não viram lançamento
+    (`--skip-without-amount`); o paciente e os retornos são importados. Se essas
+    visitas precisarem aparecer no histórico, falta um tipo de registro sem valor;
+  - **retornos com paciente digitado diferente do atendimento** ficam com o paciente
+    digitado, sem lançamento de origem, e saem como aviso para revisão;
+  - **nomes parecidos** não são unidos: saem como aviso, e a união é manual (não há
+    tela para unir dois pacientes);
+  - a configuração da clínica (alíquota, dias de alerta) não é alterada pela
+    importação; diferença em relação à planilha sai como aviso;
+  - custos fixos da planilha sem valor em mês nenhum são importados e ficam em "Sem
+    valor em 2026" (podem ser excluídos na tela);
+  - o id de cada registro importado deriva de aba + linha, então só dá para repetir
+    a importação da mesma planilha (uma linha que deixou de ser a importada recusa
+    tudo); reimportar uma planilha alterada pede uma chave própria por linha, que a
+    planilha não tem para recebimentos, retornos e custos fixos;
+  - `import:xlsx` em um banco em uso segura a conexão durante a transação (segundos);
+  - dados que a planilha não tem (nascimento, responsável, WhatsApp, data de
+    conclusão do retorno) ficam vazios.

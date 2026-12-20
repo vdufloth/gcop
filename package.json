@@ -17,12 +17,15 @@
 		"test": "vitest run",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node scripts/migrate.ts",
-		"user:create": "node scripts/create-user.ts"
+		"user:create": "node scripts/create-user.ts",
+		"import:xlsx": "node scripts/import-xlsx.ts",
+		"import:parity": "node scripts/parity-xlsx.ts"
 	},
 	"dependencies": {
 		"better-auth": "^1.7.30",
 		"better-sqlite3": "^13.2.0",
 		"drizzle-orm": "^0.45.4",
+		"hucre": "^1.4.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

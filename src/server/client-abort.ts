@@ -8,6 +8,8 @@
  * server entry, `src/server.ts`.
  */
 
+import { bodyWithin, MAX_REQUEST_BYTES, tooLargeResponse } from "./request-limits.ts";
+
 /** Nginx's "client closed request"; no client ever sees it. */
 const CLIENT_CLOSED_REQUEST = 499;
 
@@ -57,19 +59,29 @@ export async function quietOnClientAbort(
 	}
 }
 
+/** Methods that carry no body: a `Request` cannot even be built with one. */
+const BODILESS_METHODS = new Set(["GET", "HEAD"]);
+
 /**
  * The same request with its body already received, so that nothing further
  * down fails (and logs) a read cut short: the framework logs such a failure of
  * a server function by itself, and so does the auth library. Null when the
- * client left before the body arrived. The copy still follows the client's
- * abort signal.
+ * client left before the body arrived; the 413 answer when the body, counted
+ * as it arrives, passes `maxBytes` (a chunked body declares no size, so the
+ * check on `Content-Length` cannot stop it). The copy still follows the
+ * client's abort signal. A GET or HEAD is handed back untouched: whatever body
+ * came with it is never read.
  *
  * Example: `const whole = await wholeRequest(request); if (!whole) return clientGoneResponse();`.
  */
-export async function wholeRequest(request: Request): Promise<Request | null> {
-	if (request.body === null) return request;
+export async function wholeRequest(
+	request: Request,
+	maxBytes: number = MAX_REQUEST_BYTES,
+): Promise<Request | Response | null> {
+	if (request.body === null || BODILESS_METHODS.has(request.method)) return request;
 	try {
-		const body = await request.arrayBuffer();
+		const body = await bodyWithin(request.body, maxBytes);
+		if (body === null) return tooLargeResponse();
 		const { method, headers, signal } = request;
 		return new Request(request.url, { method, headers, body, signal });
 	} catch (error) {

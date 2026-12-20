@@ -40,3 +40,11 @@ run = "pnpm db:migrate"
 [tasks."user:create"]
 description = "Create a user and link it to a clinic"
 run = "pnpm user:create"
+
+[tasks."import:xlsx"]
+description = "Import the 2026 workbook into a clinic: mise run import:xlsx -- --file <path> --clinic <slug> [--dry-run]"
+run = "pnpm import:xlsx"
+
+[tasks."import:parity"]
+description = "Compare the imported year with the workbook's own results: mise run import:parity -- --file <path> --clinic <slug>"
+run = "pnpm import:parity"

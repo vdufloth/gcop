@@ -56,9 +56,11 @@ Disponível hoje:
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
   mensal, custos fixos, urgência de retornos e relatório de comissão por parceiro.
 
+- Importação da planilha de 2026 por linha de comando, com simulação, e conferência
+  de paridade com os números que a própria planilha calculou.
+
 Planejado (em ordem):
 
-- Importação da planilha antiga.
 - Refinamento visual e de uso no celular.
 - Instalação como aplicativo no celular (PWA).
 - API e servidor MCP para integrações.
@@ -102,6 +104,38 @@ Outros comandos:
 | `mise run build` / `mise run start` | build e execução de produção |
 | `mise run db:generate -- --name <nome>` | gera uma migration após mudar o schema |
 | `mise run db:migrate` | aplica as migrations pendentes |
+| `mise run import:xlsx -- --file <arquivo> --clinic <slug>` | importa a planilha de 2026 (ver abaixo) |
+| `mise run import:parity -- --file <arquivo> --clinic <slug>` | confere os números importados com os da planilha |
+
+### Importar a planilha de 2026
+
+A planilha fica onde está (nunca no repositório): os comandos só a leem. A saída cita
+aba e número de linha, nunca nome de paciente nem valor.
+
+```bash
+# simula: valida tudo e lista avisos e problemas, sem gravar
+mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica --dry-run
+# importa (tudo ou nada, em uma transação)
+mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica
+# compara o resumo, os repasses, os custos fixos e os retornos com a planilha
+mise run import:parity -- --file /caminho/2026.xlsx --clinic minha-clinica
+```
+
+- `--contract-procedure "<nome>"`: o procedimento cujas linhas são contratos com um
+  pagador (por exemplo, horas contratadas por uma prefeitura), e não atendimentos de
+  pacientes.
+- `--skip-without-amount`: deixa de fora as linhas sem valor em vez de recusar a
+  planilha (o paciente é cadastrado e os retornos ficam com ele).
+- A clínica precisa existir (`user:create`) e não ter lançamentos; rodar de novo é
+  recusado (`--allow-existing-entries` libera para a mesma planilha, sem mudanças:
+  não duplica, e recusa tudo se uma linha já importada não for mais a mesma).
+- O banco precisa estar com as migrations aplicadas (`mise run db:migrate`); os
+  comandos de importação não as aplicam.
+- Em produção: importe em um banco local e copie o arquivo do banco para o volume
+  antes de começar a usar o sistema, ou rode `node scripts/import-xlsx.ts` dentro do
+  container com a planilha copiada temporariamente para ele.
+
+Regras de conversão e causas das diferenças: `docs/ai/importacao-2026.md`.
 
 ## Como hospedar
 
@@ -126,8 +160,9 @@ docker compose exec gcop node scripts/create-user.ts \
   host; padrão 3000), então o sistema não fica acessível de fora sem o proxy.
 - Limite no proxy o tamanho das requisições (2 MB bastam: o maior envio é o logo,
   de até 1 MB). O app também recusa (413), antes de ler o corpo, a requisição que
-  declara um tamanho maior; o limite do proxy continua necessário para envios sem
-  tamanho declarado (em pedaços).
+  declara um tamanho maior, e interrompe com o mesmo 413 o envio sem tamanho
+  declarado (em pedaços) assim que ele passa do limite; o limite do proxy continua
+  recomendado, para barrar esses envios antes de chegarem ao app.
 - O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
   de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
   limite vale para todos juntos.

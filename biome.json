@@ -43,7 +43,9 @@
 											"drizzle-orm/**",
 											"better-sqlite3",
 											"better-auth",
-											"better-auth/**"
+											"better-auth/**",
+											"hucre",
+											"hucre/**"
 										],
 										"message": "src/core holds the rules: no framework, no database, no UI. Depend on a port (src/core/ports) instead; tests get real adapters from src/test-support."
 									}
