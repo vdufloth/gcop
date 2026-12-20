@@ -1,5 +1,16 @@
 import { z } from "zod";
+import { isKnownYear } from "../domain/dates.ts";
 import type { ClinicContext } from "./context.ts";
+
+/**
+ * A year of a yearly screen, within the years the app works with
+ * (`FIRST_YEAR`..`LAST_YEAR`, the same range the pickers offer).
+ *
+ * Example: `knownYear.parse(2027)` → `2027`; `knownYear.parse(2100)` throws.
+ */
+export const knownYear = z
+	.number({ error: "Ano inválido." })
+	.refine(isKnownYear, "Ano inválido.");
 
 /**
  * The year of a yearly screen (fixed costs, statement); absent means the
@@ -7,12 +18,7 @@ import type { ClinicContext } from "./context.ts";
  *
  * Example: `z.object({ year: optionalYear }).parse({ year: 2027 })`.
  */
-export const optionalYear = z
-	.number({ error: "Ano inválido." })
-	.int("Ano inválido.")
-	.min(2000, "Ano inválido.")
-	.max(2099, "Ano inválido.")
-	.optional();
+export const optionalYear = knownYear.optional();
 
 /**
  * The clinic's current year, in its own time zone.

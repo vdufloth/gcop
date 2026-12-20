@@ -8,6 +8,7 @@ import { StatCards } from "../../../components/stat-cards.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { formatMonth, monthOf } from "../../../core/domain/dates.ts";
+import { counted } from "../../../core/domain/text.ts";
 import { getMonthDetail } from "../../../server/summaries.functions.ts";
 import {
 	FixedCostLines,
@@ -53,7 +54,7 @@ function MonthDetail() {
 				</BackLink>
 				<PageHeader
 					title={`Resumo de ${formatMonth(month)}`}
-					description={`${summary.entryCount} lançamento(s) no mês.`}
+					description={`${counted(summary.entryCount, "lançamento", "lançamentos")} no mês.`}
 				/>
 				<MonthPicker
 					month={shown.month}
@@ -86,7 +87,7 @@ function MonthDetail() {
 			/>
 			<ProcedureLines rows={statement.byProcedure} />
 			<MethodLines rows={statement.byMethod} />
-			<TransferLines rows={statement.transfers} />
+			<TransferLines clinic={clinic} month={month} rows={statement.transfers} />
 			<FixedCostLines
 				clinic={clinic}
 				month={month}

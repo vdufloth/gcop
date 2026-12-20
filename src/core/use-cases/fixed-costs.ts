@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
 	addMonths,
+	FIRST_MONTH,
 	formatMonth,
 	isYearMonth,
+	LAST_MONTH,
 	monthsOfYear,
 	type YearMonth,
 } from "../domain/dates.ts";
@@ -34,8 +36,7 @@ type Tx = Pick<Repositories, "fixedCosts">;
 const NOT_FOUND = "Custo fixo não encontrado.";
 
 /** The months the app works with; the same range the month pickers offer. */
-export const FIRST_MONTH: YearMonth = "2000-01";
-export const LAST_MONTH: YearMonth = "2099-12";
+export { FIRST_MONTH, LAST_MONTH };
 
 function isKnownMonth(value: string): boolean {
 	return isYearMonth(value) && value >= FIRST_MONTH && value <= LAST_MONTH;

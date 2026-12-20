@@ -30,6 +30,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ClinicLancamentosEntryIdIndexRouteImport } from './routes/$clinic/lancamentos/$entryId/index'
 import { Route as ClinicLancamentosEntryIdEditarRouteImport } from './routes/$clinic/lancamentos/$entryId/editar'
 import { Route as ClinicRelatoriosParceiroIndexRouteImport } from './routes/$clinic/relatorios/parceiro/index'
+import { Route as ApiClinicsClinicLogoRouteImport } from './routes/api/clinics/$clinic/logo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -142,6 +143,11 @@ const ClinicRelatoriosParceiroIndexRoute =
     path: '/relatorios/parceiro/',
     getParentRoute: () => ClinicRouteRoute,
   } as any)
+const ApiClinicsClinicLogoRoute = ApiClinicsClinicLogoRouteImport.update({
+  id: '/api/clinics/$clinic/logo',
+  path: '/api/clinics/$clinic/logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/$clinic/resumo/': typeof ClinicResumoIndexRoute
   '/$clinic/retornos/': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
+  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/$clinic/resumo': typeof ClinicResumoIndexRoute
   '/$clinic/retornos': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
+  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/$clinic/resumo/': typeof ClinicResumoIndexRoute
   '/$clinic/retornos/': typeof ClinicRetornosIndexRoute
   '/$clinic/lancamentos/$entryId/editar': typeof ClinicLancamentosEntryIdEditarRoute
+  '/api/clinics/$clinic/logo': typeof ApiClinicsClinicLogoRoute
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
 }
@@ -234,6 +243,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/'
     | '/$clinic/retornos/'
     | '/$clinic/lancamentos/$entryId/editar'
+    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/relatorios/parceiro/'
   fileRoutesByTo: FileRoutesByTo
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo'
     | '/$clinic/retornos'
     | '/$clinic/lancamentos/$entryId/editar'
+    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId'
     | '/$clinic/relatorios/parceiro'
   id:
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/'
     | '/$clinic/retornos/'
     | '/$clinic/lancamentos/$entryId/editar'
+    | '/api/clinics/$clinic/logo'
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/relatorios/parceiro/'
   fileRoutesById: FileRoutesById
@@ -289,6 +301,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiClinicsClinicLogoRoute: typeof ApiClinicsClinicLogoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -440,6 +453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClinicRelatoriosParceiroIndexRouteImport
       parentRoute: typeof ClinicRouteRoute
     }
+    '/api/clinics/$clinic/logo': {
+      id: '/api/clinics/$clinic/logo'
+      path: '/api/clinics/$clinic/logo'
+      fullPath: '/api/clinics/$clinic/logo'
+      preLoaderRoute: typeof ApiClinicsClinicLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -491,6 +511,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiClinicsClinicLogoRoute: ApiClinicsClinicLogoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

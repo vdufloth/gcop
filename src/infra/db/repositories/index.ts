@@ -1,6 +1,7 @@
 import type { Repositories } from "../../../core/ports/index.ts";
 import { type Db, withConnection, withTransaction } from "../client.ts";
 import { createClinicRepository } from "./clinic.ts";
+import { createClinicLogoRepository } from "./clinic-logo.ts";
 import { createEntryRepository } from "./entry.ts";
 import { createFixedCostRepository } from "./fixed-cost.ts";
 import { createFollowUpRepository } from "./follow-up.ts";
@@ -16,6 +17,7 @@ type AggregateRepositories = Omit<Repositories, "transaction">;
 function aggregateRepositories(db: Db): AggregateRepositories {
 	return {
 		clinics: createClinicRepository(db),
+		clinicLogos: createClinicLogoRepository(db),
 		partners: createPartnerRepository(db),
 		procedures: createProcedureRepository(db),
 		paymentMethods: createPaymentMethodRepository(db),

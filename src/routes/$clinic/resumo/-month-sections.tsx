@@ -5,6 +5,7 @@ import type { YearMonth } from "../../../core/domain/dates.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary } from "../../../core/domain/summary.ts";
+import { counted } from "../../../core/domain/text.ts";
 import type { MonthStatement } from "../../../core/use-cases/summaries.ts";
 
 const KIND_PLURALS: Record<EntryKind, string> = {
@@ -156,7 +157,7 @@ export function KindLines({
 										{KIND_PLURALS[row.kind]}
 									</Link>
 									<span className="block text-xs text-muted-foreground">
-										{row.entryCount} lançamento(s)
+										{counted(row.entryCount, "lançamento", "lançamentos")}
 									</span>
 								</th>
 								<td className="px-2 py-2 text-right whitespace-nowrap">
@@ -224,7 +225,7 @@ export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }
 					<Line
 						key={`${row.kind}:${row.procedureId ?? ""}`}
 						label={procedureLabel(row)}
-						note={`${row.entryCount} lançamento(s)`}
+						note={counted(row.entryCount, "lançamento", "lançamentos")}
 						cents={row.revenueCents}
 					/>
 				))}
@@ -242,7 +243,7 @@ export function MethodLines({ rows }: { rows: MonthStatement["byMethod"] }) {
 					<Line
 						key={row.paymentMethodId ?? ""}
 						label={row.paymentMethodName ?? "Forma não informada"}
-						note={`${row.count} recebimento(s)`}
+						note={counted(row.count, "recebimento", "recebimentos")}
 						cents={row.receivedCents}
 					/>
 				))}
@@ -251,7 +252,16 @@ export function MethodLines({ rows }: { rows: MonthStatement["byMethod"] }) {
 	);
 }
 
-export function TransferLines({ rows }: { rows: MonthStatement["transfers"] }) {
+/** What each partner is owed in the month; the name opens that partner's report. */
+export function TransferLines({
+	clinic,
+	month,
+	rows,
+}: {
+	clinic: string;
+	month: YearMonth;
+	rows: MonthStatement["transfers"];
+}) {
 	if (rows.length === 0) return null;
 	return (
 		<Section title="Repasse por parceiro">
@@ -259,7 +269,17 @@ export function TransferLines({ rows }: { rows: MonthStatement["transfers"] }) {
 				{rows.map((row) => (
 					<Line
 						key={row.partnerId}
-						label={row.name}
+						label={
+							<Link
+								to="/$clinic/relatorios/parceiro"
+								params={{ clinic }}
+								search={{ month, partner: row.partnerId }}
+								aria-label={`Relatório de ${row.name} no mês`}
+								className={linkStyle}
+							>
+								{row.name}
+							</Link>
+						}
 						note={`comissão ${formatBRL(row.commissionCents)} + material ${formatBRL(row.materialCents)}`}
 						cents={row.transferCents}
 					/>

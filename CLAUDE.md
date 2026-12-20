@@ -31,12 +31,14 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
 - `src/core/` são as regras, sem framework e sem banco. Regra de negócio nova entra em
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
   server function.
+- `src/lib/` é o que só existe no navegador (escolhas do aparelho, preparo do logo,
+  impressão).
 - `src/server/*.functions.ts` são adaptadores finos: toda server function que toca
-  dados da clínica usa `.middleware([withClinic])` e lê `context.clinicContext`; não
-  existe outro caminho para um `ClinicContext`. Um teste (`server-functions.test.ts`)
+  dados da clínica usa `.middleware([withClinic])` e lê `context.clinicContext`; uma
+  server function não tem outro caminho para um `ClinicContext`. Um teste (`server-functions.test.ts`)
   falha se alguma ficar de fora.
-- **Entrada é `unknown` até o Zod:** o validador (`clinicRequest<Input>()` /
-  `clinicOnly`) entrega `{ clinicSlug, input: unknown }` ao handler; todo caso de uso
+- **Entrada é `unknown` até o Zod:** o validador (`clinicRequest<Input>()`,
+  `clinicOnly` ou `clinicUpload`) entrega `{ clinicSlug, input: unknown }` ao handler; todo caso de uso
   recebe `rawInput: unknown` e começa com `esquema.parse(rawInput)`. Mensagens de
   validação em pt-BR.
 - **Transações:** caso de uso que confere e depois grava, ou grava mais de uma coisa,
@@ -68,6 +70,13 @@ mise run user:create -- --email <e> --name "<n>" --clinic <slug>
   edição de lançamento, recebimento e paciente envia `version` (conflito vira
   `DomainError("conflict")`). Busca que leva nome digitado é `POST`, e nome nunca vai
   para a URL.
+- **Arquivos enviados** (hoje só o logo da clínica): server function com
+  `.validator(clinicUpload)`, listada em `TAKE_FILES` no teste de guarda; o tipo é
+  decidido pelos bytes em `src/core` (nunca por nome, extensão ou tipo declarado), com
+  limite de tamanho; SVG não. Imagem de clínica só sai por rota que confere a
+  clínica (`clinicLogoResponse`).
+- **Texto com contagem:** `counted(n, "lançamento", "lançamentos")`; nunca "(s)".
+- **Meses e anos:** de 2000 a 2099, definidos só em `core/domain/dates.ts`.
 - **Banco portável:** nada específico de SQLite no schema ou nas consultas (regras em
   `docs/ai/arquitetura.md`). Mudou o schema, gere a migration; não edite migration
   publicada.

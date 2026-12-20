@@ -6,8 +6,11 @@ import {
 	clinicOnly,
 	clinicRequest,
 	clinicSlugIn,
+	clinicUpload,
+	clinicUploadForm,
 	orNotFound,
 	runAction,
+	uploadedBytes,
 } from "./action.ts";
 
 describe("clinicSlugIn", () => {
@@ -31,6 +34,32 @@ describe("clinic validators", () => {
 			input: { name: 1 },
 		});
 		expect(clinicOnly(received)).toEqual({ clinicSlug: "exemplo" });
+	});
+});
+
+describe("clinic uploads", () => {
+	const file = new Blob([new Uint8Array([1, 2, 3])], { type: "text/html" });
+
+	it("reads the slug from the form", () => {
+		expect(clinicSlugIn(clinicUploadForm("exemplo", file))).toBe("exemplo");
+		expect(clinicSlugIn(clinicUploadForm("../Outra", file))).toBe("");
+		expect(clinicSlugIn(new FormData())).toBe("");
+	});
+
+	it("hands the file to the handler as the unchecked input", async () => {
+		const received = clinicUpload(clinicUploadForm("exemplo", file));
+		expect(received.clinicSlug).toBe("exemplo");
+		expect(await uploadedBytes(received.input)).toEqual(new Uint8Array([1, 2, 3]));
+	});
+
+	it("answers no bytes for anything that is not a file", async () => {
+		const form = new FormData();
+		form.set("clinicSlug", "exemplo");
+		form.set("file", "texto");
+		expect(await uploadedBytes(clinicUpload(form).input)).toBeUndefined();
+		const notAForm = { clinicSlug: "exemplo", file } as unknown as FormData;
+		expect(clinicUpload(notAForm).input).toBeUndefined();
+		expect(await uploadedBytes(undefined)).toBeUndefined();
 	});
 });
 

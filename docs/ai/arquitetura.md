@@ -21,6 +21,8 @@ src/
   routes/               telas ($clinic/...) e rotas HTTP (api/...)
   components/           componentes do app, pequenos e reutilizáveis
     ui/                 componentes shadcn/ui (gerados; não editar à mão)
+  lib/                  o que só existe no navegador (escolhas do aparelho, preparo
+                        do logo, impressão) e o cliente de autenticação
 scripts/                tarefas de manutenção, rodam com `node` puro
 drizzle/                migrations versionadas
 ```
@@ -40,19 +42,41 @@ paralelo sem editar os mesmos arquivos.
 | Tela | `routes/$clinic/<tela>/index.tsx`; partes só daquela tela em arquivos `-nome.tsx` na mesma pasta (o roteador ignora o prefixo `-`) |
 | Componente usado por mais de uma tela | `components/<nome>.tsx` |
 
-Agregados hoje: `clinic`, `partner`, `procedure`, `payment-method`, `patient`, `payer`,
-`entry`, `receipt`, `fixed-cost`, mais a porta `account` (contas de login, implementada
-sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
+Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
+`patient`, `payer`, `entry`, `receipt`, `follow-up`, `fixed-cost`, mais a porta
+`account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
-(`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions: `clinic` (casca e início),
-`settings`, `patients`, `payers`, `entries`, `receipts`. Casos de uso de lançamento:
+(`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
+`clinic` (casca e início), `settings` (inclui o logo), `patients`, `payers`,
+`entries`, `receipts`, `follow-ups`, `fixed-costs`, `summaries` e `partner-reports`. Casos de uso de lançamento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
 recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário).
 Totais das listas em `core/domain/totals.ts`; a confirmação em dois passos em
 `core/domain/confirmation.ts`. No banco, os joins de lançamento/recebimento e a soma
 do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comuns em
-`src/test-support/revenue-fixtures.ts`. Resumos em `summaries.ts`; clínicas e acesso em `clinic-access.ts`.
+`src/test-support/revenue-fixtures.ts`; imagens inventadas para os testes do logo em
+`src/test-support/images.ts`. Clínicas e acesso em `clinic-access.ts`.
+
+Leituras que cruzam agregados não têm porta própria; são casos de uso sobre as portas
+que já existem:
+
+- `summaries.ts`: resumo do mês e do ano (`getMonthlySummary`, `getYearlySummary`) e
+  os extratos das telas de Resumo (`getYearlyStatement`, `getMonthStatement`), com as
+  quebras de `domain/statement.ts` (por tipo e por procedimento);
+- `partner-reports.ts`: relatório de um parceiro e o total de todos
+  (`getPartnerReport`, `listPartnerTransfers`), sobre `domain/partner-report.ts`. O
+  total do relatório é, por construção, o "Repasse <parceiro>" do Resumo do mesmo mês
+  (há teste de caso de uso que compara os dois);
+- `year.ts`: o ano das telas anuais (`knownYear`, `optionalYear`, `currentYear`). Os
+  limites de mês e ano do app (2000 a 2099) são definidos uma vez, em
+  `domain/dates.ts` (`FIRST_YEAR`, `LAST_YEAR`, `FIRST_MONTH`, `LAST_MONTH`,
+  `isKnownYear`); seletores e esquemas derivam dali.
+
+Retornos: `domain/follow-up.ts` (urgência, grupos, rótulos, datas dos atalhos),
+`domain/whatsapp.ts` (endereço `wa.me`) e `use-cases/follow-ups.ts`. Custos fixos:
+`domain/fixed-cost.ts` (o valor de um item em um mês: digitado, padrão ou nada) e
+`use-cases/fixed-costs.ts`.
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -89,6 +113,19 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `ConfirmDialog`, `NoticeDialog` | confirmação de exclusão; aviso de que algo não pode ser feito |
 | `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout (`notFoundComponent: ClinicNotFound`, direto) |
 
+Desde as fases 5 a 7:
+
+| Componente | Para quê |
+|---|---|
+| `useFollowUpDialogs`, `FollowUpList`, `FollowUpDialog` | listar retornos com as ações (agendado, compareceu, desistiu, editar, excluir, WhatsApp) em qualquer tela; o hook cuida de estado, recarga e toast, como o de recebimentos |
+| `FollowUpStatusBadge`, `dueLine` | selo da situação do retorno e a linha "Previsto para … · em N dias" |
+| `OverdueFollowUpsBadge`, `useOverdueFollowUps` | número de retornos atrasados no menu (ver "Leitura fora de carregador") |
+| `YearPicker` + `yearFromSearch` | troca de ano das telas anuais; o ano fica em `?year=` |
+| `monthName`, `shortMonth`, `shortMonthYear` (`month-labels.ts`) | nomes de mês para títulos, cabeçalhos de tabela e períodos |
+| `ClinicLogo` + `clinicLogoUrl` | o logo da clínica como `<img>`, com o que mostrar quando não há logo ou a imagem falha |
+| `printPage`, `imagesSettled` (`lib/print-page.ts`) | abre a impressão depois que as imagens da página carregaram |
+| `counted` (`core/domain/text.ts`) | número com o substantivo no singular ou plural ("1 lançamento", "2 lançamentos"); nunca escreva "(s)" |
+
 Padrões de tela que as próximas fases devem repetir:
 
 - **Depois de gravar:** `await router.invalidate()` antes de navegar (ou logo depois,
@@ -105,6 +142,33 @@ Padrões de tela que as próximas fases devem repetir:
   malformado ou registro inexistente em 404 dentro do layout.
 - **Links de linhas de lista:** `preload={false}`.
 - **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte).
+- **Tabela larga** (grade de custos fixos, resumo do ano): no celular não há tabela,
+  e sim outra apresentação dos mesmos dados (um mês por vez, cartões por mês), trocada
+  por `lg:hidden` / `hidden lg:block`. A tabela fica em um contêiner com
+  `overflow-x-auto` e a primeira coluna fixa (`sticky left-0`); a partir de `xl` sai
+  das margens da página (`xl:-mx-28`) para caber sem rolar. Valores sem "R$" (a
+  legenda avisa), negativos em vermelho. A página nunca rola de lado.
+- **Tela que se imprime** (relatório do parceiro): não há rota de impressão; o que se
+  vê é o que vai para o papel. O cabeçalho do app e as duas navegações têm
+  `print:hidden` no layout da clínica, em todas as telas; a tela marca com
+  `print:hidden` os próprios controles (título da página, filtros, botões) e com
+  `hidden print:block` o que só existe no papel (nome e logo da clínica). Regras que
+  o Tailwind não expressa (`@page`, repetir `thead`, não partir linha) ficam em um
+  `<style>` montado só naquela tela (`-print-style.tsx`). Listas que viram cartões no
+  celular são renderizadas duas vezes (cartões e tabela) e o papel usa a tabela. O
+  botão chama `printPage()`, que espera as imagens.
+- **Envio de arquivo:** a server function recebe um formulário (`FormData`) em vez de
+  JSON: a tela monta com `clinicUploadForm(slug, arquivo)`, a função usa
+  `.validator(clinicUpload)` e o handler lê os bytes com `uploadedBytes`. O
+  `withClinic` lê o slug do campo `clinicSlug` do formulário. Nome e tipo declarados
+  do arquivo são descartados; o caso de uso decide o que o arquivo é pelos bytes.
+
+**Leitura fora de carregador.** Os dados de uma tela vêm do `loader` da rota. A única
+exceção é o selo de retornos atrasados do menu (`components/follow-up-badge.tsx`): ele
+aparece em toda tela, então lê `getOverdueFollowUpCount` do navegador, uma vez por
+carregamento de tela (os três lugares do menu dividem a mesma leitura), e relê quando
+qualquer rota recarrega (`router.invalidate()`). Falha na leitura mantém o último
+número. Não crie outra leitura assim sem motivo igual.
 
 Um formulário de página que contém um diálogo com formulário próprio (o
 `PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
@@ -130,8 +194,10 @@ alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
    (`server/clinic-middleware.ts`). O middleware roda antes do handler: exige login,
    confere se o usuário é membro da clínica do slug enviado e entrega o
    `ClinicContext` em `context.clinicContext`. Clínica inexistente, slug fora do
-   formato e clínica sem acesso respondem igual (404). Não há outro jeito de obter um
-   `ClinicContext` em `src/server`, e sem ele não se chama caso de uso.
+   formato e clínica sem acesso respondem igual (404). Server function não tem outro
+   jeito de obter um `ClinicContext`, e sem ele não se chama caso de uso. (Fora das
+   server functions, só a rota da imagem do logo monta um; ver "Rotas HTTP de
+   clínica".)
 3. O handler chama o caso de uso passando `repositories()`, o `ClinicContext` e
    `data.input`.
 4. O caso de uso valida a entrada com Zod, aplica as regras de `domain/` e usa os
@@ -146,8 +212,21 @@ conferido em um lugar só (`isClinicSlug`, `core/domain/clinic.ts`).
 
 **Guarda automática.** `src/server/server-functions.test.ts` (roda no
 `mise run check`) falha se algum `createServerFn` de `src/server` não usar
-`withClinic` e um dos dois validadores. As exceções ficam listadas por nome no teste
-(hoje só `resolveHome`, que lê apenas as clínicas do próprio usuário).
+`withClinic` e um dos validadores (`clinicOnly`, `clinicRequest`, `clinicUpload`). As
+exceções ficam listadas por nome no teste: fora de clínica, só `resolveHome` (lê
+apenas as clínicas do próprio usuário); com arquivo, só `uploadClinicLogo`.
+
+**Rotas HTTP de clínica.** Fora das server functions há uma rota que entrega dado de
+clínica: `GET /api/clinics/$clinic/logo` (`routes/api/clinics/$clinic/logo.ts`), usada
+como `src` de `<img>`. A resposta é montada por `clinicLogoResponse`
+(`server/clinic-logo-response.ts`, com teste), que passa pelo mesmo
+`resolveClinicContext`: sem sessão, clínica inexistente, usuário de outra clínica e
+clínica sem logo respondem o mesmo 404 sem corpo. A imagem vai com o tipo detectado no
+envio, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`,
+`Content-Security-Policy: default-src 'none'; sandbox` e cache sempre `private`: um
+ano e `immutable` quando o `?v=` é a versão atual (cada envio gera uma versão nova,
+logo um endereço novo), `no-cache` nos demais casos. Rota nova que entregue dado de
+clínica segue o mesmo desenho: função testável em `src/server`, rota só com a fiação.
 
 **Sessão expirada.** Sem sessão, o middleware responde com um redirecionamento para
 `/login`. Em carregamento de tela o roteador segue; em chamada feita por formulário ou
@@ -181,7 +260,9 @@ lança. Regras:
   Usar os repositórios de fora dentro da transação lança erro na hora (não trava);
 - transação aninhada entra na que já está aberta;
 - hoje são transacionais: criar/editar/excluir lançamento, registrar/editar/excluir
-  recebimento, criar/editar/ativar cadastros e `grantClinicAccess`.
+  recebimento, criar/editar/ativar cadastros, criar/editar/excluir retorno,
+  criar/editar/encerrar/excluir custo fixo e o valor de um mês, trocar o logo da
+  clínica (apaga o anterior e grava o novo) e `grantClinicAccess`.
 
 Implementação (`infra/db/client.ts`, `connection-gate.ts`): o `db.transaction()` do
 Drizzle para better-sqlite3 é síncrono e confirma antes de um callback assíncrono
@@ -210,6 +291,8 @@ de `infra/db` muda.
   padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.entry_id` e
   `follow_ups.entry_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
   só `fixed_cost_overrides` acompanha a exclusão do custo fixo.
+- `clinic_logos` tem o próprio `clinic_id` como chave primária (um logo por clínica) e
+  nenhuma outra tabela aponta para ela.
 - Violações de unicidade e de chave estrangeira viram `DomainError("invalid", mensagem)`
   no repositório (`infra/db/errors.ts`, `rejecting`), para que uma corrida perdida seja
   uma mensagem na tela e não um erro 500.
@@ -226,6 +309,18 @@ de `infra/db` muda.
 - As migrations pendentes são aplicadas na subida do container e por
   `mise run db:migrate`.
 
+### Arquivos no banco
+
+O logo da clínica fica na tabela `clinic_logos` (tipo, bytes, tamanho, largura, altura
+e versão), não em arquivo no volume. Motivos: o isolamento por clínica é o mesmo das
+outras tabelas (uma chave, sem caminho de arquivo para montar ou escapar); o backup do
+banco já o inclui; e a troca para PostgreSQL leva junto (`blob` vira `bytea`). O custo
+é pequeno porque o arquivo é pequeno por regra: até 1 MB e 2000 px de lado
+(`core/domain/logo.ts`), e a tela reduz para 512 px antes de enviar
+(`lib/logo-file.ts`). As listas nunca leem os bytes: a casca da clínica lê só a
+`version` (`clinicLogos.versionOf`). Arquivos grandes ou numerosos (anexos de
+paciente, por exemplo) não devem seguir este caminho sem repensar.
+
 ### Portabilidade para PostgreSQL
 
 Regras para a troca custar pouco:
@@ -235,6 +330,8 @@ Regras para a troca custar pouco:
 - dinheiro em inteiro (centavos), percentuais em inteiro (pontos-base);
 - nenhum default ou função no SQL; defaults ficam na aplicação;
 - `CHECK` só com comparações, `and`/`or` e `is null`;
+- binário só em `clinic_logos.bytes` (`blob` no SQLite, `bytea` no PostgreSQL); o
+  repositório entrega `Uint8Array`, nunca o `Buffer` do driver;
 - consultas pelo query builder do Drizzle (incluindo `count()` e `sum()`); o único
   SQL cru permitido é `coalesce(sum(...), 0)`, em `revenue-sql.ts`. Edição com
   versão usa `UPDATE ... WHERE version = ? RETURNING`. O que depende do driver (abrir a conexão, transação, ping,

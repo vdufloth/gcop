@@ -1,6 +1,7 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { listUserClinics } from "../core/use-cases/clinic-access.ts";
+import { getClinicLogoVersion } from "../core/use-cases/clinic-logo.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
 import { listPaymentMethods } from "../core/use-cases/payment-methods.ts";
@@ -26,7 +27,12 @@ export const getClinicShell = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => ({
-		clinic: { slug: context.clinic.slug, name: context.clinic.name },
+		clinic: {
+			slug: context.clinic.slug,
+			name: context.clinic.name,
+			/** Null: no logo, the header shows the name (see `components/clinic-logo.tsx`). */
+			logoVersion: await getClinicLogoVersion(repositories(), context),
+		},
 		role: context.role,
 		/** Names what this user keeps on the device (see `lib/device-choices.ts`). */
 		userId: context.userId,

@@ -25,3 +25,13 @@ const nameOrder = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: tru
 export function compareNames(a: string, b: string): number {
 	return nameOrder.compare(a, b);
 }
+
+/**
+ * A count with its noun in the right number, as Portuguese writes it: only 1
+ * is singular ("0 lançamentos", "1 lançamento", "2 lançamentos").
+ *
+ * Example: `counted(2, "recebimento", "recebimentos")` → `"2 recebimentos"`.
+ */
+export function counted(count: number, singular: string, plural: string): string {
+	return `${count} ${count === 1 ? singular : plural}`;
+}

@@ -7,6 +7,7 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
+import { ClinicLogo } from "../../components/clinic-logo.tsx";
 import { ClinicBottomNav, ClinicTopNav } from "../../components/clinic-nav.tsx";
 import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -56,8 +57,9 @@ function ClinicLayout() {
 
 	return (
 		<div className="flex min-h-dvh flex-col">
-			<header className="flex items-center justify-between gap-3 border-b px-4 py-3">
-				<span className="min-w-0 truncate font-semibold">{shell.clinic.name}</span>
+			{/* Header and navigation never go to paper (the partner report prints). */}
+			<header className="flex items-center justify-between gap-3 border-b px-4 py-3 print:hidden">
+				<ClinicBrand clinic={shell.clinic} />
 				<Button variant="ghost" size="sm" className="shrink-0" onClick={signOut}>
 					<LogOut aria-hidden="true" />
 					Sair
@@ -70,5 +72,36 @@ function ClinicLayout() {
 			<ClinicBottomNav clinic={params.clinic} onSignOut={signOut} />
 			<Toaster position="top-center" />
 		</div>
+	);
+}
+
+/**
+ * The clinic in the header: its logo with the name beside it, or just the
+ * name when there is no logo. With a logo the name is decoration for who
+ * sees it (the image already says it to a screen reader).
+ */
+function ClinicBrand({
+	clinic,
+}: {
+	clinic: { slug: string; name: string; logoVersion: string | null };
+}) {
+	const name = <span className="min-w-0 truncate font-semibold">{clinic.name}</span>;
+	if (clinic.logoVersion === null) return name;
+	return (
+		<span className="flex min-w-0 items-center gap-3">
+			<ClinicLogo
+				clinic={clinic.slug}
+				name={clinic.name}
+				version={clinic.logoVersion}
+				className="h-8 max-w-32 shrink-0 sm:max-w-48"
+				fallback={name}
+			/>
+			<span
+				aria-hidden="true"
+				className="hidden min-w-0 truncate font-semibold sm:block"
+			>
+				{clinic.name}
+			</span>
+		</span>
 	);
 }

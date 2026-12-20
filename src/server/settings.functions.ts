@@ -1,5 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+	getClinicLogoVersion,
+	removeClinicLogo,
+	saveClinicLogo,
+} from "../core/use-cases/clinic-logo.ts";
+import {
 	getClinicSettings,
 	listClinicMembers,
 	type UpdateClinicSettingsInput,
@@ -32,7 +37,13 @@ import {
 	type SetProcedureActiveInput,
 	setProcedureActive,
 } from "../core/use-cases/procedures.ts";
-import { clinicOnly, clinicRequest, runAction } from "./action.ts";
+import {
+	clinicOnly,
+	clinicRequest,
+	clinicUpload,
+	runAction,
+	uploadedBytes,
+} from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { repositories } from "./session.ts";
 
@@ -42,14 +53,17 @@ export const getSettings = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [partners, procedures, paymentMethods, members] = await Promise.all([
-			listPartners(repos, context),
-			listProcedures(repos, context),
-			listPaymentMethods(repos, context),
-			listClinicMembers(repos, context),
-		]);
+		const [partners, procedures, paymentMethods, members, logoVersion] =
+			await Promise.all([
+				listPartners(repos, context),
+				listProcedures(repos, context),
+				listPaymentMethods(repos, context),
+				listClinicMembers(repos, context),
+				getClinicLogoVersion(repos, context),
+			]);
 		return {
 			clinic: getClinicSettings(context),
+			logoVersion,
 			partners,
 			procedures,
 			paymentMethods,
@@ -62,6 +76,28 @@ export const saveClinicSettings = createServerFn({ method: "POST" })
 	.validator(clinicRequest<UpdateClinicSettingsInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => updateClinicSettings(repositories(), context, data.input));
+	});
+
+/**
+ * Stores the clinic's logo. The image travels as a form (`clinicUploadForm`),
+ * not as JSON; what it is gets decided by the use case, from its bytes.
+ */
+export const uploadClinicLogo = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicUpload)
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return runAction(async () =>
+			saveClinicLogo(repositories(), context, {
+				bytes: await uploadedBytes(data.input),
+			}),
+		);
+	});
+
+export const deleteClinicLogo = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicOnly)
+	.handler(async ({ context: { clinicContext: context } }) => {
+		return runAction(() => removeClinicLogo(repositories(), context));
 	});
 
 export const addPartner = createServerFn({ method: "POST" })

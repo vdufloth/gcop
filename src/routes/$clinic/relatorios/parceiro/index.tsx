@@ -10,6 +10,7 @@ import { Switch } from "../../../../components/ui/switch.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../../components/use-search-filters.ts";
 import { monthOf } from "../../../../core/domain/dates.ts";
+import { printPage } from "../../../../lib/print-page.ts";
 import {
 	getPartnerStatement,
 	getPartnerTransfers,
@@ -63,24 +64,27 @@ function PartnerReportPage() {
 	return (
 		<section className="flex flex-col gap-4">
 			<ReportPrintStyle />
-			<PageHeader
-				title="Relatório do parceiro"
-				description="Comissões dos recebimentos do mês e material dos atendimentos do mês."
-			>
-				{report ? (
-					<Button size="sm" onClick={() => window.print()}>
-						<Printer aria-hidden="true" />
-						Imprimir / salvar PDF
-					</Button>
-				) : null}
-			</PageHeader>
+			{/* The screen's title and button stay off the paper; the report has its own heading. */}
+			<div className="print:hidden">
+				<PageHeader
+					title="Relatório do parceiro"
+					description="Comissões dos recebimentos do mês e material dos atendimentos do mês."
+				>
+					{report ? (
+						<Button size="sm" onClick={printPage}>
+							<Printer aria-hidden="true" />
+							Imprimir / salvar PDF
+						</Button>
+					) : null}
+				</PageHeader>
+			</div>
 			<ReportControls
 				shown={{ ...shown, month: shown.month ?? month }}
 				currentMonth={monthOf(options.today)}
 				partners={options.partners}
 				onChange={show}
 			/>
-			{report ? <PartnerStatement report={report} /> : null}
+			{report ? <PartnerStatement clinic={clinic} report={report} /> : null}
 			{transfers ? <TransfersOverview clinic={clinic} transfers={transfers} /> : null}
 		</section>
 	);

@@ -12,33 +12,22 @@ commit.
 | 3 | Configurações e cadastros: parceiros, procedimentos, formas de pagamento, pacientes, pagadores, parâmetros da clínica | feito |
 | 4 | Lançamentos e recebimentos (lista, formulário com prévia, detalhe, edição e exclusão) | feito |
 | 4.1 | Reforço da base: transações, validação obrigatória pelo compilador, conferência de clínica por middleware, chaves compostas e `CHECK` no banco, migration única, autenticação e CI | feito |
-| 5 | Retornos | a fazer |
-| 6 | Custos fixos e resumo anual | a fazer |
-| 7 | Relatório do parceiro com página de impressão | a fazer |
+| 5 | Retornos (tela, alertas no Início, selo de atrasados no menu, WhatsApp) | feito |
+| 6 | Custos fixos e resumo (ano e detalhe do mês) | feito |
+| 7 | Relatório do parceiro, impresso pelo navegador | feito |
+| 7.1 | Integração das fases 5–7 (navegação, ligações entre telas, impressão) e logo da clínica | feito |
 | 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | a fazer |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | a fazer |
 | 10 | Hospedagem e deploy automático | a decidir |
 
-Fases 5, 6 e 7 não dependem uma da outra e podem ser feitas em paralelo depois da 4.
-Para isso o código é dividido por agregado (ver "Onde cada coisa entra" em
-`arquitetura.md`); os únicos arquivos que toda fase toca são os `index.ts` de
-`core/ports` e `infra/db/repositories`, `infra/db/schema.ts` e a lista `NAV` de
-`components/clinic-nav.tsx` — uma linha em cada. Tabela nova segue o padrão do schema
+As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
+coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
+feita em paralelo com outra toca, de arquivos comuns, só os `index.ts` de `core/ports`
+e `infra/db/repositories`, `infra/db/schema.ts` e a lista `NAV` de
+`components/clinic-nav.tsx` — uma linha em cada — e deixa `docs/ai/*.md` e o
+`README.md` para a integração. Tabela nova segue o padrão do schema
 (`UNIQUE (clinic_id, id)` na tabela-pai e chave estrangeira composta nas referências) e
-caso de uso que grava segue as regras de "Transações" em `arquitetura.md`. Além desses, cada fase tem pontos de
-encaixe já marcados:
-
-- fase 5 (retornos): o bloco "Retornos" de `routes/$clinic/index.tsx` (comentário
-  `SLOT`), o botão "Agendar retorno" em `routes/$clinic/lancamentos/$entryId/index.tsx`
-  e o bloco "Retornos" de `routes/$clinic/pacientes/$patientId.tsx`. A barra inferior
-  do celular já tem quatro destinos principais; Retornos entra em "Mais" ou toma o
-  lugar de um deles;
-- fases 6 e 7: reutilizam `MonthPicker` + `useSearchFilters`, `MoneyInput`,
-  `StatCards` e `OptionSelect` sem editá-los; o realizado sai de `receipt.terms`
-  (nunca do lançamento); a fase 6 mexe em `server/clinic.functions.ts` só se mudar o resumo
-  da tela inicial.
-
-`docs/ai/*.md` e `README.md` são editados por todas as fases (conflitos de texto).
+caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 ## Depois
 
@@ -79,7 +68,6 @@ encaixe já marcados:
     automatizado;
   - não há tela para o usuário trocar a própria senha.
 - Fase 3, deixado para depois:
-  - o histórico de retornos (fase 5) na ficha do paciente está como "em breve";
   - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
     para o fim; `sort_order` já existe);
   - a busca de pacientes mostra no máximo 50 nomes, sem paginação;
@@ -90,14 +78,36 @@ encaixe já marcados:
   - a lista de lançamentos filtra a situação na aplicação (o mês inteiro é lido), e
     a busca por nome das listas mensais é feita no navegador, sobre o mês carregado;
   - a visão "Em aberto" para em 500 lançamentos;
-  - o tipo do lançamento não pode ser alterado na edição;
-  - "Agendar retorno" no detalhe do lançamento é um botão desativado (fase 5).
+  - o tipo do lançamento não pode ser alterado na edição.
 - Rodada de correção da fase 4 (feita): termos congelados no recebimento, "em aberto"
   só com saldos positivos, criação idempotente, `version` em lançamentos,
   recebimentos e pacientes, limites de data e valor, "recebido agora", visão "Em
   aberto", excluir/desativar paciente. Ficou para depois:
-  - as escolhas lembradas no aparelho (parceiro, forma de pagamento, nota) valem
-    também para contratos abertos pelo atalho de Contratos;
   - as opções de formulários e filtros ficam em cache por 5 minutos no layout da
     clínica: uma mudança feita em outro aparelho demora isso para aparecer;
   - **ideia:** preço padrão por procedimento, preenchendo o valor do lançamento.
+- Fases 5 a 7 e integração, deixado para depois:
+  - **"repasse pago em <data>"** por parceiro e mês, guardando o valor pago, para o
+    relatório avisar quando o total do mês mudar depois do pagamento (um recebimento
+    editado ou lançado com data antiga). Precisa de tabela nova. Em aberto: existem
+    pagamentos parciais de repasse?
+  - a aba Concluídos dos retornos mostra só os 100 alterados por último (os demais
+    ficam na ficha do paciente);
+  - a tela de Retornos não tem filtro por nome;
+  - o valor de um custo fixo em um mês vale o último que gravou (não há `version` por
+    mês; o item em si tem);
+  - o Resumo não tem exportação nem folha de impressão (quando tiver, o logo da
+    clínica entra no topo, como no relatório do parceiro);
+  - **papéis:** continuam sem efeito; trocar o logo, excluir custo fixo e ver o
+    relatório do parceiro valem para qualquer membro;
+  - **Playwright versionado:** as conferências das fases 5–7 e do logo também foram
+    feitas com roteiros descartáveis;
+  - o logo é conferido pelo cabeçalho do arquivo (formato e tamanho em pixels); os
+    pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
+    e CSP `default-src 'none'; sandbox`;
+  - o servidor não limita o tamanho do corpo das requisições (o envio do logo é lido
+    inteiro antes de ser recusado): o limite deve ficar no proxy (ver README);
+  - slugs de clínica que coincidem com rotas do app (`api`, `login`) não são
+    recusados por `isClinicSlug`; quem cria clínica é só o comando `user:create`;
+  - o logo não aparece na tela de login (ela não é de uma clínica) nem como ícone do
+    app instalado (fase 9).

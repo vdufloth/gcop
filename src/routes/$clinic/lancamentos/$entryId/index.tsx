@@ -22,6 +22,7 @@ import { Button } from "../../../../components/ui/button.tsx";
 import { formatDate, monthOf } from "../../../../core/domain/dates.ts";
 import { formatHours } from "../../../../core/domain/duration.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
+import { counted } from "../../../../core/domain/text.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
 import { getEntryFollowUps } from "../../../../server/follow-ups.functions.ts";
@@ -147,16 +148,19 @@ interface DeleteBlockers {
 /**
  * Why the entry cannot be deleted, or null when it can.
  *
- * Example: `{ receipts: 2, followUps: 0 }` → "Ele tem 2 recebimento(s). Exclua-os
+ * Example: `{ receipts: 2, followUps: 0 }` → "Ele tem 2 recebimentos. Exclua-os
  * antes, ou edite o lançamento."
  */
 function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
 	const links = [
-		blockers.receipts > 0 ? `${blockers.receipts} recebimento(s)` : null,
-		blockers.followUps > 0 ? `${blockers.followUps} retorno(s)` : null,
+		blockers.receipts > 0
+			? counted(blockers.receipts, "recebimento", "recebimentos")
+			: null,
+		blockers.followUps > 0 ? counted(blockers.followUps, "retorno", "retornos") : null,
 	].filter(Boolean);
 	if (links.length === 0) return null;
-	return `Ele tem ${links.join(" e ")}. Exclua-os antes, ou edite o lançamento.`;
+	const first = blockers.receipts + blockers.followUps === 1 ? "Exclua-o" : "Exclua-os";
+	return `Ele tem ${links.join(" e ")}. ${first} antes, ou edite o lançamento.`;
 }
 
 function EntryActions({

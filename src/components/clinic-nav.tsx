@@ -47,9 +47,9 @@ interface NavItem {
 }
 
 /**
- * Destinations of a clinic, in menu order. Each roadmap phase adds its line
- * here (see docs/ai/roadmap.md). Keep at most four primary items: the bottom
- * bar holds them plus "Mais".
+ * Destinations of a clinic, in menu order: the most used first. A new screen
+ * adds its line here. Keep at most four primary items: the bottom bar holds
+ * them plus "Mais".
  */
 const NAV: NavItem[] = [
 	{ to: "/$clinic", label: "Início", icon: Home, primary: true, exact: true },
@@ -67,8 +67,6 @@ const NAV: NavItem[] = [
 	},
 	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
 	{ to: "/$clinic/retornos", label: "Retornos", icon: CalendarClock, primary: false },
-	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
-	{ to: "/$clinic/custos-fixos", label: "Custos fixos", icon: Wallet, primary: false },
 	{ to: "/$clinic/resumo", label: "Resumo", icon: ChartColumn, primary: false },
 	{
 		to: "/$clinic/relatorios/parceiro",
@@ -76,6 +74,8 @@ const NAV: NavItem[] = [
 		icon: FileText,
 		primary: false,
 	},
+	{ to: "/$clinic/custos-fixos", label: "Custos fixos", icon: Wallet, primary: false },
+	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
 	{
 		to: "/$clinic/configuracoes",
 		label: "Configurações",
@@ -87,12 +87,17 @@ const NAV: NavItem[] = [
 const barItem =
 	"flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-[11px] tracking-tight text-muted-foreground data-[status=active]:text-foreground";
 
-/** Wide screens: every destination in a row under the header. */
+/**
+ * Wide screens: every destination under the header. The ten fit one row from
+ * 1280 px with icons and from 1024 px without them (the icons show from `xl`);
+ * narrower than that, or with the overdue badge at 1024 px, the row wraps
+ * instead of scrolling sideways, so no destination is ever off screen.
+ */
 export function ClinicTopNav({ clinic }: { clinic: string }) {
 	return (
 		<nav
 			aria-label="Principal"
-			className="hidden gap-1 overflow-x-auto border-b px-2 md:flex"
+			className="hidden flex-wrap border-b px-2 md:flex xl:gap-x-1 print:hidden"
 		>
 			{NAV.map((item) => (
 				<Link
@@ -100,9 +105,9 @@ export function ClinicTopNav({ clinic }: { clinic: string }) {
 					to={item.to}
 					params={{ clinic }}
 					activeOptions={{ exact: item.exact ?? false }}
-					className="flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground"
+					className="flex items-center gap-2 border-b-2 border-transparent px-2 py-2 text-sm text-muted-foreground hover:text-foreground data-[status=active]:border-foreground data-[status=active]:text-foreground"
 				>
-					<item.icon aria-hidden="true" className="size-4" />
+					<item.icon aria-hidden="true" className="hidden size-4 xl:block" />
 					{item.label}
 					<OverdueFollowUpsBadge clinic={clinic} to={item.to} />
 				</Link>
@@ -125,7 +130,7 @@ export function ClinicBottomNav({
 	return (
 		<nav
 			aria-label="Principal"
-			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+			className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
 		>
 			{NAV.filter((item) => item.primary).map((item) => (
 				<Link

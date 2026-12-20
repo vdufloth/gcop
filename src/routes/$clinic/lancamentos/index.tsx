@@ -15,6 +15,7 @@ import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
 import type { EntryKind, SettlementStatus } from "../../../core/domain/entry.ts";
+import { counted } from "../../../core/domain/text.ts";
 import { billedToMatches, entryTotals } from "../../../core/domain/totals.ts";
 import { getEntries } from "../../../server/entries.functions.ts";
 import { ENTRY_KIND_OPTIONS } from "./-entry-kinds.ts";
@@ -112,8 +113,9 @@ function Entries() {
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{totals.count} lançamento(s){filtered ? " no filtro" : " no mês"}. “Recebido
-				destes lançamentos” soma o que já entrou deles, em qualquer mês.{" "}
+				{counted(totals.count, "lançamento", "lançamentos")}
+				{filtered ? " no filtro" : " no mês"}. “Recebido destes lançamentos” soma o que
+				já entrou deles, em qualquer mês.{" "}
 				<Link
 					to="/$clinic/lancamentos/em-aberto"
 					params={{ clinic }}

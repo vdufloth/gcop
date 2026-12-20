@@ -16,6 +16,20 @@ CREATE TABLE `account` (
 );
 --> statement-breakpoint
 CREATE INDEX `account_user_id_idx` ON `account` (`user_id`);--> statement-breakpoint
+CREATE TABLE `clinic_logos` (
+	`clinic_id` text PRIMARY KEY NOT NULL,
+	`content_type` text NOT NULL,
+	`bytes` blob NOT NULL,
+	`byte_size` integer NOT NULL,
+	`width` integer NOT NULL,
+	`height` integer NOT NULL,
+	`version` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`clinic_id`) REFERENCES `clinics`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "clinic_logos_size_check" CHECK("clinic_logos"."byte_size" > 0 and "clinic_logos"."byte_size" <= 1048576 and "clinic_logos"."width" > 0 and "clinic_logos"."height" > 0)
+);
+--> statement-breakpoint
 CREATE TABLE `clinics` (
 	`id` text PRIMARY KEY NOT NULL,
 	`slug` text NOT NULL,

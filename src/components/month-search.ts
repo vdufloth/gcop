@@ -1,4 +1,10 @@
-import { addMonths, isYearMonth, type YearMonth } from "../core/domain/dates.ts";
+import {
+	addMonths,
+	FIRST_MONTH,
+	isYearMonth,
+	LAST_MONTH,
+	type YearMonth,
+} from "../core/domain/dates.ts";
 
 /**
  * The `month` of a monthly list's URL (`?month=2027-03`), or undefined when it
@@ -15,7 +21,7 @@ export function monthFromSearch(
 }
 
 /** The first and the last month the month picker goes to. */
-export const MONTH_RANGE = { first: "2000-01", last: "2099-12" };
+export const MONTH_RANGE = { first: FIRST_MONTH, last: LAST_MONTH };
 
 /**
  * The month `count` months away, kept within `MONTH_RANGE`.

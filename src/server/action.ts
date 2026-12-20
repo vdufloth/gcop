@@ -66,11 +66,17 @@ export interface ReceivedClinicRequest {
  * The clinic slug in what the client sent, or "" (which matches no clinic)
  * when it is missing or is not a slug. The format is defined by `isClinicSlug`.
  *
+ * An upload arrives as a form (`FormData`), with the slug in a field of the
+ * same name.
+ *
  * Example: `clinicSlugIn({ clinicSlug: "exemplo" })` → `"exemplo"`.
  */
 export function clinicSlugIn(received: unknown): string {
 	if (typeof received !== "object" || received === null) return "";
-	const slug = (received as { clinicSlug?: unknown }).clinicSlug;
+	const slug =
+		received instanceof FormData
+			? received.get("clinicSlug")
+			: (received as { clinicSlug?: unknown }).clinicSlug;
 	return isClinicSlug(slug) ? slug : "";
 }
 
@@ -95,4 +101,43 @@ export function clinicRequest<Input>() {
 /** Validator of a clinic server function that takes nothing but the clinic. */
 export function clinicOnly(received: { clinicSlug: string }): { clinicSlug: string } {
 	return { clinicSlug: clinicSlugIn(received) };
+}
+
+/** The form field an upload's file travels in. */
+export const UPLOAD_FIELD = "file";
+
+/**
+ * The form a screen sends to a clinic server function that takes one file.
+ *
+ * Example: `uploadClinicLogo({ data: clinicUploadForm("exemplo", file) })`.
+ */
+export function clinicUploadForm(clinicSlug: string, file: Blob): FormData {
+	const form = new FormData();
+	form.set("clinicSlug", clinicSlug);
+	form.set(UPLOAD_FIELD, file);
+	return form;
+}
+
+/**
+ * Validator of a clinic server function that takes one file, sent as a form
+ * (`clinicUploadForm`). The handler gets the file as `input`, still unchecked:
+ * `uploadedBytes` reads it and the use case decides what it is.
+ *
+ * Example: `.validator(clinicUpload)`.
+ */
+export function clinicUpload(received: FormData): ReceivedClinicRequest {
+	const input = received instanceof FormData ? received.get(UPLOAD_FIELD) : undefined;
+	return { clinicSlug: clinicSlugIn(received), input };
+}
+
+/**
+ * The bytes of an uploaded file, or undefined when what arrived is not a file
+ * (the use case then answers "choose a file"). The file's name and declared
+ * type are dropped here: nothing downstream may trust them.
+ *
+ * Example: `saveClinicLogo(repos, context, { bytes: await uploadedBytes(data.input) })`.
+ */
+export async function uploadedBytes(input: unknown): Promise<Uint8Array | undefined> {
+	if (!(input instanceof Blob)) return undefined;
+	return new Uint8Array(await input.arrayBuffer());
 }

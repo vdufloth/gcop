@@ -13,6 +13,7 @@
  */
 import { type AnyColumn, sql } from "drizzle-orm";
 import {
+	blob,
 	check,
 	foreignKey,
 	index,
@@ -143,6 +144,38 @@ export const memberships = sqliteTable(
 	(table) => [
 		uniqueIndex("memberships_clinic_user_idx").on(table.clinicId, table.userId),
 		index("memberships_user_idx").on(table.userId),
+	],
+);
+
+/**
+ * The clinic's logo: at most one per clinic, so `clinic_id` is the key. The
+ * image lives in the database (not in a file beside it) so the tenant scope,
+ * the backup and a move to PostgreSQL (`bytea`) cover it with everything else.
+ * It is small by rule: the use case refuses more than 1 MB.
+ */
+export const clinicLogos = sqliteTable(
+	"clinic_logos",
+	{
+		clinicId: text("clinic_id")
+			.primaryKey()
+			.references(() => clinics.id, { onDelete: "cascade" }),
+		/** Detected from the file's own bytes, never from what the browser said. */
+		contentType: text("content_type", {
+			enum: ["image/png", "image/jpeg", "image/webp"],
+		}).notNull(),
+		bytes: blob("bytes", { mode: "buffer" }).notNull(),
+		byteSize: integer("byte_size").notNull(),
+		width: integer("width").notNull(),
+		height: integer("height").notNull(),
+		/** A fresh id on every upload: the cache key of the image's address. */
+		version: text("version").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		check(
+			"clinic_logos_size_check",
+			sql`${table.byteSize} > 0 and ${table.byteSize} <= 1048576 and ${table.width} > 0 and ${table.height} > 0`,
+		),
 	],
 );
 

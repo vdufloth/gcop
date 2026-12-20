@@ -1,0 +1,142 @@
+import { useRouter } from "@tanstack/react-router";
+import { ImageUp, Trash2 } from "lucide-react";
+import { type ChangeEvent, useRef, useState } from "react";
+import { toast } from "sonner";
+import { ClinicLogo } from "../../../components/clinic-logo.tsx";
+import { ConfirmDialog } from "../../../components/confirm-dialog.tsx";
+import type { SubmitOutcome } from "../../../components/form-dialog.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { prepareLogoFile } from "../../../lib/logo-file.ts";
+import { clinicUploadForm } from "../../../server/action.ts";
+import {
+	deleteClinicLogo,
+	uploadClinicLogo,
+} from "../../../server/settings.functions.ts";
+
+const ACCEPTED = "image/png,image/jpeg,image/webp";
+const UPLOAD_FAILED = "Não foi possível enviar a imagem. Tente de novo.";
+
+/**
+ * The clinic's logo: the current image, and choosing, replacing or removing
+ * it. Picking a file sends it at once (there is nothing else to fill in).
+ */
+export function LogoForm({
+	clinic,
+	clinicName,
+	logoVersion,
+}: {
+	clinic: string;
+	clinicName: string;
+	logoVersion: string | null;
+}) {
+	const router = useRouter();
+	const picker = useRef<HTMLInputElement>(null);
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [removing, setRemoving] = useState(false);
+
+	/** Sends the picked file; answers the problem to show, or null. */
+	async function send(picked: File): Promise<string | null> {
+		const prepared = await prepareLogoFile(picked);
+		if ("problem" in prepared) return prepared.problem;
+		const result = await uploadClinicLogo({
+			data: clinicUploadForm(clinic, prepared.file),
+		});
+		return result.ok ? null : result.message;
+	}
+
+	async function onPick(event: ChangeEvent<HTMLInputElement>) {
+		const input = event.currentTarget;
+		const picked = input.files?.[0];
+		// Cleared so picking the same file again fires a change.
+		input.value = "";
+		if (!picked) return;
+		setPending(true);
+		setError(null);
+		const problem = await send(picked).catch(() => UPLOAD_FAILED);
+		setPending(false);
+		if (problem) return setError(problem);
+		toast.success("Logo salvo.");
+		await router.invalidate();
+	}
+
+	async function remove(): Promise<SubmitOutcome> {
+		const result = await deleteClinicLogo({ data: { clinicSlug: clinic } });
+		if (!result.ok) return { error: result.message };
+		setError(null);
+		toast.success("Logo removido.");
+		await router.invalidate();
+		return "done";
+	}
+
+	return (
+		<section
+			aria-labelledby="clinic-logo-title"
+			className="flex max-w-md flex-col gap-3"
+		>
+			<div>
+				<h2 id="clinic-logo-title" className="text-sm font-medium">
+					Logo da clínica
+				</h2>
+				<p className="text-xs text-muted-foreground">
+					Aparece no cabeçalho e no relatório do parceiro. PNG, JPEG ou WebP; imagens
+					grandes são reduzidas ao enviar.
+				</p>
+			</div>
+			<div className="flex min-h-24 items-center justify-center rounded-lg border bg-white p-3">
+				<ClinicLogo
+					clinic={clinic}
+					name={`Logo de ${clinicName}`}
+					version={logoVersion}
+					className="max-h-24 max-w-full"
+					fallback={<p className="text-sm text-neutral-500">Nenhum logo cadastrado.</p>}
+				/>
+			</div>
+			<input
+				ref={picker}
+				type="file"
+				accept={ACCEPTED}
+				aria-label="Arquivo do logo"
+				className="sr-only"
+				tabIndex={-1}
+				onChange={onPick}
+			/>
+			{error ? (
+				<p role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+			<div className="flex flex-wrap gap-2">
+				<Button
+					type="button"
+					variant="outline"
+					disabled={pending}
+					onClick={() => picker.current?.click()}
+				>
+					<ImageUp aria-hidden="true" />
+					{pending ? "Enviando…" : logoVersion ? "Trocar imagem" : "Escolher imagem"}
+				</Button>
+				{logoVersion ? (
+					<Button
+						type="button"
+						variant="ghost"
+						disabled={pending}
+						onClick={() => setRemoving(true)}
+					>
+						<Trash2 aria-hidden="true" />
+						Remover
+					</Button>
+				) : null}
+			</div>
+			<ConfirmDialog
+				open={removing}
+				onOpenChange={setRemoving}
+				title="Remover o logo?"
+				description="O cabeçalho e o relatório do parceiro voltam a mostrar só o nome da clínica."
+				confirmLabel="Remover"
+				pendingLabel="Removendo…"
+				onConfirm={remove}
+			/>
+		</section>
+	);
+}

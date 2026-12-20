@@ -5,6 +5,7 @@ import { EntryList } from "../../../components/entry-list.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { counted } from "../../../core/domain/text.ts";
 import { OPEN_ENTRIES_MAX } from "../../../core/use-cases/entries.ts";
 import { findOpenEntries } from "../../../server/entries.functions.ts";
 import { OPEN_PAGE, shownCount } from "./-open-page.ts";
@@ -40,7 +41,7 @@ function OpenEntries() {
 			</div>
 			<StatCards cards={[{ label: "A receber", valueCents: open.total.openCents }]} />
 			<p className="text-sm text-muted-foreground">
-				{open.total.count} lançamento(s) com saldo
+				{counted(open.total.count, "lançamento", "lançamentos")} com saldo
 				{open.hasMore ? `; mostrando os ${open.entries.length} mais antigos` : ""}.
 			</p>
 			{open.entries.length === 0 ? (

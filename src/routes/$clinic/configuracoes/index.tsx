@@ -16,6 +16,7 @@ import {
 	toggleProcedure,
 } from "../../../server/settings.functions.ts";
 import { ClinicForm } from "./-clinic-form.tsx";
+import { LogoForm } from "./-logo-form.tsx";
 import { MembersList } from "./-members.tsx";
 import { NameList } from "./-name-list.tsx";
 import { PartnersList } from "./-partners.tsx";
@@ -42,8 +43,13 @@ function Settings() {
 						<TabsTrigger value="members">Usuários</TabsTrigger>
 					</TabsList>
 				</div>
-				<TabsContent value="clinic" className="mt-4">
+				<TabsContent value="clinic" className="mt-4 flex flex-col gap-8">
 					<ClinicForm clinic={clinic} settings={settings.clinic} />
+					<LogoForm
+						clinic={clinic}
+						clinicName={settings.clinic.name}
+						logoVersion={settings.logoVersion}
+					/>
 				</TabsContent>
 				<TabsContent value="partners" className="mt-4">
 					<PartnersList clinic={clinic} partners={settings.partners} />

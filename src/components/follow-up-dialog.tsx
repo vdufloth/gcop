@@ -155,7 +155,11 @@ export function FollowUpDialog({
 				/>
 				<DueDateShortcuts from={monthsFrom} value={dueDate} onChange={setDueDate} />
 			</FormField>
-			<FormField label="Situação" htmlFor="follow-up-status">
+			<FormField
+				label="Situação"
+				htmlFor="follow-up-status"
+				hint="“Agendado” pede a data prevista: é o dia em que a consulta está marcada."
+			>
 				<OptionSelect
 					id="follow-up-status"
 					name="status"

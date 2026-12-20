@@ -12,6 +12,7 @@
  * and it is the same on any database.
  */
 import type { ClinicRepository } from "./clinic.ts";
+import type { ClinicLogoRepository } from "./clinic-logo.ts";
 import type { EntryRepository } from "./entry.ts";
 import type { FixedCostRepository } from "./fixed-cost.ts";
 import type { FollowUpRepository } from "./follow-up.ts";
@@ -24,6 +25,7 @@ import type { ReceiptRepository } from "./receipt.ts";
 
 export type * from "./account.ts";
 export type * from "./clinic.ts";
+export type * from "./clinic-logo.ts";
 export type * from "./entry.ts";
 export type * from "./fixed-cost.ts";
 export type * from "./follow-up.ts";
@@ -37,6 +39,7 @@ export type * from "./receipt.ts";
 
 export interface Repositories {
 	clinics: ClinicRepository;
+	clinicLogos: ClinicLogoRepository;
 	partners: PartnerRepository;
 	procedures: ProcedureRepository;
 	paymentMethods: PaymentMethodRepository;

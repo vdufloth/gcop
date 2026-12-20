@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { monthName } from "../../../components/month-labels.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary, SummaryTotals } from "../../../core/domain/summary.ts";
+import { counted } from "../../../core/domain/text.ts";
 import type { YearlyStatement } from "../../../core/use-cases/summaries.ts";
 import { isQuietMonth, type StatementColumn } from "./-columns.ts";
 
@@ -60,7 +61,9 @@ function MonthCard({ clinic, month }: { clinic: string; month: MonthlySummary })
 				<div className="flex items-center justify-between gap-2">
 					<h3 className="font-medium">{monthName(month.month)}</h3>
 					<span className="flex items-center gap-1 text-xs text-muted-foreground">
-						{quiet ? "sem movimento" : `${month.entryCount} lançamento(s)`}
+						{quiet
+							? "sem movimento"
+							: counted(month.entryCount, "lançamento", "lançamentos")}
 						<ChevronRight aria-hidden="true" className="size-4" />
 					</span>
 				</div>

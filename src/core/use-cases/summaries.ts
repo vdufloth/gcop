@@ -30,19 +30,13 @@ import { type MethodTotal, totalsByMethod } from "../domain/totals.ts";
 import type { FixedCostRecord, Partner, Repositories } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
 import { currentMonth, optionalMonth } from "./shared.ts";
-import { currentYear, optionalYear } from "./year.ts";
+import { currentYear, knownYear, optionalYear } from "./year.ts";
 
 type Repos = Pick<Repositories, "entries" | "receipts" | "fixedCosts">;
 type StatementRepos = Repos & Pick<Repositories, "partners">;
 
 export const getMonthlySummaryInput = z.object({ month: optionalMonth }).default({});
-export const getYearlySummaryInput = z.object({
-	year: z
-		.number({ error: "Ano inválido." })
-		.int("Ano inválido.")
-		.min(2000, "Ano inválido.")
-		.max(2200, "Ano inválido."),
-});
+export const getYearlySummaryInput = z.object({ year: knownYear });
 export const getYearlyStatementInput = z.object({ year: optionalYear }).default({});
 
 export type GetMonthlySummaryInput = z.input<typeof getMonthlySummaryInput>;

@@ -1,4 +1,6 @@
+import { getRouteApi } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ClinicLogo } from "../../../../components/clinic-logo.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { InactiveBadge } from "../../../../components/status-badge.tsx";
@@ -9,6 +11,8 @@ import type {
 	MaterialRow,
 	PartnerReportView,
 } from "../../../../core/use-cases/partner-reports.ts";
+
+const clinicRoute = getRouteApi("/$clinic");
 
 /*
  * Each list is rendered twice: stacked rows for phones and a real table for
@@ -28,13 +32,19 @@ const MONEY = "text-right whitespace-nowrap tabular-nums";
  * One partner's report of a month: commissions, material and the total to
  * receive. It is the printable area (`.partner-report`, see `-print-style.tsx`).
  *
- * Example: `<PartnerStatement report={report} />`.
+ * Example: `<PartnerStatement clinic="exemplo" report={report} />`.
  */
-export function PartnerStatement({ report }: { report: PartnerReportView }) {
+export function PartnerStatement({
+	clinic,
+	report,
+}: {
+	clinic: string;
+	report: PartnerReportView;
+}) {
 	const empty = report.commissions.length === 0 && report.materials.length === 0;
 	return (
 		<article className="partner-report flex flex-col gap-4">
-			<StatementHeading report={report} />
+			<StatementHeading clinic={clinic} report={report} />
 			<div className="print:hidden">
 				<StatCards
 					cards={[
@@ -61,10 +71,35 @@ export function PartnerStatement({ report }: { report: PartnerReportView }) {
 	);
 }
 
-function StatementHeading({ report }: { report: PartnerReportView }) {
+/**
+ * On paper the report opens with the clinic: its logo (when it has one) and
+ * its name. On screen the app's header already shows both.
+ */
+function PaperLetterhead({ clinic, name }: { clinic: string; name: string }) {
+	const { shell } = clinicRoute.useRouteContext();
+	return (
+		<div className="hidden items-center gap-3 print:flex">
+			<ClinicLogo
+				clinic={clinic}
+				name={name}
+				version={shell.clinic.logoVersion}
+				className="max-h-[18mm] max-w-[50mm]"
+			/>
+			<p className="text-sm">{name}</p>
+		</div>
+	);
+}
+
+function StatementHeading({
+	clinic,
+	report,
+}: {
+	clinic: string;
+	report: PartnerReportView;
+}) {
 	return (
 		<div className="flex flex-col gap-1">
-			<p className="hidden text-sm print:block">{report.clinicName}</p>
+			<PaperLetterhead clinic={clinic} name={report.clinicName} />
 			<h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
 				<span className="hidden print:inline">Relatório do parceiro —</span>
 				{report.partner.name}

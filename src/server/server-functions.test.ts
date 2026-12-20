@@ -15,6 +15,12 @@ const OUTSIDE_A_CLINIC = ["resolveHome"];
  */
 const CARRY_TYPED_NAMES = ["findOpenEntries", "findPatients"];
 
+/**
+ * Functions that receive a file. They take a form instead of JSON, validated
+ * by `clinicUpload` (the clinic slug is a field of the form).
+ */
+const TAKE_FILES = ["uploadClinicLogo"];
+
 const serverDir = import.meta.dirname;
 
 interface ServerFunctionSource {
@@ -65,7 +71,10 @@ describe("server functions", () => {
 		const withoutValidator = found
 			.filter((fn) => !OUTSIDE_A_CLINIC.includes(fn.name))
 			.filter(
-				(fn) => !/\.validator\((clinicOnly|clinicRequest<[^)]*>\(\))\)/.test(fn.source),
+				(fn) =>
+					!/\.validator\((clinicOnly|clinicUpload|clinicRequest<[^)]*>\(\))\)/.test(
+						fn.source,
+					),
 			)
 			.map((fn) => `${fn.file}: ${fn.name}`);
 		expect(withoutValidator).toEqual([]);
@@ -76,6 +85,16 @@ describe("server functions", () => {
 			.filter((fn) => !fn.source.includes("withClinic"))
 			.map((fn) => fn.name);
 		expect(outside).toEqual(OUTSIDE_A_CLINIC);
+	});
+
+	it("that take a file are exactly the listed ones, by POST", () => {
+		const uploads = found.filter((fn) =>
+			fn.source.includes(".validator(clinicUpload)"),
+		);
+		expect(uploads.map((fn) => fn.name)).toEqual(TAKE_FILES);
+		for (const fn of uploads) {
+			expect(fn.source, fn.name).toMatch(/createServerFn\(\{ method: "POST" \}\)/);
+		}
 	});
 
 	it("that carry typed names never use GET", () => {

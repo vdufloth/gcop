@@ -14,7 +14,8 @@ Disponível hoje:
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
-  líquido), os lançamentos em aberto e atalhos para lançar e receber.
+  líquido, que levam ao resumo do mês), os lançamentos em aberto, os retornos
+  atrasados e próximos e atalhos para lançar e receber.
 - Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
   por situação, parceiro, tipo e nome, visão "Em aberto" de todos os meses,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
@@ -25,24 +26,37 @@ Disponível hoje:
   em que foi registrado: editar o lançamento depois não reescreve meses fechados.
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
+- Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;
+  marcar como agendado, compareceu ou desistiu com um toque, agendar o próximo
+  retorno ao registrar o comparecimento, link do WhatsApp do responsável e o número
+  de atrasados no menu.
+- Custos fixos: item com valor padrão por mês, período de validade, valor diferente
+  em um mês específico e encerramento; grade do ano no computador, um mês por vez no
+  celular.
+- Resumo: o ano mês a mês (faturamento, recebido, imposto, comissões, material,
+  repasse por parceiro, custos fixos, lucro líquido e em aberto) e o detalhe de cada
+  mês, por tipo, procedimento, forma de pagamento e parceiro.
+- Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
+  pacientes e impressão ou PDF direto do navegador.
+- Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho
+  e no topo do relatório do parceiro impresso.
 - Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição, ficha
-  com o histórico de lançamentos, aviso de nome repetido, desativar e excluir.
+  com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
+  excluir.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
   lançamentos de cada um.
-- Configurações: nome da clínica, alíquota de nota fiscal, antecedência do alerta de
-  retorno, parceiros e % de comissão, procedimentos, formas de pagamento e lista de
-  usuários com acesso.
+- Configurações: nome e logo da clínica, alíquota de nota fiscal, antecedência do
+  alerta de retorno, parceiros e % de comissão, procedimentos, formas de pagamento e
+  lista de usuários com acesso.
 - Navegação pensada para celular: barra inferior com os destinos principais e "Mais".
-- Regras de cálculo prontas e testadas: imposto sobre nota fiscal, comissão de
-  parceiros, material a repassar, situação de pagamento, resumo mensal, custos fixos,
-  urgência de retornos e relatório de comissão por parceiro.
+- Regras de cálculo em um núcleo sem framework, todas com teste: imposto sobre nota
+  fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
+  mensal, custos fixos, urgência de retornos e relatório de comissão por parceiro.
 
 Planejado (em ordem):
 
-- Retornos de pacientes, com alerta de atrasados e próximos.
-- Custos fixos e resumo anual da clínica.
-- Relatório de comissão do parceiro em PDF.
 - Importação da planilha antiga.
+- Refinamento visual e de uso no celular.
 - Instalação como aplicativo no celular (PWA).
 - API e servidor MCP para integrações.
 
@@ -103,9 +117,12 @@ docker compose exec gcop node scripts/create-user.ts \
 
 - As migrations são aplicadas automaticamente a cada subida do container.
 - O banco fica no volume `gcop-data` (`/data/gcop.db`). **Faça backup desse volume.**
+  O logo da clínica é guardado no próprio banco, então o mesmo backup o inclui.
 - Publique atrás de um proxy com HTTPS (Caddy, Traefik, nginx) **na mesma máquina**: o
   `docker-compose.yml` publica a porta só em `127.0.0.1` (`GCOP_PORT` muda a porta no
   host; padrão 3000), então o sistema não fica acessível de fora sem o proxy.
+- Limite no proxy o tamanho das requisições (2 MB bastam: o maior envio é o logo,
+  de até 1 MB). O app recusa o logo acima disso, mas só depois de receber o arquivo.
 - O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
   de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
   limite vale para todos juntos.

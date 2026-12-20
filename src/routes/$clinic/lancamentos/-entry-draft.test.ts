@@ -236,12 +236,23 @@ describe("rememberedStart", () => {
 
 	it("starts with the choices still offered", () => {
 		const choices = { partnerId: partner.id, paymentMethodId: "pix", hasInvoice: true };
-		expect(rememberedStart(choices, options)).toEqual(choices);
+		expect(rememberedStart(choices, options, "appointment")).toEqual(choices);
+	});
+
+	it("gives a contract only the payment method", () => {
+		const choices = { partnerId: partner.id, paymentMethodId: "pix", hasInvoice: true };
+		expect(rememberedStart(choices, options, "contract")).toEqual({
+			paymentMethodId: "pix",
+		});
 	});
 
 	it("leaves out a partner or payment method that is inactive or gone", () => {
 		expect(
-			rememberedStart({ partnerId: "old", paymentMethodId: "gone" }, options),
+			rememberedStart(
+				{ partnerId: "old", paymentMethodId: "gone" },
+				options,
+				"appointment",
+			),
 		).toEqual({});
 	});
 });

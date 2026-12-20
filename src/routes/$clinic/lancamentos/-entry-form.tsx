@@ -92,7 +92,7 @@ export function EntryForm({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only once, when the form opens
 	useEffect(() => {
 		if (!isNew) return;
-		const remembered = rememberedStart(choices.read(), options);
+		const remembered = rememberedStart(choices.read(), options, draft.kind);
 		setDraft((current) => ({ ...current, ...remembered }));
 	}, []);
 
@@ -118,9 +118,14 @@ export function EntryForm({
 
 	function remember() {
 		if (!isNew) return;
+		// A contract's partner and invoice are not what the next appointment
+		// should start with (see `rememberedStart`).
+		const ofAppointments =
+			draft.kind === "appointment"
+				? { partnerId: draft.partnerId, hasInvoice: draft.hasInvoice }
+				: {};
 		choices.remember({
-			partnerId: draft.partnerId,
-			hasInvoice: draft.hasInvoice,
+			...ofAppointments,
 			...(draft.receivedNow ? { paymentMethodId: draft.paymentMethodId } : {}),
 		});
 	}

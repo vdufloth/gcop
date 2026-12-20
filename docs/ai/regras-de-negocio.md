@@ -363,6 +363,23 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   (`searchKey`: minúsculas, sem acentos), guardada em `patients.search_name`. Nada de
   collation ou função do banco.
 
+## Logo da clínica — `checkLogo`, `inspectLogo`, `core/use-cases/clinic-logo.ts`
+
+- Um logo por clínica; enviar outro substitui o anterior (na mesma transação), remover
+  volta as telas ao nome da clínica.
+- Formatos aceitos: PNG, JPEG e WebP. O formato é lido da assinatura do próprio
+  arquivo (`inspectLogo`); nome, extensão e o tipo declarado pelo navegador são
+  ignorados. SVG não é aceito (pode carregar script).
+- Limites do que é guardado: 1 MB (`MAX_LOGO_BYTES`) e 2000 px no lado maior
+  (`MAX_LOGO_SIDE`), com a largura e a altura lidas do cabeçalho do formato. Cabeçalho
+  cortado ou com zero pixels é recusado. Os pixels não são decodificados.
+- Cada envio recebe uma `version` nova (um id, nunca reaproveitado, nem depois de
+  remover): é a chave de cache do endereço da imagem.
+- Só membros da clínica veem a imagem (ver "Rotas HTTP de clínica" em
+  `arquitetura.md`).
+- A tela reduz a imagem antes de enviar (`planLogoUpload`, `fitWithin`): lado maior em
+  512 px. É economia, não regra: o servidor aplica os limites acima a qualquer envio.
+
 ## Clínicas e acesso — `core/use-cases/clinic-access.ts`
 
 - **Endereço da clínica (slug):** letras minúsculas, números e hífens simples, até 80

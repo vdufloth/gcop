@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, searchKey } from "./text.ts";
+import { compareNames, counted, searchKey } from "./text.ts";
 
 describe("searchKey", () => {
 	it("ignores case, accents, punctuation and extra spaces", () => {
@@ -22,5 +22,13 @@ describe("compareNames", () => {
 
 	it("orders numbers inside names by value", () => {
 		expect(["Sala 10", "Sala 2"].sort(compareNames)).toEqual(["Sala 2", "Sala 10"]);
+	});
+});
+
+describe("counted", () => {
+	it("uses the singular only for one", () => {
+		expect(counted(1, "lançamento", "lançamentos")).toBe("1 lançamento");
+		expect(counted(0, "lançamento", "lançamentos")).toBe("0 lançamentos");
+		expect(counted(2, "retorno", "retornos")).toBe("2 retornos");
 	});
 });

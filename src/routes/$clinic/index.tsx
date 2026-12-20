@@ -7,6 +7,7 @@ import { StatCards } from "../../components/stat-cards.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { formatMonth } from "../../core/domain/dates.ts";
 import { formatBRL } from "../../core/domain/money.ts";
+import { counted } from "../../core/domain/text.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
 import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
@@ -60,8 +61,9 @@ function Dashboard() {
 				/>
 			</Link>
 			<p className="text-sm text-muted-foreground">
-				{summary.entryCount} lançamento(s) no mês. Recebido e Lucro líquido seguem a
-				data do pagamento; Faturamento e Em aberto, a data do lançamento.{" "}
+				{counted(summary.entryCount, "lançamento", "lançamentos")} no mês. Recebido e
+				Lucro líquido seguem a data do pagamento; Faturamento e Em aberto, a data do
+				lançamento.{" "}
 				<Link
 					to="/$clinic/resumo/$month"
 					params={{ clinic, month: summary.month }}
@@ -131,7 +133,7 @@ function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) 
 				shown={overdue.length}
 				total={overdueCount}
 				cut="mais atrasados"
-				all="atrasado(s)"
+				all={["atrasado", "atrasados"]}
 			/>
 			<h2 className="mt-2 font-medium">Próximos retornos</h2>
 			{upcoming.length === 0 ? (
@@ -144,14 +146,14 @@ function FollowUpAlerts({ clinic, alerts }: { clinic: string; alerts: Alerts }) 
 				shown={upcoming.length}
 				total={upcomingCount}
 				cut="mais próximos"
-				all="próximo(s)"
+				all={["próximo", "próximos"]}
 				tab="proximos"
 			/>
 		</>
 	);
 }
 
-/** "Mostrando os 5 mais atrasados. Ver os 7 atrasado(s)", or the way to every follow-up. */
+/** "Mostrando os 5 mais atrasados. Ver os 7 atrasados", or the way to every follow-up. */
 function AlertsFooter({
 	clinic,
 	shown,
@@ -164,7 +166,8 @@ function AlertsFooter({
 	shown: number;
 	total: number;
 	cut: string;
-	all: string;
+	/** The noun of the count, singular and plural. */
+	all: [singular: string, plural: string];
 	tab?: "proximos";
 }) {
 	return (
@@ -176,8 +179,17 @@ function AlertsFooter({
 				search={{ tab }}
 				className="underline"
 			>
-				{total > 0 ? `Ver os ${total} ${all}` : "Ver todos os retornos"}
+				{total > 0 ? seeAll(total, all) : "Ver todos os retornos"}
 			</Link>
 		</p>
 	);
+}
+
+/**
+ * The link to every follow-up of a kind, agreeing in number.
+ *
+ * Example: `seeAll(1, ["atrasado", "atrasados"])` → `"Ver o 1 atrasado"`.
+ */
+function seeAll(total: number, [singular, plural]: [string, string]): string {
+	return `Ver ${total === 1 ? "o" : "os"} ${counted(total, singular, plural)}`;
 }

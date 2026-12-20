@@ -119,8 +119,26 @@ export function addYears(date: IsoDate, count: number): IsoDate {
 	return exists ? moved : `${moved.slice(0, 8)}28`;
 }
 
+/**
+ * The years the app works with. Every bound is derived from these two: the
+ * month and year pickers, the yearly screens and the fixed-cost periods.
+ */
+export const FIRST_YEAR = 2000;
+export const LAST_YEAR = 2099;
+export const FIRST_MONTH: YearMonth = `${FIRST_YEAR}-01`;
+export const LAST_MONTH: YearMonth = `${LAST_YEAR}-12`;
+
+/**
+ * Whether a year is one the app works with.
+ *
+ * Example: `isKnownYear(2027)` → `true`; `isKnownYear(2100)` → `false`.
+ */
+export function isKnownYear(year: number): boolean {
+	return Number.isInteger(year) && year >= FIRST_YEAR && year <= LAST_YEAR;
+}
+
 /** The oldest date an entry or a receipt may carry. */
-export const EARLIEST_RECORD_DATE: IsoDate = "2000-01-01";
+export const EARLIEST_RECORD_DATE: IsoDate = `${FIRST_YEAR}-01-01`;
 /** How many years ahead of today an entry or a receipt may be dated. */
 export const RECORD_DATE_YEARS_AHEAD = 5;
 /** The oldest birth date a patient may have. */

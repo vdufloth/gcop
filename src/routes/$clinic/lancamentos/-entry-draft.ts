@@ -119,21 +119,29 @@ export function initialDraft(
 
 /**
  * The last choices made on this device, for a new entry to start with. A
- * partner or payment method that is no longer offered is left out.
+ * partner or payment method that is no longer offered is left out. The partner
+ * and the invoice switch are habits of appointments: a contract (opened from
+ * the Contratos shortcut) starts without them and keeps only the payment
+ * method.
  *
- * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options)` →
- * `{ partnerId: "p1", hasInvoice: true }` while "p1" is an active partner.
+ * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options,
+ * "appointment")` → `{ partnerId: "p1", hasInvoice: true }` while "p1" is an
+ * active partner; with `"contract"` → `{}`.
  */
 export function rememberedStart(
 	choices: Partial<EntryChoices>,
 	options: Pick<EntryFormOptions, "partners" | "paymentMethods">,
+	kind: EntryKind,
 ): Partial<Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice">> {
 	const offered = (items: Named[], id: string | undefined) =>
 		items.some((item) => item.active && item.id === id) ? id : undefined;
+	const ofAppointments = kind === "appointment";
 	const start = {
-		partnerId: offered(options.partners, choices.partnerId),
+		partnerId: ofAppointments
+			? offered(options.partners, choices.partnerId)
+			: undefined,
 		paymentMethodId: offered(options.paymentMethods, choices.paymentMethodId),
-		hasInvoice: choices.hasInvoice,
+		hasInvoice: ofAppointments ? choices.hasInvoice : undefined,
 	};
 	return Object.fromEntries(
 		Object.entries(start).filter(([, value]) => value !== undefined),

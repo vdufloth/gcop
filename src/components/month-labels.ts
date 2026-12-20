@@ -1,4 +1,10 @@
-import { formatMonth, type YearMonth } from "../core/domain/dates.ts";
+import {
+	FIRST_YEAR,
+	formatMonth,
+	isKnownYear,
+	LAST_YEAR,
+	type YearMonth,
+} from "../core/domain/dates.ts";
 
 /**
  * The name of a month without the year, capitalized, for headings and month
@@ -30,7 +36,7 @@ export function shortMonthYear(month: YearMonth): string {
 }
 
 /** The first and the last year the year picker goes to (as the month pickers). */
-export const YEAR_RANGE = { first: 2000, last: 2099 };
+export const YEAR_RANGE = { first: FIRST_YEAR, last: LAST_YEAR };
 
 /**
  * The `year` of a yearly screen's URL (`?year=2027`), or undefined when it is
@@ -40,7 +46,5 @@ export const YEAR_RANGE = { first: 2000, last: 2099 };
  */
 export function yearFromSearch(search: Record<string, unknown>): number | undefined {
 	const year = Number(search.year);
-	const known =
-		Number.isInteger(year) && year >= YEAR_RANGE.first && year <= YEAR_RANGE.last;
-	return known ? year : undefined;
+	return isKnownYear(year) ? year : undefined;
 }

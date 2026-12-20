@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
@@ -15,6 +15,7 @@ import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
+import { counted } from "../../../core/domain/text.ts";
 import {
 	billedToMatches,
 	type MethodTotal,
@@ -125,8 +126,16 @@ function Receipts() {
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{totals.count} recebimento(s){narrowed ? " no filtro" : " no mês"}. O “Lucro
-				líquido” do Início ainda desconta material e custos fixos.
+				{counted(totals.count, "recebimento", "recebimentos")}
+				{narrowed ? " no filtro" : " no mês"}. O “Lucro líquido” do{" "}
+				<Link
+					to="/$clinic/resumo/$month"
+					params={{ clinic, month: list.month }}
+					className="underline"
+				>
+					Resumo do mês
+				</Link>{" "}
+				ainda desconta material e custos fixos.
 			</p>
 			<MethodTotals rows={byMethod} />
 			{receipts.length === 0 ? (
