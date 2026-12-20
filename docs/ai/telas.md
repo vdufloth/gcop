@@ -12,8 +12,8 @@ para celular.
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito |
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
-| 7 | Custos fixos | `/$clinic/custos-fixos` | Custos Fixos | fase 6 |
-| 8 | Resumo | `/$clinic/resumo` | Resumo Mensal | fase 6 |
+| 7 | Custos fixos | `/$clinic/custos-fixos` | Custos Fixos | feito |
+| 8 | Resumo | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
 
@@ -150,13 +150,54 @@ link para o detalhe, e o atalho "Novo
 lançamento", que abre o formulário já com o tipo contrato e o pagador escolhidos.
 
 ## 7. Custos fixos
-Grade item × mês do ano. Cada item tem descrição, categoria e valor padrão; a célula
-do mês mostra o valor efetivo e permite digitar um valor diferente. Total por mês e por
-item.
+Ano em `?year=` (sem o parâmetro, o ano corrente da clínica), com `YearPicker`.
+`?month=YYYY-MM` abre naquele mês (e no ano dele): é o link que vem do detalhe do mês
+no Resumo.
+
+- **Telas largas (`lg`):** grade item × 12 meses (`-cost-grid.tsx`), com total por
+  item (última coluna) e por mês (última linha). Valores sem "R$" (a legenda avisa).
+  Valor padrão em texto normal; valor digitado para o mês em negrito sublinhado; mês
+  que não conta, "—". Cada célula é um botão que abre o valor daquele mês. A partir de
+  `xl` a grade ocupa as margens da página; entre `lg` e `xl` rola de lado com a
+  primeira coluna fixa.
+- **Celular:** doze colunas não cabem, então um mês por vez (`-month-list.tsx`):
+  seletor de mês (anterior, lista dos doze, próximo), dois cartões (custos do mês e
+  total do ano) e a lista de itens com o valor do mês e a origem ("padrão", selo "valor
+  do mês" ou "não conta"). Tocar no item abre o valor do mês; o lápis abre o item.
+- **Valor do mês** (`-month-dialog.tsx`): digitar outro valor; campo vazio ou "Voltar
+  ao valor padrão" desfaz. A dica diz qual é o padrão ou por que o mês não conta.
+- **Item** (`-item-dialog.tsx`): descrição, categoria (texto livre, com sugestão das
+  categorias já usadas), valor padrão por mês (vazio = só conta o que for digitado mês
+  a mês), "Conta a partir de" (num item novo já vem o mês corrente) e "Último mês".
+  Na edição: "Encerrar…" (escolhe o mês a partir do qual deixa de contar) e
+  "Excluir…" (só quando o item não conta em nenhum mês anterior ao atual; senão um
+  aviso manda encerrar).
+- Itens cujo período fica todo fora do ano mostrado (e sem valor digitado nele)
+  aparecem numa lista à parte, "Fora de AAAA", só com o lápis.
+
+Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
 
 ## 8. Resumo
-Tabela anual com as colunas do resumo mensal (uma coluna de repasse por parceiro),
-totais do ano e detalhe do mês.
+- **Ano** (`/$clinic/resumo`, `?year=`): as colunas da aba Resumo Mensal
+  (`-columns.ts`): lançamentos, faturamento, recebido, imposto, comissões, material,
+  uma coluna "Repasse <parceiro>" para cada parceiro com repasse no ano, lucro antes
+  dos custos fixos, custos fixos, lucro líquido e em aberto (só saldos positivos; o
+  número líquido da planilha não aparece). Em telas largas, tabela com uma linha por
+  mês e a linha de totais do ano (`-year-table.tsx`; valores sem "R$", negativos em
+  vermelho; o nome do mês abre o detalhe). No celular (`-month-cards.tsx`), o total do
+  ano como lista com todas as colunas e um cartão por mês com faturamento, recebido,
+  lucro líquido e em aberto; o cartão abre o detalhe, que tem todas as colunas.
+- **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
+  (recebido − imposto − comissões − material = lucro antes dos custos fixos; − custos
+  fixos = lucro líquido); "Atendimentos e contratos" (faturado e recebido de cada
+  tipo, com links para os Lançamentos do mês, filtrados por tipo, e para os
+  Recebimentos do mês); faturamento por procedimento; recebido por forma de pagamento;
+  repasse por parceiro (comissão + material); custos fixos do mês, item a item, com o
+  selo "valor do mês" e o link para a tela de custos fixos naquele mês. `MonthPicker`
+  troca de mês. Mês inexistente na URL mostra "Página não encontrada".
+
+Os cartões do Início levam ao detalhe do mês corrente e mostram os mesmos números, ao
+centavo (mesmo cálculo: `monthlySummary`).
 
 ## 9. Relatório do parceiro
 `/$clinic/relatorios/parceiro` (em "Mais" no celular). O endereço guarda o mês

@@ -36,25 +36,39 @@ function Dashboard() {
 	return (
 		<section className="flex flex-col gap-4">
 			<h1 className="text-lg font-semibold">Resumo de {formatMonth(summary.month)}</h1>
-			<StatCards
-				cards={[
-					{ label: "Faturamento", valueCents: summary.revenueCents },
-					{ label: "Recebido", valueCents: summary.receivedCents },
-					{
-						label: "Em aberto",
-						valueCents: summary.openCents,
-						note: overpaidNote(summary.overpaidCents),
-					},
-					{
-						label: "Lucro líquido",
-						valueCents: summary.netProfitCents,
-						note: "após material e custos fixos",
-					},
-				]}
-			/>
+			<Link
+				to="/$clinic/resumo/$month"
+				params={{ clinic, month: summary.month }}
+				aria-label={`Ver o resumo de ${formatMonth(summary.month)} em detalhe`}
+				className="block rounded-lg hover:bg-accent/50"
+			>
+				<StatCards
+					cards={[
+						{ label: "Faturamento", valueCents: summary.revenueCents },
+						{ label: "Recebido", valueCents: summary.receivedCents },
+						{
+							label: "Em aberto",
+							valueCents: summary.openCents,
+							note: overpaidNote(summary.overpaidCents),
+						},
+						{
+							label: "Lucro líquido",
+							valueCents: summary.netProfitCents,
+							note: "após material e custos fixos",
+						},
+					]}
+				/>
+			</Link>
 			<p className="text-sm text-muted-foreground">
 				{summary.entryCount} lançamento(s) no mês. Recebido e Lucro líquido seguem a
-				data do pagamento; Faturamento e Em aberto, a data do lançamento.
+				data do pagamento; Faturamento e Em aberto, a data do lançamento.{" "}
+				<Link
+					to="/$clinic/resumo/$month"
+					params={{ clinic, month: summary.month }}
+					className="underline"
+				>
+					Ver o resumo do mês
+				</Link>
 			</p>
 			<div className="flex flex-wrap gap-2">
 				<Button asChild>

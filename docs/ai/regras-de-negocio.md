@@ -161,16 +161,69 @@ congelados no recebimento (ver acima).
 
 O material entra inteiro no mês do lançamento, sem parcelamento.
 
-Casos de uso (`core/use-cases/summaries.ts`): `getMonthlySummary` (um mês; sem mês
-informado, o mês atual da clínica — é o da tela inicial) e `getYearlySummary` (os doze
-meses de um ano).
+A coluna **Comissões** (`commissionCents`) soma a comissão de todos os recebimentos do
+mês. Vale sempre: lucro líquido = recebido − imposto − comissões − material − custos
+fixos.
 
-## Custos fixos — `fixedCostFor`
+Casos de uso (`core/use-cases/summaries.ts`):
+
+- `getMonthlySummary`: um mês (sem mês informado, o mês atual da clínica — é o da
+  tela inicial). O lucro líquido já desconta os custos fixos do mês.
+- `getYearlyStatement`: o ano do Resumo (sem ano informado, o ano atual): os doze
+  meses (`monthlySummaries`), a linha de totais e os parceiros que ganham coluna de
+  repasse (os que têm repasse diferente de zero no ano, por nome). **Totais do ano =
+  soma das linhas**, coluna por coluna, inclusive repasse por parceiro e em aberto
+  (`sumSummaries`). O ano é lido em um número fixo de consultas (lançamentos do ano
+  com o recebido de cada um, recebimentos do ano, custos fixos, parceiros) e
+  distribuído pelos meses na aplicação: imposto e comissão são arredondados por
+  recebimento, então não dá para somar no banco.
+- `getMonthStatement`: o detalhe do mês — o mesmo resumo e mais: atendimentos ×
+  contratos (`revenueByKind`: faturado pela data do lançamento, recebido pela data do
+  pagamento, de lançamentos de qualquer mês), faturamento por procedimento
+  (`revenueByProcedure`; lançamentos sem procedimento ficam agrupados por tipo),
+  recebido por forma de pagamento (`totalsByMethod`), repasse por parceiro e os itens
+  de custo fixo do mês.
+- `getYearlySummary` (só os doze meses) continua disponível.
+
+Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
+mesmos dados: os números são iguais ao centavo.
+
+## Custos fixos — `fixedCostCell`, `fixedCostFor`
 
 Valor do mês = valor digitado para aquele mês; se não houver, o valor padrão do
 item; se não houver padrão, 0. O valor padrão só vale entre `ativo de` e `ativo até`
 (meses, inclusive), quando informados — isso evita que um custo novo conte para meses
-passados.
+passados. `fixedCostCell` devolve o valor e a origem (`override`, `default` ou
+`none`), que a tela usa para distinguir o valor digitado do padrão.
+
+Casos de uso (`core/use-cases/fixed-costs.ts`):
+
+- **Valor digitado vale sempre**, também fora do período ativo (é uma escolha
+  explícita para aquele mês). Zero digitado é um valor: o mês conta zero.
+- **Categoria** é texto livre (até 60 caracteres), sem cadastro próprio: a tela sugere
+  as categorias já usadas. Um cadastro exigiria tabela, tela e regras de exclusão para
+  um dado que só serve de rótulo — e a planilha também tem texto livre.
+- **Criar** (`createFixedCost`): descrição obrigatória (até 120), valor padrão ≥ 0 ou
+  vazio, período opcional com último mês ≥ primeiro. Idempotente pelo id enviado, como
+  nos lançamentos.
+- **Editar** (`updateFixedCost`): mesmos campos, com `version` (edição concorrente
+  recusada com a mensagem de sempre). Não mexe nos valores digitados.
+- **Valor do mês** (`setFixedCostMonth`): grava ou, com `null`, apaga o valor digitado.
+  Vale o último que salvar; não muda a `version` do item.
+- **Encerrar** (`endFixedCost`, com `version`): a partir do mês escolhido o item não
+  conta mais — o mês anterior vira o `ativo até` e os valores digitados para o mês
+  escolhido ou depois são apagados; os meses anteriores ficam como estavam. O mês
+  precisa ser posterior ao primeiro mês ativo.
+- **Excluir** (`deleteFixedCost`): só quando o item não tem histórico
+  (`fixedCostHasHistory`): nenhum valor digitado para mês anterior ao atual e valor
+  padrão que não contou em mês anterior ao atual (item sem "ativo de" e com valor
+  padrão sempre tem histórico). Assim, excluir nunca muda o resumo de um mês passado;
+  um item com histórico é encerrado. Os valores digitados vão embora com o item.
+- **Lista do ano** (`listFixedCosts`): por categoria e depois descrição (sem categoria
+  por último), com as doze células, o total por item, por mês e do ano, e a marca
+  `inYear` (falso quando o período fica todo fora do ano e não há valor digitado nele).
+- Meses e anos aceitos: de 2000 a 2099.
+- Tudo que grava roda em transação.
 
 ## Retornos — `urgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
 

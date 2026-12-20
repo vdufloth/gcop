@@ -453,6 +453,7 @@ export const fixedCosts = sqliteTable(
 		/** Months ("YYYY-MM", inclusive) in which the standard amount applies. */
 		activeFrom: text("active_from"),
 		activeUntil: text("active_until"),
+		version: version(),
 		...timestamps,
 	},
 	(table) => [
