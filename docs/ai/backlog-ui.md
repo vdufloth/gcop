@@ -4,6 +4,24 @@ Itens registrados para detalhar **no fim**, depois que todas as telas existirem.
 lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 
 ## Identidade visual
+- [ ] **Tema por clínica, escolhido em Configurações → Clínica** (decidido em
+      2026-12-20; o tema padrão será o que a dona da clínica escolher entre as
+      propostas de `temas-propostos.md`). Formato:
+  - temas prontos (3 ou 4 bem conferidos), **não** cores livres;
+  - coluna `theme` na clínica (migration), validada no caso de uso contra a lista de
+    temas de `src/core`;
+  - um bloco de variáveis CSS por tema em `src/styles.css` (`[data-theme="..."]`),
+    aplicado pelo layout da clínica já na renderização do servidor (o tema vem com
+    `getClinicShell`), para a tela não piscar;
+  - seletor com pré-visualização na tela de configurações;
+  - fontes hospedadas no próprio app (sem Google Fonts: privacidade e uso offline do
+    web-app), carregando só a família do tema escolhido;
+  - conteúdo sempre em painel branco; papel de parede (flores) só nas margens e no
+    cabeçalho;
+  - tela de login fica num tema neutro (a clínica ainda não é conhecida);
+  - conferir cada tema em todas as telas: contraste, etiquetas de situação, vermelho
+    de atrasado; modo escuro dobra essa conferência (decidir se entra);
+  - avaliar a cor de acento da clínica no PDF do relatório do parceiro.
 - [ ] Paleta de cores da clínica (tokens em `src/styles.css`), claro e escuro.
 - [ ] Tipografia e escala de tamanhos.
 - [ ] Cores de estado: situação do lançamento (em aberto, parcial, pago) e urgência do
