@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import {
 	getClinicSettings,
+	getOwnAccount,
 	listClinicMembers,
 	updateClinicSettings,
 } from "./clinic-settings.ts";
@@ -83,6 +84,24 @@ describe("clinic settings", () => {
 				role: "owner",
 			},
 		]);
+	});
+
+	it("shows each user their own account, without the user id", async () => {
+		await app.repos.clinics.addMember(context.clinic.id, "user-2", "admin");
+		expect(await getOwnAccount(app.repos, context)).toEqual({
+			name: "Pessoa user-1",
+			email: "user-1@example.test",
+			role: "owner",
+		});
+		const guest = await resolveClinicContext(app.repos, {
+			clinicSlug: "exemplo",
+			userId: "user-2",
+		});
+		expect(await getOwnAccount(app.repos, guest)).toEqual({
+			name: "Pessoa user-2",
+			email: "user-2@example.test",
+			role: "admin",
+		});
 	});
 });
 

@@ -5,7 +5,7 @@ import {
 	DomainError,
 	resolveClinicContext,
 } from "../core/use-cases/context.ts";
-import { getAuth } from "../infra/auth/auth-server.ts";
+import { getAuth, getSessionAccount } from "../infra/auth/auth-server.ts";
 import { getDb, withConnection } from "../infra/db/client.ts";
 import { createRepositories } from "../infra/db/repositories/index.ts";
 
@@ -13,6 +13,11 @@ import { createRepositories } from "../infra/db/repositories/index.ts";
 
 export function repositories() {
 	return createRepositories(getDb());
+}
+
+/** The account of the session the request being served came with. */
+export function sessionAccount() {
+	return getSessionAccount(() => getRequest().headers);
 }
 
 export async function currentUser() {

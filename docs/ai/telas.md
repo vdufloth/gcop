@@ -16,6 +16,7 @@ logo, `/api/clinics/$clinic/logo`). Interface em pt-BR, pensada primeiro para ce
 | 8 | Resumo | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
+| 11 | Minha conta | `/$clinic/conta` | — | feito |
 
 A coluna Estado inclui a rodada de correção das fases 5–7 (roadmap 7.2).
 
@@ -36,10 +37,10 @@ uma clínica. Cabeçalho e navegação não vão para o papel (`print:hidden`).
 
 Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamentos,
 Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
-Custos fixos, Contratos, Configurações. Abaixo de `lg` (1024 px), celular e tablet em
+Custos fixos, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
 pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
 os demais, na mesma ordem, e "Sair". De `lg` para cima: uma linha abaixo do
-cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros quatro; a
+cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros cinco; a
 linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
 quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem
 com a casca da clínica, já no HTML do servidor. Uma tela nova acrescenta sua linha na
@@ -310,7 +311,7 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 ## 10. Configurações
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno
 e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento e Usuários (lista
-somente leitura: nome, e-mail e papel). Itens não são excluídos: são desativados com a
+somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo".
 
 **Logo da clínica** (`-logo-form.tsx`, na aba Clínica): mostra o logo atual ou "Nenhum
@@ -321,3 +322,27 @@ conteúdo do arquivo (nome e extensão não contam; SVG é recusado). No navegad
 com 512 px no lado maior e enviada como WebP; a que já é pequena vai como está;
 arquivo acima de 15 MB ou que não é imagem é recusado sem enviar. O servidor confere
 tudo de novo (até 1 MB e 2000 px de lado) e responde a mensagem em português.
+
+## 11. Minha conta
+`/$clinic/conta` ("Minha conta", em "Mais" no celular e no computador; também pelo
+link da aba Usuários de Configurações). É da pessoa, não da clínica, mas fica no
+layout da clínica porque não há outra área com login. Mostra nome, e-mail e papel
+(somente leitura) e o formulário "Alterar senha" (`-password-form.tsx`): senha atual,
+nova senha e a repetição, com `autocomplete` `current-password` / `new-password` e o
+e-mail em um campo oculto `username`, para o gerenciador de senhas atualizar a conta
+certa.
+
+- Quem confere é o servidor (`changeOwnPassword`), e a mensagem aparece no
+  formulário: "Informe a senha atual.", "A nova senha deve ter pelo menos 10
+  caracteres." (máximo 128), "A confirmação não é igual à nova senha.", "A nova senha
+  deve ser diferente da atual." e, só depois disso, "Senha atual incorreta." (nada
+  além disso é dito sobre a senha atual).
+- Deu certo: "Senha alterada." no formulário, campos esvaziados. As outras sessões da
+  conta são encerradas (outro aparelho volta ao login na próxima ação); a deste
+  aparelho é trocada por uma nova e continua valendo.
+- Mais de 10 tentativas em um minuto na mesma sessão (ou 30 na conta, somando os
+  aparelhos): "Muitas tentativas. Aguarde um minuto e tente de novo.", inclusive com
+  a senha certa. Erros de preenchimento não contam como tentativa.
+- Sessão encerrada em outro aparelho: ao enviar, a tela vai para o login.
+- A senha vai no corpo de um `POST`, nunca no endereço, e não é registrada em log.
+

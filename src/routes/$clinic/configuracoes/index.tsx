@@ -91,7 +91,7 @@ function Settings() {
 					/>
 				</TabsContent>
 				<TabsContent value="members" className="mt-4">
-					<MembersList members={settings.members} />
+					<MembersList clinic={clinic} members={settings.members} />
 				</TabsContent>
 			</Tabs>
 		</section>

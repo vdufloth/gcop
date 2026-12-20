@@ -11,6 +11,8 @@ comercializado.
 Disponível hoje:
 
 - Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
+- Minha conta: cada pessoa troca a própria senha (a troca encerra as outras sessões
+  da conta).
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
@@ -165,7 +167,8 @@ docker compose exec gcop node scripts/create-user.ts \
   recomendado, para barrar esses envios antes de chegarem ao app.
 - O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
   de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
-  limite vale para todos juntos.
+  limite vale para todos juntos. (A troca de senha tem limite próprio, por sessão e
+  por conta, que não depende do IP.)
 - Verificação de saúde: `GET /api/health`.
 - Variáveis de ambiente:
 

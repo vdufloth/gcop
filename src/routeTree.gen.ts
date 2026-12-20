@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ClinicIndexRouteImport } from './routes/$clinic/index'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ClinicConfiguracoesIndexRouteImport } from './routes/$clinic/configuracoes/index'
+import { Route as ClinicContaIndexRouteImport } from './routes/$clinic/conta/index'
 import { Route as ClinicContratosIndexRouteImport } from './routes/$clinic/contratos/index'
 import { Route as ClinicCustosFixosIndexRouteImport } from './routes/$clinic/custos-fixos/index'
 import { Route as ClinicLancamentosIndexRouteImport } from './routes/$clinic/lancamentos/index'
@@ -63,6 +64,11 @@ const ClinicConfiguracoesIndexRoute =
     path: '/configuracoes/',
     getParentRoute: () => ClinicRouteRoute,
   } as any)
+const ClinicContaIndexRoute = ClinicContaIndexRouteImport.update({
+  id: '/conta/',
+  path: '/conta/',
+  getParentRoute: () => ClinicRouteRoute,
+} as any)
 const ClinicContratosIndexRoute = ClinicContratosIndexRouteImport.update({
   id: '/contratos/',
   path: '/contratos/',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/$clinic/configuracoes/': typeof ClinicConfiguracoesIndexRoute
+  '/$clinic/conta/': typeof ClinicContaIndexRoute
   '/$clinic/contratos/': typeof ClinicContratosIndexRoute
   '/$clinic/custos-fixos/': typeof ClinicCustosFixosIndexRoute
   '/$clinic/lancamentos/': typeof ClinicLancamentosIndexRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByTo {
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/$clinic/configuracoes': typeof ClinicConfiguracoesIndexRoute
+  '/$clinic/conta': typeof ClinicContaIndexRoute
   '/$clinic/contratos': typeof ClinicContratosIndexRoute
   '/$clinic/custos-fixos': typeof ClinicCustosFixosIndexRoute
   '/$clinic/lancamentos': typeof ClinicLancamentosIndexRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/$clinic/configuracoes/': typeof ClinicConfiguracoesIndexRoute
+  '/$clinic/conta/': typeof ClinicContaIndexRoute
   '/$clinic/contratos/': typeof ClinicContratosIndexRoute
   '/$clinic/custos-fixos/': typeof ClinicCustosFixosIndexRoute
   '/$clinic/lancamentos/': typeof ClinicLancamentosIndexRoute
@@ -235,6 +244,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
     | '/$clinic/configuracoes/'
+    | '/$clinic/conta/'
     | '/$clinic/contratos/'
     | '/$clinic/custos-fixos/'
     | '/$clinic/lancamentos/'
@@ -258,6 +268,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
     | '/$clinic/configuracoes'
+    | '/$clinic/conta'
     | '/$clinic/contratos'
     | '/$clinic/custos-fixos'
     | '/$clinic/lancamentos'
@@ -282,6 +293,7 @@ export interface FileRouteTypes {
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
     | '/$clinic/configuracoes/'
+    | '/$clinic/conta/'
     | '/$clinic/contratos/'
     | '/$clinic/custos-fixos/'
     | '/$clinic/lancamentos/'
@@ -346,6 +358,13 @@ declare module '@tanstack/react-router' {
       path: '/configuracoes'
       fullPath: '/$clinic/configuracoes/'
       preLoaderRoute: typeof ClinicConfiguracoesIndexRouteImport
+      parentRoute: typeof ClinicRouteRoute
+    }
+    '/$clinic/conta/': {
+      id: '/$clinic/conta/'
+      path: '/conta'
+      fullPath: '/$clinic/conta/'
+      preLoaderRoute: typeof ClinicContaIndexRouteImport
       parentRoute: typeof ClinicRouteRoute
     }
     '/$clinic/contratos/': {
@@ -470,6 +489,7 @@ interface ClinicRouteRouteChildren {
   ClinicPacientesPatientIdRoute: typeof ClinicPacientesPatientIdRoute
   ClinicResumoMonthRoute: typeof ClinicResumoMonthRoute
   ClinicConfiguracoesIndexRoute: typeof ClinicConfiguracoesIndexRoute
+  ClinicContaIndexRoute: typeof ClinicContaIndexRoute
   ClinicContratosIndexRoute: typeof ClinicContratosIndexRoute
   ClinicCustosFixosIndexRoute: typeof ClinicCustosFixosIndexRoute
   ClinicLancamentosIndexRoute: typeof ClinicLancamentosIndexRoute
@@ -489,6 +509,7 @@ const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
   ClinicPacientesPatientIdRoute: ClinicPacientesPatientIdRoute,
   ClinicResumoMonthRoute: ClinicResumoMonthRoute,
   ClinicConfiguracoesIndexRoute: ClinicConfiguracoesIndexRoute,
+  ClinicContaIndexRoute: ClinicContaIndexRoute,
   ClinicContratosIndexRoute: ClinicContratosIndexRoute,
   ClinicCustosFixosIndexRoute: ClinicCustosFixosIndexRoute,
   ClinicLancamentosIndexRoute: ClinicLancamentosIndexRoute,

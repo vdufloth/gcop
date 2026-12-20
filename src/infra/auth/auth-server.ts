@@ -1,6 +1,14 @@
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import type { SessionAccount } from "../../core/ports/account.ts";
 import { getDb } from "../db/client.ts";
-import { type Auth, createAuth } from "./auth.ts";
+import { createPasswordAttempts } from "./attempt-limiter.ts";
+import {
+	ACCOUNT_PASSWORD_ATTEMPT_LIMIT,
+	type Auth,
+	createAuth,
+	PASSWORD_ATTEMPT_LIMIT,
+} from "./auth.ts";
+import { createSessionAccount } from "./session-account.ts";
 
 let instance: Auth | undefined;
 
@@ -12,4 +20,24 @@ export function getAuth(): Auth {
 		plugins: [tanstackStartCookies()],
 	});
 	return instance;
+}
+
+/** One count for the whole process, so every request sees the same attempts. */
+const passwordAttempts = createPasswordAttempts({
+	perSession: PASSWORD_ATTEMPT_LIMIT,
+	perAccount: ACCOUNT_PASSWORD_ATTEMPT_LIMIT,
+});
+
+/**
+ * The account of the session in the given request headers, on the web app.
+ *
+ * Example: `getSessionAccount(() => getRequest().headers)`.
+ */
+export function getSessionAccount(headers: () => Headers): SessionAccount {
+	return createSessionAccount({
+		db: getDb(),
+		auth: getAuth(),
+		headers,
+		attempts: passwordAttempts,
+	});
 }

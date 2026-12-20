@@ -1,7 +1,7 @@
-import { notFound } from "@tanstack/react-router";
+import { notFound, redirect } from "@tanstack/react-router";
 import { ZodError } from "zod";
 import { isClinicSlug } from "../core/domain/clinic.ts";
-import { DomainError } from "../core/use-cases/context.ts";
+import { DomainError, SessionEndedError } from "../core/use-cases/context.ts";
 
 /**
  * What a mutation answers. Expected failures (validation, duplicate name,
@@ -22,6 +22,9 @@ export async function runAction<T>(action: () => Promise<T>): Promise<ActionResu
 		if (error instanceof ZodError) {
 			return { ok: false, message: error.issues[0]?.message ?? "Dados inválidos." };
 		}
+		// Same answer as the clinic middleware gives a request with no session:
+		// its browser side then loads the login page.
+		if (error instanceof SessionEndedError) throw redirect({ to: "/login" });
 		throw error;
 	}
 }

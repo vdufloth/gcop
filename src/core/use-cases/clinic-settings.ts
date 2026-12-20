@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { compareNames } from "../domain/text.ts";
 import type { ClinicMember, ClinicSettings, Repositories } from "../ports/index.ts";
-import type { ClinicContext } from "./context.ts";
+import { type ClinicContext, DomainError } from "./context.ts";
 import { rateBps, recordName } from "./shared.ts";
 
 export const updateClinicSettingsInput = z.object({
@@ -43,4 +43,20 @@ export async function listClinicMembers(
 ): Promise<ClinicMember[]> {
 	const members = await repos.clinics.listMembers(context.clinic.id);
 	return members.sort((a, b) => compareNames(a.name, b.name));
+}
+
+/**
+ * The signed-in user as this clinic knows them: what "Minha conta" shows.
+ *
+ * Example: `getOwnAccount(repos, context)` → `{ name: "Pessoa Teste", email:
+ * "teste@example.com", role: "owner" }`.
+ */
+export async function getOwnAccount(
+	repos: Pick<Repositories, "clinics">,
+	context: ClinicContext,
+): Promise<Omit<ClinicMember, "userId">> {
+	const members = await repos.clinics.listMembers(context.clinic.id);
+	const own = members.find((member) => member.userId === context.userId);
+	if (!own) throw new DomainError("not_found", "Conta não encontrada.");
+	return { name: own.name, email: own.email, role: own.role };
 }

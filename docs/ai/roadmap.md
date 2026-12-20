@@ -67,7 +67,14 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     fica uma conta sem clínica (rodar de novo completa);
   - a leitura de senha sem eco (`scripts/read-hidden-line.ts`) não tem teste
     automatizado;
-  - não há tela para o usuário trocar a própria senha.
+  - (feito) o usuário troca a própria senha em "Minha conta" (`/$clinic/conta`). O
+    limite de tentativas da troca (10 por minuto por sessão, 30 por conta) também fica
+    em memória; quem tiver três sessões roubadas da mesma conta consegue manter o dono
+    fora do formulário de troca (e, com qualquer uma delas, já lê a clínica: encerrar
+    sessões é o remédio, e ainda não há tela que liste as sessões abertas);
+  - a troca de senha roda inteira dentro da transação exclusiva, incluindo o hash
+    (scrypt): as outras requisições esperam esse tempo. Sobra para uma clínica; some
+    com o PostgreSQL.
 - Fase 3, deixado para depois:
   - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
     para o fim; `sort_order` já existe);

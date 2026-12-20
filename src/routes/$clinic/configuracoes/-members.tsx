@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
 	Table,
 	TableBody,
@@ -10,8 +11,10 @@ import {
 const ROLE_LABEL = { owner: "Responsável", admin: "Administrador" } as const;
 
 export function MembersList({
+	clinic,
 	members,
 }: {
+	clinic: string;
 	members: { name: string; email: string; role: keyof typeof ROLE_LABEL }[];
 }) {
 	return (
@@ -37,7 +40,11 @@ export function MembersList({
 			</Table>
 			<p className="text-sm text-muted-foreground">
 				Usuários são criados por quem administra o servidor (comando{" "}
-				<code>user:create</code>).
+				<code>user:create</code>). Cada pessoa troca a própria senha em{" "}
+				<Link to="/$clinic/conta" params={{ clinic }} className="underline">
+					Minha conta
+				</Link>
+				.
 			</p>
 		</div>
 	);

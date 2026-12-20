@@ -12,6 +12,7 @@ import {
 	Menu,
 	ReceiptText,
 	Settings,
+	UserRound,
 	Users,
 	Wallet,
 	X,
@@ -46,7 +47,8 @@ interface NavItem {
 		| "/$clinic/relatorios/parceiro"
 		| "/$clinic/custos-fixos"
 		| "/$clinic/resumo"
-		| "/$clinic/configuracoes";
+		| "/$clinic/configuracoes"
+		| "/$clinic/conta";
 	label: string;
 	icon: LucideIcon;
 	/** Primary items sit on the phone's bottom bar; the others go under "Mais". */
@@ -99,6 +101,8 @@ const NAV: NavItem[] = [
 		icon: Settings,
 		primary: false,
 	},
+	// The signed-in user's own account (password), not the clinic's.
+	{ to: "/$clinic/conta", label: "Minha conta", icon: UserRound, primary: false },
 ];
 
 /** How many destinations the wide menu shows in the row; the rest go under "Mais". */

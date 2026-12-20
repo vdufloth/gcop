@@ -19,6 +19,11 @@ mise run import:xlsx -- --file <planilha> --clinic <slug> [--dry-run]   # planil
 mise run import:parity -- --file <planilha> --clinic <slug>             # confere com a planilha
 ```
 
+O `mise` carrega o `.env` (`mise.toml`) e ele **vence** variáveis já exportadas: com um
+`.env` na pasta, `DATABASE_URL=outro.db mise run ...` e `mise exec -- node ...` usam o
+banco do `.env`. Para rodar contra outro banco (testes manuais, roteiros de navegador),
+chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exportadas.
+
 ## Privacidade (repositório público, dados reais de pacientes)
 
 - Nunca versione planilhas, bancos, exports ou `.env`. O `.gitignore` e o CI barram;

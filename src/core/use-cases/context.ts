@@ -30,6 +30,18 @@ export class DomainError extends Error {
 	}
 }
 
+/**
+ * The session the request came with is gone (closed on another device, or
+ * expired) and the person has to sign in again. Adapters turn it into their
+ * own "sign in again": the web app sends the browser to the login page.
+ */
+export class SessionEndedError extends Error {
+	constructor() {
+		super("The session of this request has ended; expected a signed-in user.");
+		this.name = "SessionEndedError";
+	}
+}
+
 export async function resolveClinicContext(
 	repos: Pick<Repositories, "clinics">,
 	input: { clinicSlug: unknown; userId: string; now?: Date },

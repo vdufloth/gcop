@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../core/domain/account.ts";
 import type { Db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
+import { onlyServedRoutes } from "./served-routes.ts";
 
 export const AUTH_SECRET_MIN_LENGTH = 32;
 
@@ -21,6 +22,15 @@ export function assertAuthSecret(secret: string | undefined): string {
 	);
 }
 
+/**
+ * Password guessing: ten attempts a minute. Sign-in counts them per client IP
+ * (below); a password change counts them per session, with
+ * `ACCOUNT_PASSWORD_ATTEMPT_LIMIT` as the ceiling for all sessions of one
+ * account (`session-account.ts`).
+ */
+export const PASSWORD_ATTEMPT_LIMIT = { window: 60, max: 10 } as const;
+export const ACCOUNT_PASSWORD_ATTEMPT_LIMIT = { window: 60, max: 30 } as const;
+
 /** Requests per window, per client IP. Kept in memory: one process serves the app. */
 const RATE_LIMIT = {
 	enabled: true,
@@ -28,15 +38,16 @@ const RATE_LIMIT = {
 	window: 60,
 	max: 120,
 	customRules: {
-		// Password guessing: ten attempts a minute.
-		"/sign-in/email": { window: 60, max: 10 },
+		"/sign-in/email": PASSWORD_ATTEMPT_LIMIT,
 	},
 } as const;
 
 /**
  * Builds the auth instance. Sign-up is closed: accounts are created with
  * `mise run user:create`, which builds its own instance with `allowSignUp`.
- * A sign-up never signs the new account in.
+ * A sign-up never signs the new account in. Over HTTP the instance answers
+ * only the routes in `SERVED_AUTH_PATHS`; a password is changed through the
+ * app's own server function (`changeOwnPassword`), never a library route.
  *
  * This module must not import the web framework, because the maintenance
  * scripts run it with plain Node in the production image.
@@ -62,7 +73,8 @@ export function createAuth(options: {
 		},
 		rateLimit: RATE_LIMIT,
 		telemetry: { enabled: false },
-		plugins: options.plugins ?? [],
+		// The cookie plugin of the web app must stay last (the library warns).
+		plugins: [onlyServedRoutes(), ...(options.plugins ?? [])],
 	});
 }
 

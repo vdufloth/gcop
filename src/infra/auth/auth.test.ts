@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createTestAccounts } from "../../test-support/test-accounts.ts";
 import { createTestApp } from "../../test-support/test-app.ts";
 import { createAccountRegistry } from "./accounts.ts";
 import { assertAuthSecret, createAuth } from "./auth.ts";
+import { SERVED_AUTH_PATHS } from "./served-routes.ts";
 
 /** Invented, for tests only. */
 const TEST_SECRET = "test-secret-test-secret-test-secret-0000";
@@ -59,5 +61,103 @@ describe("createAccountRegistry", () => {
 		await expect(
 			auth.api.signInEmail({ body: { email, password: "senha-errada-123" } }),
 		).rejects.toThrow();
+	});
+});
+
+describe("changePassword", () => {
+	it("leaves the user with one session: a new one, for the request that asked", async () => {
+		const app = createTestApp();
+		const accounts = createTestAccounts(app);
+		const userId = await accounts.register(account.email, account.password);
+		const session = await accounts.signIn(account.email, account.password);
+		await accounts.signIn(account.email, account.password);
+		const before = await app.db.query.session.findMany();
+		const outcome = await accounts.accountFor(session).changePassword({
+			userId,
+			currentPassword: account.password,
+			newPassword: "senha-inventada-2",
+		});
+		expect(outcome).toBe("changed");
+		const after = await app.db.query.session.findMany();
+		expect(before).toHaveLength(2);
+		expect(after.map((row) => row.userId)).toEqual([userId]);
+		expect(before.map((row) => row.token)).not.toContain(after[0]?.token);
+	});
+});
+
+/**
+ * Guard for the routes the library answers under `/api/auth`. It reads the
+ * list from the installed library, so an upgrade that adds a route fails here
+ * until someone decides whether the app serves it.
+ */
+describe("HTTP routes of the auth library", () => {
+	const { db } = createTestApp();
+	const auth = createAuth({ db, secret: TEST_SECRET, allowSignUp: true });
+	const BASE = "http://localhost:3000/api/auth";
+
+	interface LibraryRoute {
+		path: string;
+		methods: string[];
+	}
+
+	function libraryRoutes(): LibraryRoute[] {
+		const endpoints = Object.values(auth.api) as {
+			path?: string;
+			options?: { method?: string | string[] };
+		}[];
+		return endpoints
+			.filter((endpoint) => typeof endpoint.path === "string")
+			.map((endpoint) => ({
+				path: endpoint.path as string,
+				methods: [endpoint.options?.method ?? "GET"].flat(),
+			}));
+	}
+
+	function ask(path: string, method: string): Promise<Response> {
+		const url = BASE + path.replace(/:\w+/g, "valor");
+		const body = method === "GET" ? {} : { body: "{}" };
+		return auth.handler(
+			new Request(url, {
+				method,
+				headers: {
+					"content-type": "application/json",
+					origin: "http://localhost:3000",
+				},
+				...body,
+			}),
+		);
+	}
+
+	it("are the ones this test knows", () => {
+		const paths = libraryRoutes().map((route) => route.path);
+		expect(paths.length).toBeGreaterThan(25);
+		for (const served of SERVED_AUTH_PATHS) expect(paths).toContain(served);
+		// Samples of what must be on the list for the test below to mean anything.
+		expect(paths).toEqual(
+			expect.arrayContaining([
+				"/verify-password",
+				"/change-password",
+				"/sign-up/email",
+				"/reset-password/:token",
+				"/callback/:id",
+			]),
+		);
+	});
+
+	it("answer 404 unless the app serves them", async () => {
+		const open: string[] = [];
+		for (const route of libraryRoutes()) {
+			for (const method of route.methods) {
+				const response = await ask(route.path, method);
+				if (response.status !== 404) open.push(route.path);
+			}
+		}
+		expect([...new Set(open)].sort()).toEqual([...SERVED_AUTH_PATHS].sort());
+	});
+
+	it("answer 404 to other spellings and to paths the library does not have", async () => {
+		for (const path of ["/verify-password/", "/VERIFY-PASSWORD", "/nope", ""]) {
+			expect((await ask(path, "POST")).status, path).toBe(404);
+		}
 	});
 });

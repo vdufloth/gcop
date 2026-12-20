@@ -1,7 +1,7 @@
-import { isNotFound } from "@tanstack/react-router";
+import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { DomainError } from "../core/use-cases/context.ts";
+import { DomainError, SessionEndedError } from "../core/use-cases/context.ts";
 import {
 	clinicOnly,
 	clinicRequest,
@@ -75,6 +75,14 @@ describe("runAction", () => {
 		expect(domain).toEqual({ ok: false, message: "Nome repetido.", code: "invalid" });
 		const invalid = await runAction(async () => z.string("Informe o nome.").parse(1));
 		expect(invalid).toEqual({ ok: false, message: "Informe o nome." });
+	});
+
+	it("sends a request whose session ended to the login page", async () => {
+		const thrown = await runAction(async () => {
+			throw new SessionEndedError();
+		}).catch((error) => error);
+		expect(isRedirect(thrown)).toBe(true);
+		expect(thrown.options.to).toBe("/login");
 	});
 
 	it("lets anything else through", async () => {

@@ -16,7 +16,10 @@ src/
     db/                 schema Drizzle, cliente (conexão, transação, ping), erros de
                         restrição, migrations
       repositories/     um arquivo por agregado + index.ts (createRepositories)
-    auth/               better-auth (auth.ts) e o registro de contas (accounts.ts)
+    auth/               better-auth (auth.ts), as rotas que ele serve
+                        (served-routes.ts), o registro de contas (accounts.ts), a
+                        conta da sessão (session-account.ts) e o limite de
+                        tentativas da troca de senha (attempt-limiter.ts)
     xlsx/               .xlsx → grades simples; o único lugar que conhece a biblioteca
   server/               sessão, clinic-middleware.ts, action.ts e um
                         <área>.functions.ts por área
@@ -50,7 +53,8 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
-`clinic` (casca e início), `settings` (inclui o logo), `patients`, `payers`,
+`clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
+está logado), `patients`, `payers`,
 `entries`, `receipts`, `follow-ups`, `fixed-costs`, `summaries` e `partner-reports`. Casos de uso de lançamento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
@@ -431,6 +435,41 @@ ainda).
   `/api/auth/*` e 10 por minuto em `/sign-in/email`. O IP vem de `X-Forwarded-For`: o
   proxy precisa enviá-lo. Sem IP, o better-auth usa um balde único por rota (avisa no
   log), ou seja, o limite de login passa a valer para todos os usuários juntos.
+- **Rotas da biblioteca:** por HTTP, `/api/auth/*` responde só o que está em
+  `SERVED_AUTH_PATHS` (`infra/auth/served-routes.ts`): `/sign-in/email`, `/sign-out`,
+  `/get-session` (o que o cliente de autenticação do navegador usa), `/ok` e `/error`.
+  Todo o resto que a biblioteca define responde 404 (plugin `onlyServedRoutes`):
+  conferir senha, trocar senha ou e-mail, alterar ou excluir o usuário, listar e
+  revogar sessões, redefinição de senha, contas sociais, cadastro. Cada uma seria um
+  caminho por fora das regras do app; `/verify-password`, por exemplo, diria se um
+  palpite é a senha atual sem passar pelo limite da troca de senha. É lista do que
+  abre, não do que fecha: rota nova de uma atualização da biblioteca nasce fechada. O
+  `disabledPaths` da biblioteca não serve para isso (compara o caminho exato: não
+  fecha `/reset-password/:token` nem `/callback/:id`). Um teste (`auth.test.ts`) lê
+  as rotas da biblioteca instalada e falha se alguma fora da lista responder. Chamadas
+  feitas no servidor (`auth.api.*`) não passam por esse filtro nem pelo limite de
+  tentativas de `/api/auth/*`.
+- **Troca da própria senha:** caso de uso `changeOwnPassword`
+  (`use-cases/account-password.ts`, valida o formulário) sobre a porta
+  `SessionAccount` (`infra/auth/session-account.ts`, montada por requisição em
+  `sessionAccount()` de `server/session.ts`; scripts não têm sessão e não têm essa
+  porta). A implementação chama `auth.api.changePassword` com os cabeçalhos da
+  requisição e `revokeOtherSessions`: a biblioteca confere a senha atual, grava o hash
+  da nova, apaga todas as sessões do usuário e abre uma nova para quem pediu (o cookie
+  sai pelo `tanstackStartCookies`). Tudo isso roda em `withTransaction`, sozinho no
+  banco: um login com a senha antiga no meio não sobrevive à troca, e uma falha não
+  deixa a pessoa sem sessão e com a senha antiga. O hash acontece lá dentro, então as
+  outras requisições esperam uma fração de segundo enquanto uma senha é trocada.
+  Requisição cuja sessão sumiu entre o middleware e a troca vira `SessionEndedError`,
+  que o `runAction` transforma no mesmo redirecionamento para `/login` do middleware.
+- **Limite da troca de senha** (`attempt-limiter.ts`, em memória): 10 tentativas por
+  minuto **por sessão** (`PASSWORD_ATTEMPT_LIMIT`, o mesmo número do login) e teto de
+  30 por minuto **por conta**, somando todas as sessões
+  (`ACCOUNT_PASSWORD_ATTEMPT_LIMIT`). Por sessão, para que quem tem uma sessão roubada
+  não gaste as tentativas do dono e o deixe fora do formulário; o teto, para que o
+  ritmo de palpites não cresça com o número de sessões. Tentativa recusada pelo limite
+  da sessão não conta para a conta. Não depende de IP. Testes de caso de uso com
+  contas de verdade usam `createTestAccounts` (`src/test-support/test-accounts.ts`).
 - O better-auth consulta o banco por conta própria; por isso `getSession` e o handler
   de `/api/auth/*` passam por `withConnection` (ver "Transações").
 
