@@ -14,6 +14,8 @@ mise run check          # lint + tipos + testes — rode antes de concluir qualq
 mise run e2e            # build + testes de navegador (Playwright); `pnpm e2e <arquivo>` roda um spec
 mise run format         # formata e aplica correções seguras
 mise run icons          # PNG do ícone do app a partir de public/icons/icon.svg
+                        # mudou o desenho? troque APP_ICON_VERSION (src/lib/app-icons.ts)
+                        # e o ?v= do manifesto e de offline.html (a CDN guarda ícones por endereço)
 mise run db:generate -- --name <nome>   # nova migration a partir do schema
 mise run db:migrate     # aplica migrations
 mise run user:create -- --email <e> --name "<n>" --clinic <slug>

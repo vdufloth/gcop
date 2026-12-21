@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppError } from "../components/app-error.tsx";
+import { appIcon } from "../lib/app-icons.ts";
 import { HOLD_INPUT_SCRIPT, useAppStarted } from "../lib/app-ready.ts";
 import {
 	THEME_COLORS,
@@ -49,14 +50,14 @@ export const Route = createRootRoute({
 				{ rel: "stylesheet", href: appCss },
 				// The theme's text face is preloaded by RootDocument (first HTML only).
 				{ rel: "manifest", href: "/manifest.webmanifest" },
-				{ rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
+				{ rel: "icon", href: appIcon("icon.svg"), type: "image/svg+xml" },
 				{
 					rel: "icon",
-					href: "/icons/favicon-32.png",
+					href: appIcon("favicon-32.png"),
 					type: "image/png",
 					sizes: "32x32",
 				},
-				{ rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+				{ rel: "apple-touch-icon", href: appIcon("apple-touch-icon.png") },
 			],
 			// Inline, before the app's scripts: Chromium may offer the install before
 			// the app starts (lib/web-app.ts), and keys and forms are held until the

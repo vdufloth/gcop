@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
+import { APP_ICON_VERSION, appIcon } from "../src/lib/app-icons.ts";
 
 const TEMPLATE = resolve(import.meta.dirname, "../src/lib/service-worker.js");
 const VERSION_MARK = "__GCOP_SW_VERSION__";
@@ -33,6 +34,27 @@ function publicFilesToCache(publicDir: string): string[] {
 		.filter((name) => /\.(png|svg)$/.test(name))
 		.map((name) => `${ICONS_DIR}/${name}`);
 	return [...PUBLIC_FILES, ...icons].sort();
+}
+
+/** Static files that name icons, and must name them with the current `?v=`. */
+const FILES_NAMING_ICONS = ["manifest.webmanifest", "offline.html"];
+
+/**
+ * Fails the build when a static file asks for an icon without the current
+ * `?v=` (`src/lib/app-icons.ts`): that copy would miss the service worker's
+ * cache and could come back old from the CDN.
+ */
+function checkIconAddresses(publicDir: string): void {
+	for (const file of FILES_NAMING_ICONS) {
+		const text = readFileSync(join(publicDir, file), "utf8");
+		for (const [address] of text.matchAll(/\/icons\/[\w.-]+(\?v=[\w-]+)?/g)) {
+			if (address !== appIcon(address.slice("/icons/".length).split("?")[0])) {
+				throw new Error(
+					`${file} asks for ${address}; icons go with ?v=${APP_ICON_VERSION} (src/lib/app-icons.ts)`,
+				);
+			}
+		}
+	}
 }
 
 function fill(template: string, mark: string, value: string): string {
@@ -66,7 +88,12 @@ export function serviceWorker(): Plugin {
 			}
 			const version = hash.digest("hex").slice(0, 16);
 
-			const paths = [...fromBundle, ...fromPublic].map((name) => `/${name}`);
+			checkIconAddresses(publicDir);
+			const paths = [...fromBundle, ...fromPublic].map((name) =>
+				name.startsWith(`${ICONS_DIR}/`)
+					? appIcon(name.slice(ICONS_DIR.length + 1))
+					: `/${name}`,
+			);
 			const source = fill(
 				fill(template, VERSION_MARK, version),
 				PRECACHE_MARK,

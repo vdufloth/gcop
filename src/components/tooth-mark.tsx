@@ -3,7 +3,7 @@
  * primary, on a tile whose colour `className` gives (white on the login's
  * tinted band, `bg-secondary` on white). Stands in for a clinic
  * without a logo, and for the app itself, on the login. The installed app's
- * icons stay the neutral dark tile (the manifest is the same for every clinic).
+ * icons stay the tooth on the default theme's purple (the manifest is the same for every clinic).
  *
  * Example: `<ToothMark className="size-14 bg-card" />`.
  */

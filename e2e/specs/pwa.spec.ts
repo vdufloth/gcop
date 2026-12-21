@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { APP_ICON_VERSION } from "../../src/lib/app-icons.ts";
 import { CLINIC } from "../model/dataset.ts";
 import { MAIN_USER } from "../support/accounts.ts";
 import { expect, signIn, signOut, test } from "../support/fixtures.ts";
@@ -27,7 +28,7 @@ const IOS_STEPS = /Compartilhar e depois em Adicionar à Tela de Início/;
 
 /** Public files the worker may cache, besides the hashed `/assets/` of the build. */
 const PUBLIC_CACHED =
-	/^\/(icons\/[\w.-]+\.(png|svg)|manifest\.webmanifest|offline\.(html|js))$/;
+	/^\/(icons\/[\w.-]+\.(png|svg)\?v=[\w-]+|manifest\.webmanifest|offline\.(html|js))$/;
 
 interface ManifestIcon {
 	src: string;
@@ -103,7 +104,10 @@ test("the manifest is linked and served, and its icons resolve", async ({ page }
 		expect(image.status(), icon.src).toBe(200);
 		expect(image.headers()["content-type"], icon.src).toBe(icon.type);
 	}
-	for (const href of ["/icons/apple-touch-icon.png", "/icons/favicon-32.png"]) {
+	expect(icons.every((icon) => icon.src.endsWith(`?v=${APP_ICON_VERSION}`))).toBe(true);
+	for (const file of ["apple-touch-icon.png", "favicon-32.png", "icon.svg"]) {
+		const href = `/icons/${file}?v=${APP_ICON_VERSION}`;
+		await expect(page.locator(`head link[href="${href}"]`)).toHaveCount(1);
 		expect((await page.request.get(href)).status(), href).toBe(200);
 	}
 });

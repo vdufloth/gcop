@@ -23,7 +23,7 @@ import { chromium } from "@playwright/test";
 
 const ICONS_DIR = resolve(import.meta.dirname, "../public/icons");
 /** The background of the drawing, repeated where the PNG must have no transparency. */
-const BACKGROUND = "#27272a";
+const BACKGROUND = "#7857ab";
 
 interface IconSpec {
 	file: string;
