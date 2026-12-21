@@ -30,7 +30,7 @@ export const KIND_LABELS: Record<ExpenseGroupKind, string> = {
 };
 
 const KIND_HINT =
-	"“Entra no resultado”: as despesas saem do lucro líquido do Resumo. “Só no caixa”: aparecem no fluxo de caixa, mas não no lucro (a guia de imposto, que o Resumo já calcula; compra de equipamento; retirada de lucro).";
+	"“Entra no resultado”: as despesas saem do lucro líquido do Resumo mensal. “Só no caixa”: aparecem no fluxo de caixa, mas não no lucro (a guia de imposto, que o Resumo mensal já calcula; compra de equipamento; retirada de lucro).";
 
 type Editing =
 	| { kind: "group"; group: ChartGroup | null }
@@ -216,7 +216,7 @@ function GroupDialog({
 			title={group ? "Editar grupo" : "Novo grupo"}
 			description={
 				group
-					? "Mudar se o grupo entra no resultado muda o lucro líquido do Resumo em todos os meses em que ele tem despesas, inclusive os passados."
+					? "Mudar se o grupo entra no resultado muda o lucro líquido do Resumo mensal em todos os meses em que ele tem despesas, inclusive os passados."
 					: undefined
 			}
 			onSubmit={submit}
@@ -231,7 +231,7 @@ function GroupDialog({
 					required
 				/>
 			</FormField>
-			<FormField label="No Resumo" htmlFor="group-kind" hint={KIND_HINT}>
+			<FormField label="No Resumo mensal" htmlFor="group-kind" hint={KIND_HINT}>
 				<OptionSelect
 					id="group-kind"
 					name="kind"

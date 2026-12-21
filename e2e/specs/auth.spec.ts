@@ -212,7 +212,9 @@ test("the login screen with a session open follows a way back only inside the us
 	await page.goto(
 		`/login?redirect=${encodeURIComponent(`/${CLINIC.slug}/resumo?year=2026`)}`,
 	);
-	await expect(page.getByRole("heading", { name: "Resumo", level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole("heading", { name: "Resumo mensal", level: 1 }),
+	).toBeVisible();
 	expect(new URL(page.url()).search).toBe("?year=2026");
 	await page.goto(`/login?redirect=${encodeURIComponent("//evil.example/x")}`);
 	await expect(

@@ -28,6 +28,7 @@ export const Route = createFileRoute("/$clinic/fluxo-de-caixa/")({
 	loader: ({ params, deps }) =>
 		getCashFlowYear({ data: { clinicSlug: params.clinic, input: deps } }),
 	head: ({ match }) => clinicHead("Fluxo de caixa", match),
+	staticData: { widePanel: true },
 	component: CashFlow,
 });
 
@@ -91,7 +92,7 @@ function CashFlow() {
 		<section className="flex flex-col gap-4">
 			<PageHeader
 				title="Fluxo de caixa"
-				description="O dinheiro que entrou e saiu em cada mês. O lucro do mês continua no Resumo."
+				description="O dinheiro que entrou e saiu em cada mês. O lucro do mês continua no Resumo mensal."
 			/>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<YearPicker
@@ -115,7 +116,6 @@ function CashFlow() {
 			</div>
 			<ExtendSeries clinic={clinic} until={flow.extendUntil} />
 			<WideOrStacked
-				breakout
 				stacked={
 					<CashFlowMonth
 						clinic={clinic}

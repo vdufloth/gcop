@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * "Table on wide screens, stacked rows on phones": the one place that says
  * where the switch happens and how a wide table is framed. Three switch points:
  * `xl` (1280 px, the default) for the twelve-month grids, which do not fit in
- * less (the yearly statement, the fixed-cost grid, the partner report); `lg`
+ * less (the yearly statement, the cash flow, the partner report); `lg`
  * (1024 px) for the money lists (entries, receipts), whose nine or ten columns
  * need the whole content column of a computer; and `md` (768 px) for the
  * patient list, whose six columns fit a tablet.
@@ -19,25 +19,23 @@ const SWITCH = {
 
 /**
  * Shows `stacked` on narrow screens and `wide` from `breakpoint` (`xl` unless
- * said) on; only one of the two is ever visible. `breakout` (only with `xl`)
- * lets the wide one take the page margins (a
- * table wider than the text column): it then reaches past the white panel,
- * over the theme's flowers, so its frame is a white card of its own. `printWide` sends the wide one to paper
- * whatever the screen: a table is what repeats its header on every page.
+ * said) on; only one of the two is ever visible. A twelve-month grid does not
+ * fit the usual panel: its route asks for a wider one with
+ * `staticData: { widePanel: true }`, and the table stays inside the panel.
+ * `printWide` sends the wide one to paper whatever the screen: a table is what
+ * repeats its header on every page.
  *
- * Example: `<WideOrStacked wide={<YearTable … />} stacked={<MonthCards … />} breakout />`.
+ * Example: `<WideOrStacked wide={<YearGrid … />} stacked={<MonthCards … />} />`.
  */
 export function WideOrStacked({
 	wide,
 	stacked,
 	breakpoint = "xl",
-	breakout = false,
 	printWide = false,
 }: {
 	wide: ReactNode;
 	stacked: ReactNode;
 	breakpoint?: keyof typeof SWITCH;
-	breakout?: boolean;
 	printWide?: boolean;
 }) {
 	const at = SWITCH[breakpoint];
@@ -46,15 +44,7 @@ export function WideOrStacked({
 			<div className={printWide ? `${at.stacked} print:hidden` : at.stacked}>
 				{stacked}
 			</div>
-			<div
-				className={[
-					at.wide,
-					breakout && breakpoint === "xl" ? "xl:-mx-28" : "",
-					printWide ? "print:block" : "",
-				].join(" ")}
-			>
-				{wide}
-			</div>
+			<div className={printWide ? `${at.wide} print:block` : at.wide}>{wide}</div>
 		</>
 	);
 }

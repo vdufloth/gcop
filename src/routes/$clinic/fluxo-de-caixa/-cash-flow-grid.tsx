@@ -169,8 +169,8 @@ export function CashFlowGrid({
 			<p id={legendId} className="px-3 py-2 text-xs text-muted-foreground">
 				Valores em R$. Até o mês atual, o que entrou e o que foi pago (pela data do
 				pagamento); nos meses em cinza, previsão das despesas que vencem neles.
-				Comissões e material, como no Resumo. Clique no valor de uma categoria para ver
-				as despesas.
+				Comissões e material, como no Resumo mensal. Clique no valor de uma categoria
+				para ver as despesas.
 			</p>
 		</WideTableFrame>
 	);

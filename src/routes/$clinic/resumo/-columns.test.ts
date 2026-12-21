@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { monthlySummary } from "../../../core/domain/summary.ts";
 import {
+	gridRows,
 	hasOverpayment,
 	isQuietMonth,
 	monthCardGroups,
@@ -154,5 +155,31 @@ describe("monthCardGroups", () => {
 		});
 		expect(future.realized).toEqual([]);
 		expect(future.forecast).toHaveLength(12);
+	});
+});
+
+describe("gridRows", () => {
+	it("puts the home cards' figures first and keeps every other column as details", () => {
+		const columns = statementColumns([{ partnerId: "p1", name: "Parceira A" }], {
+			overpaid: true,
+		});
+		const { headlines, details } = gridRows(columns);
+		expect(headlines.map((row) => row.label)).toEqual([
+			"Faturamento",
+			"Recebido",
+			"Em aberto",
+			"Lucro líquido",
+		]);
+		expect(details.map((row) => row.label)).toEqual([
+			"Lançamentos",
+			"Imposto",
+			"Comissões",
+			"Material",
+			"Repasse Parceira A",
+			"Lucro antes das despesas",
+			"Despesas",
+			"Pago a mais",
+		]);
+		expect(headlines.length + details.length).toBe(columns.length);
 	});
 });

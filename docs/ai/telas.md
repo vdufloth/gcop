@@ -15,7 +15,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
 | 7 | Despesas | `/$clinic/despesas` | Custos Fixos | feito |
 | 7b | Fluxo de caixa | `/$clinic/fluxo-de-caixa` (`/custos-fixos` redireciona para cá) | — | feito |
-| 8 | Resumo | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
+| 8 | Resumo mensal | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
 | 11 | Minha conta | `/$clinic/conta` | — | feito |
@@ -106,15 +106,21 @@ sessão, vai direto à página pedida.
 ## Navegação
 
 Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamentos,
-Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
-Despesas, Fluxo de caixa, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
-pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
+Recebimentos, Despesas, Pacientes, Resumo mensal, Fluxo de caixa, Retornos,
+Relatórios (o relatório do parceiro), Contratos, Configurações, Minha conta.
+Recebimentos tem o ícone de mais em verde e Despesas o de menos em vermelho
+(tokens `text-status-paid-foreground` e `text-urgency-overdue`, `MONEY_IN` /
+`MONEY_OUT`), em todo menu, ativos ou não. Abaixo de `lg` (1024 px), celular e tablet em
+pé: barra inferior com os quatro primeiros (Início, Lançamentos, Recebimentos,
+Despesas) e o botão "Mais", que abre uma folha com
 os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
 conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar (Esc devolve o
 foco a "Mais"). De `lg` para cima: uma linha abaixo do
-cabeçalho com os seis primeiros destinos e o menu "Mais" com os outros cinco; a
+cabeçalho com os seis primeiros destinos (sete a partir de `xl`, 1280 px: Fluxo de
+caixa entra na linha) e o menu "Mais" com os outros; a
 linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
-quantidade de atrasados (abaixo de `lg`, o selo fica ao lado de "Mais"); o número vem
+quantidade de atrasados, e "Mais" também, onde Retornos estiver nele (na folha do
+celular e no menu do computador); o número vem
 com a casca da clínica, já no HTML do servidor. Uma tela nova acrescenta sua linha na
 lista de destinos.
 
@@ -290,7 +296,7 @@ link para o detalhe, e o atalho "Novo
 lançamento", que abre o formulário já com o tipo contrato e o pagador escolhidos.
 
 ## 7. Despesas
-`/$clinic/despesas` ("Despesas", em "Mais"; fase 11, no lugar dos custos fixos). Mês
+`/$clinic/despesas` ("Despesas", ao lado de Recebimentos; fase 11, no lugar dos custos fixos). Mês
 em `?month=` (`MonthPicker`; sem o parâmetro, o mês atual), filtros na URL:
 `?category=` (categoria do plano de contas, `CategorySelect` agrupado por grupo) e
 `?status=` (`due` a pagar, `overdue` vencida, `paid` paga). `?new=true` abre "Nova
@@ -320,7 +326,8 @@ o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com
 Os diálogos são abertos por `useExpenseDialogs` (`-expense-dialogs.tsx`).
 
 ## 7b. Fluxo de caixa
-`/$clinic/fluxo-de-caixa` ("Fluxo de caixa", em "Mais"). Ano em `?year=` (`YearPicker`),
+`/$clinic/fluxo-de-caixa` ("Fluxo de caixa", na linha do menu a partir de `xl`;
+painel largo, `staticData.widePanel`). Ano em `?year=` (`YearPicker`),
 `?month=` abre naquele mês (e no ano dele) e `?view=all` mostra "Geral". O endereço
 antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 
@@ -346,25 +353,28 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 - Quando alguma recorrência ainda não foi gerada até o fim do ano mostrado, um aviso
   oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar).
 
-## 8. Resumo
-- **Ano** (`/$clinic/resumo`, `?year=`): as colunas da aba Resumo Mensal
-  (`-columns.ts`): lançamentos, faturamento, recebido, imposto, comissões, material,
-  uma coluna "Repasse <parceiro>" para cada parceiro ativo ou com movimento no ano,
-  "Repasse sem parceiro" quando há material sem parceiro, lucro antes das
-  despesas, despesas, lucro líquido e em aberto (só saldos positivos; o número
-  líquido da planilha não aparece) e, só num ano em que algum lançamento recebeu mais
-  que o valor, "Pago a mais" por último (`hasOverpayment`). A partir de `xl`, tabela com uma linha por mês e
-  a linha de totais (`-year-table.tsx`; valores sem "R$", negativos em vermelho; o
-  nome do mês abre o detalhe). **Meses que ainda não chegaram** aparecem em cinza e
-  itálico, com "(previsão)" ao lado do nome e sem vermelho, e ficam fora do total: a
-  linha de totais chama-se "<ano> até <mês atual>" no ano corrente e "<ano>" em ano
-  passado; ano que ainda não começou não tem linha de totais. Abaixo de `xl`
-  (`-month-cards.tsx`): "Total de <ano> até <mês>" como lista com todas as colunas
+## 8. Resumo mensal
+- **Ano** (`/$clinic/resumo`, `?year=`; painel largo, `staticData.widePanel`): os
+  números dos cartões do Início em cada mês do ano. A partir de `xl`, uma grade
+  (`-year-grid.tsx`) com uma coluna por mês e a coluna "Total" (com "<ano> até <mês
+  atual>" no ano corrente, "<ano>" em ano passado, vazia em ano que ainda não
+  começou); as linhas são Faturamento, Recebido, Em aberto e Lucro líquido, na
+  ordem dos cartões (`gridRows` em `-columns.ts`), e "Detalhes" abre as outras
+  figuras do demonstrativo, na ordem da aba Resumo Mensal da planilha: lançamentos,
+  imposto, comissões, material, uma linha "Repasse <parceiro>" para cada parceiro
+  ativo ou com movimento no ano, "Repasse sem parceiro" quando há material sem
+  parceiro, lucro antes das despesas, despesas e, só num ano em que algum lançamento
+  recebeu mais que o valor, "Pago a mais" (`hasOverpayment`). Valores sem "R$", zero
+  como "—", negativos em vermelho, mês atual destacado; o nome do mês abre o
+  detalhe. **Meses que ainda não chegaram** aparecem em cinza e itálico, com
+  "previsão" sob o nome e sem vermelho, e ficam fora do total. Abaixo de `xl`
+  (`-month-cards.tsx`): "Total de <ano> até <mês>" como lista com todas as figuras
   (em ano futuro, a frase "O ano ainda não começou: não há total realizado…"), "Mês
-  a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente)
-  e, à parte, "Previsão" com os meses futuros; o cartão abre o detalhe, que tem todas
-  as colunas. O cartão de um mês com pagamento a mais diz "Pago a mais R$ …" abaixo
-  dos quatro números, como o cartão "Em aberto" do detalhe.
+  a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente;
+  os quatro números na ordem do Início) e, à parte, "Previsão" com os meses futuros;
+  o cartão abre o detalhe, que tem todas as figuras. O cartão de um mês com pagamento
+  a mais diz "Pago a mais R$ …" abaixo dos quatro números, como o cartão "Em aberto"
+  do detalhe.
 - **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
   (recebido − imposto − comissões − material = lucro antes das despesas; − despesas
   = lucro líquido; as deduções aparecem como valores positivos com "(−)" no

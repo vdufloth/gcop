@@ -11,22 +11,26 @@ import { recordRows } from "../support/screen.ts";
  */
 
 const HOME = `/${CLINIC.slug}`;
-/** The first six sit in the wide row; the first four on the phone's bar. */
+/**
+ * The first seven sit in the wide row at 1280 px (six at 1024 px); the first
+ * four on the phone's bar.
+ */
 const DESTINATIONS = [
 	"Início",
 	"Lançamentos",
 	"Recebimentos",
-	"Pacientes",
-	"Retornos",
-	"Resumo",
-	"Relatórios",
 	"Despesas",
+	"Pacientes",
+	"Resumo mensal",
 	"Fluxo de caixa",
+	"Retornos",
+	"Relatórios",
 	"Contratos",
 	"Configurações",
 	"Minha conta",
 ];
-const WIDE_ROW = 6;
+const WIDE_ROW = 7;
+const NARROW_ROW = 6;
 const PHONE_BAR = 4;
 const OVERDUE = followUpGroups().overdue.length;
 
@@ -46,6 +50,14 @@ function entryOf(scope: Locator, role: "link" | "menuitem", label: string): Loca
 	return scope.getByRole(role, { name: new RegExp(`^${label}`) });
 }
 
+/** The names of the open "Mais" menu's entries, without the overdue badge's text. */
+async function menuEntries(page: Page): Promise<string[]> {
+	const entries = page.getByRole("menu").getByRole("menuitem");
+	await expect(entries.first()).toBeVisible();
+	const texts = await entries.allInnerTexts();
+	return texts.map((text) => text.split("\n")[0].trim());
+}
+
 async function openHome(page: Page): Promise<void> {
 	await page.goto(HOME);
 	await expect(page).toHaveTitle(titleOf("Início"));
@@ -59,7 +71,7 @@ test.describe("wide screen", () => {
 			await expect(page).toHaveTitle(titleOf(label));
 		}
 		for (const label of DESTINATIONS.slice(WIDE_ROW)) {
-			await menu(page).getByRole("button", { name: "Mais" }).click();
+			await menu(page).getByRole("button", { name: /^Mais/ }).click();
 			await entryOf(page.getByRole("menu"), "menuitem", label).click();
 			await expect(page).toHaveTitle(titleOf(label));
 		}
@@ -73,17 +85,41 @@ test.describe("wide screen", () => {
 		expect(row.map((text) => text.split("\n")[0].trim())).toEqual(
 			DESTINATIONS.slice(0, WIDE_ROW),
 		);
-		await menu(page).getByRole("button", { name: "Mais" }).click();
-		await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(
-			DESTINATIONS.slice(WIDE_ROW),
-		);
+		await menu(page).getByRole("button", { name: /^Mais/ }).click();
+		expect(await menuEntries(page)).toEqual(DESTINATIONS.slice(WIDE_ROW));
 	});
 
-	test("'Retornos' carries the count of overdue follow-ups", async ({ page }) => {
+	test("at 1024 px the row keeps six and 'Mais' starts with the seventh", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1024, height: 800 });
 		await openHome(page);
-		await expect(entryOf(menu(page), "link", "Retornos")).toHaveAccessibleName(
-			`Retornos Retornos atrasados: ${OVERDUE}`,
+		const row = await menu(page).getByRole("link").allInnerTexts();
+		expect(row.map((text) => text.split("\n")[0].trim())).toEqual(
+			DESTINATIONS.slice(0, NARROW_ROW),
 		);
+		await menu(page).getByRole("button", { name: /^Mais/ }).click();
+		expect(await menuEntries(page)).toEqual(DESTINATIONS.slice(NARROW_ROW));
+	});
+
+	test("money in and money out sit side by side", async ({ page }) => {
+		await openHome(page);
+		const row = await menu(page).getByRole("link").allInnerTexts();
+		const at = row.findIndex((text) => text.trim() === "Recebimentos");
+		expect(row[at + 1]?.trim()).toBe("Despesas");
+	});
+
+	test("'Mais' and 'Retornos' in it carry the count of overdue follow-ups", async ({
+		page,
+	}) => {
+		await openHome(page);
+		const badge = `Retornos atrasados: ${OVERDUE}`;
+		const more = menu(page).getByRole("button", { name: /^Mais/ });
+		await expect(more).toHaveAccessibleName(`Mais ${badge}`);
+		await more.click();
+		await expect(
+			entryOf(page.getByRole("menu"), "menuitem", "Retornos"),
+		).toHaveAccessibleName(`Retornos ${badge}`);
 	});
 });
 

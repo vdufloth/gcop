@@ -131,3 +131,28 @@ export function monthCardGroups(
 	const running = yearOf(statement.currentMonth) === statement.year;
 	return { realized: running ? realized.reverse() : realized, forecast };
 }
+
+/** The figures of the home screen's cards, in their order: the grid's first rows. */
+const HEADLINE_KEYS = ["revenue", "received", "open", "net"];
+
+/** The rows of the year grid: the home cards' figures, then the rest under "Detalhes". */
+export interface GridRows {
+	headlines: StatementColumn[];
+	details: StatementColumn[];
+}
+
+/**
+ * Splits the statement's columns into the rows of the year grid: the four
+ * figures of the home screen's cards first, in the cards' order, and every
+ * other column, in the statement's order, as details.
+ *
+ * Example: `gridRows(statementColumns([])).headlines.map((row) => row.label)` →
+ * `["Faturamento", "Recebido", "Em aberto", "Lucro líquido"]`.
+ */
+export function gridRows(columns: StatementColumn[]): GridRows {
+	const headlines = HEADLINE_KEYS.flatMap(
+		(key) => columns.find((column) => column.key === key) ?? [],
+	);
+	const details = columns.filter((column) => !HEADLINE_KEYS.includes(column.key));
+	return { headlines, details };
+}

@@ -196,14 +196,14 @@ test("moving between screens without connection keeps the menu and retries when 
 	const menu = page.getByRole("navigation", { name: "Navegação principal" });
 
 	await context.setOffline(true);
-	await menu.getByRole("link", { name: "Pacientes" }).click();
+	await menu.getByRole("link", { name: "Despesas" }).click();
 	await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
 	await expect(menu.getByRole("link", { name: "Lançamentos" })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
 
 	// Back online, the screen loads by itself.
 	await context.setOffline(false);
-	await expect(page.getByRole("heading", { name: "Pacientes" }).first()).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Despesas" }).first()).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Sem conexão" })).toHaveCount(0);
 });
 

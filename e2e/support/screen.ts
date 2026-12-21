@@ -209,3 +209,18 @@ export async function expectMonth(
 		month.slice(5, 7),
 	);
 }
+
+/**
+ * Checks that the screen's table sits inside the page's white panel (the
+ * `<main>`), not past its edges.
+ *
+ * Example: `await expectInsidePanel(page)` on the Fluxo de caixa at 1280 px.
+ */
+export async function expectInsidePanel(page: Page): Promise<void> {
+	const panel = await page.getByRole("main").boundingBox();
+	// The table's frame: the table itself may be wider and scroll inside it.
+	const table = await page.getByRole("table").locator("xpath=..").boundingBox();
+	if (!panel || !table) throw new Error("The panel and the table must be on screen.");
+	expect(table.x).toBeGreaterThanOrEqual(panel.x);
+	expect(table.x + table.width).toBeLessThanOrEqual(panel.x + panel.width);
+}

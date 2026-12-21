@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { HandCoins, Plus } from "lucide-react";
+import { CirclePlus, Plus } from "lucide-react";
+import { MONEY_IN } from "../../components/clinic-nav.tsx";
 import { EmptyState } from "../../components/empty-state.tsx";
 import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
 import { FollowUpList } from "../../components/follow-up-list.tsx";
@@ -88,7 +89,7 @@ function Dashboard() {
 				</Button>
 				<Button variant="outline" asChild>
 					<Link to="/$clinic/recebimentos" params={{ clinic }} search={{ new: true }}>
-						<HandCoins aria-hidden="true" />
+						<CirclePlus aria-hidden="true" className={MONEY_IN} />
 						Registrar recebimento
 					</Link>
 				</Button>

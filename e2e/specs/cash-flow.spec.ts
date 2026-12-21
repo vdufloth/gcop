@@ -11,6 +11,7 @@ import { brl, monthName, plain } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
 	clinicPath,
+	expectInsidePanel,
 	figureOf,
 	openScreen,
 	readTable,
@@ -63,6 +64,11 @@ async function openCashFlow(page: Page, query = ""): Promise<void> {
 }
 
 test.describe("the year's grid", () => {
+	test("the grid sits inside the page's panel", async ({ page }) => {
+		await openCashFlow(page);
+		await expectInsidePanel(page);
+	});
+
 	test("by group: money in, money out, balance and the references", async ({
 		page,
 	}) => {

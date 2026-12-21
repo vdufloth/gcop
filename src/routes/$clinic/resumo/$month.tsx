@@ -56,7 +56,7 @@ function MonthDetail() {
 					params={{ clinic }}
 					search={{ year: yearOf(month) }}
 				>
-					Resumo de {yearOf(month)}
+					Resumo mensal de {yearOf(month)}
 				</BackLink>
 				<PageHeader
 					title={`Resumo de ${formatMonth(month)}`}

@@ -342,3 +342,19 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Configurações em 390: com seis abas a faixa rola e corta "Formas de pagamento".
 - [ ] Ano dos seletores de mês nos diálogos vai de 2000 a 2099 (`MonthSelect` do app
       todo); centrar ou limitar perto do ano atual.
+
+## Menu e Resumo mensal em grade (revisão de interface, dez/2026)
+
+- [ ] Painel largo em exatamente 1280 px (Resumo mensal, Fluxo de caixa) e qualquer
+      tela em 1024: o painel encosta nas bordas com os cantos de cima arredondados e
+      uma fresta lilás. Cantos retos quando ocupa a largura toda, ou ~16 px de margem
+      (a grade precisa de ~1214 px úteis).
+- [ ] Grade do Resumo mensal: em "Lucro líquido", negativos realizados em vermelho e
+      previstos em cinza itálico lado a lado ficam carregados.
+- [ ] Ícones verde/vermelho do menu continuam na cor própria com o item ativo (o rótulo
+      fica roxo); avaliar se o ícone acompanha o rótulo.
+- [ ] "Detalhes" da grade: pequeno e fraco fechado (sublinhado só aberto); dar o mesmo
+      peso nos dois estados.
+- [ ] Resumo mensal e Fluxo de caixa entre 1024 e 1279 px usam a apresentação do
+      celular (cartões, um mês por vez); a grade só aparece a partir de 1280. No
+      Resumo, a "Previsão" com nove meses quase zerados deixa a página longa: recolher.

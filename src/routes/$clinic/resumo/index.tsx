@@ -9,7 +9,7 @@ import { clinicHead } from "../../../lib/page-title.ts";
 import { getYearStatement } from "../../../server/summaries.functions.ts";
 import { hasOverpayment, statementColumns } from "./-columns.ts";
 import { MonthCards } from "./-month-cards.tsx";
-import { YearTable } from "./-year-table.tsx";
+import { YearGrid } from "./-year-grid.tsx";
 
 interface StatementSearch {
 	year?: number;
@@ -22,7 +22,8 @@ export const Route = createFileRoute("/$clinic/resumo/")({
 	loaderDeps: ({ search }) => ({ year: search.year }),
 	loader: ({ params, deps }) =>
 		getYearStatement({ data: { clinicSlug: params.clinic, input: deps } }),
-	head: ({ match }) => clinicHead("Resumo", match),
+	head: ({ match }) => clinicHead("Resumo mensal", match),
+	staticData: { widePanel: true },
 	component: YearStatement,
 });
 
@@ -47,19 +48,17 @@ function YearStatement() {
 	return (
 		<section className="flex flex-col gap-4">
 			<PageHeader
-				title="Resumo"
-				description="Demonstrativo do ano, mês a mês. Abra um mês para ver de onde vem cada número."
+				title="Resumo mensal"
+				description="Os números do Início em cada mês do ano. Abra um mês para ver de onde vem cada número."
 			/>
 			<YearPicker
 				year={shown.year ?? statement.year}
 				currentYear={yearOf(statement.currentMonth)}
 				onChange={(year) => show({ year })}
 			/>
-			{/* The table is wider than the page column: it takes the margins. */}
 			<WideOrStacked
-				breakout
 				stacked={<MonthCards clinic={clinic} statement={statement} columns={columns} />}
-				wide={<YearTable clinic={clinic} statement={statement} columns={columns} />}
+				wide={<YearGrid clinic={clinic} statement={statement} columns={columns} />}
 			/>
 		</section>
 	);

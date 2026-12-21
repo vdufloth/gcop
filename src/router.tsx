@@ -49,4 +49,11 @@ declare module "@tanstack/react-router" {
 	interface Register {
 		router: ReturnType<typeof getRouter>;
 	}
+	interface StaticDataRouteOption {
+		/**
+		 * The screen is a twelve-month grid: from `xl` the clinic's white panel
+		 * grows to fit it (see `src/routes/$clinic/route.tsx`).
+		 */
+		widePanel?: boolean;
+	}
 }

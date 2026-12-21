@@ -214,15 +214,19 @@ Padrões de tela que as próximas fases devem repetir:
   por `WideOrStacked` em um ponto só: **`xl`** (1280 px). Abaixo disso, inclusive em
   tablet deitado, vale a apresentação empilhada; não espalhe `lg:hidden` /
   `hidden lg:block` pelas telas. A tabela fica em `WideTableFrame` (contêiner com
-  `overflow-x-auto`), com a primeira coluna fixa (`STICKY_FIRST`), e com `breakout`
-  sai das margens da página (`xl:-mx-28`) para caber sem rolar. `printWide` faz o
+  `overflow-x-auto`), com a primeira coluna fixa (`STICKY_FIRST`), sempre dentro do
+  painel branco: a rota de uma grade de doze meses declara
+  `staticData: { widePanel: true }` (tipo em `src/router.tsx`) e o layout da clínica
+  (`routes/$clinic/route.tsx`, por `useMatches`) alarga o `<main>` para `xl:max-w-7xl`.
+  `printWide` faz o
   papel usar sempre a tabela. Valores sem "R$" (`formatAmount`; a legenda avisa),
   negativos em vermelho, previsões em cinza e itálico sem vermelho. A página nunca
   rola de lado.
 - **Navegação:** barra inferior com "Mais" abaixo de `lg`; de `lg` para cima, uma
-  linha com os seis primeiros destinos e um menu "Mais" com os demais
-  (`TOP_ROW_ITEMS` em `clinic-nav.tsx`). Destino novo entra na lista `NAV_ITEMS`; a
-  linha de cima não quebra nem rola.
+  linha com os seis primeiros destinos (sete a partir de `xl`) e um menu "Mais" com
+  os demais (`TOP_ROW_ITEMS` / `TOP_ROW_ITEMS_XL` em `clinic-nav.tsx`). Destino novo
+  entra na lista `NAV`, na ordem; `primary` põe na barra do celular (no máximo
+  quatro) e `iconClass` dá cor ao ícone (só token). A linha de cima não quebra nem rola.
 - **Título do documento:** toda rota de clínica define `head` com
   `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
   (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
@@ -1014,9 +1018,9 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   `.app-backdrop` (a página): branca até `lg`; de `lg` em diante, `--muted` com as
   flores nas margens, em volta do `.app-panel` (o `main`, cantos de 1,4rem e sombra
   com o acento); no login, `.app-backdrop-quiet` deixa as flores mais claras e maiores
-  em volta do cartão pequeno. Tabela larga que sai do painel (Resumo e Fluxo de caixa,
-  `WideOrStacked breakout`) é um cartão branco próprio, com borda e sombra
-  (`WideTableFrame`), nunca linhas sobre as flores. Navegação de cima branca; item
+  em volta do cartão pequeno. Tabela larga (Resumo mensal e Fluxo de caixa) fica
+  dentro do painel, que se alarga na rota dela (`staticData.widePanel`), num cartão
+  com borda (`WideTableFrame`), nunca linhas sobre as flores. Navegação de cima branca; item
   ativo com `--primary`. Menta escreve o texto em peso 500 (Quicksand fica fina em
   tamanho pequeno). Sem flores na impressão; com
   `prefers-reduced-transparency`, faixa lisa e sem flores.

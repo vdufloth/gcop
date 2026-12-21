@@ -87,7 +87,7 @@ function Expenses() {
 		<section className="flex flex-col gap-4">
 			<PageHeader
 				title="Despesas"
-				description="O que a clínica paga: entra no Resumo pelo mês do vencimento e no fluxo de caixa pelo dia do pagamento."
+				description="O que a clínica paga: entra no Resumo mensal pelo mês do vencimento e no fluxo de caixa pelo dia do pagamento."
 			>
 				<Button size="sm" onClick={dialogs.add}>
 					<Plus aria-hidden="true" />

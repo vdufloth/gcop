@@ -15,6 +15,7 @@ import { CLINIC, CURRENT_MONTH, CURRENT_YEAR, PARTNERS } from "../model/dataset.
 import { brl, monthName, plain } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
+	expectInsidePanel,
 	figureOf,
 	lineOf,
 	openScreen,
@@ -23,7 +24,7 @@ import {
 } from "../support/screen.ts";
 
 /*
- * Resumo: the year table, the month detail and the figures they share with the
+ * Resumo mensal: the year grid, the month detail and the figures they share with the
  * home screen, all against the independent calculator. Read-only on "exemplo".
  */
 
@@ -100,26 +101,69 @@ function columnLabels(keys: TransferKey[], overpaid: boolean): string[] {
 	];
 }
 
-/** A table row as the screen writes it: counts as they are, money without "R$". */
-function tableRow(
-	label: string,
-	row: MonthSummary | YearTotals,
-	keys: TransferKey[],
-	overpaid: boolean,
-): string[] {
-	return [label, String(row.entries), ...figuresOf(row, keys, overpaid).map(plain)];
+type Row = MonthSummary | YearTotals;
+
+/** A line of the year grid: a label and how to read its figure from a month or the totals. */
+interface GridLine {
+	label: string;
+	value: (row: Row) => number;
+	count?: boolean;
 }
 
-function monthRowLabel(month: MonthSummary): string {
-	const name = MONTH_LABELS[Number(month.month.slice(5)) - 1];
-	// No space: the screen sets "(previsão)" apart with a margin, not a character.
-	return month.forecast ? `${name}(previsão)` : name;
+/** The home screen's four figures, in the cards' order: the grid's first rows. */
+const HEADLINE_LINES: GridLine[] = [
+	{ label: "Faturamento", value: (row) => row.revenue },
+	{ label: "Recebido", value: (row) => row.received },
+	{ label: "Em aberto", value: (row) => row.open },
+	{ label: "Lucro líquido", value: (row) => row.netProfit },
+];
+
+/** Every other figure of the statement, in its order, under "Detalhes". */
+function detailLines(keys: TransferKey[], overpaid: boolean): GridLine[] {
+	return [
+		{ label: "Lançamentos", value: (row) => row.entries, count: true },
+		{ label: "Imposto", value: (row) => row.tax },
+		{ label: "Comissões", value: (row) => row.commission },
+		{ label: "Material", value: (row) => row.material },
+		...keys.map((key) => ({
+			label: transferLabel(key),
+			value: (row: Row) => transferIn(row, key),
+		})),
+		{ label: "Lucro antes das despesas", value: (row) => row.profitBeforeExpenses },
+		{ label: "Despesas", value: (row) => row.expenses },
+		...(overpaid ? [{ label: "Pago a mais", value: (row: Row) => row.overpaid }] : []),
+	];
+}
+
+/** A grid row as the screen writes it: counts as they are, money without "R$", zero as a dash. */
+function gridRow(
+	line: GridLine,
+	statement: ReturnType<typeof yearStatement>,
+): string[] {
+	const cell = (row: Row) => {
+		const value = line.value(row);
+		if (line.count) return String(value);
+		return value === 0 ? "—" : plain(value);
+	};
+	const total = statement.totals ? cell(statement.totals) : "";
+	return [line.label, ...statement.months.map(cell), total];
+}
+
+function gridHeaders(
+	year: number,
+	statement: ReturnType<typeof yearStatement>,
+	totals: string,
+): string[] {
+	const months = statement.months.map((month, at) =>
+		month.forecast ? `${MONTH_LABELS[at]} previsão` : MONTH_LABELS[at],
+	);
+	return [String(year), ...months, statement.totals ? `Total ${totals}` : "Total"];
 }
 
 async function openYear(page: Page, year: number): Promise<void> {
 	await page.goto(`${YEAR_PATH}?year=${year}`);
 	await expect(
-		page.getByRole("heading", { name: "Resumo", exact: true }),
+		page.getByRole("heading", { name: "Resumo mensal", exact: true }),
 	).toBeVisible();
 }
 
@@ -139,24 +183,35 @@ async function cardTexts(page: Page): Promise<string[]> {
 	return Promise.all(labels.map((label) => figureOf(page, label).innerText()));
 }
 
-test.describe("year table", () => {
-	test("2027 lists every month and adds only the months up to March", async ({
+test.describe("year grid", () => {
+	test("2027: the home figures per month, totals only up to March", async ({
 		page,
 	}) => {
 		const statement = yearStatement(CURRENT_YEAR);
+		await openYear(page, CURRENT_YEAR);
+		const table = page.getByRole("table");
+		const { headers, rows } = await readTable(table);
+
+		expect(headers).toEqual(gridHeaders(CURRENT_YEAR, statement, "2027 até março"));
+		expect(rows).toEqual([
+			...HEADLINE_LINES.map((line) => gridRow(line, statement)),
+			["Detalhes"],
+		]);
+	});
+
+	test("'Detalhes' opens every other figure of the year", async ({ page }) => {
+		const statement = yearStatement(CURRENT_YEAR);
 		const keys = transferKeysOf(statement.months);
 		await openYear(page, CURRENT_YEAR);
-		const { headers, rows } = await readTable(page.getByRole("table"));
+		const table = page.getByRole("table");
+		const toggle = table.getByRole("button", { name: "Detalhes" });
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-		expect(headers).toEqual(["Mês", ...columnLabels(keys, statement.overpaid)]);
-		const months = statement.months.map((month) =>
-			tableRow(monthRowLabel(month), month, keys, statement.overpaid),
-		);
-		// rows[0] is the header row: it has no row header and no cells of its own.
-		expect(rows.slice(-13, -1)).toEqual(months);
-		if (statement.totals === null) throw new Error("2027 must have totals.");
-		expect(rows.at(-1)).toEqual(
-			tableRow("2027 até março", statement.totals, keys, statement.overpaid),
+		const { rows } = await readTable(table);
+		expect(rows.slice(HEADLINE_LINES.length + 1)).toEqual(
+			detailLines(keys, statement.overpaid).map((line) => gridRow(line, statement)),
 		);
 	});
 
@@ -177,30 +232,24 @@ test.describe("year table", () => {
 
 	test("a past year adds its twelve months and has no forecast", async ({ page }) => {
 		const statement = yearStatement(CURRENT_YEAR - 1);
-		const keys = transferKeysOf(statement.months);
 		await openYear(page, CURRENT_YEAR - 1);
-		const { headers, rows } = await readTable(page.getByRole("table"));
+		const table = page.getByRole("table");
+		const { headers, rows } = await readTable(table);
 
-		expect(headers).toEqual(["Mês", ...columnLabels(keys, statement.overpaid)]);
-		if (statement.totals === null) throw new Error("2026 must have totals.");
-		expect(rows.at(-1)).toEqual(
-			tableRow("2026", statement.totals, keys, statement.overpaid),
+		expect(headers).toEqual(gridHeaders(CURRENT_YEAR - 1, statement, "2026"));
+		expect(rows.slice(0, HEADLINE_LINES.length)).toEqual(
+			HEADLINE_LINES.map((line) => gridRow(line, statement)),
 		);
-		const december = statement.months[11];
-		expect(rows.at(-2)).toEqual(
-			tableRow("Dezembro", december, keys, statement.overpaid),
-		);
-		await expect(page.getByText("(previsão)")).toHaveCount(0);
+		await expect(table.getByText("previsão")).toHaveCount(0);
 	});
 
-	test("a year that has not started is all forecast and has no totals row", async ({
+	test("a year that has not started is all forecast and has no totals", async ({
 		page,
 	}) => {
 		await openYear(page, CURRENT_YEAR + 1);
 		const table = page.getByRole("table");
-		await expect(table.getByText("(previsão)")).toHaveCount(12);
-		await expect(table.getByRole("rowheader")).toHaveCount(12);
-		await expect(table).toHaveAccessibleName(`Resumo de ${CURRENT_YEAR + 1}`);
+		await expect(table.getByText("previsão", { exact: true })).toHaveCount(12);
+		await expect(table).toHaveAccessibleName(`Resumo mensal de ${CURRENT_YEAR + 1}`);
 		await expect(table).toHaveAccessibleDescription(/O ano ainda não começou/);
 	});
 
@@ -210,6 +259,11 @@ test.describe("year table", () => {
 		await expect(
 			page.getByRole("heading", { name: "Resumo de fevereiro de 2027" }),
 		).toBeVisible();
+	});
+
+	test("the grid sits inside the page's panel", async ({ page }) => {
+		await openYear(page, CURRENT_YEAR);
+		await expectInsidePanel(page);
 	});
 });
 
@@ -253,7 +307,7 @@ test.describe("year on a phone", () => {
 	});
 });
 
-test("the overpayment shows in the year: a column of the table and a note on the month's card @phone", async ({
+test("the overpayment shows in the year: a row of the grid and a note on the month's card @phone", async ({
 	page,
 	isPhone,
 }) => {
@@ -271,10 +325,11 @@ test("the overpayment shows in the year: a column of the table and a note on the
 		await expect(march).not.toContainText("pago a mais");
 		return;
 	}
-	const { headers, rows } = await readTable(page.getByRole("table"));
-	expect(headers.at(-1)).toBe("Pago a mais");
-	const row = rows.find((each) => each[0] === "Janeiro") ?? [];
-	expect(row.at(-1)).toBe(plain(january.overpaid));
+	const table = page.getByRole("table");
+	await table.getByRole("button", { name: "Detalhes" }).click();
+	const { rows } = await readTable(table);
+	const row = rows.find((each) => each[0] === "Pago a mais") ?? [];
+	expect(row[1]).toBe(plain(january.overpaid));
 });
 
 test.describe("month detail", () => {
@@ -297,7 +352,7 @@ test.describe("month detail", () => {
 		});
 	}
 
-	test("the home cards, the year table and the month detail agree to the cent", async ({
+	test("the home cards, the year grid and the month detail agree to the cent", async ({
 		page,
 	}) => {
 		await openScreen(page, `/${CLINIC.slug}`, "Resumo de março de 2027");
@@ -311,9 +366,12 @@ test.describe("month detail", () => {
 
 		await openYear(page, CURRENT_YEAR);
 		const { headers, rows } = await readTable(page.getByRole("table"));
-		const march = rows.find((row) => row[0] === "Março") ?? [];
+		const march = headers.indexOf("Março");
 		const inTable = ["Faturamento", "Recebido", "Em aberto", "Lucro líquido"].map(
-			(label) => `R$ ${march[headers.indexOf(label)]}`.replace("R$ -", "-R$ "),
+			(label) => {
+				const cell = rows.find((row) => row[0] === label)?.[march] ?? "";
+				return cell === "—" ? "R$ 0,00" : `R$ ${cell}`.replace("R$ -", "-R$ ");
+			},
 		);
 		expect(inTable).toEqual(home.map((text) => text.replace(/\s+/g, " ")));
 	});

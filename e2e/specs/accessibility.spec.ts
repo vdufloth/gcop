@@ -341,20 +341,20 @@ test.describe("where focus starts", () => {
 			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
 			await page
 				.getByRole("dialog", { name: "Mais" })
-				.getByRole("link", { name: "Despesas" })
+				.getByRole("link", { name: "Pacientes" })
 				.click();
 			await expect(
-				page.getByRole("heading", { name: "Despesas", level: 1 }),
+				page.getByRole("heading", { name: "Pacientes", level: 1 }),
 			).toBeFocused();
 		} else {
 			await mainMenu(page).getByRole("link", { name: "Recebimentos" }).click();
 			await expect(
 				page.getByRole("heading", { name: "Recebimentos", level: 1 }),
 			).toBeFocused();
-			await mainMenu(page).getByRole("button", { name: "Mais" }).click();
-			await page.getByRole("menuitem", { name: "Despesas" }).click();
+			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
+			await page.getByRole("menuitem", { name: /^Retornos/ }).click();
 			await expect(
-				page.getByRole("heading", { name: "Despesas", level: 1 }),
+				page.getByRole("heading", { name: "Retornos", level: 1 }),
 			).toBeFocused();
 		}
 

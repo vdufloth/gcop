@@ -5,8 +5,9 @@ import {
 	CalendarClock,
 	ChartColumn,
 	ChevronDown,
+	CircleMinus,
+	CirclePlus,
 	FileText,
-	HandCoins,
 	Home,
 	type LucideIcon,
 	Menu,
@@ -14,7 +15,6 @@ import {
 	Settings,
 	UserRound,
 	Users,
-	Wallet,
 	X,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -53,6 +53,8 @@ interface NavItem {
 		| "/$clinic/conta";
 	label: string;
 	icon: LucideIcon;
+	/** The icon's own color, a token (money in is green, money out is red); otherwise the label's. */
+	iconClass?: string;
 	/** Primary items sit on the phone's bottom bar; the others go under "Mais". */
 	primary: boolean;
 	/** Only the home link must match the path exactly. */
@@ -60,6 +62,10 @@ interface NavItem {
 	/** Carries the count of overdue follow-ups. */
 	overdueBadge?: boolean;
 }
+
+/** The icon colors of money in and money out (theme tokens, checked for contrast). */
+export const MONEY_IN = "text-status-paid-foreground";
+export const MONEY_OUT = "text-urgency-overdue";
 
 /**
  * Destinations of a clinic, in menu order: the most used first. A new screen
@@ -77,10 +83,30 @@ const NAV: NavItem[] = [
 	{
 		to: "/$clinic/recebimentos",
 		label: "Recebimentos",
-		icon: HandCoins,
+		icon: CirclePlus,
+		iconClass: MONEY_IN,
 		primary: true,
 	},
-	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: true },
+	{
+		to: "/$clinic/despesas",
+		label: "Despesas",
+		icon: CircleMinus,
+		iconClass: MONEY_OUT,
+		primary: true,
+	},
+	{ to: "/$clinic/pacientes", label: "Pacientes", icon: Users, primary: false },
+	{
+		to: "/$clinic/resumo",
+		label: "Resumo mensal",
+		icon: ChartColumn,
+		primary: false,
+	},
+	{
+		to: "/$clinic/fluxo-de-caixa",
+		label: "Fluxo de caixa",
+		icon: ArrowLeftRight,
+		primary: false,
+	},
 	{
 		to: "/$clinic/retornos",
 		label: "Retornos",
@@ -88,18 +114,10 @@ const NAV: NavItem[] = [
 		primary: false,
 		overdueBadge: true,
 	},
-	{ to: "/$clinic/resumo", label: "Resumo", icon: ChartColumn, primary: false },
 	{
 		to: "/$clinic/relatorios/parceiro",
 		label: "Relatórios",
 		icon: FileText,
-		primary: false,
-	},
-	{ to: "/$clinic/despesas", label: "Despesas", icon: Wallet, primary: false },
-	{
-		to: "/$clinic/fluxo-de-caixa",
-		label: "Fluxo de caixa",
-		icon: ArrowLeftRight,
 		primary: false,
 	},
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
@@ -113,8 +131,13 @@ const NAV: NavItem[] = [
 	{ to: "/$clinic/conta", label: "Minha conta", icon: UserRound, primary: false },
 ];
 
-/** How many destinations the wide menu shows in the row; the rest go under "Mais". */
+/**
+ * How many destinations the wide menu shows in its row; the rest go under
+ * "Mais". From `xl` (1280 px) one more fits than at `lg` (1024 px): the one
+ * in between shows in the row only from `xl`, and in "Mais" only below it.
+ */
 const TOP_ROW_ITEMS = 6;
+const TOP_ROW_ITEMS_XL = 7;
 
 /** The same ring as `:focus-visible` in styles.css, for the triggers (Radix marks them with `data-slot`). */
 const FOCUS_RING =
@@ -142,28 +165,47 @@ export function ClinicTopNav({ clinic, overdueFollowUps }: NavProps) {
 			aria-label="Navegação principal"
 			className="hidden border-b bg-card px-2 lg:flex print:hidden"
 		>
-			{NAV.slice(0, TOP_ROW_ITEMS).map((item) => (
+			{NAV.slice(0, TOP_ROW_ITEMS_XL).map((item, at) => (
 				<Link
 					key={item.to}
 					to={item.to}
 					params={{ clinic }}
 					activeOptions={{ exact: item.exact ?? false }}
-					className={topItem}
+					className={at < TOP_ROW_ITEMS ? topItem : `${topItem} hidden xl:flex`}
 				>
-					<item.icon aria-hidden="true" className="size-4 shrink-0" />
+					<item.icon
+						aria-hidden="true"
+						className={`size-4 shrink-0 ${item.iconClass ?? ""}`}
+					/>
 					{item.label}
 					{item.overdueBadge ? (
 						<OverdueFollowUpsBadge count={overdueFollowUps} />
 					) : null}
 				</Link>
 			))}
-			<MoreMenu clinic={clinic} items={NAV.slice(TOP_ROW_ITEMS)} />
+			<MoreMenu
+				clinic={clinic}
+				items={NAV.slice(TOP_ROW_ITEMS)}
+				overdueFollowUps={overdueFollowUps}
+			/>
 		</nav>
 	);
 }
 
-/** The destinations that do not fit the wide row. */
-function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
+/**
+ * The destinations that do not fit the wide row. When one of them carries the
+ * overdue badge ("Retornos"), so do "Mais" and that entry, as on the phone.
+ */
+function MoreMenu({
+	clinic,
+	items,
+	overdueFollowUps,
+}: {
+	clinic: string;
+	items: NavItem[];
+	overdueFollowUps: number;
+}) {
+	const badged = items.some((item) => item.overdueBadge);
 	/** A destination was chosen: on closing, focus goes to the new screen, not to "Mais". */
 	const leaving = useRef(false);
 	return (
@@ -174,6 +216,7 @@ function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
 		>
 			<DropdownMenuTrigger className={`${topItem} data-[state=open]:text-foreground`}>
 				Mais
+				{badged ? <OverdueFollowUpsBadge count={overdueFollowUps} /> : null}
 				<ChevronDown aria-hidden="true" className="size-4 shrink-0" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
@@ -184,9 +227,10 @@ function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
 					focusScreenTitle();
 				}}
 			>
-				{items.map((item) => (
+				{items.map((item, at) => (
 					<DropdownMenuItem
 						key={item.to}
+						className={at < TOP_ROW_ITEMS_XL - TOP_ROW_ITEMS ? "xl:hidden" : undefined}
 						asChild
 						onSelect={() => {
 							leaving.current = true;
@@ -197,8 +241,11 @@ function MoreMenu({ clinic, items }: { clinic: string; items: NavItem[] }) {
 							params={{ clinic }}
 							className="data-[status=active]:font-semibold"
 						>
-							<item.icon aria-hidden="true" />
+							<item.icon aria-hidden="true" className={item.iconClass} />
 							{item.label}
+							{item.overdueBadge ? (
+								<OverdueFollowUpsBadge count={overdueFollowUps} />
+							) : null}
 						</Link>
 					</DropdownMenuItem>
 				))}
@@ -231,7 +278,7 @@ export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 					activeOptions={{ exact: item.exact ?? false }}
 					className={barItem}
 				>
-					<item.icon aria-hidden="true" className="size-5" />
+					<item.icon aria-hidden="true" className={`size-5 ${item.iconClass ?? ""}`} />
 					{item.label}
 				</Link>
 			))}
@@ -277,7 +324,10 @@ export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 								}}
 								className="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent data-[status=active]:font-semibold"
 							>
-								<item.icon aria-hidden="true" className="size-5" />
+								<item.icon
+									aria-hidden="true"
+									className={`size-5 ${item.iconClass ?? ""}`}
+								/>
 								{item.label}
 								{item.overdueBadge ? (
 									<OverdueFollowUpsBadge count={overdueFollowUps} />

@@ -6,6 +6,7 @@ import {
 	Outlet,
 	redirect,
 	rootRouteId,
+	useMatches,
 } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -73,6 +74,10 @@ function ClinicLayout() {
 	const options = Route.useLoaderData();
 	const params = Route.useParams();
 	const [askingSignOut, setAskingSignOut] = useState(false);
+	// A twelve-month grid asks for a wider panel (`staticData.widePanel`).
+	const widePanel = useMatches({
+		select: (matches) => matches.some((match) => match.staticData.widePanel === true),
+	});
 	useScreenFocus();
 
 	// The first screen came as HTML: its shell and options were loaded on the
@@ -118,7 +123,7 @@ function ClinicLayout() {
 			<main
 				id={MAIN_ID}
 				tabIndex={-1}
-				className="app-panel mx-auto outline-none w-full max-w-5xl flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:my-6 lg:px-8 lg:pt-6 lg:pb-8"
+				className={`app-panel mx-auto outline-none w-full max-w-5xl ${widePanel ? "xl:max-w-7xl" : ""} flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:my-6 lg:px-8 lg:pt-6 lg:pb-8`}
 			>
 				<Outlet />
 			</main>

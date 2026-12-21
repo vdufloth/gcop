@@ -43,8 +43,9 @@ Disponível hoje:
   grupo e categoria, saldo do mês e acumulado no ano; o que foi pago conta no dia do
   pagamento e os meses futuros aparecem como previsão. Por grupo ou geral, com a grade
   do ano no computador e um mês por vez no celular.
-- Resumo: o ano mês a mês (faturamento, recebido, imposto, comissões, material,
-  repasse por parceiro, despesas, lucro líquido, em aberto e pago a mais) e o detalhe de cada
+- Resumo mensal: os números do Início (faturamento, recebido, em aberto e lucro
+  líquido) em cada mês do ano, numa grade, com os detalhes (imposto, comissões,
+  material, repasse por parceiro, despesas e pago a mais) a um toque, e o detalhe de cada
   mês, por tipo, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
