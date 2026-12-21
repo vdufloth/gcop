@@ -60,6 +60,13 @@ export interface FollowUpListing extends FollowUpFilter {
 	order: "created" | "changed" | "due";
 }
 
+/** The earliest due date among a patient's open follow-ups. */
+export interface NextFollowUp {
+	patientId: string;
+	/** Null when every open follow-up of the patient is still without a date. */
+	dueDate: IsoDate | null;
+}
+
 export interface FollowUpRepository {
 	/**
 	 * Stores a new follow-up at version 1. An id already in use (by this clinic
@@ -69,6 +76,15 @@ export interface FollowUpRepository {
 	findById(clinicId: string, followUpId: string): Promise<FollowUpRecord | null>;
 	list(clinicId: string, listing: FollowUpListing): Promise<FollowUpListItem[]>;
 	count(clinicId: string, filter: FollowUpFilter): Promise<number>;
+	/**
+	 * For each of the patients with an open follow-up (`statuses`), the earliest
+	 * due date among them; in one query, for a page of a list.
+	 */
+	nextDueOf(
+		clinicId: string,
+		patientIds: readonly string[],
+		statuses: readonly FollowUpStatus[],
+	): Promise<NextFollowUp[]>;
 	/**
 	 * Writes the changes only if the follow-up is still at `expectedVersion`, and
 	 * moves it to the next one. False: nothing was written (someone else edited).

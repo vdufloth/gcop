@@ -1,9 +1,21 @@
 import type { Page, TestInfo } from "@playwright/test";
-import { settlementOf } from "../model/calculator.ts";
-import { CLINIC, ENTRIES, FOLLOW_UPS, PATIENTS } from "../model/dataset.ts";
+import {
+	ageText,
+	daysFromToday,
+	patientVisits,
+	settlementOf,
+} from "../model/calculator.ts";
+import {
+	CLINIC,
+	ENTRIES,
+	FOLLOW_UP_ALERT_DAYS,
+	FOLLOW_UPS,
+	PATIENTS,
+} from "../model/dataset.ts";
 import { brDate, brl } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
+	dueWords,
 	followUpDialog,
 	planFollowUp,
 	STATUS_LABELS,
@@ -13,11 +25,25 @@ import {
 	openPatients,
 	patientDialog,
 	patientLinks,
+	patientRows,
 	registerPatient,
 	searchPatients,
 	startPatient,
 } from "../support/patient-screen.ts";
-import { escapeRegExp, figureOf, uniqueName } from "../support/screen.ts";
+import {
+	GUARDED_PATIENT,
+	PAGED_PATIENT_PREFIX,
+	PAGED_PATIENTS,
+	WIDE_PATIENT,
+} from "../support/patient-workshop-data.ts";
+import {
+	expectTableFits,
+	figureOf,
+	loosely,
+	recordRows,
+	showMore,
+	uniqueName,
+} from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -30,6 +56,13 @@ const WORKSHOP = WORKSHOPS.patients.slug;
 const EXAMPLE = CLINIC.slug;
 const CONFLICT =
 	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
+/** The next follow-up as the list words it: the date, and how far when overdue or near. */
+function nextDueText(dueDate: string): string {
+	const days = daysFromToday(dueDate);
+	const near = days < 0 || days <= FOLLOW_UP_ALERT_DAYS;
+	return near ? `${brDate(dueDate)} · ${dueWords(days)}` : brDate(dueDate);
+}
+
 const NOT_DELETABLE =
 	"Com lançamentos ou retornos, o paciente não pode ser excluído, só desativado.";
 
@@ -40,7 +73,9 @@ function ownName(testInfo: TestInfo): string {
 /** Opens the ficha of the seeded "Paciente Teste" whose guardian is "Responsável Um". */
 async function openSeededFicha(page: Page): Promise<void> {
 	await openPatients(page, EXAMPLE);
-	await page.getByRole("link", { name: /^Paciente Teste\s*Responsável Um/ }).click();
+	await patientRows(page, "Responsável Um")
+		.getByRole("link", { name: /^Paciente Teste/ })
+		.click();
 	await expect(figureOf(page, "Responsável")).toHaveText("Responsável Um");
 }
 
@@ -118,17 +153,135 @@ test.describe("list and search", () => {
 		await openPatients(page, EXAMPLE);
 		await searchPatients(page, "paciente teste");
 		await expect(patientLinks(page, "Paciente Teste")).toHaveCount(homonyms.length);
-		await expect(
-			page.getByRole("link", { name: /Responsável Um · \(11\) 98765-4321/ }),
-		).toHaveCount(1);
-		// The homonym without a guardian is told apart by the birth date.
+		await expect(patientRows(page, "Responsável Um")).toContainText("(11) 98765-4321");
+		// The homonym without a guardian is told apart by the birth date and age.
 		const bornOn = homonyms.find((patient) => patient.birthDate)?.birthDate ?? "";
 		expect(bornOn).not.toBe("");
+		const born = new RegExp(`${loosely(brDate(bornOn))}\\s*\\(${ageText(bornOn)}\\)`);
+		await expect(patientRows(page, born)).toHaveCount(1);
+	});
+
+	test("the table shows guardian, WhatsApp, birth date, last visit and next follow-up", async ({
+		page,
+	}) => {
+		const visits = patientVisits("teste1");
+		expect(visits.lastAppointment).not.toBeNull();
+		expect(visits.nextDue).toBeTruthy();
+		await openPatients(page, EXAMPLE);
 		await expect(
-			page.getByRole("link", {
-				name: new RegExp(`^Paciente Teste\\s*Nasc\\. ${escapeRegExp(brDate(bornOn))}$`),
-			}),
-		).toHaveCount(1);
+			page.getByRole("table", { name: "Pacientes" }).getByRole("columnheader"),
+		).toHaveText([
+			"Nome",
+			"Responsável",
+			"WhatsApp",
+			"Nascimento",
+			"Últ. atendimento",
+			"Próximo retorno",
+		]);
+		const due = visits.nextDue ?? "";
+		await expect(patientRows(page, "Responsável Um").getByRole("cell")).toHaveText([
+			"Paciente Teste",
+			"Responsável Um",
+			"(11) 98765-4321",
+			"—",
+			brDate(visits.lastAppointment ?? ""),
+			// The date, and how late on a line of its own.
+			new RegExp(`^${loosely(brDate(due))}\\s*${dueWords(daysFromToday(due))}$`),
+		]);
+		// A click anywhere on the row opens the ficha.
+		await patientRows(page, "Responsável Um").getByText("(11) 98765-4321").click();
+		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Um");
+	});
+
+	test("a card shows the guardian and the visits on a phone @phone-only", async ({
+		page,
+	}) => {
+		const visits = patientVisits("teste1");
+		await openPatients(page, EXAMPLE);
+		await expect(page.getByRole("table")).toHaveCount(0);
+		const card = patientRows(page, "Responsável Um");
+		await expect(card).toContainText("Responsável Um · (11) 98765-4321");
+		await expect(card).toContainText(
+			`Último atendimento ${brDate(visits.lastAppointment ?? "")}`,
+		);
+		await expect(card).toContainText(
+			`Próximo retorno ${nextDueText(visits.nextDue ?? "")}`,
+		);
+	});
+
+	test("the table holds its widest row whole at 768, 1024 and 1280 px", async ({
+		page,
+	}) => {
+		for (const width of [768, 1024, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			await openPatients(page, WORKSHOP);
+			const row = patientRows(page, WIDE_PATIENT.guardianName);
+			await expect(row).toContainText(`(${ageText(WIDE_PATIENT.birthDate)})`);
+			await expect(row).toContainText("atrasado há");
+			await expectTableFits(page.getByRole("table", { name: "Pacientes" }));
+			await expect(row.getByText(/^atrasado há/)).toBeInViewport({ ratio: 1 });
+		}
+	});
+
+	test("a page that comes back after a newer search is dropped", async ({ page }) => {
+		await openPatients(page, WORKSHOP);
+		await expect(recordRows(page)).toHaveCount(50);
+		const isPage = (body: string | null) => (body ?? "").includes('"after"');
+		// The next page is slow; the search typed meanwhile answers first.
+		await page.route("**/_serverFn/**", async (route) => {
+			const slow = isPage(route.request().postData());
+			await new Promise((done) => setTimeout(done, slow ? 1500 : 200));
+			await route.continue();
+		});
+		const latePage = page.waitForResponse((response) =>
+			isPage(response.request().postData()),
+		);
+		await showMore(page);
+		await searchPatients(page, GUARDED_PATIENT.query);
+		await expect(recordRows(page)).toHaveCount(1);
+		await latePage;
+		// Still the newer search's answer, without the old list's pages.
+		await expect(patientLinks(page, GUARDED_PATIENT.name)).toHaveCount(1);
+		await expect(recordRows(page)).toHaveCount(1);
+		await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
+
+		// And "Mostrar mais" still works for the next search.
+		await searchPatients(page, PAGED_PATIENT_PREFIX.toLowerCase());
+		await expect(recordRows(page)).toHaveCount(50);
+		await showMore(page);
+		await expect(recordRows(page)).toHaveCount(PAGED_PATIENTS.length);
+	});
+
+	test("finds a child by the guardian's name", async ({ page }) => {
+		await openPatients(page, WORKSHOP);
+		await searchPatients(page, GUARDED_PATIENT.query);
+		await expect(patientLinks(page, GUARDED_PATIENT.name)).toHaveCount(1);
+		await expect(recordRows(page)).toHaveCount(1);
+		await expect(patientRows(page, GUARDED_PATIENT.name)).toContainText(
+			GUARDED_PATIENT.guardianName,
+		);
+	});
+
+	test("more patients than a page bring the next one from the server @phone", async ({
+		page,
+	}) => {
+		await openPatients(page, WORKSHOP);
+		await searchPatients(page, PAGED_PATIENT_PREFIX.toLowerCase());
+		await expect(recordRows(page)).toHaveCount(50);
+		await expect(page.getByText("Mostrando 50 pacientes; há mais.")).toBeVisible();
+		const nextPage = page.waitForRequest((request) =>
+			request.url().includes("/_serverFn/"),
+		);
+		await showMore(page);
+		expect((await nextPage).method()).toBe("POST");
+		await expect(recordRows(page)).toHaveCount(PAGED_PATIENTS.length);
+		await expect(patientLinks(page, PAGED_PATIENTS.at(-1) ?? "")).toHaveCount(1);
+		await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
+		expect(decodeURIComponent(page.url()).toLowerCase()).not.toContain("paginado");
+
+		// A new search starts again from its first page.
+		await searchPatients(page, `${PAGED_PATIENT_PREFIX} 0`);
+		await expect(recordRows(page)).toHaveCount(9);
 	});
 
 	test("inactive patients only show with “Mostrar inativos”", async ({ page }) => {
@@ -137,7 +290,9 @@ test.describe("list and search", () => {
 		await expect(patientLinks(page, "Paciente Inativo")).toHaveCount(0);
 		await page.getByRole("switch", { name: "Mostrar inativos" }).click();
 		await expect(patientLinks(page, "Paciente Inativo")).toHaveCount(1);
-		await expect(patientLinks(page, "Paciente Inativo")).toContainText("Inativo");
+		await expect(
+			patientRows(page, "Paciente Inativo").getByText("Inativo", { exact: true }),
+		).toBeVisible();
 	});
 
 	test("an address of no patient answers “Página não encontrada”", async ({

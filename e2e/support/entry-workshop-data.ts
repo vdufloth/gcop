@@ -9,6 +9,7 @@ export interface SeededReceipt {
 	date: string;
 	amount: number;
 	method: "Pix" | "Dinheiro" | null;
+	notes?: string;
 }
 
 export interface SeededEntry {
@@ -126,4 +127,66 @@ export const BUSY_PAYER_MONTHS = [
 	"2026-04",
 	"2026-05",
 	"2026-06",
+];
+
+/**
+ * A month with more rows than a list shows at first (50), in the entry and
+ * receipt workshops: every entry paid by one receipt in the same month, so
+ * nothing is left open. No test writes to it.
+ */
+export const LONG_MONTH = "2026-09";
+export const LONG_PATIENTS = ["Paciente Lista Longa"];
+export const LONG_ENTRIES: SeededEntry[] = Array.from({ length: 60 }, (_, index) => {
+	const date = `${LONG_MONTH}-${String(1 + (index % 28)).padStart(2, "0")}`;
+	const amount = 10000 + index * 100;
+	return {
+		kind: "appointment",
+		date,
+		patient: "Paciente Lista Longa",
+		procedure: "Limpeza",
+		partner: null,
+		invoice: false,
+		amount,
+		receipts: [{ date, amount, method: "Pix" }],
+	};
+});
+
+/**
+ * A month of the widest rows the tables must hold without cutting anything:
+ * a long name, amounts in the hundreds of thousands, an overpaid entry and a
+ * receipt with long notes. In the entry and receipt workshops; no test writes
+ * to it.
+ */
+export const WIDE_MONTH = "2026-10";
+export const WIDE_PATIENT = "Paciente Com Um Nome Bem Comprido Para Conferir Exemplo";
+export const WIDE_PATIENTS = [WIDE_PATIENT];
+export const WIDE_ENTRIES: SeededEntry[] = [
+	{
+		kind: "appointment",
+		date: "2026-10-05",
+		patient: WIDE_PATIENT,
+		procedure: "Restauração",
+		partner: "A",
+		invoice: true,
+		amount: 12345678,
+		receipts: [
+			{
+				date: "2026-10-05",
+				amount: 12345679,
+				method: "Dinheiro",
+				notes:
+					"Pagou em duas vezes no mesmo dia, uma parte em espécie e outra com troco devolvido depois da consulta.",
+			},
+		],
+	},
+	{
+		kind: "appointment",
+		date: "2026-10-06",
+		patient: WIDE_PATIENT,
+		procedure: "Restauração",
+		partner: "B",
+		invoice: true,
+		amount: 98765432,
+		receipts: [{ date: "2026-10-06", amount: 12345678, method: "Pix" }],
+	},
 ];

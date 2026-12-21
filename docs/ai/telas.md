@@ -142,10 +142,18 @@ atendimento de origem e as observações ficam lá).
   (`kind`), também na URL; os controles respondem na hora e cliques seguidos se somam
   (`useSearchFilters`). Mês ou parceiro desconhecido na URL cai no padrão, e os
   controles mostram o valor aplicado. "Filtrar por nome" (paciente ou pagador)
-  estreita o mês carregado sem ir para a URL. Cada linha: data, paciente ou pagador,
-  procedimento ou descrição, valor, recebido ("falta" ou "pago a mais") e o selo de
-  situação. Totais do que está listado: faturado, "recebido destes lançamentos" (tudo
-  que já entrou deles, em qualquer mês) e em aberto.
+  estreita o mês carregado sem ir para a URL. A partir de `lg` (1024 px) a lista é
+  uma tabela (`EntryTable`): Data, Paciente / pagador, Procedimento (ou descrição),
+  Parceiro, Valor, Recebido, Falta (ou "pago a mais"), NF e Situação; o cabeçalho
+  fica preso no alto ao rolar e a linha inteira abre o lançamento (o link é o nome).
+  No celular e no tablet, cartões (`EntryList`): paciente ou pagador; data,
+  procedimento, parceiro e "com NF"; recebido e falta; valor e selo. O mês vem
+  inteiro do servidor (totais e filtros valem para ele todo) e a lista mostra 50
+  linhas por vez: as seguintes aparecem ao chegar ao fim (rolagem infinita) ou em
+  "Mostrar mais", com "Mostrando 50 de N lançamentos."; trocar mês ou filtro volta
+  às primeiras 50 (`useProgressiveRows`, `LoadMore`). Totais do que está listado:
+  faturado, "recebido destes lançamentos" (tudo que já entrou deles, em qualquer
+  mês) e em aberto.
 - Em aberto (`/em-aberto`): lançamentos de qualquer mês com saldo (em aberto e
   parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
   mais" (`?show=`), até 500. Ligada do Início e da lista.
@@ -179,8 +187,14 @@ atendimento de origem e as observações ficam lá).
   dele, com as mesmas ações da tela de Retornos.
 
 ## 3. Recebimentos
-Lista por mês (data, paciente/pagador, valor, forma de pagamento em linha própria,
-imposto, comissão, lucro), com link para o lançamento; totais do mês ("Lucro dos
+Lista por mês: a partir de `lg` (1024 px) uma tabela (`ReceiptTable`: Data,
+Paciente / pagador com link para o lançamento, Procedimento / observações (as
+observações em cinza embaixo do procedimento, cortadas em duas linhas, com o texto
+todo na dica), Forma de pagamento, Valor, Imposto, Comissão, Lucro e os botões
+editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o lançamento); no celular e no tablet, cartões (`ReceiptList`: paciente
+ou pagador, data e procedimento, forma de pagamento em linha própria, imposto,
+comissão e lucro, observações). Como em Lançamentos, o mês vem inteiro e a lista
+mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês ("Lucro dos
 recebimentos", antes de material e custos fixos, com o link "Resumo do mês" para onde
 está o lucro líquido) e o total por forma de pagamento;
 filtros por nome e por forma de pagamento, no navegador. "Registrar recebimento"
@@ -235,12 +249,24 @@ O menu mostra a quantidade de retornos atrasados ao lado de "Retornos" (e em "Ma
 abaixo de `lg`); ver "Navegação".
 
 ## 5. Pacientes
-- Lista: busca por nome ignorando maiúsculas e acentos, no máximo 50 nomes. O nome
-  buscado não vai para a URL (a busca é um POST, `-patient-search.ts`). "Mostrar
-  inativos" inclui os desativados. A segunda linha de cada paciente traz o que se
-  sabe dele: responsável, WhatsApp e "Nasc. dd/mm/aaaa" (`patientListDetails`), o que
-  separa homônimos. "Novo paciente" cadastra e fica na lista, com um
-  toast que leva à ficha.
+- Lista: busca pelo nome do paciente ou do responsável, ignorando maiúsculas e
+  acentos, em páginas de 50 vindas do servidor (paginação por cursor, na ordem do
+  nome): a página seguinte chega ao rolar até o fim ou em "Mostrar mais" e entra
+  embaixo; nova busca ou "Mostrar inativos" recomeçam da primeira. O nome buscado não
+  vai para a URL (a busca e as páginas são POST, `-patient-search.ts`). "Mostrar
+  inativos" inclui os desativados. A partir de `md` (768 px), uma tabela
+  (`-patient-rows.tsx`): Nome (com "Inativo"), Responsável, WhatsApp, Nascimento
+  (data e, embaixo, a idade: "(6 anos)"), Últ. atendimento (o atendimento mais
+  recente até hoje) e Próximo retorno (a data prevista mais cedo entre os retornos
+  em aberto, na cor da urgência, com "atrasado há N dias" ou "em N dias" embaixo
+  quando atrasado ou perto; "Sem data" se nenhum tem data; "—" sem retorno em
+  aberto); a linha inteira abre a ficha. No celular, cartões: nome, responsável ·
+  WhatsApp · "Nasc. 17/05/2020 (6 anos)" (`patientListDetails`, o que separa
+  homônimos) e "Último atendimento … · Próximo retorno …". Ao escolher paciente
+  (`PatientPicker`, no lançamento e no retorno), a busca também acha pelo nome do
+  responsável, mostra o responsável na segunda linha e usa uma consulta leve
+  (`searchPatientChoices`: 8 ativos, sem atendimentos nem retornos). "Novo paciente" cadastra e fica na lista, com um toast que leva à
+  ficha.
 - Cadastro e edição em diálogo (`components/patient-dialog.tsx`, reutilizável no
   formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. Nome
   repetido (no cadastro ou ao renomear) gera um aviso com link para os homônimos, o

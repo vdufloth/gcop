@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { findPatients } from "../server/patients.functions.ts";
+import { findPatientChoices } from "../server/patients.functions.ts";
 import {
 	PatientDialog,
 	PatientHintLine,
@@ -22,7 +22,8 @@ function PatientOption({ patient }: { patient: PickedPatient }) {
 }
 
 /**
- * Picks an active patient by typing part of the name, or registers a new one
+ * Picks an active patient by typing part of the patient's or the guardian's
+ * name, or registers a new one
  * on the spot, starting from what was typed. Homonyms are told apart by the
  * guardian's name or the birth date on a second line. Inside a `<form>`, that
  * form must ignore submit events whose target is not itself: the registration
@@ -46,17 +47,14 @@ export function PatientPicker({
 	const [creatingName, setCreatingName] = useState<string | null>(null);
 
 	async function search(query: string): Promise<PickedPatient[]> {
-		const found = await findPatients({
-			data: { clinicSlug: clinic, input: { query } },
-		});
-		return found.patients.slice(0, 8);
+		return findPatientChoices({ data: { clinicSlug: clinic, input: { query } } });
 	}
 
 	return (
 		<>
 			<SearchPicker
 				id={id}
-				placeholder="Buscar paciente pelo nome"
+				placeholder="Buscar pelo nome do paciente ou do responsável"
 				selected={selected}
 				onSelect={onSelect}
 				search={search}

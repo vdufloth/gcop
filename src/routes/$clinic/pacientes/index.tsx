@@ -1,38 +1,39 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import { LoadMore } from "../../../components/load-more.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import {
 	PatientDialog,
 	type SavedPatient,
 } from "../../../components/patient-dialog.tsx";
-import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
+import { useClinicOptions } from "../../../components/use-clinic.ts";
+import { counted } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
-import { patientListDetails } from "./-patient-labels.ts";
+import { PatientRows } from "./-patient-rows.tsx";
 import { usePatientSearch } from "./-patient-search.ts";
 
 export const Route = createFileRoute("/$clinic/pacientes/")({
-	// The first page of active patients. Searches run from the page itself
-	// (`usePatientSearch`), so no name ever goes to the address.
+	// The first page of active patients. Searches and the next pages run from
+	// the page itself (`usePatientSearch`), so no name ever goes to the address.
 	loader: ({ params }) =>
 		findPatients({ data: { clinicSlug: params.clinic, input: {} } }),
 	head: ({ match }) => clinicHead("Pacientes", match),
 	component: Patients,
 });
 
-type PatientRow = Awaited<ReturnType<typeof findPatients>>["patients"][number];
-
 function Patients() {
 	const { clinic } = Route.useParams();
 	const navigate = useNavigate();
 	const list = usePatientSearch(clinic, Route.useLoaderData());
+	const { today } = useClinicOptions();
 	const [creating, setCreating] = useState(false);
 	const searching = list.criteria.query !== "";
 
@@ -70,8 +71,8 @@ function Patients() {
 				<Input
 					name="q"
 					type="search"
-					placeholder="Buscar por nome"
-					aria-label="Buscar paciente por nome"
+					placeholder="Buscar por nome do paciente ou do responsável"
+					aria-label="Buscar paciente por nome ou responsável"
 					maxLength={120}
 					autoComplete="off"
 				/>
@@ -102,17 +103,16 @@ function Patients() {
 					{searching ? "Confira o nome ou cadastre um novo paciente." : null}
 				</EmptyState>
 			) : (
-				<ul className="divide-y rounded-lg border">
-					{list.patients.map((patient) => (
-						<PatientItem key={patient.id} clinic={clinic} patient={patient} />
-					))}
-				</ul>
+				<PatientRows clinic={clinic} patients={list.patients} today={today} />
 			)}
 			{list.hasMore ? (
-				<p className="mt-3 text-sm text-muted-foreground">
-					Mostrando os primeiros {list.patients.length} pacientes. Busque pelo nome para
-					encontrar os demais.
-				</p>
+				<div className="mt-3">
+					<LoadMore
+						shownText={`Mostrando ${counted(list.patients.length, "paciente", "pacientes")}; há mais.`}
+						onLoadMore={() => void list.loadMore()}
+						busy={list.loadingMore}
+					/>
+				</div>
 			) : null}
 			<PatientDialog
 				clinic={clinic}
@@ -121,27 +121,5 @@ function Patients() {
 				onSaved={created}
 			/>
 		</section>
-	);
-}
-
-function PatientItem({ clinic, patient }: { clinic: string; patient: PatientRow }) {
-	const details = patientListDetails(patient);
-	return (
-		<li>
-			<Link
-				to="/$clinic/pacientes/$patientId"
-				params={{ clinic, patientId: patient.id }}
-				preload={false}
-				className="flex min-h-14 flex-col justify-center gap-0.5 px-4 py-2 hover:bg-accent"
-			>
-				<span className="flex min-w-0 flex-wrap items-center gap-2 font-medium">
-					<span className="min-w-0 break-words">{patient.name}</span>
-					<InactiveBadge active={patient.active} />
-				</span>
-				{details ? (
-					<span className="text-sm break-words text-muted-foreground">{details}</span>
-				) : null}
-			</Link>
-		</li>
 	);
 }

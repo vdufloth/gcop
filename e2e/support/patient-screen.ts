@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { openScreen } from "./screen.ts";
+import { openScreen, recordRows } from "./screen.ts";
 
 /*
  * Steps of the patient screens (the list, the registration dialog and the
@@ -72,13 +72,26 @@ export async function registerPatient(
 	).toBeVisible();
 }
 
-/** Searches the list by name (the search is a form: it runs on "Buscar"). */
+/**
+ * Searches the list by the patient's or the guardian's name (the search is a
+ * form: it runs on "Buscar").
+ */
 export async function searchPatients(page: Page, query: string): Promise<void> {
-	await page.getByRole("searchbox", { name: "Buscar paciente por nome" }).fill(query);
+	await page
+		.getByRole("searchbox", { name: "Buscar paciente por nome ou responsável" })
+		.fill(query);
 	await page.getByRole("button", { name: "Buscar" }).click();
 }
 
-/** The links of the patient list whose row starts with `name`. */
+/**
+ * The links of the patient list whose text starts with `name`: the whole card
+ * on a phone, the name in the table's first column on wider screens.
+ */
 export function patientLinks(page: Page, name: string): Locator {
-	return page.getByRole("listitem").getByRole("link", { name: new RegExp(`^${name}`) });
+	return recordRows(page).getByRole("link", { name: new RegExp(`^${name}`) });
+}
+
+/** The rows (cards or table rows) of the patient list that mention `text`. */
+export function patientRows(page: Page, text: string | RegExp): Locator {
+	return recordRows(page).filter({ hasText: text });
 }

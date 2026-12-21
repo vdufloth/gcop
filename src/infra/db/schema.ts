@@ -296,6 +296,11 @@ export const patients = sqliteTable(
 		searchName: text("search_name").notNull(),
 		birthDate: text("birth_date"),
 		guardianName: text("guardian_name"),
+		/**
+		 * `searchKey(guardian_name)`, for the search by the guardian. Kept in sync
+		 * by the repository; filled for older rows by `backfillGuardianSearchNames`.
+		 */
+		guardianSearchName: text("guardian_search_name"),
 		guardianPhone: text("guardian_phone"),
 		notes: text("notes"),
 		active: active(),

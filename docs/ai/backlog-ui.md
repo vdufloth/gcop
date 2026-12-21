@@ -279,3 +279,27 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       pagador em Contratos): fica ao lado (9.2b).
 - [ ] Custos fixos: item dividido por "a partir de" aparece em duas linhas; avaliar
       uma linha só com o histórico de valores no detalhe.
+
+## Listas em tabela e rolagem infinita (pedido do dono, dez/2026)
+
+- [x] Lançamentos, Recebimentos e Pacientes pareciam cartões empilhados em qualquer
+      largura: viraram tabela (cabeçalho preso, valores à direita, linha inteira
+      clicável) no computador, com cartões no celular; pacientes ganharam
+      responsável, WhatsApp, idade, último atendimento e próximo retorno, e a busca
+      também acha pelo nome do responsável.
+- [x] "Busque pelo nome para encontrar os demais" (pacientes cortados em 50): virou
+      paginação no servidor com rolagem infinita; Lançamentos e Recebimentos mostram
+      o mês 50 linhas por vez, com rolagem infinita e "Mostrar mais".
+- [ ] Entre 768 e 1023 px (tablet em pé) Lançamentos e Recebimentos ficam em
+      cartões: nove ou dez colunas não cabem sem rolar de lado. Avaliar uma tabela
+      reduzida (procedimento e observações em segunda linha) para essa faixa.
+- [ ] Voltar ("back") depois da rolagem infinita restaura as linhas, mas a página
+      fica uns 700 px acima de onde estava.
+- [ ] Pacientes: voltar zera a busca e "Mostrar inativos" (o interruptor poderia ir
+      para a URL; o nome nunca).
+- [ ] Recebimentos: voltar perde o filtro de forma de pagamento.
+- [ ] Nomes que terminam em número ordenam como texto ("…67" antes de "…7"); já
+      era assim antes das tabelas.
+- [ ] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
+      colunas de data sobram.
+

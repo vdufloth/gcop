@@ -69,6 +69,7 @@ export async function seedEntries(
 				date: receipt.date,
 				amountCents: receipt.amount,
 				paymentMethodId: receipt.method ? methods[receipt.method] : null,
+				notes: receipt.notes ?? null,
 			});
 		}
 	}

@@ -11,7 +11,7 @@ import { CLINIC, ENTRIES, type ModelEntry, PATIENTS, PAYER } from "../model/data
 import { brDate, brl, percent } from "../model/money.ts";
 import { expectForecast, expectStatus, listRows } from "../support/entry-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, openScreen } from "../support/screen.ts";
+import { figureOf, loosely, openScreen } from "../support/screen.ts";
 
 /*
  * The seeded entries of "exemplo" as the lists and the entry pages show them,
@@ -48,6 +48,27 @@ async function expectRow(row: Locator, entry: ModelEntry): Promise<void> {
 	await expect(row).toContainText(brDate(entry.date));
 	await expect(row).toContainText(brl(entry.amount));
 	await expect(row).toContainText(settlementText(settled));
+	await expect(row.getByText(settled.status, { exact: true })).toBeVisible();
+}
+
+/**
+ * A row of the month table (from `lg` on): one figure per column, after date,
+ * who, what and partner.
+ */
+async function expectTableRow(row: Locator, entry: ModelEntry): Promise<void> {
+	const settled = settlementOf(entry.key);
+	const cells = row.getByRole("cell");
+	await expect(cells.nth(1)).toHaveText(whoOf(entry));
+	await expect(cells.nth(4)).toHaveText(brl(entry.amount));
+	await expect(cells.nth(5)).toHaveText(brl(settled.received));
+	const missing =
+		settled.overpaid > 0
+			? new RegExp(`^pago a mais\\s*${loosely(brl(settled.overpaid))}$`)
+			: settled.open > 0
+				? brl(settled.open)
+				: "—";
+	await expect(cells.nth(6)).toHaveText(missing);
+	await expect(cells.nth(7)).toHaveText(currentTerms(entry).invoice ? "Sim" : "Não");
 	await expect(row.getByText(settled.status, { exact: true })).toBeVisible();
 }
 
@@ -112,7 +133,7 @@ for (const month of MONTHS) {
 		await expect(rows).toHaveCount(ofMonth.length);
 		for (const entry of ofMonth) {
 			// No two seeded entries of a month share a day.
-			await expectRow(rows.filter({ hasText: brDate(entry.date) }), entry);
+			await expectTableRow(rows.filter({ hasText: brDate(entry.date) }), entry);
 		}
 		const settled = ofMonth.map((entry) => settlementOf(entry.key));
 		const sum = (pick: (each: Settlement) => number) =>

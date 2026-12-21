@@ -9,7 +9,7 @@ import {
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, getEntry, updateEntry } from "./entries.ts";
-import { listPatientFollowUps } from "./follow-ups.ts";
+import { createFollowUp, listPatientFollowUps } from "./follow-ups.ts";
 import {
 	createPatient,
 	deletePatient,
@@ -213,5 +213,79 @@ describe("createPatient", () => {
 				version: 1,
 			},
 		});
+	});
+});
+
+describe("the registry list's activity columns", () => {
+	async function listed(name: string) {
+		const found = await searchPatients(app.repos, context, { query: name });
+		return found.patients.find((patient) => patient.name === name);
+	}
+
+	it("shows the latest appointment up to today and the earliest open follow-up", async () => {
+		await seedAppointment(app, context, mine, { date: "2027-01-20" });
+		await seedAppointment(app, context, mine, { date: "2027-03-10" });
+		// Dated after today: not "the last visit" yet.
+		await seedAppointment(app, context, mine, { date: "2027-04-02" });
+		await createFollowUp(app.repos, context, {
+			patientId: mine.patientId,
+			dueDate: "2027-09-10",
+		});
+		await createFollowUp(app.repos, context, {
+			patientId: mine.patientId,
+			dueDate: "2027-03-12",
+		});
+		await createFollowUp(app.repos, context, { patientId: mine.patientId });
+		expect(await listed("Paciente Teste")).toMatchObject({
+			lastAppointment: "2027-03-10",
+			nextFollowUp: { dueDate: "2027-03-12", urgency: "overdue", daysRemaining: -3 },
+		});
+	});
+
+	it("leaves closed follow-ups out and says when the open ones have no date", async () => {
+		const id = await seedPatient(app, context, "Paciente Sem Data");
+		const closed = await createFollowUp(app.repos, context, {
+			patientId: id,
+			dueDate: "2027-03-01",
+		});
+		await app.repos.followUps.update(
+			context.clinic.id,
+			closed.id,
+			{ dueDate: "2027-03-01", status: "attended", notes: null },
+			1,
+		);
+		expect(await listed("Paciente Sem Data")).toMatchObject({
+			lastAppointment: null,
+			nextFollowUp: null,
+		});
+		await createFollowUp(app.repos, context, { patientId: id });
+		expect((await listed("Paciente Sem Data"))?.nextFollowUp).toEqual({
+			dueDate: null,
+			urgency: "undated",
+			daysRemaining: null,
+		});
+	});
+
+	it("never reads another clinic's appointments or follow-ups", async () => {
+		const theirs = await seedRevenueFixture(app, other);
+		await seedAppointment(app, other, theirs, { date: "2027-03-01" });
+		await createFollowUp(app.repos, other, {
+			patientId: theirs.patientId,
+			dueDate: "2027-03-20",
+		});
+		const [visits, nextDue] = await Promise.all([
+			app.repos.entries.lastAppointments(
+				context.clinic.id,
+				[theirs.patientId],
+				"2027-03-15",
+			),
+			app.repos.followUps.nextDueOf(
+				context.clinic.id,
+				[theirs.patientId],
+				["unscheduled", "scheduled"],
+			),
+		]);
+		expect(visits).toEqual([]);
+		expect(nextDue).toEqual([]);
 	});
 });

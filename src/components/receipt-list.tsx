@@ -30,7 +30,8 @@ export interface ReceiptRow extends ReceiptFormValues {
 /**
  * Receipts with their cash-basis tax, commission and profit, and the edit and
  * delete buttons. `showEntry` adds who paid and a link to the entry (the
- * monthly list); the entry's own page leaves it out.
+ * monthly list on phones; wide screens get `ReceiptTable`); the entry's own
+ * page leaves it out.
  *
  * Example: `<ReceiptList clinic={clinic} receipts={month.receipts} showEntry
  * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
@@ -76,6 +77,11 @@ export function ReceiptList({
 	);
 }
 
+/** The payment method of a receipt, or that none was given. */
+export function methodText(receipt: Pick<ReceiptRow, "paymentMethodName">): string {
+	return receipt.paymentMethodName ?? "Forma não informada";
+}
+
 function ReceiptHeadline({
 	clinic,
 	receipt,
@@ -85,7 +91,7 @@ function ReceiptHeadline({
 	receipt: ReceiptRow;
 	showEntry: boolean;
 }) {
-	const method = receipt.paymentMethodName ?? "Forma não informada";
+	const method = methodText(receipt);
 	if (!showEntry) {
 		return (
 			<span className="font-medium break-words">
@@ -123,7 +129,8 @@ function ReceiptFigures({ receipt }: { receipt: ReceiptRow }) {
 	);
 }
 
-function ReceiptButtons({
+/** Edit and delete, each named after the receipt for screen readers. */
+export function ReceiptButtons({
 	receipt,
 	onEdit,
 	onDelete,

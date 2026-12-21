@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { figureOf, openScreen } from "./screen.ts";
+import { figureOf, openScreen, recordRows } from "./screen.ts";
 
 /*
  * What the entry, receipt and contract specs do over and over: open a screen
@@ -224,7 +224,10 @@ export async function expectForecast(
 	await expect(figureOf(scope, "Lucro previsto")).toHaveText(expected.profit);
 }
 
-/** The rows of the lists inside the page's content (not the navigation). */
+/**
+ * The rows of the lists inside the page's content (not the navigation): cards
+ * on phones, table rows where the list is a table.
+ */
 export function listRows(page: Page): Locator {
-	return page.getByRole("main").getByRole("listitem");
+	return recordRows(page);
 }

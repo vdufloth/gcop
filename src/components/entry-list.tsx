@@ -12,6 +12,8 @@ export interface EntryRow {
 	payerName: string | null;
 	procedureName: string | null;
 	description: string | null;
+	partnerName: string | null;
+	hasInvoice: boolean;
 	amountCents: Cents;
 	settlement: Settlement;
 }
@@ -49,8 +51,10 @@ export function overpaidNote(overpaidCents: Cents): string | undefined {
 
 /**
  * Entries as a list of links to their detail: date, patient or payer,
- * procedure or description, amount, received and the status badge. The rows do
- * not preload the detail on hover or touch: a list has dozens of them.
+ * procedure or description, partner and invoice, amount, received and the
+ * status badge (the phone's form; wide screens use `EntryTable` where the
+ * list can be long). The rows do not preload the detail on hover or touch: a
+ * list has dozens of them.
  *
  * Example: `<EntryList clinic="exemplo" entries={month.entries} />`.
  */
@@ -91,7 +95,12 @@ export function EntryList({
 function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean }) {
 	const what = entryWhat(entry);
 	const title = hideWho ? (what ?? "Lançamento") : entryWho(entry);
-	const details = [formatDate(entry.date), hideWho ? null : what].filter(Boolean);
+	const details = [
+		formatDate(entry.date),
+		hideWho ? null : what,
+		entry.partnerName,
+		entry.hasInvoice ? "com NF" : null,
+	].filter(Boolean);
 	return (
 		<span className="flex min-w-0 flex-col gap-0.5">
 			<span className="font-medium break-words">{title}</span>

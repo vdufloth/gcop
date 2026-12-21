@@ -15,6 +15,13 @@
       "when": 1797807386441,
       "tag": "0001_clinic_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797859411394,
+      "tag": "0002_patient_guardian_search",
+      "breakpoints": true
     }
   ]
 }

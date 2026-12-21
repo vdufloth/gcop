@@ -6,6 +6,7 @@ import {
 	type FollowUp,
 	followUpPanel,
 	groupByUrgency,
+	openUrgency,
 	urgency,
 } from "./follow-up.ts";
 
@@ -127,5 +128,15 @@ describe("dueText", () => {
 		expect(dueText(0)).toBe("hoje");
 		expect(dueText(1)).toBe("amanhã");
 		expect(dueText(15)).toBe("em 15 dias");
+	});
+});
+
+describe("openUrgency", () => {
+	it("reads the urgency of an open follow-up from its due date", () => {
+		expect(openUrgency(null, "2027-03-15", 15)).toBe("undated");
+		expect(openUrgency("2027-03-14", "2027-03-15", 15)).toBe("overdue");
+		expect(openUrgency("2027-03-15", "2027-03-15", 15)).toBe("upcoming");
+		expect(openUrgency("2027-03-30", "2027-03-15", 15)).toBe("upcoming");
+		expect(openUrgency("2027-03-31", "2027-03-15", 15)).toBe("later");
 	});
 });

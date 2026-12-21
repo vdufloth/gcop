@@ -2,12 +2,15 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { EntryList, overpaidNote } from "../../../components/entry-list.tsx";
+import { overpaidNote } from "../../../components/entry-list.tsx";
+import { EntryRows } from "../../../components/entry-table.tsx";
+import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
 import { NameFilter } from "../../../components/name-filter.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
+import { useProgressiveRows } from "../../../components/progressive-rows.ts";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { SETTLEMENT_OPTIONS } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
@@ -80,6 +83,11 @@ function Entries() {
 	const entries = list.entries.filter((entry) => billedToMatches(entry, name));
 	const totals = name.trim() === "" ? list.totals : entryTotals(entries);
 	const filtered = Boolean(shown.status || shown.kind || shown.partner || name.trim());
+	// Another month or filter starts the list again from its first rows.
+	const rows = useProgressiveRows(
+		entries,
+		[list.month, search.status, search.kind, list.partnerId, name.trim()].join("|"),
+	);
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -136,8 +144,14 @@ function Entries() {
 					}
 				/>
 			) : (
-				<EntryList clinic={clinic} entries={entries} />
+				<EntryRows clinic={clinic} entries={rows.visible} label="Lançamentos" />
 			)}
+			{rows.hasMore ? (
+				<LoadMore
+					shownText={`Mostrando ${rows.shown} de ${counted(rows.total, "lançamento", "lançamentos")}.`}
+					onLoadMore={rows.showMore}
+				/>
+			) : null}
 		</section>
 	);
 }

@@ -15,11 +15,21 @@ import {
 import {
 	CASH_ENTRIES,
 	CASH_MONTH,
+	LONG_ENTRIES,
+	LONG_MONTH,
 	type SeededEntry,
 	type SeededReceipt,
+	WIDE_MONTH,
+	WIDE_PATIENT,
 } from "../support/entry-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import {
+	expectTableFits,
+	figureOf,
+	showMore,
+	tableRows,
+	uniqueName,
+} from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -53,6 +63,22 @@ function figuresLine({ tax, commission, profit }: Figures): string {
 	return `Imposto ${brl(tax)} · Comissão ${brl(commission)} · Lucro ${brl(profit)}`;
 }
 
+/**
+ * Checks a row's tax, commission and profit: one line on a phone's card, one
+ * column each in the table of wider screens.
+ */
+async function expectFigures(row: Locator, figures: Figures, isPhone: boolean) {
+	if (isPhone) {
+		await expect(row).toContainText(figuresLine(figures));
+		return;
+	}
+	const cells = row.getByRole("cell");
+	await expect(cells.nth(4)).toHaveText(brl(figures.amount));
+	await expect(cells.nth(5)).toHaveText(brl(figures.tax));
+	await expect(cells.nth(6)).toHaveText(brl(figures.commission));
+	await expect(cells.nth(7)).toHaveText(brl(figures.profit));
+}
+
 function totalOf(figures: Figures[]): Figures {
 	const total = { amount: 0, tax: 0, commission: 0, profit: 0 };
 	for (const each of figures) {
@@ -64,9 +90,13 @@ function totalOf(figures: Figures[]): Figures {
 	return total;
 }
 
-/** The receipt rows of the month list (the totals per payment method are a list too). */
+/**
+ * The receipt rows of the month list: the cards of a phone (the totals per
+ * payment method are a list too) or the rows of the table.
+ */
 function receiptRows(page: Page): Locator {
-	return page.getByRole("main").getByRole("listitem").filter({ hasText: "Imposto R$" });
+	const cards = page.getByRole("main").getByRole("listitem");
+	return cards.filter({ hasText: "Imposto R$" }).or(tableRows(page));
 }
 
 async function expectTotals(
@@ -93,6 +123,7 @@ test.describe("month list", () => {
 
 	test("lists each receipt with its tax, commission and profit, and the totals @phone", async ({
 		page,
+		isPhone,
 	}) => {
 		// 200,05 → tax 12,00, commission 80,02; 299,95 → 18,00 and 119,98;
 		// 100,00 → 0 and 25,00; 333,33 → 20,00 and 0. Rounded receipt by receipt.
@@ -109,7 +140,7 @@ test.describe("month list", () => {
 				const row = receiptRows(page).filter({ hasText: brDate(receipt.date) });
 				await expect(row).toContainText(entry.patient ?? "Prefeitura Exemplo");
 				await expect(row).toContainText(receipt.method ?? "Forma não informada");
-				await expect(row).toContainText(figuresLine(figuresOf(entry, receipt)));
+				await expectFigures(row, figuresOf(entry, receipt), isPhone);
 				await expect(row).toContainText(brl(receipt.amount));
 			}
 		}
@@ -146,6 +177,30 @@ test.describe("month list", () => {
 		const unnamed = [figuresOf(contract, contract.receipts[0])];
 		await expectTotals(page, totalOf(unnamed), "1 recebimento no filtro");
 		await expect(receiptRows(page)).toContainText("Prefeitura Exemplo");
+	});
+
+	test("from `md` on, the list is a table with one figure per column", async ({
+		page,
+	}) => {
+		await expect(
+			page.getByRole("table", { name: "Recebimentos" }).getByRole("columnheader"),
+		).toHaveText([
+			"Data",
+			"Paciente / pagador",
+			"Procedimento / observações",
+			"Forma de pagamento",
+			"Valor",
+			"Imposto",
+			"Comissão",
+			"Lucro",
+			"Ações",
+		]);
+		const row = receiptRows(page).filter({ hasText: "15/06/2026" });
+		await expect(row.getByRole("cell").nth(2)).toHaveText("Horas de junho");
+		await expect(row.getByRole("cell").nth(3)).toHaveText("Forma não informada");
+		// A click on the row (not on its buttons) opens the entry it pays.
+		await row.getByRole("cell").nth(3).click();
+		await expectStatus(page, "Parcial");
 	});
 
 	test("links to the month's summary, where the net profit is", async ({ page }) => {
@@ -198,7 +253,7 @@ test.describe("registering", () => {
 			profit: 8100,
 		};
 		await expectTotals(page, expected, "1 recebimento no filtro");
-		await expect(receiptRows(page)).toContainText(figuresLine(expected));
+		await expectFigures(receiptRows(page), expected, false);
 		await expect(receiptRows(page)).toContainText("Sinal.");
 
 		// The payment method is remembered on this device for the next receipt.
@@ -362,4 +417,36 @@ test.describe("changing", () => {
 		await receiptRows(page).getByRole("link", { name: patient }).click();
 		await expectStatus(page, "Pago");
 	});
+});
+
+test("a long month shows its first 50 receipts and the rest on “Mostrar mais” @phone", async ({
+	page,
+}) => {
+	const total = LONG_ENTRIES.length;
+	expect(total).toBeGreaterThan(50);
+	await openReady(page, `/${SLUG}/recebimentos?month=${LONG_MONTH}`, "Recebimentos");
+	await expect(page.getByText(`${total} recebimentos no mês`)).toBeVisible();
+	await expect(receiptRows(page)).toHaveCount(50);
+	await expect(page.getByText(`Mostrando 50 de ${total} recebimentos.`)).toBeVisible();
+	await showMore(page);
+	await expect(receiptRows(page)).toHaveCount(total);
+	await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
+});
+
+test("the table holds its widest rows whole, buttons included, at 1024 and 1280 px", async ({
+	page,
+}) => {
+	for (const width of [1024, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await openReady(page, `/${SLUG}/recebimentos?month=${WIDE_MONTH}`, "Recebimentos");
+		await expect(receiptRows(page).filter({ hasText: WIDE_PATIENT })).toHaveCount(2);
+		await expectTableFits(page.getByRole("table", { name: "Recebimentos" }));
+		for (const action of ["Editar", "Excluir"]) {
+			const button = receiptRows(page)
+				.first()
+				.getByRole("button", { name: new RegExp(`^${action} recebimento`) });
+			await button.scrollIntoViewIfNeeded();
+			await expect(button).toBeInViewport({ ratio: 1 });
+		}
+	}
 });

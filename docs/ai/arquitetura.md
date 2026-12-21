@@ -123,6 +123,10 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de lançamento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
 | `EntryList`, `entryWho`, `entryWhat` | lançamentos como lista de links para o detalhe |
+| `EntryRows` / `EntryTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
+| `RecordTable`, `RecordHead`, `LinkedRow` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
+| `WideOrStacked` (`wide-table.tsx`) | tabela em tela larga, cartões no celular; ponto de troca `md`, `lg` ou `xl` (padrão) |
+| `useProgressiveRows` + `LoadMore` | lista carregada inteira mostrada 50 por vez, com rolagem infinita e "Mostrar mais" |
 | `useReceiptDialogs`, `ReceiptList` | registrar, editar, listar e excluir recebimentos numa tela (o hook cuida de estado, recarga e toast; `ReceiptDialog` e `receipt-target.tsx` por baixo) |
 | `ConcernWarnings` | avisos da confirmação em dois passos |
 | `ForecastSummary` | imposto, comissão, repasse e lucro previstos |
@@ -462,6 +466,10 @@ de `infra/db` muda.
   conhece o banco.
 - As migrations pendentes são aplicadas na subida do container e por
   `mise run db:migrate`.
+- Dado que o SQL sozinho não calcula (tirar acentos como `searchKey`) é preenchido
+  por `infra/db/backfills.ts`, que `runMigrations` roda depois das migrations; cada
+  passo só toca linhas ainda sem o valor, então rodar de novo não faz nada. Hoje:
+  `guardian_search_name` dos pacientes gravados antes da migration `0002`.
 
 ### Arquivos no banco
 
@@ -493,14 +501,16 @@ Regras para a troca custar pouco:
 - consultas pelo query builder do Drizzle (incluindo `count()` e `sum()`); o único
   SQL cru permitido é `coalesce(sum(...), 0)`, em `revenue-sql.ts`. Edição com
   versão usa `UPDATE ... WHERE version = ? RETURNING`. O que depende do driver (abrir a conexão, transação, ping,
-  códigos de erro de restrição) fica em `infra/db/client.ts`, `errors.ts` e
-  `migrate.ts`;
+  códigos de erro de restrição) fica em `infra/db/client.ts`, `errors.ts`,
+  `migrate.ts` e `backfills.ts` (os preenchimentos que rodam depois das migrations
+  usam o driver do SQLite direto, com transação síncrona, e precisam ser reescritos
+  no dialeto novo na troca de banco);
 - ao agrupar (`GROUP BY`) uma consulta com `JOIN`, agrupe também pela chave de cada
   tabela de onde sai coluna (o SQLite aceita sem isso; o PostgreSQL não);
 - comparação de texto sem depender de collation: busca e unicidade usam a forma
   normalizada de `searchKey` (`core/domain/text.ts`), guardada em coluna própria quando
-  a busca é no banco (`patients.search_name`, com `LIKE` sobre texto já em minúsculas
-  e sem curingas; `name_key` nos cadastros de nome único, que também dá a ordem das
+  a busca é no banco (`patients.search_name` e `patients.guardian_search_name`, com
+  `LIKE` sobre texto já em minúsculas e sem curingas; `name_key` nos cadastros de nome único, que também dá a ordem das
   listas). Ordenação de nomes que não têm coluna normalizada é feita na aplicação com
   `compareNames` (`Intl.Collator("pt-BR")`).
 
@@ -771,6 +781,54 @@ limite. Campos de busca mantêm `maxLength`.
 inclusive). Em linhas flex, o item que leva o nome precisa de `min-w-0` (e
 `wrap-anywhere` quando o nome está ao lado de um selo), e uma célula de tabela com
 nome usa `whitespace-normal`.
+
+**Listas longas e tabelas.** As listas de registros (Lançamentos, Recebimentos,
+Pacientes) são tabela de verdade em tela larga e cartões no celular, sem rolagem
+lateral (`WideOrStacked` com `breakpoint`: `lg` para as de dinheiro, que têm nove ou
+dez colunas, `md` para pacientes; as grades de doze meses continuam em `xl`). As
+duas formas saem no HTML e o CSS mostra uma; a escondida fica fora da árvore de
+acessibilidade.
+
+- `RecordTable` usa as partes do `components/ui/table.tsx`, mas não o `Table`
+  (o invólucro dele rola de lado e prenderia o cabeçalho dentro dele): o quadro usa
+  `overflow: clip`, que corta os cantos sem criar caixa de rolagem, e as células do
+  cabeçalho são `sticky top-0`, presas ao alto da janela. Títulos longos quebram
+  linha; valores ficam à direita com `tabular-nums`.
+- Linha inteira clicável sem elemento interativo dentro de outro: a célula do nome
+  tem um link de verdade (`rowLinkProps`, marca `data-row-link`), que é o caminho do
+  teclado e do leitor de tela; o `onClick` da linha (`LinkedRow`) só repassa o
+  clique a esse link, a não ser que o clique seja num link ou botão da linha, venha
+  com tecla modificadora (aba nova é com o próprio link) ou termine uma seleção de
+  texto.
+- **Rolagem infinita dentro do mês.** Lançamentos e Recebimentos continuam com o
+  seletor de mês e o mês vem inteiro do servidor (totais, total por forma e filtros
+  no navegador valem para ele todo). Só o desenho é progressivo: `useProgressiveRows`
+  mostra 50 linhas e mais 50 a cada passo, e volta às primeiras 50 quando muda a
+  chave (mês e filtros). `LoadMore` fica no fim da lista: um `IntersectionObserver`
+  dá o passo quando ele chega a 600 px da janela, e o botão "Mostrar mais" faz o
+  mesmo para teclado, leitor de tela e navegador sem o observador.
+- **Paginação no servidor (Pacientes).** Sem mês, a lista de pacientes vem em
+  páginas de 50 (`searchPatients`): ordem por `search_name` e depois `id`, e a
+  página seguinte é pedida com `after` = id do último paciente recebido
+  (`nextCursor`). O caso de uso busca esse paciente na clínica (id de outra clínica
+  ou inexistente é recusado; `findPageAnchor` devolve o `search_name` guardado) e
+  o repositório filtra
+  `search_name > x OR (search_name = x AND id > y)` (paginação por chave, estável
+  e sem `OFFSET`). O cursor é só um id, validado pelo Zod; o nome nunca vai para a
+  URL (busca e páginas são POST). Cada página traz o último atendimento e o próximo
+  retorno de seus pacientes em duas consultas agrupadas (`entries.lastAppointments`,
+  `followUps.nextDueOf`, com `max`/`min` do query builder), sem uma consulta por
+  paciente. A lista na tela guarda a busca a que responde (`-patient-search.ts`):
+  o cursor só viaja com ela, "Mostrar mais" espera enquanto uma busca está a
+  caminho, e uma página que chega depois de uma busca mais nova é descartada
+  (`appendPage`).
+- **Nada cortado.** O quadro corta o que passa dele, então cada tabela só aparece
+  a partir da largura em que suas colunas cabem com os dados mais largos: nomes e
+  textos quebram linha, datas com complemento ficam em duas linhas (nascimento e
+  idade; data do retorno e "atrasado há…"), só valores e datas não quebram, e as
+  observações do recebimento dividem a coluna do procedimento.
+  `expectTableFits` (`e2e/support/screen.ts`) confere com dados inventados longos
+  em 768/1024/1280 px (pacientes) e 1024/1280 px (lançamentos e recebimentos).
 
 **Título.** Toda tela usa `clinicHead(tela, match)`; com o `match` ele sabe quando a
 tela não pôde ser mostrada (`status` "notFound"/"error") e diz "Página não

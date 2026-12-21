@@ -6,7 +6,10 @@ import {
 	desc,
 	eq,
 	gt,
+	inArray,
 	isNull,
+	lte,
+	max,
 	or,
 	type SQL,
 	sum,
@@ -196,6 +199,24 @@ export function createEntryRepository(db: Db): EntryRepository {
 					...row,
 					receivedCents: Number(row.receivedCents ?? 0),
 				}),
+			);
+		},
+		async lastAppointments(clinicId, patientIds, onOrBefore) {
+			if (patientIds.length === 0) return [];
+			const rows = await db
+				.select({ patientId: entries.patientId, date: max(entries.date) })
+				.from(entries)
+				.where(
+					and(
+						eq(entries.clinicId, clinicId),
+						eq(entries.kind, "appointment"),
+						inArray(entries.patientId, [...patientIds]),
+						lte(entries.date, onOrBefore),
+					),
+				)
+				.groupBy(entries.patientId);
+			return rows.flatMap(({ patientId, date }) =>
+				patientId !== null && date !== null ? [{ patientId, date }] : [],
 			);
 		},
 		async openBalance(clinicId, nameTerm) {

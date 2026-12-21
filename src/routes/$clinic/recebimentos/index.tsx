@@ -2,13 +2,15 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
 import { NameFilter } from "../../../components/name-filter.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
+import { useProgressiveRows } from "../../../components/progressive-rows.ts";
 import { useReceiptDialogs } from "../../../components/receipt-dialogs.tsx";
-import { ReceiptList } from "../../../components/receipt-list.tsx";
+import { ReceiptRows } from "../../../components/receipt-table.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
@@ -88,6 +90,11 @@ function Receipts() {
 	);
 	const narrowed = name.trim() !== "" || methodShown !== "";
 	const totals = narrowed ? receiptTotals(receipts) : list.totals;
+	// Another month or filter starts the list again from its first rows.
+	const rows = useProgressiveRows(
+		receipts,
+		[list.month, name.trim(), methodShown].join("|"),
+	);
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -149,14 +156,20 @@ function Receipts() {
 					}
 				/>
 			) : (
-				<ReceiptList
+				<ReceiptRows
 					clinic={clinic}
-					receipts={receipts}
-					showEntry
+					receipts={rows.visible}
+					label="Recebimentos"
 					onEdit={receiptDialogs.edit}
 					onDelete={receiptDialogs.remove}
 				/>
 			)}
+			{rows.hasMore ? (
+				<LoadMore
+					shownText={`Mostrando ${rows.shown} de ${counted(rows.total, "recebimento", "recebimentos")}.`}
+					onLoadMore={rows.showMore}
+				/>
+			) : null}
 			{receiptDialogs.dialogs}
 		</section>
 	);

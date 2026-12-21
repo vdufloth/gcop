@@ -17,6 +17,7 @@ import {
 	type ModelReceipt,
 	PARTNERS,
 	type PartnerKey,
+	type PatientKey,
 	TAX_RATE_BPS,
 	TODAY,
 } from "./dataset.ts";
@@ -413,6 +414,48 @@ export function followUpGroups(): Record<FollowUpGroup, ModelFollowUp[]> {
 	};
 	for (const followUp of FOLLOW_UPS) groups[followUpGroupOf(followUp)].push(followUp);
 	return groups;
+}
+
+/** What the patient list says of a patient's visits. */
+export interface PatientVisits {
+	/** The latest appointment dated up to today; null with none. */
+	lastAppointment: string | null;
+	/**
+	 * The earliest due date among the open follow-ups: null when they are all
+	 * undated, undefined when there is no open one.
+	 */
+	nextDue: string | null | undefined;
+}
+
+export function patientVisits(patient: PatientKey): PatientVisits {
+	const visits = ENTRIES.filter(
+		(entry) =>
+			entry.kind === "appointment" && entry.patient === patient && entry.date <= TODAY,
+	).map((entry) => entry.date);
+	const open = FOLLOW_UPS.filter(
+		(followUp) => followUp.patient === patient && followUpGroupOf(followUp) !== "done",
+	);
+	const dated = open.flatMap((followUp) =>
+		followUp.dueDate ? [followUp.dueDate] : [],
+	);
+	return {
+		lastAppointment: visits.sort().at(-1) ?? null,
+		nextDue: open.length === 0 ? undefined : (dated.sort()[0] ?? null),
+	};
+}
+
+/**
+ * A patient's age today as the list words it: whole years, or whole months
+ * before the first birthday.
+ */
+export function ageText(birthDate: string): string {
+	const [year, month, day] = birthDate.split("-").map(Number) as number[];
+	const [nowYear, nowMonth, nowDay] = TODAY.split("-").map(Number) as number[];
+	let months = (nowYear - year) * 12 + (nowMonth - month);
+	if (nowDay < day) months -= 1;
+	if (months < 12) return months === 1 ? "1 mês" : `${months} meses`;
+	const years = Math.floor(months / 12);
+	return years === 1 ? "1 ano" : `${years} anos`;
 }
 
 export interface KindLine {

@@ -16,10 +16,20 @@ import {
 import {
 	FILTER_ENTRIES,
 	FILTER_MONTH,
+	LONG_ENTRIES,
+	LONG_MONTH,
 	type SeededEntry,
+	WIDE_MONTH,
+	WIDE_PATIENT,
 } from "../support/entry-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { expectMonth, figureOf, uniqueName } from "../support/screen.ts";
+import {
+	expectMonth,
+	expectTableFits,
+	figureOf,
+	showMore,
+	uniqueName,
+} from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -279,6 +289,7 @@ test.describe("month list", () => {
 
 	test("lists the month with each entry's status and the totals @phone", async ({
 		page,
+		isPhone,
 	}) => {
 		// Faturado 1.600,00; recebido 510,00; em aberto 120,00 + 1.000,00; pago a mais 30,00.
 		expect(listTotals(FILTER_ENTRIES)).toEqual({
@@ -291,16 +302,60 @@ test.describe("month list", () => {
 		await expect(page.getByText("pago a mais R$ 30,00", { exact: true })).toBeVisible();
 
 		const rows = listRows(page);
-		await expect(rows.filter({ hasText: "04/05/2026" })).toContainText("Pago");
-		await expect(rows.filter({ hasText: "11/05/2026" })).toContainText("Parcial");
-		await expect(rows.filter({ hasText: "11/05/2026" })).toContainText(
-			"Recebido R$ 80,00 · falta R$ 120,00",
+		const row = (date: string) => rows.filter({ hasText: date });
+		await expect(row("04/05/2026")).toContainText("Pago");
+		await expect(row("04/05/2026")).toContainText("Parceira A");
+		await expect(row("11/05/2026")).toContainText("Parcial");
+		await expect(row("18/05/2026")).toContainText("Em aberto");
+		if (isPhone) {
+			await expect(row("11/05/2026")).toContainText(
+				"Recebido R$ 80,00 · falta R$ 120,00",
+			);
+			await expect(row("18/05/2026")).toContainText("Nada recebido");
+			await expect(row("18/05/2026")).toContainText("com NF");
+			await expect(row("25/05/2026")).toContainText(
+				"Recebido R$ 130,00 · pago a mais R$ 30,00",
+			);
+			await expect(page.getByRole("table")).toHaveCount(0);
+			return;
+		}
+		// From `md` on, a table: one figure per column.
+		await expect(
+			page.getByRole("table", { name: "Lançamentos" }).getByRole("columnheader"),
+		).toHaveText([
+			"Data",
+			"Paciente / pagador",
+			"Procedimento",
+			"Parceiro",
+			"Valor",
+			"Recebido",
+			"Falta",
+			"NF",
+			"Situação",
+		]);
+		await expect(row("11/05/2026").getByRole("cell")).toHaveText([
+			"11/05/2026",
+			"Paciente Filtro Dois",
+			"Restauração",
+			"Parceira B",
+			"R$ 200,00",
+			"R$ 80,00",
+			"R$ 120,00",
+			"Não",
+			"Parcial",
+		]);
+		await expect(row("18/05/2026").getByRole("cell").nth(7)).toHaveText("Sim");
+		await expect(row("25/05/2026").getByRole("cell").nth(6)).toHaveText(
+			/^pago a mais\s*R\$\s*30,00$/,
 		);
-		await expect(rows.filter({ hasText: "18/05/2026" })).toContainText("Em aberto");
-		await expect(rows.filter({ hasText: "18/05/2026" })).toContainText("Nada recebido");
-		await expect(rows.filter({ hasText: "25/05/2026" })).toContainText(
-			"Recebido R$ 130,00 · pago a mais R$ 30,00",
-		);
+	});
+
+	test("a click anywhere on a row of the table opens the entry", async ({ page }) => {
+		await listRows(page)
+			.filter({ hasText: "11/05/2026" })
+			.getByText("Parceira B")
+			.click();
+		await expectStatus(page, "Parcial");
 	});
 
 	test("filters by status, partner and kind, and keeps them in the address", async ({
@@ -377,7 +432,67 @@ test("a new appointment is listed in its month and found by name", async ({
 	await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
 	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
 	const row = listRows(page);
-	await expect(row).toContainText("15/03/2027 · Limpeza");
+	await expect(row).toContainText("15/03/2027");
+	await expect(row).toContainText("Limpeza");
 	await expect(row).toContainText("R$ 120,00");
 	await expect(row).toContainText("Em aberto");
+});
+
+test.describe("a long month", () => {
+	const total = LONG_ENTRIES.length;
+
+	test.beforeEach(async ({ page }) => {
+		await openReady(page, `/${SLUG}/lancamentos?month=${LONG_MONTH}`, "Lançamentos");
+	});
+
+	test("shows the first 50 and the rest on “Mostrar mais”, with the month's totals @phone", async ({
+		page,
+	}) => {
+		expect(total).toBeGreaterThan(50);
+		const billed = LONG_ENTRIES.reduce((sum, entry) => sum + entry.amount, 0);
+		await expect(page.getByText(`${total} lançamentos no mês`)).toBeVisible();
+		await expect(figureOf(page, "Faturado")).toHaveText(brl(billed));
+		await expect(listRows(page)).toHaveCount(50);
+		await expect(page.getByText(`Mostrando 50 de ${total} lançamentos.`)).toBeVisible();
+		await showMore(page);
+		await expect(listRows(page)).toHaveCount(total);
+		await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
+	});
+
+	test("scrolling to the end of the list brings the next rows by itself", async ({
+		page,
+	}) => {
+		await expect(listRows(page)).toHaveCount(50);
+		await page
+			.getByText(`Mostrando 50 de ${total} lançamentos.`)
+			.scrollIntoViewIfNeeded();
+		await expect(listRows(page)).toHaveCount(total);
+	});
+
+	test("the header row stays in sight while the table scrolls", async ({ page }) => {
+		await listRows(page).nth(40).scrollIntoViewIfNeeded();
+		await expect(
+			page.getByRole("columnheader", { name: "Paciente / pagador" }),
+		).toBeInViewport();
+	});
+
+	test("a filter starts the list again from its first rows", async ({ page }) => {
+		await showMore(page);
+		await expect(listRows(page)).toHaveCount(total);
+		await page.getByLabel("Filtrar por paciente ou pagador").fill("lista longa");
+		await expect(page.getByText(`${total} lançamentos no filtro`)).toBeVisible();
+		await expect(listRows(page)).toHaveCount(50);
+	});
+});
+
+test("the table holds its widest rows whole at 1024 and 1280 px", async ({ page }) => {
+	for (const width of [1024, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await openReady(page, `/${SLUG}/lancamentos?month=${WIDE_MONTH}`, "Lançamentos");
+		await expect(listRows(page).filter({ hasText: WIDE_PATIENT })).toHaveCount(2);
+		await expectTableFits(page.getByRole("table", { name: "Lançamentos" }));
+		const overpaid = listRows(page).filter({ hasText: "05/10/2026" });
+		const status = overpaid.getByText("Pago", { exact: true });
+		await expect(status).toBeInViewport({ ratio: 1 });
+	}
 });

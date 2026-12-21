@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { recordRows } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 
@@ -80,9 +81,7 @@ async function expectAccessible(
 /** The addresses of one entry with receipts and of one patient, read from the lists. */
 async function detailPaths(page: Page): Promise<{ entry: string; patient: string }> {
 	await page.goto(`${HOME}/lancamentos?month=${CURRENT_MONTH}`);
-	const entryLink = page
-		.getByRole("main")
-		.getByRole("listitem")
+	const entryLink = recordRows(page)
 		.filter({ hasText: /Pago|Parcial/ })
 		.getByRole("link")
 		.first();

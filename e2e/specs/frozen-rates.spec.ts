@@ -18,7 +18,7 @@ import {
 	UNINVOICED_ENTRY,
 	UNINVOICED_PATIENT,
 } from "../support/frozen-rates-data.ts";
-import { clinicPath, openScreen, uniqueName } from "../support/screen.ts";
+import { clinicPath, openScreen, tableRows, uniqueName } from "../support/screen.ts";
 import {
 	addPartner,
 	openSettings,
@@ -79,9 +79,13 @@ test("an entry and its receipt keep the tax rate they were created with", async 
 		clinicPath(SLUG, `/recebimentos?month=${SEED_MONTH}`),
 		"Recebimentos",
 	);
-	await expect(
-		page.getByRole("listitem").filter({ hasText: FROZEN_PATIENT }),
-	).toContainText(figures);
+	// From `lg` on the month list is a table: tax, commission and profit in columns.
+	const cells = tableRows(page).filter({ hasText: FROZEN_PATIENT }).getByRole("cell");
+	await expect(cells.nth(5)).toHaveText(brl(receiptTax));
+	await expect(cells.nth(6)).toHaveText(brl(receiptCommission));
+	await expect(cells.nth(7)).toHaveText(
+		brl(FROZEN_ENTRY.received - receiptTax - receiptCommission),
+	);
 });
 
 test("a new entry uses the clinic's current tax rate", async ({ page }) => {

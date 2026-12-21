@@ -81,6 +81,59 @@ export function lineOf(scope: Scope, label: string, amount: string): Locator {
 	return scope.getByRole("listitem").filter({ hasText: text });
 }
 
+/**
+ * The body rows of a screen's record tables (from `md` on), never the header.
+ * Only the layout on screen counts: the hidden one is out of the
+ * accessibility tree.
+ *
+ * Example: `await expect(tableRows(page)).toHaveCount(50)`.
+ */
+export function tableRows(page: Page): Locator {
+	return page
+		.getByRole("main")
+		.getByRole("row")
+		.filter({ has: page.getByRole("cell") });
+}
+
+/**
+ * The records of a screen's lists, in whichever layout is on screen: the
+ * cards of a phone (list items) or the rows of a table.
+ *
+ * Example: `await expect(recordRows(page)).toHaveCount(4)`.
+ */
+export function recordRows(page: Page): Locator {
+	return page.getByRole("main").getByRole("listitem").or(tableRows(page));
+}
+
+/**
+ * Checks that a record table holds all its columns in its frame: the frame
+ * clips what goes past it, so a column too wide would be cut, not scrolled.
+ *
+ * Example: `await expectTableFits(page.getByRole("table", { name: "Pacientes" }))`.
+ */
+export async function expectTableFits(table: Locator): Promise<void> {
+	const sizes = await table.evaluate((node) => ({
+		table: Math.ceil(node.getBoundingClientRect().width),
+		scroll: node.scrollWidth,
+		frame: node.parentElement?.clientWidth ?? 0,
+	}));
+	expect(
+		Math.max(sizes.table, sizes.scroll),
+		`table ${JSON.stringify(sizes)} fits its frame`,
+	).toBeLessThanOrEqual(sizes.frame);
+}
+
+/**
+ * Presses a list's "Mostrar mais" without scrolling to it: scrolling there
+ * would bring the next rows by itself (the end of the list in view), and the
+ * button would leave the page before the click.
+ *
+ * Example: `await showMore(page)`.
+ */
+export async function showMore(page: Page): Promise<void> {
+	await page.getByRole("button", { name: "Mostrar mais" }).dispatchEvent("click");
+}
+
 /** The text as a pattern in which any white space (the app writes "R$" with a no-break space) matches. */
 export function loosely(text: string): string {
 	return escapeRegExp(text).replace(/\s+/g, "\\s+");

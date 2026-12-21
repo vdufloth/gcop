@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { followUpGroups } from "../model/calculator.ts";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { recordRows } from "../support/screen.ts";
 
 /*
  * The menu of a clinic (wide: a row and a "Mais" menu; phone: a bottom bar and
@@ -155,12 +156,7 @@ test.describe("document titles", () => {
 		await expect(page).toHaveTitle(titleOf("Resumo de março de 2027"));
 
 		await page.goto(`${HOME}/lancamentos`);
-		await page
-			.getByRole("main")
-			.getByRole("listitem")
-			.getByRole("link")
-			.first()
-			.click();
+		await recordRows(page).getByRole("link").first().click();
 		await expect(page).toHaveTitle(titleOf("Lançamento"));
 		await page.goto(`${new URL(page.url()).pathname}/editar`);
 		await expect(page).toHaveTitle(titleOf("Editar lançamento"));

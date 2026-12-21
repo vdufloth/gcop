@@ -293,7 +293,7 @@ Casos de uso (`core/use-cases/fixed-costs.ts`):
 - Meses e anos aceitos: de 2000 a 2099.
 - Tudo que grava roda em transação.
 
-## Retornos — `urgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
+## Retornos — `urgency`, `openUrgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
 
 Status: Não agendado, Agendado, Compareceu, Desistiu. Os dois primeiros são "abertos".
 "Data prevista" é quando o paciente deve voltar; "Agendado" diz que a consulta já foi
@@ -449,9 +449,19 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   excluído (`deletePatient`; `getPatient` informa `deletable`). Com vínculos, só
   desativado (`setPatientActive`): some das buscas de escolha e da lista padrão
   (`includeInactive` traz de volta), mantém o histórico e não recebe lançamento novo.
-- **Busca de paciente:** o termo e o nome são comparados na forma normalizada
-  (`searchKey`: minúsculas, sem acentos), guardada em `patients.search_name`. Nada de
-  collation ou função do banco.
+- **Busca de paciente:** o termo é comparado com o nome do paciente e com o do
+  responsável, na forma normalizada (`searchKey`: minúsculas, sem acentos), guardada
+  em `patients.search_name` e `patients.guardian_search_name`. Nada de collation ou
+  função do banco. A lista vem em páginas de 50 (`PATIENT_SEARCH_LIMIT`), na ordem do
+  nome normalizado e depois do id; a página seguinte começa depois do último
+  paciente da anterior (`after`/`nextCursor`), e um id que não é de paciente da
+  clínica é recusado.
+- **Lista de pacientes** (`searchPatients`): a idade sai do nascimento e de "hoje" no
+  fuso da clínica, em anos completos, ou em meses antes do primeiro aniversário
+  (`ageText`). "Último atendimento" é a data do atendimento (não contrato) mais
+  recente até hoje; "Próximo retorno" é a data prevista mais cedo entre os retornos
+  em aberto (não agendado ou agendado), com a urgência da tela de Retornos
+  (`openUrgency`); sem data em nenhum deles, "Sem data".
 
 ## Logo da clínica — `checkLogo`, `inspectLogo`, `core/use-cases/clinic-logo.ts`
 

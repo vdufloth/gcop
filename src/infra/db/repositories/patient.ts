@@ -1,4 +1,4 @@
-import { and, asc, eq, like, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, like, or, type SQL } from "drizzle-orm";
 import type { PatientRepository, PatientSearch } from "../../../core/ports/patient.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
@@ -21,9 +21,24 @@ function searchConditions(clinicId: string, search: PatientSearch): SQL[] {
 	// `searchTerm` comes from `searchKey`, so it has only [a-z0-9 ]: no LIKE
 	// wildcards to escape, and the match is the same on any database.
 	if (search.searchTerm !== "") {
-		conditions.push(like(patients.searchName, `%${search.searchTerm}%`));
+		const term = `%${search.searchTerm}%`;
+		conditions.push(
+			or(
+				like(patients.searchName, term),
+				like(patients.guardianSearchName, term),
+			) as SQL,
+		);
 	}
+	if (search.after !== undefined) conditions.push(afterCondition(search.after));
 	return conditions;
+}
+
+/** After `after` in the list order (normalized name, then id): the next page. */
+function afterCondition(after: { searchName: string; id: string }): SQL {
+	return or(
+		gt(patients.searchName, after.searchName),
+		and(eq(patients.searchName, after.searchName), gt(patients.id, after.id)),
+	) as SQL;
 }
 
 export function createPatientRepository(db: Db): PatientRepository {
@@ -42,6 +57,13 @@ export function createPatientRepository(db: Db): PatientRepository {
 		async findById(clinicId, patientId) {
 			const [row] = await db
 				.select(columns)
+				.from(patients)
+				.where(byId(clinicId, patientId));
+			return row ?? null;
+		},
+		async findPageAnchor(clinicId, patientId) {
+			const [row] = await db
+				.select({ searchName: patients.searchName, id: patients.id })
 				.from(patients)
 				.where(byId(clinicId, patientId));
 			return row ?? null;

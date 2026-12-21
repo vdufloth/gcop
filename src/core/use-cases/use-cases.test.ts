@@ -33,6 +33,7 @@ beforeEach(async () => {
 		searchName: "paciente teste",
 		birthDate: null,
 		guardianName: null,
+		guardianSearchName: null,
 		guardianPhone: null,
 		notes: null,
 		active: true,

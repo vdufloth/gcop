@@ -5,8 +5,10 @@ import {
 	type DeletePatientInput,
 	deletePatient,
 	getPatient,
+	type SearchPatientChoicesInput,
 	type SearchPatientsInput,
 	type SetPatientActiveInput,
+	searchPatientChoices,
 	searchPatients,
 	setPatientActive,
 	type UpdatePatientInput,
@@ -25,6 +27,14 @@ export const findPatients = createServerFn({ method: "POST" })
 	.validator(clinicRequest<SearchPatientsInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return searchPatients(repositories(), context, data.input);
+	});
+
+/** The patient picker's choices; POST for the same reason as `findPatients`. */
+export const findPatientChoices = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicRequest<SearchPatientChoicesInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return searchPatientChoices(repositories(), context, data.input);
 	});
 
 export const getPatientRecord = createServerFn({ method: "GET" })

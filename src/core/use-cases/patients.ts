@@ -1,6 +1,15 @@
 import { z } from "zod";
-import { EARLIEST_BIRTH_DATE, isIsoDate } from "../domain/dates.ts";
-import { OPEN_FOLLOW_UP_STATUSES } from "../domain/follow-up.ts";
+import {
+	daysBetween,
+	EARLIEST_BIRTH_DATE,
+	type IsoDate,
+	isIsoDate,
+} from "../domain/dates.ts";
+import {
+	type FollowUpUrgency,
+	OPEN_FOLLOW_UP_STATUSES,
+	openUrgency,
+} from "../domain/follow-up.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
 import { searchKey, TEXT_LIMITS } from "../domain/text.ts";
@@ -14,15 +23,19 @@ import {
 	recordId,
 	recordName,
 	recordVersion,
+	requiredId,
 } from "./shared.ts";
 
 type Repos = Pick<Repositories, "patients">;
+type ListRepos = Pick<Repositories, "patients" | "entries" | "followUps">;
 type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Paciente não encontrado.";
 
-/** How many patients a search returns at most. */
+/** How many patients a page of a search holds. */
 export const PATIENT_SEARCH_LIMIT = 50;
+/** How many patients a picker offers while a name is typed. */
+export const PATIENT_CHOICES_LIMIT = 8;
 
 const patientFields = {
 	name: recordName,
@@ -70,6 +83,16 @@ export const searchPatientsInput = z.object({
 		.default(""),
 	/** The registry screen may list deactivated patients; pickers never do. */
 	includeInactive: z.boolean({ error: "Filtro inválido." }).default(false),
+	/** `nextCursor` of the previous page; absent for the first one. */
+	after: requiredId("Página inválida.")
+		.nullish()
+		.transform((value) => value ?? null),
+});
+export const patientChoicesInput = z.object({
+	query: z
+		.string({ error: "Busca inválida." })
+		.max(120, "Busca longa demais.")
+		.default(""),
 });
 export const getPatientInput = z.object({ id: recordId });
 /** Set after the user saw the duplicate warning and chose to go on. */
@@ -93,6 +116,7 @@ export const setPatientActiveInput = z.object({
 export const deletePatientInput = z.object({ id: recordId });
 
 export type SearchPatientsInput = z.input<typeof searchPatientsInput>;
+export type SearchPatientChoicesInput = z.input<typeof patientChoicesInput>;
 export type CreatePatientInput = z.input<typeof createPatientInput>;
 export type UpdatePatientInput = z.input<typeof updatePatientInput>;
 export type SetPatientActiveInput = z.input<typeof setPatientActiveInput>;
@@ -108,12 +132,42 @@ export type UpdatePatientResult =
 	/** Nothing was saved: the new name is another patient's and the caller did not confirm. */
 	| { status: "duplicate"; matches: Patient[] };
 
+/** The open follow-up a patient is expected back for, the earliest one. */
+export interface NextFollowUpView {
+	/** Null when no open follow-up has a date yet. */
+	dueDate: IsoDate | null;
+	urgency: Exclude<FollowUpUrgency, "done">;
+	/** Days until the due date; negative when overdue, null when undated. */
+	daysRemaining: number | null;
+}
+
+/** A patient as the registry list shows it. */
+export interface PatientListItem extends Patient {
+	/** Date of the latest appointment up to today; null with none. */
+	lastAppointment: IsoDate | null;
+	/** Null without an open follow-up. */
+	nextFollowUp: NextFollowUpView | null;
+}
+
+/** A page of a patient search. */
+export interface PatientPage {
+	patients: PatientListItem[];
+	hasMore: boolean;
+	/** What to send as `after` for the next page; null on the last one. */
+	nextCursor: string | null;
+}
+
 /** A patient as its own page shows it. */
 export interface PatientDetail extends Patient {
 	/** Follow-ups still open (unscheduled or scheduled): deactivating asks about them. */
 	openFollowUps: number;
 	/** No entry and no follow-up points to it: it may be deleted, not only deactivated. */
 	deletable: boolean;
+}
+
+/** What the search by the guardian matches; null without a guardian. */
+function guardianSearchName(guardianName: string | null): string | null {
+	return guardianName === null ? null : searchKey(guardianName);
 }
 
 function assertBirthDate(birthDate: string | null, context: ClinicContext): void {
@@ -130,24 +184,103 @@ function assertBirthDate(birthDate: string | null, context: ClinicContext): void
 }
 
 /**
- * Patients whose name contains the query, ignoring case and accents. An empty
- * query lists the first patients by name. Deactivated patients are left out
- * unless `includeInactive`. `hasMore` tells the list was cut.
+ * Patients whose name, or whose guardian's name, contains the query, ignoring
+ * case and accents, by name, a page of `PATIENT_SEARCH_LIMIT` at a time. An
+ * empty query lists everyone. Deactivated patients are left out unless
+ * `includeInactive`. `after` is the `nextCursor` of the previous page (the id
+ * of its last patient); an id of no patient of the clinic is refused.
+ *
+ * Each patient comes with the date of the latest appointment and the earliest
+ * open follow-up, read for the whole page at once.
+ *
+ * Example: `searchPatients(repos, context, { query: "ana", after: page.nextCursor })`.
  */
 export async function searchPatients(
-	repos: Repos,
+	repos: ListRepos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<{ patients: Patient[]; hasMore: boolean }> {
-	const { query, includeInactive } = searchPatientsInput.parse(rawInput);
-	const found = await repos.patients.search(context.clinic.id, {
+): Promise<PatientPage> {
+	const { query, includeInactive, after } = searchPatientsInput.parse(rawInput);
+	const clinicId = context.clinic.id;
+	const found = await repos.patients.search(clinicId, {
 		searchTerm: searchKey(query),
 		includeInactive,
 		limit: PATIENT_SEARCH_LIMIT + 1,
+		after: await pageAnchor(repos, clinicId, after),
 	});
+	const page = found.slice(0, PATIENT_SEARCH_LIMIT);
+	const hasMore = found.length > PATIENT_SEARCH_LIMIT;
 	return {
-		patients: found.slice(0, PATIENT_SEARCH_LIMIT),
-		hasMore: found.length > PATIENT_SEARCH_LIMIT,
+		patients: await withActivity(repos, context, page),
+		hasMore,
+		nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+	};
+}
+
+/**
+ * The active patients a picker offers for what was typed: those whose name or
+ * guardian's name contains it (case and accents ignored), the first
+ * `PATIENT_CHOICES_LIMIT` by name. Lighter than `searchPatients`: no pages and
+ * no visits, since it runs as the name is typed.
+ *
+ * Example: `searchPatientChoices(repos, context, { query: "ana" })`.
+ */
+export async function searchPatientChoices(
+	repos: Repos,
+	context: ClinicContext,
+	rawInput: unknown,
+): Promise<Patient[]> {
+	const { query } = patientChoicesInput.parse(rawInput);
+	return repos.patients.search(context.clinic.id, {
+		searchTerm: searchKey(query),
+		includeInactive: false,
+		limit: PATIENT_CHOICES_LIMIT,
+	});
+}
+
+/** Where the next page starts: the last patient of the previous one. */
+async function pageAnchor(
+	repos: Repos,
+	clinicId: string,
+	after: string | null,
+): Promise<{ searchName: string; id: string } | undefined> {
+	if (after === null) return undefined;
+	const anchor = await repos.patients.findPageAnchor(clinicId, after);
+	if (!anchor) throw new DomainError("invalid", "Página inválida. Busque de novo.");
+	return anchor;
+}
+
+/** Adds the latest appointment and the next follow-up to a page of patients. */
+async function withActivity(
+	repos: ListRepos,
+	context: ClinicContext,
+	page: Patient[],
+): Promise<PatientListItem[]> {
+	const clinicId = context.clinic.id;
+	const ids = page.map((patient) => patient.id);
+	const [visits, followUps] = await Promise.all([
+		repos.entries.lastAppointments(clinicId, ids, context.today),
+		repos.followUps.nextDueOf(clinicId, ids, OPEN_FOLLOW_UP_STATUSES),
+	]);
+	const lastVisit = new Map(visits.map((visit) => [visit.patientId, visit.date]));
+	const nextDue = new Map(followUps.map((next) => [next.patientId, next.dueDate]));
+	return page.map((patient) => ({
+		...patient,
+		lastAppointment: lastVisit.get(patient.id) ?? null,
+		nextFollowUp: nextDue.has(patient.id)
+			? nextFollowUpView(nextDue.get(patient.id) ?? null, context)
+			: null,
+	}));
+}
+
+function nextFollowUpView(
+	dueDate: IsoDate | null,
+	context: ClinicContext,
+): NextFollowUpView {
+	return {
+		dueDate,
+		urgency: openUrgency(dueDate, context.today, context.clinic.followUpAlertDays),
+		daysRemaining: dueDate === null ? null : daysBetween(context.today, dueDate),
 	};
 }
 
@@ -202,7 +335,11 @@ export async function createPatient(
 		}
 		const id = newId();
 		const patient = { id, ...input, active: true };
-		await tx.patients.insert(clinicId, { ...patient, searchName });
+		await tx.patients.insert(clinicId, {
+			...patient,
+			searchName,
+			guardianSearchName: guardianSearchName(input.guardianName),
+		});
 		return { status: "created", id, patient: { ...patient, version: 1 } };
 	});
 }
@@ -234,7 +371,11 @@ export async function updatePatient(
 		const saved = await tx.patients.update(
 			clinicId,
 			id,
-			{ ...changes, searchName },
+			{
+				...changes,
+				searchName,
+				guardianSearchName: guardianSearchName(changes.guardianName),
+			},
 			version,
 		);
 		assertSaved(saved);

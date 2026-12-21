@@ -1,11 +1,17 @@
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
+import { backfillGuardianSearchNames } from "./backfills.ts";
 import type { Db } from "./client.ts";
 
-/** Applies every pending migration from the `drizzle/` folder. */
+/**
+ * Applies every pending migration from the `drizzle/` folder, then the data
+ * steps SQL cannot do (`backfills.ts`; each one only touches rows still
+ * missing its value).
+ */
 export function runMigrations(db: Db, migrationsFolder = "./drizzle"): void {
 	migrate(db, { migrationsFolder });
+	backfillGuardianSearchNames(db);
 }
 
 function appliedMigrationCount(db: Db): number {

@@ -70,6 +70,12 @@ export interface OpenBalance {
 	openCents: Cents;
 }
 
+/** The date of a patient's latest appointment. */
+export interface LastAppointment {
+	patientId: string;
+	date: IsoDate;
+}
+
 export interface EntryRepository {
 	/**
 	 * Stores a new entry at version 1. An id already in use (by this clinic or
@@ -87,6 +93,15 @@ export interface EntryRepository {
 		clinicId: string,
 		period: { from: IsoDate; to: IsoDate },
 	): Promise<StatementEntry[]>;
+	/**
+	 * For each of the patients that has one, the date of the latest appointment
+	 * dated up to `onOrBefore`; in one query, for a page of a list.
+	 */
+	lastAppointments(
+		clinicId: string,
+		patientIds: readonly string[],
+		onOrBefore: IsoDate,
+	): Promise<LastAppointment[]>;
 	/** Totals of every entry with a balance, optionally narrowed by name. */
 	openBalance(clinicId: string, nameTerm: string): Promise<OpenBalance>;
 	/**

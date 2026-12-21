@@ -19,10 +19,12 @@ Disponível hoje:
   líquido, que levam ao resumo do mês), os lançamentos em aberto, os retornos
   atrasados e próximos e atalhos para lançar e receber.
 - Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
-  por situação, parceiro, tipo e nome, visão "Em aberto" de todos os meses,
+  por situação, parceiro, tipo e nome (tabela no computador, cartões no celular,
+  50 por vez com rolagem infinita), visão "Em aberto" de todos os meses,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
-- Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um,
+- Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um
+  (tabela no computador, cartões no celular, 50 por vez com rolagem infinita),
   totais por forma de pagamento, inclusão rápida a partir dos lançamentos em aberto,
   edição e exclusão. Cada recebimento guarda imposto, comissão e parceiro do momento
   em que foi registrado: editar o lançamento depois não reescreve meses fechados.
@@ -55,7 +57,9 @@ Disponível hoje:
 - Tela de entrada com a marca da clínica: logo, nome e tema da clínica do link aberto
   ou da última em que se entrou neste navegador; sem isso, a tela neutra do GCOP. O
   aplicativo instalado continua "GCOP" com o ícone do dente.
-- Pacientes: busca por nome (ignora maiúsculas e acentos), cadastro, edição, ficha
+- Pacientes: busca pelo nome do paciente ou do responsável (ignora maiúsculas e
+  acentos), lista em páginas de 50 com rolagem infinita, com responsável, WhatsApp,
+  idade, último atendimento e próximo retorno, cadastro, edição, ficha
   com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
   excluir.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os

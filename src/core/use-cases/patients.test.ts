@@ -4,7 +4,9 @@ import type { ClinicContext } from "./context.ts";
 import {
 	createPatient,
 	getPatient,
+	PATIENT_CHOICES_LIMIT,
 	PATIENT_SEARCH_LIMIT,
+	searchPatientChoices,
 	searchPatients,
 	updatePatient,
 } from "./patients.ts";
@@ -142,16 +144,65 @@ describe("searchPatients", () => {
 		expect(await namesFor("j%o")).toEqual([]);
 	});
 
-	it("caps the list and says there is more", async () => {
-		for (let index = 0; index < PATIENT_SEARCH_LIMIT; index++) {
-			await create(`Paciente Lote ${index}`);
+	it("pages the list by name, each page after the last one", async () => {
+		for (let index = 0; index < PATIENT_SEARCH_LIMIT + 5; index++) {
+			await create(`Paciente Lote ${String(index).padStart(2, "0")}`);
 		}
-		const result = await searchPatients(app.repos, context, { query: "" });
-		expect(result.patients).toHaveLength(PATIENT_SEARCH_LIMIT);
-		expect(result.hasMore).toBe(true);
+		const first = await searchPatients(app.repos, context, { query: "lote" });
+		expect(first.patients).toHaveLength(PATIENT_SEARCH_LIMIT);
+		expect(first.hasMore).toBe(true);
+		expect(first.nextCursor).toBe(first.patients.at(-1)?.id);
+		const second = await searchPatients(app.repos, context, {
+			query: "lote",
+			after: first.nextCursor,
+		});
+		expect(second.patients.map((patient) => patient.name)).toEqual([
+			"Paciente Lote 50",
+			"Paciente Lote 51",
+			"Paciente Lote 52",
+			"Paciente Lote 53",
+			"Paciente Lote 54",
+		]);
+		expect(second).toMatchObject({ hasMore: false, nextCursor: null });
 		const narrowed = await searchPatients(app.repos, context, { query: "lote 1" });
-		expect(narrowed.hasMore).toBe(false);
-		expect(narrowed.patients).toHaveLength(11);
+		expect(narrowed).toMatchObject({ hasMore: false, nextCursor: null });
+	});
+
+	it("pages homonyms by id, so none is skipped or repeated", async () => {
+		const ids: string[] = [];
+		for (let index = 0; index < PATIENT_SEARCH_LIMIT + 2; index++) {
+			ids.push(await create("Paciente Homônimo", { allowDuplicate: true }));
+		}
+		const first = await searchPatients(app.repos, context, { query: "homonimo" });
+		const second = await searchPatients(app.repos, context, {
+			query: "homonimo",
+			after: first.nextCursor,
+		});
+		const listed = [...first.patients, ...second.patients].map((patient) => patient.id);
+		expect(listed).toEqual([...ids].sort());
+	});
+
+	it("refuses a page cursor of no patient of the clinic", async () => {
+		const foreign = await create("Paciente De Outra", {}, other);
+		await expect(
+			searchPatients(app.repos, context, { query: "", after: foreign }),
+		).rejects.toMatchObject({ code: "invalid" });
+		await expect(
+			searchPatients(app.repos, context, { query: "", after: 42 }),
+		).rejects.toThrow("Página inválida.");
+	});
+
+	it("also finds a patient by the guardian's name, ignoring case and accents", async () => {
+		const id = await create("Criança Teste", { guardianName: "Mãe Exemplar" });
+		expect(await namesFor("MAE exemplar")).toEqual(["Criança Teste"]);
+		await updatePatient(app.repos, context, {
+			id,
+			version: 1,
+			name: "Criança Teste",
+			guardianName: "Pai Exemplar",
+		});
+		expect(await namesFor("mae")).toEqual([]);
+		expect(await namesFor("pai exemplar")).toEqual(["Criança Teste"]);
 	});
 
 	it("finds a patient by the new name after an edit", async () => {
@@ -168,6 +219,31 @@ describe("searchPatients", () => {
 			guardianPhone: "1134567890",
 			birthDate: null,
 		});
+	});
+});
+
+describe("searchPatientChoices", () => {
+	it("offers a few active patients by their name or their guardian's", async () => {
+		for (let index = 0; index < PATIENT_CHOICES_LIMIT + 2; index++) {
+			await create(`Paciente Escolha ${index}`);
+		}
+		const child = await create("Criança Teste", { guardianName: "Mãe Escolhida" });
+		await app.repos.patients.update(context.clinic.id, child, { active: true }, 1);
+		const many = await searchPatientChoices(app.repos, context, { query: "escolha" });
+		expect(many).toHaveLength(PATIENT_CHOICES_LIMIT);
+		const byGuardian = await searchPatientChoices(app.repos, context, {
+			query: "mae escolhida",
+		});
+		expect(byGuardian.map((patient) => patient.name)).toEqual(["Criança Teste"]);
+		const inactive = await create("Paciente Escolha Inativo");
+		await app.repos.patients.update(context.clinic.id, inactive, { active: false }, 1);
+		const names = (
+			await searchPatientChoices(app.repos, context, { query: "inativo" })
+		).map((patient) => patient.name);
+		expect(names).toEqual([]);
+		expect(await searchPatientChoices(app.repos, other, { query: "escolha" })).toEqual(
+			[],
+		);
 	});
 });
 

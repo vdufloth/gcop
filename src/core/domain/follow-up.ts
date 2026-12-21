@@ -49,8 +49,21 @@ export function urgency(
 	alertDays: number,
 ): FollowUpUrgency {
 	if (!isOpen(followUp.status)) return "done";
-	const remaining = daysRemaining(followUp, today);
-	if (remaining === null) return "undated";
+	return openUrgency(followUp.dueDate, today, alertDays);
+}
+
+/**
+ * The urgency of a follow-up known to be open, from its due date alone.
+ *
+ * Example: `openUrgency("2027-03-10", "2027-03-15", 15)` → `"overdue"`.
+ */
+export function openUrgency(
+	dueDate: IsoDate | null,
+	today: IsoDate,
+	alertDays: number,
+): Exclude<FollowUpUrgency, "done"> {
+	if (dueDate === null) return "undated";
+	const remaining = daysBetween(today, dueDate);
 	if (remaining < 0) return "overdue";
 	return remaining <= alertDays ? "upcoming" : "later";
 }

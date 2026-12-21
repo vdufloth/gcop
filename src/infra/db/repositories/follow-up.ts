@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, lt, min, type SQL } from "drizzle-orm";
 import type {
 	FollowUpFilter,
 	FollowUpListItem,
@@ -128,6 +128,20 @@ export function createFollowUpRepository(db: Db): FollowUpRepository {
 		},
 		async count(clinicId, filter) {
 			return db.$count(followUps, and(...conditionsOf(clinicId, filter)));
+		},
+		async nextDueOf(clinicId, patientIds, statuses) {
+			if (patientIds.length === 0) return [];
+			// MIN ignores NULL: a patient whose open follow-ups are all undated gets null.
+			return db
+				.select({ patientId: followUps.patientId, dueDate: min(followUps.dueDate) })
+				.from(followUps)
+				.where(
+					and(
+						...conditionsOf(clinicId, { statuses }),
+						inArray(followUps.patientId, [...patientIds]),
+					),
+				)
+				.groupBy(followUps.patientId);
 		},
 		async update(clinicId, followUpId, changes, expectedVersion) {
 			const saved = await db

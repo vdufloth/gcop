@@ -40,7 +40,7 @@ export function dueLine(followUp: FollowUpView, short = false): string {
  * green; "later" in the text colour. The words say it too: colour is never
  * the only sign.
  */
-const URGENCY_TEXT: Record<FollowUpView["urgency"], string> = {
+export const URGENCY_TEXT: Record<FollowUpView["urgency"], string> = {
 	overdue: "font-medium text-urgency-overdue",
 	upcoming: "font-medium text-urgency-upcoming",
 	undated: "text-muted-foreground",
