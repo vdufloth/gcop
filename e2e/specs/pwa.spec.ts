@@ -112,6 +112,21 @@ test("the manifest is linked and served, and its icons resolve", async ({ page }
 	}
 });
 
+test("files that keep their address between deploys are never kept by a CDN", async ({
+	page,
+}) => {
+	for (const path of [
+		"/sw.js",
+		"/manifest.webmanifest",
+		"/offline.html",
+		"/offline.js",
+	]) {
+		const answer = await page.request.get(path);
+		expect(answer.status(), path).toBe(200);
+		expect(answer.headers()["cache-control"], path).toBe("no-cache");
+	}
+});
+
 test("the service worker registers and caches only versioned static files", async ({
 	page,
 }) => {

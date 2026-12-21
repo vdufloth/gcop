@@ -59,6 +59,10 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
     responde o login;
   - "Sair" mantém o cookie `gcop-last-clinic` (só o endereço da clínica, para o
     login seguinte mostrar o nome, o logo e o tema dela);
+  - arquivo estático de endereço fixo (`/sw.js`, manifesto, página sem conexão) sai com
+    `Cache-Control: no-cache` (`routeRules` em `vite.config.ts`): a Cloudflare guarda
+    `.js` e `.html` por padrão e entregaria o service worker do deploy anterior.
+    Arquivo estático novo de endereço fixo entra nessa lista;
   - fora isso, o aparelho guarda só escolhas sem dado de paciente
     (`lib/device-choices.ts`). Sem conexão, nada é guardado para enviar depois.
 
