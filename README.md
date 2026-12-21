@@ -198,6 +198,11 @@ Regras de conversão e causas das diferenças: `docs/ai/importacao-2026.md`.
 
 A aplicação é um único container com o banco SQLite em um volume.
 
+A instância do mantenedor é publicada automaticamente a cada push no `main` com o CI
+verde: o CI publica a imagem em `ghcr.io/vdufloth/gcop` (tags `sha-<commit>` e `main`)
+e um publicador no servidor segue a tag `main`. Outra instalação pode fixar uma
+versão (`sha-<commit>` ou `v*`) ou seguir o mesmo caminho.
+
 ```bash
 cp .env.example .env
 # Em .env: BETTER_AUTH_URL com o endereço público (https://...), BETTER_AUTH_SECRET

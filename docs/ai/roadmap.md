@@ -24,8 +24,9 @@ commit.
 | 9.2a | Atritos do dia a dia (`backlog-ui.md`): toque antes da hidratação, 16 px e 44 px no celular, abas que rolam, texto longo, diálogos com rodapé fixo, toasts embaixo, seletor de mês próprio, recarga após deploy, `/login` com sessão, títulos de erro, "Sair" único com confirmação, avisos ao ativar/desativar, contador de caracteres, "pago a mais" no ano, nascimento na lista de pacientes, retornos compactos no Início | feito |
 | 9.2b | Acessibilidade (`backlog-ui.md`): voltar à página pedida depois de entrar (`redirect` validado), foco devolvido a quem abriu o diálogo, "Pular para o conteúdo", descrição dos diálogos, prévia lida pelo leitor de tela, busca com setas (combobox), tabelas com legenda e `scope`, selos fora dos títulos, anel de foco visível, axe em todas as telas no e2e (contraste fica com o tema) | feito |
 | 9.3 | Tema por clínica e marca no login (`backlog-ui.md`, `temas-propostos.md`): quatro temas prontos (Lavanda padrão, Rosa Algodão, Menta, Céu) escolhidos em Configurações e aplicados pelo servidor, fontes no próprio app, flores nas margens e no cabeçalho, cores de situação e urgência comuns a todos, contraste AA conferido por teste e pelo axe em cada tema, login com nome, logo e tema da clínica (pelo `redirect` ou pelo cookie da última clínica), logo público por token, cor de acento no PDF | feito |
-| 10 | Hospedagem e deploy automático | em andamento |
+| 10 | Hospedagem e deploy automático | feito |
 | 10a | Pronto para produção: endereço do visitante por cabeçalho configurado (`GCOP_CLIENT_IP_HEADER`), limite por endereço nas rotas sem sessão (marca do login e logo), cabeçalhos de segurança e CSP com *nonce* enviados pelo app, imagem publicada no GHCR pelo CI (`sha-<commit>`, `main`, `v*`; deploy fixa o digest) | feito |
+| 10b | Implantação (repositório Ansible do mantenedor): container atrás do Cloudflare Tunnel, deploy contínuo a cada push no `main` com CI verde (um publicador no servidor segue a tag `main`, copia o banco antes, espera ficar saudável e volta sozinho banco e versão em caso de falha), backup diário do banco, importação real de 2026 com paridade conferida | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -43,7 +44,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - PostgreSQL (ver `arquitetura.md`).
 - Entrada de novas clínicas e troca de clínica na interface.
 - Papéis com permissões diferentes (recepção, parceiro com acesso ao próprio relatório).
-- Backup automático do banco (feito fora deste repositório, na implantação).
 
 ## Pendências técnicas conhecidas
 
@@ -52,11 +52,11 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   lançador, áreas seguras com notch e barra de gestos, página "Sem conexão" e a
   troca do cache depois de um deploy. Só foram testados no Chromium headless.
 
-- **Fase 10, fora deste repositório:** a implantação (a imagem do GHCR fixada por
-  digest, atrás do Cloudflare, com `GCOP_CLIENT_IP_HEADER=cf-connecting-ip`), o
-  backup diário do volume e a importação real de 2026 ficam no repositório Ansible
-  do mantenedor. Depois disso, conferir o web-app em aparelho de verdade
-  (item acima).
+- **Implantação (10b), fora deste repositório:** fica no repositório Ansible do
+  mantenedor. Todo push no `main` com CI verde vai para produção em poucos minutos:
+  o publicador do servidor segue a tag `main`, que o CI só move depois de todos os
+  jobs passarem. Uma migration nova roda sobre os dados reais nesse momento; o
+  publicador copia o banco antes e volta a cópia se o container não ficar saudável.
 - **(feito na 10a) endereço do visitante e limite das rotas públicas.** O login e as
   rotas sem sessão leem o endereço do mesmo jeito (`infra/auth/client-address.ts`),
   só do cabeçalho em `GCOP_CLIENT_IP_HEADER`, **obrigatório em produção** (o
