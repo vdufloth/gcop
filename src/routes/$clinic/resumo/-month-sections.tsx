@@ -3,7 +3,6 @@ import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Section } from "../../../components/section.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
-import { Badge } from "../../../components/ui/badge.tsx";
 import type { YearMonth } from "../../../core/domain/dates.ts";
 import type { EntryKind } from "../../../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../../../core/domain/money.ts";
@@ -89,11 +88,15 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 					cents={summary.materialCents}
 				/>
 				<Line
-					label="(=) Lucro antes dos custos fixos"
-					cents={summary.profitBeforeFixedCostsCents}
+					label="(=) Lucro antes das despesas"
+					cents={summary.profitBeforeExpensesCents}
 					strong
 				/>
-				<Line label="(−) Custos fixos" cents={summary.fixedCostsCents} />
+				<Line
+					label="(−) Despesas"
+					note="vencendo no mês, pagas ou não"
+					cents={summary.expensesCents}
+				/>
 				<Line label="(=) Lucro líquido" cents={summary.netProfitCents} strong />
 			</Lines>
 		</Section>
@@ -328,7 +331,8 @@ export function TransferLines({
 	);
 }
 
-export function FixedCostLines({
+/** The month's expenses that count in the result, by category, each a link to them. */
+export function ExpenseLines({
 	clinic,
 	month,
 	rows,
@@ -336,27 +340,29 @@ export function FixedCostLines({
 }: {
 	clinic: string;
 	month: YearMonth;
-	rows: MonthStatement["fixedCosts"];
+	rows: MonthStatement["expenses"];
 	totalCents: Cents;
 }) {
 	return (
-		<Section title="Custos fixos do mês">
+		<Section title="Despesas do mês">
 			{rows.length === 0 ? (
-				<p className="text-sm text-muted-foreground">Nenhum custo fixo neste mês.</p>
+				<p className="text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>
 			) : (
 				<Lines>
 					{rows.map((row) => (
 						<Line
-							key={row.id}
+							key={row.categoryId}
 							label={
-								<>
-									{row.description}{" "}
-									{row.source === "override" ? (
-										<Badge variant="secondary">valor do mês</Badge>
-									) : null}
-								</>
+								<Link
+									to="/$clinic/despesas"
+									params={{ clinic }}
+									search={{ month, category: row.categoryId }}
+									className={linkStyle}
+								>
+									{row.categoryName}
+								</Link>
 							}
-							note={row.category}
+							note={`${row.groupName} · ${counted(row.count, "despesa", "despesas")}`}
 							cents={row.amountCents}
 						/>
 					))}
@@ -365,12 +371,12 @@ export function FixedCostLines({
 			)}
 			<p className="text-sm">
 				<Link
-					to="/$clinic/custos-fixos"
+					to="/$clinic/despesas"
 					params={{ clinic }}
 					search={{ month }}
 					className={linkStyle}
 				>
-					Ver ou alterar os custos fixos
+					Ver ou alterar as despesas do mês
 				</Link>
 			</p>
 		</Section>

@@ -13,7 +13,8 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito |
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
-| 7 | Custos fixos | `/$clinic/custos-fixos` | Custos Fixos | feito |
+| 7 | Despesas | `/$clinic/despesas` | Custos Fixos | feito |
+| 7b | Fluxo de caixa | `/$clinic/fluxo-de-caixa` (`/custos-fixos` redireciona para cá) | — | feito |
 | 8 | Resumo | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
@@ -106,7 +107,7 @@ sessão, vai direto à página pedida.
 
 Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamentos,
 Recebimentos, Pacientes, Retornos, Resumo, Relatórios (o relatório do parceiro),
-Custos fixos, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
+Despesas, Fluxo de caixa, Contratos, Configurações, Minha conta. Abaixo de `lg` (1024 px), celular e tablet em
 pé: barra inferior com os quatro primeiros e o botão "Mais", que abre uma folha com
 os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
 conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar (Esc devolve o
@@ -124,7 +125,7 @@ responder "não encontrado". Clínica inexistente ou sem acesso cai na página d
 
 ## 1. Início
 Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais" à parte
-— e lucro líquido, "após material e custos fixos"): os quatro cartões são um link para
+— e lucro líquido, "após material e despesas"): os quatro cartões são um link para
 o Resumo daquele mês (`/$clinic/resumo/$month`), que mostra os mesmos números ao
 centavo, e a nota abaixo deles (Recebido e Lucro seguem a data do pagamento) repete o
 link como "Ver o resumo do mês"; atalhos "Novo lançamento" e "Registrar recebimento" (abre
@@ -195,7 +196,7 @@ editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o lançamento)
 ou pagador, data e procedimento, forma de pagamento em linha própria, imposto,
 comissão e lucro, observações). Como em Lançamentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês ("Lucro dos
-recebimentos", antes de material e custos fixos, com o link "Resumo do mês" para onde
+recebimentos", antes de material e despesas, com o link "Resumo do mês" para onde
 está o lucro líquido) e o total por forma de pagamento;
 filtros por nome e por forma de pagamento, no navegador. "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
@@ -288,54 +289,69 @@ lançamentos mais recentes daquele pagador ("Ver todos" carrega o resto), cada u
 link para o detalhe, e o atalho "Novo
 lançamento", que abre o formulário já com o tipo contrato e o pagador escolhidos.
 
-## 7. Custos fixos
-Ano em `?year=` (sem o parâmetro, o ano corrente da clínica), com `YearPicker`.
-`?month=YYYY-MM` abre naquele mês (e no ano dele): é o link que vem do detalhe do mês
-no Resumo.
+## 7. Despesas
+`/$clinic/despesas` ("Despesas", em "Mais"; fase 11, no lugar dos custos fixos). Mês
+em `?month=` (`MonthPicker`; sem o parâmetro, o mês atual), filtros na URL:
+`?category=` (categoria do plano de contas, `CategorySelect` agrupado por grupo) e
+`?status=` (`due` a pagar, `overdue` vencida, `paid` paga). `?new=true` abre "Nova
+despesa". `?basis=cash` (os links do fluxo de caixa) lista o mês como o fluxo de caixa
+o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com um aviso e
+"Ver as que vencem no mês" para voltar ao normal.
 
-Se `month` e `year` discordarem, vale o mês.
+- Aviso no topo quando há **despesas vencidas em outros meses** (quantas e quanto),
+  com o link "Ver a mais antiga, de <mês>" (abre aquele mês filtrado por vencidas).
+- Três cartões: despesas (vencendo no mês), pagas e a pagar; com filtro, somam só o
+  filtrado.
+- Lista do mês por vencimento: tabela a partir de `lg` (vencimento, descrição com o
+  ícone de "repete todo mês", categoria e grupo, situação, pago em, valor, ações),
+  cartões abaixo; rolagem infinita como as outras listas. Ações: "Pagar" (só nas não
+  pagas) e o lápis.
+- **Nova despesa / Editar** (`-expense-dialog.tsx`): descrição, categoria, valor,
+  vencimento e observações. Só na nova: "Repete todo mês" (com "Último mês"
+  opcional: gera uma despesa por mês no mesmo dia, até dezembro do ano que vem sem
+  último mês) e "Já está paga" / "A primeira já está paga" com a data. Numa despesa
+  recorrente, a edição pergunta **"Só <mês>"** ou **"<mês> e os meses seguintes ainda
+  não pagos"**. Saídas: "Desfazer pagamento…" (paga), "Encerrar recorrência…"
+  (escolhe o mês a partir do qual deixa de acontecer; as não pagas dali em diante
+  são excluídas) e "Excluir…" (paga avisa que o caixa do mês do pagamento muda).
+- **Pagar** (`-pay-dialog.tsx`): "Pago em" (hoje proposto, nunca futuro) e "Valor
+  pago" (com juros ou desconto, vira o valor da despesa).
 
-- **Telas largas (a partir de `xl`, 1280 px):** grade item × 12 meses
-  (`-cost-grid.tsx`), fora das margens da página, com total por item (última coluna)
-  e por mês (última linha). Valores sem "R$" (a legenda avisa). Valor padrão em texto
-  normal; valor digitado para o mês em negrito sublinhado; mês que não conta, "—".
-  Cada célula é um botão que abre o valor daquele mês. Um item cujo valor padrão
-  mudou "a partir de" um mês aparece em **duas linhas vizinhas** com o mesmo nome:
-  o período e o valor padrão de cada uma ficam sob o nome.
-- **Abaixo de `xl` (celular e tablet):** doze colunas não cabem, então um mês por vez
-  (`-month-list.tsx`): seletor de mês (anterior, lista dos doze, próximo; as setas
-  atravessam a virada do ano), dois cartões (custos do mês e total do ano) e a lista
-  dos itens que contam no mês, com o valor e a origem ("padrão" ou selo "valor do
-  mês"). Os que não contam naquele mês ficam recolhidos em "Não contam em <mês>
-  (N)". Tocar no item abre o valor do mês; o lápis abre o item.
-- **Valor do mês** (`-month-dialog.tsx`): digitar outro valor; campo vazio ou "Voltar
-  ao valor padrão" desfaz. A dica diz qual é o padrão ou por que o mês não conta.
-- **Item** (`-item-dialog.tsx`): descrição, categoria (texto livre, com sugestão das
-  categorias já usadas), valor padrão por mês (vazio = só conta o que for digitado mês
-  a mês), "Conta a partir de" (obrigatório; num item novo já vem o mês corrente) e
-  "Último mês". Erros de preenchimento aparecem dentro do diálogo. Ao mudar o valor
-  padrão de um item com histórico surge "Novo valor vale a partir de" (mês atual
-  proposto; pode ser futuro): os meses anteriores ficam como estão. Se a alteração
-  mudar meses já passados, nada é gravado: o diálogo diz quantos meses mudam e o
-  botão passa a "Salvar e mudar meses passados" (`-past-confirmation.tsx`).
-  Na edição: "Encerrar…" (escolhe o mês a partir do qual deixa de contar; em item já
-  encerrado chama-se "Encerrar antes…" e só aceita meses até o último atual; a
-  partir de um mês passado pede a mesma confirmação, dizendo quantos meses mudam e
-  quantos valores digitados serão apagados) e "Excluir…" (só quando o item não conta
-  em nenhum mês anterior ao atual; senão um aviso manda encerrar). As duas saídas
-  perguntam "Descartar alterações?" quando há algo digitado.
-- Itens que não contam em nenhum mês do ano mostrado (período fora do ano, ou sem
-  valor padrão e sem valor digitado) aparecem numa lista à parte, "Sem valor em
-  AAAA", com o lápis e, para os que estão no período, "Digitar valor de <mês>".
+Os diálogos são abertos por `useExpenseDialogs` (`-expense-dialogs.tsx`).
 
-Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
+## 7b. Fluxo de caixa
+`/$clinic/fluxo-de-caixa` ("Fluxo de caixa", em "Mais"). Ano em `?year=` (`YearPicker`),
+`?month=` abre naquele mês (e no ano dele) e `?view=all` mostra "Geral". O endereço
+antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
+
+- Linhas (`-cash-flow-rows.ts`): **Entradas** — Recebimentos (abre por forma de
+  pagamento); **Saídas** — "Repasses a parceiros" (abre em comissões e material) e
+  cada grupo do plano com movimento no ano (abre nas categorias); "Total de saídas",
+  "Saldo do mês", "Acumulado no ano"; "Ainda a pagar (não entra no saldo)" quando há
+  despesa vencendo até o mês atual sem pagamento; "Imposto calculado nos recebimentos
+  (referência)".
+- **"Por grupo | Geral"**: grupos fechados (cada um abre com um toque, `aria-expanded`)
+  ou todos abertos. Fechar um grupo no Geral volta a "Por grupo" com os outros
+  abertos.
+- **Telas largas (a partir de `xl`):** grade linha × 12 meses + total do ano
+  (`-cash-flow-grid.tsx`), fora das margens; valores sem "R$", zero como "—",
+  negativos em vermelho; meses de previsão sombreados, com "previsão" no cabeçalho.
+  O valor de uma categoria é um link para Despesas daquele mês e categoria, como o
+  fluxo de caixa conta (`basis=cash`: a despesa paga em outro mês que o do
+  vencimento aparece no mês do pagamento).
+- **Abaixo de `xl`:** um mês por vez (`-cash-flow-month.tsx`): seletor de mês (as
+  setas atravessam a virada do ano; o mês vai para `?month=`, e voltar de um link
+  reabre nele), aviso de previsão, quatro cartões (entradas,
+  saídas, saldo do mês, acumulado no ano) e as mesmas linhas com o valor do mês.
+- Quando alguma recorrência ainda não foi gerada até o fim do ano mostrado, um aviso
+  oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar).
 
 ## 8. Resumo
 - **Ano** (`/$clinic/resumo`, `?year=`): as colunas da aba Resumo Mensal
   (`-columns.ts`): lançamentos, faturamento, recebido, imposto, comissões, material,
   uma coluna "Repasse <parceiro>" para cada parceiro ativo ou com movimento no ano,
-  "Repasse sem parceiro" quando há material sem parceiro, lucro antes dos custos
-  fixos, custos fixos, lucro líquido e em aberto (só saldos positivos; o número
+  "Repasse sem parceiro" quando há material sem parceiro, lucro antes das
+  despesas, despesas, lucro líquido e em aberto (só saldos positivos; o número
   líquido da planilha não aparece) e, só num ano em que algum lançamento recebeu mais
   que o valor, "Pago a mais" por último (`hasOverpayment`). A partir de `xl`, tabela com uma linha por mês e
   a linha de totais (`-year-table.tsx`; valores sem "R$", negativos em vermelho; o
@@ -350,16 +366,17 @@ Os diálogos são abertos por `useFixedCostDialogs` (`-cost-dialogs.tsx`).
   as colunas. O cartão de um mês com pagamento a mais diz "Pago a mais R$ …" abaixo
   dos quatro números, como o cartão "Em aberto" do detalhe.
 - **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
-  (recebido − imposto − comissões − material = lucro antes dos custos fixos; − custos
-  fixos = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
+  (recebido − imposto − comissões − material = lucro antes das despesas; − despesas
+  = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
   rótulo); logo depois, "Repasse por parceiro" (comissão + material; a linha inteira
   do parceiro é o link para o relatório dele naquele mês, cujo total é o mesmo valor;
   "Sem parceiro" para material de lançamentos sem parceiro, sem link; e "Total" =
   comissões + material); "Atendimentos e contratos" (faturado e recebido de cada
   tipo, com links para os Lançamentos do mês, filtrados por tipo, e para os
   Recebimentos do mês); faturamento por procedimento; recebido por forma de
-  pagamento; custos fixos do mês, item a item, com o selo "valor do mês" e o link
-  para a tela de custos fixos naquele mês. `MonthPicker` troca de mês. Mês futuro
+  pagamento; "Despesas do mês" por categoria (grupo e quantas; só grupos "entra no
+  resultado"; vencendo no mês, pagas ou não), cada uma com link para Despesas daquele
+  mês e categoria, e "Ver ou alterar as despesas do mês". `MonthPicker` troca de mês. Mês futuro
   traz o aviso de que é previsão. Mês fora de 2000–2099 ou malformado na URL mostra
   "Página não encontrada".
 
@@ -413,11 +430,17 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 
 ## 10. Configurações
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno,
-tema e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento e Usuários (lista
+tema e o logo), Parceiros (nome e % de comissão), Procedimentos, Formas de pagamento, Plano de contas e Usuários (lista
 somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
 troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
 reativado."…), como a do paciente e a do pagador em Contratos.
+
+**Plano de contas** (`-chart-of-accounts.tsx`): um bloco por grupo, com o tipo
+("Entra no resultado" ou "Só no caixa"), a chave "Ativo", o lápis (nome e tipo) e as
+categorias (chave "ativa", lápis com nome e grupo: a categoria pode trocar de grupo),
+mais "Nova categoria em <grupo>" e "Novo grupo". Toda clínica começa com o plano
+padrão.
 
 **Tema** (`-theme-picker.tsx`, no formulário da aba Clínica): Lavanda (padrão), Rosa
 Algodão, Menta e Céu, um cartão por tema desenhado nas cores e letras dele, com a

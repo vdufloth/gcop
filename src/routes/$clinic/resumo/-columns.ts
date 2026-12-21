@@ -27,7 +27,7 @@ export interface StatementColumn {
  * year that has some: as in the month's detail, it is not taken off "Em aberto".
  *
  * Example: `statementColumns([{ partnerId, name: "Parceira A" }])` has a
- * "Repasse Parceira A" column between "Material" and "Lucro antes dos custos fixos".
+ * "Repasse Parceira A" column between "Material" and "Lucro antes das despesas".
  */
 export function statementColumns(
 	partners: StatementPartner[],
@@ -55,10 +55,10 @@ export function statementColumns(
 		...transfers,
 		{
 			key: "profit",
-			label: "Lucro antes dos custos fixos",
-			value: (row) => row.profitBeforeFixedCostsCents,
+			label: "Lucro antes das despesas",
+			value: (row) => row.profitBeforeExpensesCents,
 		},
-		{ key: "fixed", label: "Custos fixos", value: (row) => row.fixedCostsCents },
+		{ key: "expenses", label: "Despesas", value: (row) => row.expensesCents },
 		{ key: "net", label: "Lucro líquido", value: (row) => row.netProfitCents },
 		{ key: "open", label: "Em aberto", value: (row) => row.openCents },
 		...(overpaid ? [OVERPAID_COLUMN] : []),
@@ -81,7 +81,7 @@ export function hasOverpayment(statement: Pick<YearlyStatement, "months">): bool
 }
 
 /**
- * Whether a month has nothing at all: no entries, receipts or fixed costs.
+ * Whether a month has nothing at all: no entries, receipts or expenses.
  *
  * Example: `isQuietMonth(summaryOfAnEmptyMonth)` → `true`.
  */
@@ -89,7 +89,7 @@ export function isQuietMonth(row: SummaryTotals): boolean {
 	return (
 		row.entryCount === 0 &&
 		row.receivedCents === 0 &&
-		row.fixedCostsCents === 0 &&
+		row.expensesCents === 0 &&
 		row.materialCents === 0
 	);
 }

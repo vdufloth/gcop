@@ -10,7 +10,7 @@ import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import { formatRowNote } from "../domain/spreadsheet/grid.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, listEntries } from "./entries.ts";
-import { listFixedCosts } from "./fixed-costs.ts";
+import { deleteExpense, listExpenses } from "./expenses.ts";
 import { listFollowUps } from "./follow-ups.ts";
 import { createPartner, listPartners } from "./partners.ts";
 import { createPatient, searchPatients } from "./patients.ts";
@@ -59,7 +59,7 @@ async function recordCounts(of: ClinicContext): Promise<Record<string, number>> 
 		months.map((month) => listReceipts(app.repos, of, { month })),
 	);
 	const followUps = await listFollowUps(app.repos, of);
-	const costs = await listFixedCosts(app.repos, of, { year: 2026 });
+	const series = await app.repos.expenseSeries.list(of.clinic.id);
 	const size = (lists: { length: number }[]) =>
 		lists.reduce((total, list) => total + list.length, 0);
 	return {
@@ -76,7 +76,7 @@ async function recordCounts(of: ClinicContext): Promise<Record<string, number>> 
 			followUps.counts.undated +
 			followUps.counts.later +
 			followUps.counts.done,
-		fixedCosts: costs.items.length,
+		recurringExpenses: series.length,
 	};
 }
 
@@ -89,7 +89,7 @@ const IMPORTED = {
 	entries: 4,
 	receipts: 4,
 	followUps: 4,
-	fixedCosts: 2,
+	recurringExpenses: 1,
 };
 const NOTHING = Object.fromEntries(Object.keys(IMPORTED).map((key) => [key, 0]));
 
@@ -104,8 +104,10 @@ describe("importSpreadsheet: the example workbook", () => {
 			contracts: 1,
 			receipts: 4,
 			followUps: 4,
-			fixedCosts: 2,
-			fixedCostMonths: 2,
+			// The rent: January 2026 to December 2028 (the horizon seen from March 2027).
+			// The internet has only June typed: one expense, not recurring.
+			recurringExpenses: 1,
+			expenses: 37,
 		});
 		expect(result.rows).toMatchObject({ appointments: 3, contracts: 1, patients: 3 });
 	});
@@ -165,13 +167,22 @@ describe("importSpreadsheet: the example workbook", () => {
 		]);
 	});
 
-	it("types the month amounts of the fixed costs, active from January of the year", async () => {
+	it("turns the fixed costs into monthly expenses from January of the year, typed months winning", async () => {
 		await importing();
-		const year = await listFixedCosts(app.repos, context, { year: 2026 });
-		const rent = year.items.find((row) => row.description === "Aluguel");
-		expect(rent).toMatchObject({ defaultCents: 100000, activeFrom: "2026-01" });
-		expect(rent?.cells[2]).toMatchObject({ amountCents: 120000, source: "override" });
-		expect(year.monthTotals[5]).toBe(100000 + 8990);
+		const january = await listExpenses(app.repos, context, { month: "2026-01" });
+		const march = await listExpenses(app.repos, context, { month: "2026-03" });
+		const june = await listExpenses(app.repos, context, { month: "2026-06" });
+		const rent = march.expenses.find((row) => row.description === "Aluguel");
+		expect(january.totals.count).toBe(1);
+		// Past months come out paid on the due date, the last day of the month.
+		expect(rent).toMatchObject({
+			amountCents: 120000,
+			dueDate: "2026-03-31",
+			paidDate: "2026-03-31",
+			status: "paid",
+		});
+		expect(rent?.series).not.toBeNull();
+		expect(june.totals.totalCents).toBe(100000 + 8990);
 	});
 });
 
@@ -285,8 +296,8 @@ describe("importSpreadsheet: running it again", () => {
 			contracts: 0,
 			receipts: 0,
 			followUps: 0,
-			fixedCosts: 0,
-			fixedCostMonths: 0,
+			recurringExpenses: 0,
+			expenses: 0,
 		});
 		expect(await recordCounts(context)).toEqual(IMPORTED);
 	});
@@ -437,6 +448,24 @@ describe("importSpreadsheet: the workbook changed between two runs", () => {
 				/^Retornos, linha 4: esta linha não é mais a linha importada/,
 			),
 		]);
+	});
+
+	it("accepts a rerun after one month of a typed-only cost was deleted", async () => {
+		const twoMonths = (data: ExampleData) => {
+			nth(data.costs, 1).typed = { 6: 89.9, 7: 89.9 };
+		};
+		await importing(twoMonths);
+		const june = await listExpenses(app.repos, context, { month: "2026-06" });
+		const internet = june.expenses.find(
+			(expense) => expense.description === "Internet",
+		);
+		if (!internet) throw new Error("no imported expense");
+		await deleteExpense(app.repos, context, { id: internet.id });
+
+		const result = await importing(twoMonths, again);
+
+		expect(result.status).toBe("imported");
+		expect(result.created).toMatchObject({ expenses: 0, recurringExpenses: 0 });
 	});
 
 	it("refuses a rerun when a fixed cost row is another cost", async () => {

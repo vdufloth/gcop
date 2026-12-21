@@ -60,3 +60,7 @@ run = "pnpm import:xlsx"
 [tasks."import:parity"]
 description = "Compare the imported year with the workbook's own results: mise run import:parity -- --file <path> --clinic <slug>"
 run = "pnpm import:parity"
+
+[tasks."expenses:verify"]
+description = "Phase 11: check that the fixed costs became expenses without changing the Resumo: mise run expenses:verify -- --clinic <slug>"
+run = "pnpm expenses:verify"

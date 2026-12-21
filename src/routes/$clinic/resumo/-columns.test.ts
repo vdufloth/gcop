@@ -30,7 +30,7 @@ const march = monthlySummary({
 	receipts: [
 		{ date: "2027-03-10", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
 	],
-	fixedCostsCents: 3000,
+	expensesCents: 3000,
 });
 
 describe("statementColumns", () => {
@@ -50,8 +50,8 @@ describe("statementColumns", () => {
 			["Repasse Parceira A", 13_000],
 			["Repasse Parceira B", 0],
 			["Repasse sem parceiro", 700],
-			["Lucro antes dos custos fixos", 5100],
-			["Custos fixos", 3000],
+			["Lucro antes das despesas", 5100],
+			["Despesas", 3000],
 			["Lucro líquido", 2100],
 			["Em aberto", 30_000],
 		]);
@@ -85,13 +85,13 @@ describe("isQuietMonth", () => {
 		month: "2027-04",
 		entries: [],
 		receipts: [],
-		fixedCostsCents: 0,
+		expensesCents: 0,
 	});
 
 	it("is true only when the month has nothing", () => {
 		expect(isQuietMonth(empty)).toBe(true);
 		expect(isQuietMonth(march)).toBe(false);
-		expect(isQuietMonth({ ...empty, fixedCostsCents: 1 })).toBe(false);
+		expect(isQuietMonth({ ...empty, expensesCents: 1 })).toBe(false);
 	});
 });
 

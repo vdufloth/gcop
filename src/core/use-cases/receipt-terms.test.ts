@@ -52,7 +52,7 @@ async function marchSnapshot() {
 			taxCents: march.taxCents,
 			partners: march.partners,
 			transferTotalCents: march.transferTotalCents,
-			profitBeforeFixedCostsCents: march.profitBeforeFixedCostsCents,
+			profitBeforeExpensesCents: march.profitBeforeExpensesCents,
 			netProfitCents: march.netProfitCents,
 		},
 		totals,

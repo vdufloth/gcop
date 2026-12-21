@@ -14,7 +14,9 @@ o código correspondente fica em `src/core/domain/` e cada regra tem teste.
 - **Parceiro** (`partner`): profissional que recebe comissão sobre o lançamento.
 - **Material a repassar**: valor de material que o parceiro adiantou.
 - **Retorno** (`follow-up`): retorno previsto de um paciente.
-- **Custo fixo** (`fixed cost`): despesa recorrente da clínica.
+- **Despesa** (`expense`): uma saída da clínica (aluguel, salário, conta, guia de imposto),
+  com vencimento, valor, categoria e, quando paga, a data do pagamento. As que se repetem
+  vêm de uma **recorrência** (`expense series`).
 
 ## Valores congelados no lançamento
 
@@ -156,31 +158,31 @@ congelados no recebimento (ver acima).
 | Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos lançamentos do mês (`partnerTransfers`, ver "Repasse por parceiro") |
 | Repasse sem parceiro | data do lançamento | material de lançamentos sem parceiro: sai do lucro e não vai para ninguém |
 | Repasse total | — | soma dos repasses, inclusive a linha sem parceiro = comissões + material |
-| Lucro antes dos custos fixos | — | soma do lucro dos recebimentos − material do mês |
-| Custos fixos | mês | ver abaixo |
-| Lucro líquido | — | lucro antes dos custos − custos fixos |
+| Lucro antes das despesas | — | soma do lucro dos recebimentos − material do mês |
+| Despesas | vencimento | despesas que **vencem** no mês, pagas ou não, só de grupos "entra no resultado" (`resultExpensesIn`; ver "Despesas") |
+| Lucro líquido | — | lucro antes das despesas − despesas |
 
 O material entra inteiro no mês do lançamento, sem parcelamento.
 
 A coluna **Comissões** (`commissionCents`) soma a comissão de todos os recebimentos do
-mês. Vale sempre: lucro líquido = recebido − imposto − comissões − material − custos
-fixos.
+mês. Vale sempre: lucro líquido = recebido − imposto − comissões − material −
+despesas.
 
 Casos de uso (`core/use-cases/summaries.ts`):
 
 - `getMonthlySummary`: um mês (sem mês informado, o mês atual da clínica — é o da
-  tela inicial). O lucro líquido já desconta os custos fixos do mês.
+  tela inicial). O lucro líquido já desconta as despesas do mês.
 - `getYearlyStatement`: o ano do Resumo (sem ano informado, o ano atual): os doze
   meses (`monthlySummaries`), a linha de totais e as colunas de repasse (as linhas
   de `transferRows` sobre o total do ano, mais "Repasse sem parceiro" quando houver).
   O ano é lido em um número fixo de consultas enxutas (`readPeriodRecords`:
   lançamentos do ano com o recebido de cada um, recebimentos do ano — sem os nomes
-  de paciente, pagador, procedimento e forma de pagamento —, custos fixos,
+  de paciente, pagador, procedimento e forma de pagamento —, despesas que vencem no ano,
   parceiros) e distribuído pelos meses na aplicação: imposto e comissão são
   arredondados por recebimento, então não dá para somar no banco.
 - **Previsão e total do ano** (`isForecastMonth`, `realizedTotals`): mês depois do
-  mês atual da clínica é **previsão** (`StatementMonth.forecast`) — os custos fixos
-  já contam nele, o resto ainda vai acontecer. A linha de totais soma **só os meses
+  mês atual da clínica é **previsão** (`StatementMonth.forecast`) — as despesas que
+  vencem nele já contam, o resto ainda vai acontecer. A linha de totais soma **só os meses
   até o atual** (`totalsThrough` diz até qual), coluna por coluna, inclusive repasse
   por parceiro e em aberto (`sumSummaries`). Ano passado: os doze meses. Ano que
   ainda não começou: tudo previsão e **nenhum total** (`totals: null`). O detalhe de
@@ -191,8 +193,8 @@ Casos de uso (`core/use-cases/summaries.ts`):
   (`revenueByProcedure`, uma linha por tipo + procedimento: o mesmo procedimento em
   atendimento e em contrato dá duas linhas; lançamentos sem procedimento ficam
   agrupados por tipo), recebido por forma de pagamento (`totalsByMethod`), repasse
-  por parceiro (`transfers`, as linhas de `transferRows`) e os itens de custo fixo
-  do mês.
+  por parceiro (`transfers`, as linhas de `transferRows`) e as despesas do mês por
+  categoria (`expensesByCategory`: só grupos "entra no resultado", da maior para a menor).
 - `getYearlySummary` (só os doze meses) continua disponível.
 
 Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
@@ -230,68 +232,98 @@ Uma única implementação para o Resumo (mês e ano) e para o Relatório do par
   parceiro, parceiro inativo, recebimento a 0%, material e a linha sem parceiro, que
   cada linha da visão geral é igual à do resumo e que os totais batem.
 
-## Custos fixos — `fixedCostCell`, `fixedCostFor`
+## Despesas — `core/domain/expense.ts`, `core/use-cases/expenses.ts`
 
-Valor do mês = valor digitado para aquele mês; se não houver, o valor padrão do
-item; se não houver padrão, 0. O valor padrão só vale entre `ativo de` e `ativo até`
-(meses, inclusive), quando informados — isso evita que um custo novo conte para meses
-passados. `fixedCostCell` devolve o valor e a origem (`override`, `default` ou
-`none`), que a tela usa para distinguir o valor digitado do padrão.
+Fase 11: substituem os "custos fixos" que vieram da planilha (item com valor padrão,
+período e valor digitado por mês). Agora cada saída é um registro, como em contas a
+pagar.
 
-Casos de uso (`core/use-cases/fixed-costs.ts`):
+- **Campos:** descrição (até 120), categoria do plano de contas (obrigatória, ativa),
+  valor em centavos (≥ 0), vencimento, "pago em" (vazio = a pagar) e observações.
+- **Situação** (`expenseStatus`): paga (tem "pago em"); vencida (a pagar, vencimento
+  antes de hoje); a pagar. "Pago em" fica entre 01/01/2000 e hoje.
+- **Criar** (`createExpense`): idempotente pelo id do formulário; pode nascer paga.
+- **Pagar** (`payExpense`, com `version`): data (padrão hoje) e **valor pago**; com
+  juros ou desconto, o valor da despesa passa a ser o pago. **Desfazer pagamento**
+  (`unpayExpense`) volta a "a pagar".
+- **Editar** (`updateExpense`, com `version`) e **excluir** (`deleteExpense`). Excluir
+  uma paga muda o caixa do mês em que foi paga (a tela avisa).
+- **Lista do mês** (`listExpenses`): despesas que vencem no mês, por vencimento, com
+  totais (pagas, a pagar) e as **vencidas de outros meses** (quantas, quanto, a mais
+  antiga), que a tela avisa no topo.
 
-- **Valor digitado vale sempre**, também fora do período ativo (é uma escolha
-  explícita para aquele mês). Zero digitado é um valor: o mês conta zero.
-- **Categoria** é texto livre (até 60 caracteres), sem cadastro próprio: a tela sugere
-  as categorias já usadas. Um cadastro exigiria tabela, tela e regras de exclusão para
-  um dado que só serve de rótulo — e a planilha também tem texto livre.
-- **Criar** (`createFixedCost`): descrição obrigatória (até 120), valor padrão ≥ 0 ou
-  vazio, **primeiro mês obrigatório** ("Conta a partir de"; a tela propõe o mês
-  atual) e último mês opcional, ≥ primeiro. Idempotente pelo id enviado, como nos
-  lançamentos. (A coluna continua aceitando vazio: itens antigos ou importados sem
-  primeiro mês valem desde sempre.)
-- **Editar** (`updateFixedCost`, com `version`; edição concorrente recusada com a
-  mensagem de sempre) **não reescreve meses passados**:
-  - descrição e categoria valem no próprio item, na hora;
-  - **valor padrão novo em item com histórico** (`fixedCostHasHistory`) vale "a
-    partir de" um mês (`fromMonth`; padrão: o mês atual da clínica; pode ser futuro).
-    Em uma transação, o item é encerrado no mês anterior e nasce um **sucessor**
-    (mesma descrição e categoria, valor novo, ativo desde aquele mês, com o mesmo
-    último mês do original), e os valores digitados daquele mês em diante passam
-    para o sucessor (`splitMonthOf`, `moveOverrides`). Item sem histórico, ou valor
-    novo desde o primeiro mês do item, é alterado no lugar;
-  - tudo que ainda mudaria o total de algum mês anterior ao atual — "a partir de" no
-    passado, ou período que faz meses passados ganharem ou perderem o custo —
-    responde `{ status: "confirm", pastMonths }` **sem gravar nada**
-    (`pastMonthsChanged` conta os meses cujo total muda). Só grava quando reenviado
-    com `confirmPastMonths: true`; a tela mostra quantos meses mudam e troca o botão
-    para "Salvar e mudar meses passados".
-  Na grade, o original e o sucessor são **duas linhas vizinhas** com o mesmo nome,
-  cada uma com seu período e valor padrão no detalhe ("jan/26 a fev/27 · padrão
-  R$ 100,00" e "desde mar/27 · padrão R$ 150,00").
-- **Valor do mês** (`setFixedCostMonth`): grava ou, com `null`, apaga o valor digitado.
-  Vale o último que salvar; não muda a `version` do item.
-- **Encerrar** (`endFixedCost`, com `version`): a partir do mês escolhido o item não
-  conta mais — o mês anterior vira o `ativo até` e os valores digitados para o mês
-  escolhido ou depois são apagados; os meses anteriores ficam como estavam. O mês
-  precisa ser posterior ao primeiro mês ativo. **Item já encerrado não é
-  estendido**: mês escolhido depois do último mês atual é recusado ("já está
-  encerrado em …"; a tela limita a escolha e chama a ação de "Encerrar antes…").
-  **Encerrar a partir de um mês passado** pede a mesma confirmação da edição
-  (`{ status: "confirm", pastMonths, pastTypedAmounts }`): diz quantos meses passados
-  mudam e quantos valores digitados em meses passados serão apagados.
-- **Excluir** (`deleteFixedCost`): só quando o item não tem histórico
-  (`fixedCostHasHistory`): nenhum valor digitado para mês anterior ao atual e valor
-  padrão que não contou em mês anterior ao atual (item sem "ativo de" e com valor
-  padrão sempre tem histórico). Assim, excluir nunca muda o resumo de um mês passado;
-  um item com histórico é encerrado. Os valores digitados vão embora com o item.
-- **Lista do ano** (`listFixedCosts`): por categoria e depois descrição (sem categoria
-  por último), com as doze células, o total por item, por mês e do ano, e a marca
-  `inYear`: falso quando o item não conta em nenhum mês do ano — período todo fora do
-  ano, ou sem valor padrão — e não há valor digitado nele. Esses itens saem da grade
-  (seriam uma linha de traços) e ficam na lista "Sem valor em <ano>".
-- Meses e anos aceitos: de 2000 a 2099.
-- Tudo que grava roda em transação.
+### Recorrência — `core/domain/expense-series.ts`, `core/use-cases/expense-series.ts`
+
+- **Criar** (`createExpenseSeries`): descrição, categoria, valor, **dia do
+  vencimento** (1–31; em mês mais curto, o último dia: `dueDateIn`), primeiro mês e
+  último mês opcional. Gera **uma despesa por mês** até o último mês ou, sem ele, até
+  **dezembro do ano seguinte** ao atual (`seriesHorizon`); a primeira pode nascer paga.
+  Cada despesa gerada é editável sozinha ("só este mês" é `updateExpense`).
+- **"Este e os seguintes"** (`updateExpenseSeries`, a partir de `fromMonth`): muda a
+  recorrência e as despesas **ainda não pagas** daquele mês em diante (descrição,
+  categoria, valor e dia). As pagas não mudam. Se o vencimento não foi mexido, vale o
+  dia da recorrência (uma de dia 31 mostra 30/04 em abril e continua no dia 31,
+  `seriesDueDay`).
+- **Encerrar** (`endExpenseSeries`, a partir de um mês posterior ao primeiro): o
+  último mês passa a ser o anterior, e as **não pagas** daquele mês em diante são
+  excluídas; as pagas ficam. Recorrência já encerrada não é estendida.
+- **Gerar até** (`extendExpenseSeries`): gera os meses que faltam até um mês (no máximo
+  o mês anterior ao da data mais distante que um registro aceita, `latestExtendMonth`:
+  toda despesa gerada continua editável) das recorrências que ainda não chegaram lá; mês já gerado, ou
+  excluído de propósito, não volta. É um botão do fluxo de caixa: nada é gravado ao
+  abrir uma tela.
+
+### Plano de contas — `core/domain/chart-of-accounts.ts`, `core/use-cases/expense-categories.ts`
+
+Dois níveis: **grupo → categoria**, cadastrados por clínica (desativados, nunca
+excluídos; nomes únicos por clínica ignorando maiúsculas e acentos). O grupo tem um
+**tipo**: "entra no resultado" (`result`, desconta do lucro do Resumo) ou "só no
+caixa" (`cash_only`: guia de imposto paga à mão, que o Resumo já calcula sobre os
+recebimentos; equipamentos; distribuição de lucros). Toda clínica nasce com o plano
+padrão (`DEFAULT_CHART`, genérico) e pode mudá-lo; categoria pode trocar de grupo.
+
+### Fluxo de caixa (DFC) — `core/domain/cash-flow.ts`, `core/use-cases/cash-flow.ts`
+
+O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa é o
+**dinheiro** do mês. Por ano, mês a mês:
+
+- **Entradas:** recebimentos pela data, abertos por forma de pagamento.
+- **Saídas:** "Repasses a parceiros" (comissões pela data do recebimento + material
+  pela data do lançamento, iguais ao Resumo, centavo a centavo; **sem controle de
+  repasse pago**) e as despesas por grupo e categoria. Despesa paga conta no mês do
+  **pagamento**; despesa a pagar que vence **depois** do mês atual conta no mês do
+  vencimento (previsão); a pagar que vence até o mês atual não conta (o dinheiro não
+  saiu) e aparece em "Ainda a pagar" (`expenseCells`).
+- **Saldo do mês** = entradas − saídas, e o **acumulado no ano**.
+- **Imposto calculado** sobre os recebimentos: referência, não soma (a guia paga é
+  lançada como despesa do grupo Impostos).
+- Mês depois do atual é previsão. `extendUntil` diz se há recorrência que ainda não
+  chega ao fim do ano mostrado (a tela oferece "Gerar até").
+
+### Migração dos custos fixos — `core/domain/fixed-cost-conversion.ts`, `core/use-cases/expense-migration.ts`
+
+Temporária (sai na 11c, com as tabelas `fixed_costs`). Ao subir (`scripts/migrate.ts`),
+cada clínica ganha o plano padrão e, se tem custos fixos e nenhuma despesa, eles viram
+despesas numa transação (`migrateClinicToExpenses`):
+
+- cada mês em que o custo contava (`fixedCostCell` > 0) vira uma despesa de mesmo
+  valor, com **vencimento no último dia do mês**; meses **antes do atual** saem
+  **pagos no vencimento**; do mês atual em diante, a pagar; zero não vira despesa;
+- custo com valor padrão que ainda conta agora ou depois vira **recorrência** (dia 31,
+  do primeiro mês ao último), e as despesas dele ficam ligadas a ela; valor digitado
+  vira a despesa daquele mês com outro valor;
+- categoria de texto vira categoria do plano: a de mesmo nome que já existe num grupo
+  "entra no resultado", ou uma nova no grupo "Custos fixos (migrados)". Nome de uma
+  categoria "só no caixa" (ex.: "Equipamentos") vira "<nome> (custo fixo)": o custo
+  fixo descontava do lucro e continua descontando. Sem categoria, "Outras despesas";
+- custo sem primeiro mês começa no mês mais antigo que os custos da clínica conhecem
+  (um primeiro mês ou um valor digitado), e nunca depois de janeiro do ano atual: a
+  conversão lê o início dos dados, não só do relógio, e rodar em janeiro não apaga o
+  ano anterior.
+
+Resultado: o total de despesas de cada mês no Resumo é **igual** ao dos custos fixos
+antes da migração. `verifyExpenseMigration` (`mise run expenses:verify -- --clinic
+<slug>`) confere mês a mês no banco real e diz só "igual" ou "diferente".
 
 ## Retornos — `urgency`, `openUrgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
 

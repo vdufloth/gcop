@@ -41,7 +41,7 @@ describe("monthlySummary", () => {
 			month: "2027-03",
 			entries,
 			receipts,
-			fixedCostsCents: 3000,
+			expensesCents: 3000,
 		});
 		expect(march).toMatchObject({
 			revenueCents: 40_000,
@@ -52,8 +52,8 @@ describe("monthlySummary", () => {
 			taxCents: 1200,
 			transferTotalCents: 13_000,
 			// 20000 − 1200 − 8000 − 5000 (material)
-			profitBeforeFixedCostsCents: 5800,
-			fixedCostsCents: 3000,
+			profitBeforeExpensesCents: 5800,
+			expensesCents: 3000,
 			netProfitCents: 2800,
 		});
 		expect(march.partners).toEqual([
@@ -71,7 +71,7 @@ describe("monthlySummary", () => {
 			month: "2027-04",
 			entries,
 			receipts,
-			fixedCostsCents: 0,
+			expensesCents: 0,
 		});
 		expect(april).toMatchObject({
 			revenueCents: 40_000,
@@ -80,7 +80,7 @@ describe("monthlySummary", () => {
 			materialCents: 0,
 			receivedCents: 20_000,
 			taxCents: 1200,
-			profitBeforeFixedCostsCents: 10_800,
+			profitBeforeExpensesCents: 10_800,
 		});
 		expect(april.partners).toEqual([
 			{ partnerId: "p1", commissionCents: 8000, materialCents: 0, transferCents: 8000 },
@@ -92,7 +92,7 @@ describe("monthlySummary", () => {
 			month: "2027-01",
 			entries,
 			receipts,
-			fixedCostsCents: 0,
+			expensesCents: 0,
 		});
 		expect(empty.revenueCents).toBe(0);
 		expect(empty.netProfitCents).toBe(0);
@@ -161,7 +161,7 @@ describe("realizedTotals", () => {
 			month,
 			entries: [entry({ date: `${month}-10`, materialCents: 100 })],
 			receipts: [],
-			fixedCostsCents: 1000,
+			expensesCents: 1000,
 		}),
 	);
 
@@ -170,7 +170,7 @@ describe("realizedTotals", () => {
 		expect(totals).toMatchObject({
 			entryCount: 2,
 			revenueCents: 80_000,
-			fixedCostsCents: 2000,
+			expensesCents: 2000,
 			netProfitCents: -2200,
 		});
 	});

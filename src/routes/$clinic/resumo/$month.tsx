@@ -12,7 +12,7 @@ import { counted } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getMonthDetail } from "../../../server/summaries.functions.ts";
 import {
-	FixedCostLines,
+	ExpenseLines,
 	KindLines,
 	MethodLines,
 	ProcedureLines,
@@ -70,9 +70,9 @@ function MonthDetail() {
 			</div>
 			{statement.forecast ? (
 				<p role="note" className="rounded-lg border border-dashed p-3 text-sm">
-					<span className="font-medium">Previsão.</span> Este mês ainda não chegou: os
-					custos fixos já contam, o resto aparece conforme os lançamentos. Ele fica fora
-					do total do ano.
+					<span className="font-medium">Previsão.</span> Este mês ainda não chegou: as
+					despesas já lançadas contam, o resto aparece conforme os lançamentos. Ele fica
+					fora do total do ano.
 				</p>
 			) : null}
 			<StatCards
@@ -87,7 +87,7 @@ function MonthDetail() {
 					{
 						label: "Lucro líquido",
 						valueCents: summary.netProfitCents,
-						note: statement.forecast ? "previsão" : "após material e custos fixos",
+						note: statement.forecast ? "previsão" : "após material e despesas",
 					},
 				]}
 			/>
@@ -106,11 +106,11 @@ function MonthDetail() {
 			/>
 			<ProcedureLines rows={statement.byProcedure} />
 			<MethodLines rows={statement.byMethod} />
-			<FixedCostLines
+			<ExpenseLines
 				clinic={clinic}
 				month={month}
-				rows={statement.fixedCosts}
-				totalCents={summary.fixedCostsCents}
+				rows={statement.expenses}
+				totalCents={summary.expensesCents}
 			/>
 		</section>
 	);

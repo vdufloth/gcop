@@ -303,3 +303,42 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
       colunas de data sobram.
 
+
+## Despesas e fluxo de caixa (revisão de interface da fase 11)
+- [ ] Fluxo de caixa em 1280: a grade é mais larga que o cartão branco e passa dos
+      dois lados; caber nele ou alargar o cartão de propósito.
+- [ ] Sombreado de "previsão" nas colunas futuras quase invisível, e a legenda diz
+      "meses em cinza"; reforçar o sombreado ou mudar a frase.
+- [ ] Mês a mês (abaixo de `xl`): "Saldo do mês" e "Acumulado no ano" negativos não
+      ficam em vermelho nos cartões nem na lista, e na grade ficam.
+- [ ] Mês a mês: linha sem valor mostra "R$ 0,00" e a grade mostra "—"; usar uma
+      convenção só.
+- [ ] Mês a mês em 390: o link do valor de uma categoria tem 64×20; a linha inteira
+      poderia ser o alvo (44 px).
+- [ ] Fluxo de caixa em 390: seletor de ano e de mês ocupam duas linhas; avaliar um
+      seletor de mês só (mês + ano), como em Despesas e no Resumo.
+- [ ] Aviso "Gerar até…" em 390: o texto espreme ao lado do botão; botão embaixo.
+- [ ] Voltar ao fluxo de caixa perde os grupos abertos.
+- [ ] Despesas em 390: a primeira despesa começa perto de y=710 (título, botão, mês,
+      aviso, dois filtros, três cartões); compactar (filtros lado a lado, cartões numa
+      linha, cabeçalho como o de Recebimentos).
+- [ ] Despesas: três cartões deixam um sozinho na segunda linha em 390 e uma vaga
+      vazia em 1280.
+- [ ] Despesas: o total da tela inclui despesas "só no caixa" (guia de imposto) e o
+      "(−) Despesas" do Resumo não; marcar essas linhas ou explicar na tela.
+- [ ] Caixas de seleção e opções nativas nos diálogos de despesa saem no azul do
+      navegador, não na cor do tema (`accent-color` ou o controle do app).
+- [ ] "Nova despesa" vazia: um erro por vez no rodapé, e o foco fica em "Salvar";
+      levar o foco (ou a marca) ao campo inválido.
+- [ ] "Encerrar recorrência…": dizer quantas despesas a pagar serão excluídas antes
+      de confirmar (hoje só no aviso depois) e estilo destrutivo em "Encerrar".
+- [ ] "Desfazer pagamento": o valor alterado ao pagar fica; dizer isso na confirmação.
+- [ ] "Pagar" com data futura: a mensagem é a bolha do navegador (no idioma dele),
+      não a do app dentro do diálogo; conferir com Recebimentos e unificar.
+- [ ] Plano de contas em 390: nome de grupo longo joga a chave e o lápis para outra
+      linha, com uma faixa vazia.
+- [ ] Plano de contas: chaves de ativo com 32×18 em 390 (o lápis tem 44×44);
+      aumentar a área de toque e mostrar "Ativo/Inativa" ao lado.
+- [ ] Configurações em 390: com seis abas a faixa rola e corta "Formas de pagamento".
+- [ ] Ano dos seletores de mês nos diálogos vai de 2000 a 2099 (`MonthSelect` do app
+      todo); centrar ou limitar perto do ano atual.

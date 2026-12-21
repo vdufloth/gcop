@@ -88,7 +88,7 @@ function legend(statement: YearlyStatement): string {
 	const forecast =
 		statement.totals === null
 			? " O ano ainda não começou: todos os meses são previsão e não há total realizado."
-			: " Os meses em cinza ainda não chegaram: são previsão (os custos fixos já contam) e ficam fora do total.";
+			: " Os meses em cinza ainda não chegaram: são previsão (as despesas já lançadas contam) e ficam fora do total.";
 	return basis + forecast;
 }
 

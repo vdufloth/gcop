@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+	ArrowLeftRight,
 	Building2,
 	CalendarClock,
 	ChartColumn,
@@ -45,7 +46,8 @@ interface NavItem {
 		| "/$clinic/retornos"
 		| "/$clinic/contratos"
 		| "/$clinic/relatorios/parceiro"
-		| "/$clinic/custos-fixos"
+		| "/$clinic/despesas"
+		| "/$clinic/fluxo-de-caixa"
 		| "/$clinic/resumo"
 		| "/$clinic/configuracoes"
 		| "/$clinic/conta";
@@ -93,7 +95,13 @@ const NAV: NavItem[] = [
 		icon: FileText,
 		primary: false,
 	},
-	{ to: "/$clinic/custos-fixos", label: "Custos fixos", icon: Wallet, primary: false },
+	{ to: "/$clinic/despesas", label: "Despesas", icon: Wallet, primary: false },
+	{
+		to: "/$clinic/fluxo-de-caixa",
+		label: "Fluxo de caixa",
+		icon: ArrowLeftRight,
+		primary: false,
+	},
 	{ to: "/$clinic/contratos", label: "Contratos", icon: Building2, primary: false },
 	{
 		to: "/$clinic/configuracoes",

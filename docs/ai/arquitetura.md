@@ -56,13 +56,15 @@ paralelo sem editar os mesmos arquivos.
 | Componente usado por mais de uma tela | `components/<nome>.tsx` |
 
 Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
-`patient`, `payer`, `entry`, `receipt`, `follow-up`, `fixed-cost`, mais a porta
+`patient`, `payer`, `entry`, `receipt`, `follow-up`, `chart-of-accounts`, `expense`,
+`expense-series`, `fixed-cost` (só leitura, até a 11c), mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
 `clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
-`entries`, `receipts`, `follow-ups`, `fixed-costs`, `summaries` e `partner-reports`. Casos de uso de lançamento:
+`entries`, `receipts`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
+`cash-flow`, `summaries` e `partner-reports`. Casos de uso de lançamento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
 recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário).
@@ -85,15 +87,23 @@ que já existem:
   (`getPartnerReport`, `listPartnerTransfers`), sobre `domain/partner-report.ts`. O
   total do relatório é, por construção, o "Repasse <parceiro>" do Resumo do mesmo mês
   (há teste de caso de uso que compara os dois);
+- `cash-flow.ts`: o fluxo de caixa do ano (`getCashFlow`), sobre `domain/cash-flow.ts`,
+  `readPeriodRecords` e as despesas pagas ou vencendo no ano. Comissões, material e o
+  imposto de referência saem de `monthlySummaries`: os mesmos números do Resumo;
 - `year.ts`: o ano das telas anuais (`knownYear`, `optionalYear`, `currentYear`). Os
   limites de mês e ano do app (2000 a 2099) são definidos uma vez, em
   `domain/dates.ts` (`FIRST_YEAR`, `LAST_YEAR`, `FIRST_MONTH`, `LAST_MONTH`,
   `isKnownYear`); seletores e esquemas derivam dali.
 
 Retornos: `domain/follow-up.ts` (urgência, grupos, rótulos, datas dos atalhos),
-`domain/whatsapp.ts` (endereço `wa.me`) e `use-cases/follow-ups.ts`. Custos fixos:
-`domain/fixed-cost.ts` (o valor de um item em um mês: digitado, padrão ou nada) e
-`use-cases/fixed-costs.ts`.
+`domain/whatsapp.ts` (endereço `wa.me`) e `use-cases/follow-ups.ts`. Despesas (fase
+11): `domain/expense.ts`, `domain/expense-series.ts`, `domain/chart-of-accounts.ts`,
+`use-cases/expenses.ts`, `use-cases/expense-series.ts`, `use-cases/expense-categories.ts`.
+A conversão dos custos fixos antigos (`domain/fixed-cost-conversion.ts`,
+`use-cases/expense-migration.ts`) roda em `scripts/migrate.ts`, ao subir, depois das
+migrations: é uma migração de dados assíncrona pelos casos de uso, numa transação por
+clínica, que não faz nada na segunda vez. `domain/fixed-cost.ts` e
+`use-cases/fixed-costs.ts` ficam só para ela e para `expenses:verify` até a 11c.
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -199,7 +209,7 @@ Padrões de tela que as próximas fases devem repetir:
   malformado ou registro inexistente em 404 dentro do layout.
 - **Links de linhas de lista:** `preload={false}`.
 - **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte).
-- **Tabela larga** (grade de custos fixos, resumo do ano): no celular não há tabela,
+- **Tabela larga** (fluxo de caixa, resumo do ano): no celular não há tabela,
   e sim outra apresentação dos mesmos dados (um mês por vez, cartões por mês), trocada
   por `WideOrStacked` em um ponto só: **`xl`** (1280 px). Abaixo disso, inclusive em
   tablet deitado, vale a apresentação empilhada; não espalhe `lg:hidden` /
@@ -419,7 +429,8 @@ lança. Regras:
 - transação aninhada entra na que já está aberta;
 - hoje são transacionais: criar/editar/excluir lançamento, registrar/editar/excluir
   recebimento, criar/editar/ativar cadastros, criar/editar/excluir retorno,
-  criar/editar/encerrar/excluir custo fixo e o valor de um mês, trocar o logo da
+  criar/editar/pagar/excluir despesa, criar/editar/encerrar/estender recorrência (com
+  as despesas dela), o plano de contas, a conversão dos custos fixos, trocar o logo da
   clínica (apaga o anterior e grava o novo) e `grantClinicAccess`.
 
 Implementação (`infra/db/client.ts`, `connection-gate.ts`): o `db.transaction()` do
@@ -448,7 +459,9 @@ de `infra/db` muda.
   registro de outra clínica, faça a aplicação o que fizer. Tabela nova segue o mesmo
   padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.entry_id` e
   `follow_ups.entry_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
-  só `fixed_cost_overrides` acompanha a exclusão do custo fixo.
+  só `fixed_cost_overrides` acompanha a exclusão do custo fixo. `expenses.series_id`
+  aponta para a recorrência (`RESTRICT`) e `(series_id, series_month)` é único: um mês
+  não é gerado duas vezes; um CHECK exige os dois juntos ou nenhum.
 - `clinic_logos` tem o próprio `clinic_id` como chave primária (um logo por clínica) e
   nenhuma outra tabela aponta para ela.
 - Violações de unicidade e de chave estrangeira viram `DomainError("invalid", mensagem)`
@@ -935,8 +948,8 @@ pelo app (barra e menu "Mais") repetem o anel por classe (`FOCUS_RING` em
 `clinic-nav.tsx`).
 
 **Tabelas e títulos.** Toda `<table>` tem `caption` curta (visível ou `sr-only` quando
-um título já está à vista; a legenda longa, como a do Resumo do ano e da grade de
-custos fixos, fica num parágrafo abaixo ligado por `aria-describedby`) e cabeçalhos com `scope` (`col`; `row` na primeira célula de
+um título já está à vista; a legenda longa, como a do Resumo do ano e do fluxo de
+caixa, fica num parágrafo abaixo ligado por `aria-describedby`) e cabeçalhos com `scope` (`col`; `row` na primeira célula de
 linhas de total e de mês); coluna sem título (ações) tem o nome em `sr-only`. Selo
 ("Inativo") fica ao lado do título, nunca dentro: o nome do título é o do registro.
 Tabela que rola de lado precisa de algo focável dentro ou de quebrar o texto (regra
@@ -1001,7 +1014,7 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   `.app-backdrop` (a página): branca até `lg`; de `lg` em diante, `--muted` com as
   flores nas margens, em volta do `.app-panel` (o `main`, cantos de 1,4rem e sombra
   com o acento); no login, `.app-backdrop-quiet` deixa as flores mais claras e maiores
-  em volta do cartão pequeno. Tabela larga que sai do painel (Resumo e Custos fixos,
+  em volta do cartão pequeno. Tabela larga que sai do painel (Resumo e Fluxo de caixa,
   `WideOrStacked breakout`) é um cartão branco próprio, com borda e sombra
   (`WideTableFrame`), nunca linhas sobre as flores. Navegação de cima branca; item
   ativo com `--primary`. Menta escreve o texto em peso 500 (Quicksand fica fina em

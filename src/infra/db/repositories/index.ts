@@ -1,8 +1,11 @@
 import type { Repositories } from "../../../core/ports/index.ts";
 import { type Db, withConnection, withTransaction } from "../client.ts";
+import { createChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import { createClinicRepository } from "./clinic.ts";
 import { createClinicLogoRepository } from "./clinic-logo.ts";
 import { createEntryRepository } from "./entry.ts";
+import { createExpenseRepository } from "./expense.ts";
+import { createExpenseSeriesRepository } from "./expense-series.ts";
 import { createFixedCostRepository } from "./fixed-cost.ts";
 import { createFollowUpRepository } from "./follow-up.ts";
 import { createPartnerRepository } from "./partner.ts";
@@ -27,6 +30,9 @@ function aggregateRepositories(db: Db): AggregateRepositories {
 		receipts: createReceiptRepository(db),
 		followUps: createFollowUpRepository(db),
 		fixedCosts: createFixedCostRepository(db),
+		chartOfAccounts: createChartOfAccountsRepository(db),
+		expenses: createExpenseRepository(db),
+		expenseSeries: createExpenseSeriesRepository(db),
 	};
 }
 

@@ -148,12 +148,21 @@ ignoradas (o sistema recalcula); o que conta como "digitado" é a célula sem f�
     Atendimentos → vale o nome digitado (é o que a pessoa via na planilha); o retorno
     fica só com esse paciente, sem lançamento, e sai um aviso;
   - id de um contrato → recusado (contrato não tem retorno).
-- **Custos fixos:** valor padrão da coluna C; célula de mês com número **digitado** →
-  valor daquele mês; célula com a fórmula do padrão → nada. Todos começam a contar em
-  janeiro do ano de referência. Itens sem valor em mês nenhum também são importados
-  (aparecem em "Sem valor em 2026"). Um custo chamado "Total ..." continua sendo um
-  custo; linha preenchida **abaixo** da linha de totais é recusada (não entra na soma
-  da planilha); sem a linha de totais a importação avisa e a paridade é recusada.
+- **Custos fixos → despesas** (fase 11): valor padrão da coluna C; célula de mês com
+  número **digitado** → valor daquele mês; célula com a fórmula do padrão → nada.
+  Todos começam em janeiro do ano de referência. A linha vira despesas pela mesma
+  conversão da migração (`convertFixedCosts`, ver `regras-de-negocio.md`, "Migração dos
+  custos fixos"): uma despesa por mês em que contava, vencendo no último dia do mês,
+  paga no vencimento nos meses antes do atual; com valor padrão, uma recorrência até
+  dezembro do ano seguinte ao atual. A categoria de texto vira categoria do plano
+  ("Custos fixos (migrados)" quando o plano padrão não tem uma de mesmo nome). Os ids
+  saem da linha (`importedRecordId`: a recorrência pela linha, cada despesa pela linha
+  e pelo mês), então importar de novo não duplica (a linha já importada é reconhecida
+  pela recorrência ou por qualquer um dos seus meses, mesmo com um deles excluído
+  depois). Linha sem valor em mês nenhum não
+  gera nada. Um custo chamado "Total ..." continua sendo um custo; linha preenchida
+  **abaixo** da linha de totais é recusada (não entra na soma da planilha); sem a linha
+  de totais a importação avisa e a paridade é recusada.
 - **Texto no lugar de número:** data ou valor digitado como texto é lido como está
   escrito, com aviso por linha e coluna (as fórmulas da planilha podem não ter contado
   a célula).
@@ -167,8 +176,9 @@ planilha deixaram guardados no arquivo:
 
 - **Resumo Mensal**, mês a mês e na linha do ano: faturamento, recebido, em aberto,
   imposto, repasse de cada parceiro, material, repasse total, lucro antes dos custos,
-  custos fixos, lucro líquido e nº de atendimentos;
-- **Custos Fixos**: o total de cada mês;
+  custos fixos (as despesas do mês no sistema), lucro líquido e nº de atendimentos;
+- **Custos Fixos**: o total de cada mês, contra as despesas que vencem no mês (só grupos
+  "entra no resultado");
 - **Retornos**: as contagens do painel por status, e a de atrasados no dia em que a
   planilha foi calculada pela última vez (esse dia sai da coluna "Dias Restantes":
   data prevista − dias; se as linhas discordarem, atrasados não é comparado);
@@ -182,7 +192,8 @@ Cada diferença sai com a causa (`core/domain/spreadsheet/parity.ts`):
 | arredondamento | o sistema arredonda imposto e comissão ao centavo em cada recebimento; a planilha não arredonda | **provada, não estimada:** o mesmo número é recalculado a partir dos termos congelados de cada recebimento, sem arredondar (Σ valor × alíquota), e tem de ser igual ao da planilha. Um lançamento com nota fiscal trocada ou um recebimento com % errado não passa por arredondamento, por menor que seja |
 | linhas sem valor | a planilha conta toda linha com data como atendimento; a importação deixa de fora as sem valor | a diferença tem de ser exatamente o nº de linhas deixadas de fora no mês |
 
-Faturamento, recebido, em aberto, material e custos fixos têm de ser **idênticos**.
+Faturamento, recebido, em aberto, material e custos fixos (despesas) têm de ser
+**idênticos**.
 Qualquer outra diferença sai como "SEM EXPLICAÇÃO" e o comando falha (código 1).
 
 Duas diferenças de regra não são números comparados e saem à parte, por mês e **sem
@@ -229,6 +240,7 @@ GCOP_IMPORT_FILE=/caminho/2026.xlsx GCOP_IMPORT_CONTRACT_PROCEDURE="<nome>" \
 
 Tudo em `core` é puro: recebe grades (`SpreadsheetGrids`), que os testes montam em
 código. A gravação passa pelos mesmos casos de uso das telas (`createEntry`,
-`registerReceipt`, `createFollowUp`, `createFixedCost`, ...), dentro de uma
+`registerReceipt`, `createFollowUp`, ...; os custos fixos pela conversão das despesas,
+`writeConversion`), dentro de uma
 `repos.transaction`, então validação, `clinic_id`, percentuais congelados e termos do
 recebimento valem para o que é importado.

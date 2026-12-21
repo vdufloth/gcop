@@ -20,7 +20,7 @@ export const WORKSHOPS = {
 	receipts: { slug: "oficina-recebimentos", name: "Oficina Recebimentos" },
 	contracts: { slug: "oficina-contratos", name: "Oficina Contratos" },
 	followUps: { slug: "oficina-retornos", name: "Oficina Retornos" },
-	fixedCosts: { slug: "oficina-custos", name: "Oficina Custos" },
+	expenses: { slug: "oficina-despesas", name: "Oficina Despesas" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },
 	theme: { slug: "oficina-tema", name: "Oficina Tema" },
 } satisfies Record<string, Workshop>;

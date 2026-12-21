@@ -17,8 +17,8 @@ export interface SpreadsheetCreated {
 	contracts: number;
 	receipts: number;
 	followUps: number;
-	fixedCosts: number;
-	fixedCostMonths: number;
+	recurringExpenses: number;
+	expenses: number;
 }
 
 export function nothingCreated(): SpreadsheetCreated {
@@ -32,8 +32,8 @@ export function nothingCreated(): SpreadsheetCreated {
 		contracts: 0,
 		receipts: 0,
 		followUps: 0,
-		fixedCosts: 0,
-		fixedCostMonths: 0,
+		recurringExpenses: 0,
+		expenses: 0,
 	};
 }
 

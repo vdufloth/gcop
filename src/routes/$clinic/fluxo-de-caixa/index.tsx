@@ -1,0 +1,173 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { PageHeader } from "../../../components/page-header.tsx";
+import { Button } from "../../../components/ui/button.tsx";
+import { useSaved } from "../../../components/use-saved.ts";
+import { useSearchFilters } from "../../../components/use-search-filters.ts";
+import { WideOrStacked } from "../../../components/wide-table.tsx";
+import { YearPicker } from "../../../components/year-picker.tsx";
+import { formatMonth, type YearMonth, yearOf } from "../../../core/domain/dates.ts";
+import { counted } from "../../../core/domain/text.ts";
+import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
+import { clinicHead } from "../../../lib/page-title.ts";
+import { getCashFlowYear } from "../../../server/cash-flow.functions.ts";
+import { extendExpenses } from "../../../server/expense-series.functions.ts";
+import { CashFlowGrid } from "./-cash-flow-grid.tsx";
+import { CashFlowMonth } from "./-cash-flow-month.tsx";
+import { displayRows } from "./-cash-flow-rows.ts";
+import {
+	type CashFlowSearch,
+	type CashFlowView,
+	cashFlowSearch,
+	yearToLoad,
+} from "./-cash-flow-search.ts";
+
+export const Route = createFileRoute("/$clinic/fluxo-de-caixa/")({
+	validateSearch: cashFlowSearch,
+	loaderDeps: ({ search }) => ({ year: yearToLoad(search) }),
+	loader: ({ params, deps }) =>
+		getCashFlowYear({ data: { clinicSlug: params.clinic, input: deps } }),
+	head: ({ match }) => clinicHead("Fluxo de caixa", match),
+	component: CashFlow,
+});
+
+/** The month the stacked view shows: the one in the URL, the current one, or January. */
+function monthToShow(flow: CashFlowYear, asked: YearMonth | undefined): YearMonth {
+	for (const month of [asked, flow.currentMonth]) {
+		if (month && flow.months.includes(month)) return month;
+	}
+	return flow.months[0] as YearMonth;
+}
+
+const VIEWS: { value: CashFlowView; label: string }[] = [
+	{ value: "groups", label: "Por grupo" },
+	{ value: "all", label: "Geral" },
+];
+
+function CashFlow() {
+	const flow = Route.useLoaderData();
+	const { clinic } = Route.useParams();
+	const search = Route.useSearch();
+	const navigate = useNavigate();
+	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	const { shown, show } = useSearchFilters<CashFlowSearch>(
+		{ ...search, year: flow.year },
+		(next) =>
+			navigate({
+				to: "/$clinic/fluxo-de-caixa",
+				params: { clinic },
+				search: next,
+				replace: true,
+			}),
+	);
+	const view = shown.view ?? "groups";
+	const rows = displayRows(flow, view, opened);
+	const month = monthToShow(flow, shown.month);
+
+	function toggle(key: string) {
+		// In the general view every group is open: closing one goes back to "Por grupo".
+		if (view === "all") {
+			setOpened(
+				new Set(
+					[...flow.groups.map((group) => group.id), "inflows", "transfers"].filter(
+						(each) => each !== key,
+					),
+				),
+			);
+			return show({ view: undefined });
+		}
+		const next = new Set(opened);
+		if (next.has(key)) next.delete(key);
+		else next.add(key);
+		setOpened(next);
+	}
+
+	// In the URL, so coming back from a link opens the same month.
+	function showMonth(next: YearMonth) {
+		show({ year: undefined, month: next });
+	}
+
+	return (
+		<section className="flex flex-col gap-4">
+			<PageHeader
+				title="Fluxo de caixa"
+				description="O dinheiro que entrou e saiu em cada mês. O lucro do mês continua no Resumo."
+			/>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<YearPicker
+					year={shown.year ?? flow.year}
+					currentYear={yearOf(flow.currentMonth)}
+					onChange={(next) => show({ year: next, month: undefined })}
+				/>
+				<fieldset className="flex gap-1" aria-label="Mostrar">
+					{VIEWS.map((option) => (
+						<Button
+							key={option.value}
+							size="sm"
+							variant={view === option.value ? "default" : "outline"}
+							aria-pressed={view === option.value}
+							onClick={() => show({ view: option.value === "all" ? "all" : undefined })}
+						>
+							{option.label}
+						</Button>
+					))}
+				</fieldset>
+			</div>
+			<ExtendSeries clinic={clinic} until={flow.extendUntil} />
+			<WideOrStacked
+				breakout
+				stacked={
+					<CashFlowMonth
+						clinic={clinic}
+						flow={flow}
+						rows={rows}
+						month={month}
+						onMonthChange={showMonth}
+						onToggle={toggle}
+					/>
+				}
+				wide={
+					<CashFlowGrid clinic={clinic} flow={flow} rows={rows} onToggle={toggle} />
+				}
+			/>
+		</section>
+	);
+}
+
+/** Recurring expenses that stop before the year shown: one button generates them. */
+function ExtendSeries({ clinic, until }: { clinic: string; until: YearMonth | null }) {
+	const saved = useSaved();
+	const [busy, setBusy] = useState(false);
+	if (until === null) return null;
+
+	async function extend() {
+		if (until === null) return;
+		setBusy(true);
+		try {
+			const result = await extendExpenses({
+				data: { clinicSlug: clinic, input: { until } },
+			});
+			if (!result.ok) return;
+			await saved(
+				`${counted(result.value.created, "despesa gerada", "despesas geradas")}.`,
+			);
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<div
+			role="note"
+			className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm"
+		>
+			<p className="min-w-0 flex-1">
+				Há despesas que se repetem todo mês ainda não geradas até {formatMonth(until)}:
+				a previsão deste ano está incompleta.
+			</p>
+			<Button size="sm" variant="outline" disabled={busy} onClick={extend}>
+				{busy ? "Gerando…" : `Gerar até ${formatMonth(until)}`}
+			</Button>
+		</div>
+	);
+}

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+	expenseOfMonth,
+	seedExpense,
+	seedRecurringExpense,
+} from "../../test-support/expense-fixtures.ts";
+import {
 	appointmentOf,
 	type RevenueFixture,
 	seedAppointment,
@@ -9,7 +14,8 @@ import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { MonthlySummary } from "../domain/summary.ts";
 import type { ClinicContext } from "./context.ts";
 import { createEntry, getEntry, updateEntry } from "./entries.ts";
-import { createFixedCost, endFixedCost, setFixedCostMonth } from "./fixed-costs.ts";
+import { endExpenseSeries } from "./expense-series.ts";
+import { updateExpense } from "./expenses.ts";
 import { setPartnerActive } from "./partners.ts";
 import { createPaymentMethod } from "./payment-methods.ts";
 import { createProcedure } from "./procedures.ts";
@@ -76,7 +82,7 @@ describe("getYearlyStatement", () => {
 			receivedCents: 15_000,
 			taxCents: 900,
 			commissionCents: 6000,
-			profitBeforeFixedCostsCents: 8100,
+			profitBeforeExpensesCents: 8100,
 		});
 		expect(months[APRIL]).toMatchObject({
 			entryCount: 0,
@@ -84,7 +90,7 @@ describe("getYearlyStatement", () => {
 			receivedCents: 25_000,
 			taxCents: 1500,
 			commissionCents: 10_000,
-			profitBeforeFixedCostsCents: 13_500,
+			profitBeforeExpensesCents: 13_500,
 		});
 	});
 
@@ -135,39 +141,42 @@ describe("getYearlyStatement", () => {
 			materialCents: 5000,
 			receivedCents: 0,
 			transferTotalCents: 5000,
-			profitBeforeFixedCostsCents: -5000,
+			profitBeforeExpensesCents: -5000,
 		});
 		expect(months[APRIL]).toMatchObject({
 			materialCents: 0,
 			commissionCents: 16_000,
 			transferTotalCents: 16_000,
-			profitBeforeFixedCostsCents: 24_000,
+			profitBeforeExpensesCents: 24_000,
 		});
 	});
 
-	it("takes out fixed costs by override and active period", async () => {
-		const { id } = await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			defaultCents: 100_000,
-			activeFrom: "2027-02",
+	it("takes out the expenses due in each month", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100_000,
+			startMonth: "2027-02",
 		});
-		await setFixedCostMonth(app.repos, context, {
-			id,
-			month: "2027-03",
+		const march = await expenseOfMonth(app, context, id, "2027-03");
+		await updateExpense(app.repos, context, {
+			...march,
 			amountCents: 120_000,
 		});
-		await endFixedCost(app.repos, context, { id, version: 1, fromMonth: "2027-06" });
+		await endExpenseSeries(app.repos, context, {
+			id,
+			version: 1,
+			fromMonth: "2027-06",
+		});
 		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
 		await receive(entryId, "2027-03-10", 40_000);
 
 		const months = await monthsOf();
 
-		expect(months.map((month) => month.fixedCostsCents)).toEqual([
+		expect(months.map((month) => month.expensesCents)).toEqual([
 			0, 100_000, 120_000, 100_000, 100_000, 0, 0, 0, 0, 0, 0, 0,
 		]);
-		// 400,00 − 6% of tax = 376,00; minus 1.200,00 of fixed costs.
+		// 400,00 − 6% of tax = 376,00; minus 1.200,00 of expenses.
 		expect(months[MARCH]).toMatchObject({
-			profitBeforeFixedCostsCents: 37_600,
+			profitBeforeExpensesCents: 37_600,
 			netProfitCents: 37_600 - 120_000,
 		});
 		expect(months[APRIL]?.netProfitCents).toBe(-100_000);
@@ -184,10 +193,11 @@ describe("getYearlyStatement", () => {
 		await receive(first, "2027-03-11", 11_111);
 		await receive(first, "2027-06-01", 33_333);
 		await receive(second, "2027-05-02", 12_345);
-		await createFixedCost(app.repos, context, {
+		await seedRecurringExpense(app, context, {
 			description: "Internet",
-			defaultCents: 9990,
-			activeFrom: "2027-04",
+			category: "Internet e telefone",
+			amountCents: 9990,
+			startMonth: "2027-04",
 		});
 
 		// Seen from January 2028, the whole of 2027 has happened.
@@ -201,7 +211,7 @@ describe("getYearlyStatement", () => {
 		expect(totals.entryCount).toBe(3);
 		expect(totals.revenueCents).toBe(40_000 + 12_345 + 999);
 		expect(totals.receivedCents).toBe(56_789);
-		expect(totals.fixedCostsCents).toBe(9 * 9990);
+		expect(totals.expensesCents).toBe(9 * 9990);
 		// The first entry was overpaid by 44,44: it does not reduce the open amount.
 		expect(totals.openCents).toBe(999);
 		expect(totals.overpaidCents).toBe(4444);
@@ -214,8 +224,8 @@ describe("getYearlyStatement", () => {
 			"commissionCents",
 			"materialCents",
 			"transferTotalCents",
-			"profitBeforeFixedCostsCents",
-			"fixedCostsCents",
+			"profitBeforeExpensesCents",
+			"expensesCents",
 			"netProfitCents",
 			"openCents",
 		] as const) {
@@ -232,7 +242,7 @@ describe("getYearlyStatement", () => {
 				totals.taxCents -
 				totals.commissionCents -
 				totals.materialCents -
-				totals.fixedCostsCents,
+				totals.expensesCents,
 		);
 	});
 
@@ -292,10 +302,9 @@ describe("getYearlyStatement", () => {
 	 * already made.
 	 */
 	it("totals the current year only up to the current month", async () => {
-		await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			defaultCents: 100_000,
-			activeFrom: "2027-01",
+		await seedRecurringExpense(app, context, {
+			amountCents: 100_000,
+			startMonth: "2027-01",
 		});
 		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
 		await receive(entryId, "2027-03-10", 40_000);
@@ -323,28 +332,27 @@ describe("getYearlyStatement", () => {
 			entryCount: 1,
 			revenueCents: 40_000,
 			receivedCents: 40_000,
-			fixedCostsCents: 300_000,
+			expensesCents: 300_000,
 			// 400,00 − 24,00 of tax − 3 × 1.000,00
 			netProfitCents: 37_600 - 300_000,
 		});
 		// The months ahead still carry their own figures.
 		expect(statement.months[4]).toMatchObject({
 			revenueCents: 40_000,
-			fixedCostsCents: 100_000,
+			expensesCents: 100_000,
 		});
 	});
 
 	it("totals a past year whole and gives a year ahead no realized total", async () => {
-		await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			defaultCents: 100_000,
-			activeFrom: "2026-01",
+		await seedRecurringExpense(app, context, {
+			amountCents: 100_000,
+			startMonth: "2026-01",
 		});
 
 		const past = await getYearlyStatement(app.repos, context, { year: 2026 });
 		const ahead = await getYearlyStatement(app.repos, context, { year: 2028 });
 
-		expect(past.totals?.fixedCostsCents).toBe(1_200_000);
+		expect(past.totals?.expensesCents).toBe(1_200_000);
 		expect(past.totalsThrough).toBe("2026-12");
 		expect(past.months.some((month) => month.forecast)).toBe(false);
 		expect(ahead.totals).toBeNull();
@@ -382,7 +390,7 @@ describe("getYearlyStatement", () => {
 			receivedCents: 40_000,
 			taxCents: 2400,
 			commissionCents: 16_000,
-			profitBeforeFixedCostsCents: 21_600,
+			profitBeforeExpensesCents: 21_600,
 		});
 		expect(receiptYear.months[0]?.partners).toEqual([
 			{
@@ -407,10 +415,9 @@ describe("getYearlyStatement", () => {
 	it("shows nothing of another clinic", async () => {
 		const entryId = await seedAppointment(app, context, mine, { materialCents: 100 });
 		await receive(entryId, "2027-03-10", 40_000);
-		await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			defaultCents: 100_000,
-			activeFrom: "2027-01",
+		await seedRecurringExpense(app, context, {
+			amountCents: 100_000,
+			startMonth: "2027-01",
 		});
 		const other = await app.seedClinic("outra", "user-2");
 
@@ -422,10 +429,10 @@ describe("getYearlyStatement", () => {
 			entryCount: 0,
 			revenueCents: 0,
 			receivedCents: 0,
-			fixedCostsCents: 0,
+			expensesCents: 0,
 			netProfitCents: 0,
 		});
-		expect(detail.fixedCosts).toEqual([]);
+		expect(detail.expenses).toEqual([]);
 		expect(detail.byProcedure).toEqual([]);
 		expect(detail.byMethod).toEqual([]);
 	});
@@ -484,26 +491,35 @@ describe("getMonthStatement", () => {
 		await seedAppointment(app, context, mine, { partnerId: null, amountCents: 60_000 });
 		await receive(first, "2027-03-10", 40_000, pix.id);
 		await receive(second, "2027-03-11", 10_000);
-		const rent = await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			category: "Imóvel",
-			defaultCents: 100_000,
-			activeFrom: "2027-01",
+		await seedRecurringExpense(app, context, {
+			amountCents: 100_000,
+			startMonth: "2027-01",
 		});
-		const phone = await createFixedCost(app.repos, context, {
+		const phone = await seedRecurringExpense(app, context, {
 			description: "Telefone",
-			defaultCents: 5000,
-			activeFrom: "2027-01",
+			category: "Internet e telefone",
+			amountCents: 5000,
+			startMonth: "2027-01",
 		});
-		await createFixedCost(app.repos, context, {
+		await seedRecurringExpense(app, context, {
 			description: "Ainda não começou",
-			defaultCents: 7000,
-			activeFrom: "2027-04",
+			amountCents: 7000,
+			startMonth: "2027-04",
 		});
-		await setFixedCostMonth(app.repos, context, {
-			id: phone.id,
-			month: "2027-03",
-			amountCents: 6500,
+		const marchPhone = await expenseOfMonth(app, context, phone, "2027-03");
+		await updateExpense(app.repos, context, { ...marchPhone, amountCents: 6500 });
+		await seedExpense(app, context, {
+			description: "Internet extra",
+			category: "Internet e telefone",
+			amountCents: 1000,
+			dueDate: "2027-03-20",
+		});
+		// The tax guide is money out, but the Resumo calculates the tax itself.
+		await seedExpense(app, context, {
+			description: "Guia do mês",
+			category: "Impostos sobre a receita",
+			amountCents: 9999,
+			dueDate: "2027-03-20",
 		});
 
 		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
@@ -555,32 +571,31 @@ describe("getMonthStatement", () => {
 				transferCents: 0,
 			},
 		]);
-		expect(march.fixedCosts).toEqual([
+		expect(march.expenses).toEqual([
 			{
-				id: rent.id,
-				description: "Aluguel Exemplo",
-				category: "Imóvel",
+				categoryId: expect.any(String),
+				categoryName: "Aluguel e condomínio",
+				groupName: "Ocupação",
 				amountCents: 100_000,
-				source: "default",
+				count: 1,
 			},
 			{
-				id: phone.id,
-				description: "Telefone",
-				category: null,
-				amountCents: 6500,
-				source: "override",
+				categoryId: expect.any(String),
+				categoryName: "Internet e telefone",
+				groupName: "Ocupação",
+				amountCents: 7500,
+				count: 2,
 			},
 		]);
-		expect(march.summary.fixedCostsCents).toBe(106_500);
+		expect(march.summary.expensesCents).toBe(107_500);
 	});
 
 	it("is the same month as the yearly table and the home card, to the cent", async () => {
 		const entryId = await seedAppointment(app, context, mine, { materialCents: 1234 });
 		await receive(entryId, "2027-03-10", 33_333);
-		await createFixedCost(app.repos, context, {
-			description: "Aluguel Exemplo",
-			defaultCents: 100_001,
-			activeFrom: "2027-01",
+		await seedRecurringExpense(app, context, {
+			amountCents: 100_001,
+			startMonth: "2027-01",
 		});
 
 		const home = await getMonthlySummary(app.repos, context);

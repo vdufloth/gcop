@@ -1,11 +1,13 @@
 import { z } from "zod";
-import { monthsOfYear, type YearMonth } from "../domain/dates.ts";
+import { type ExpenseGroupKind, kindByCategory } from "../domain/chart-of-accounts.ts";
 import {
-	type FixedCost,
-	type FixedCostSource,
-	fixedCostCell,
-	totalFixedCosts,
-} from "../domain/fixed-cost.ts";
+	firstDayOf,
+	lastDayOf,
+	monthOf,
+	monthsOfYear,
+	type YearMonth,
+} from "../domain/dates.ts";
+import { resultExpensesIn } from "../domain/expense.ts";
 import type { Cents } from "../domain/money.ts";
 import {
 	type KindRevenue,
@@ -23,13 +25,22 @@ import {
 } from "../domain/summary.ts";
 import { type MethodTotal, totalsByMethod } from "../domain/totals.ts";
 import { sumTransfers, type TransferRow, transferRows } from "../domain/transfers.ts";
-import type { FixedCostRecord, NamedItem, Repositories } from "../ports/index.ts";
+import type {
+	Expense,
+	ExpenseCategory,
+	ExpenseGroup,
+	NamedItem,
+	Repositories,
+} from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
 import { type PeriodRecords, readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth } from "./shared.ts";
 import { currentYear, knownYear, optionalYear } from "./year.ts";
 
-type Repos = Pick<Repositories, "entries" | "receipts" | "fixedCosts">;
+type Repos = Pick<
+	Repositories,
+	"entries" | "receipts" | "expenses" | "chartOfAccounts"
+>;
 type StatementRepos = Repos & Pick<Repositories, "partners">;
 type MonthRepos = StatementRepos & Pick<Repositories, "procedures" | "paymentMethods">;
 
@@ -41,24 +52,46 @@ export type GetMonthlySummaryInput = z.input<typeof getMonthlySummaryInput>;
 export type GetYearlySummaryInput = z.input<typeof getYearlySummaryInput>;
 export type GetYearlyStatementInput = z.input<typeof getYearlyStatementInput>;
 
+interface PeriodExpenses {
+	/** Due in the period, paid or not. */
+	expenses: Expense[];
+	groups: ExpenseGroup[];
+	categories: ExpenseCategory[];
+	kindOf: (categoryId: string) => ExpenseGroupKind | undefined;
+}
+
 /** Everything a statement of `months` is computed from. */
 async function readPeriod(
 	repos: Repos,
 	clinicId: string,
 	months: readonly [YearMonth, ...YearMonth[]],
-): Promise<PeriodRecords & { fixedCosts: FixedCostRecord[] }> {
-	const [records, fixedCosts] = await Promise.all([
+): Promise<PeriodRecords & PeriodExpenses> {
+	const first = months[0];
+	const last = months[months.length - 1] ?? first;
+	const [records, expenses, groups, categories] = await Promise.all([
 		readPeriodRecords(repos, clinicId, months),
-		repos.fixedCosts.list(clinicId),
+		repos.expenses.listByDueDate(clinicId, {
+			from: firstDayOf(first),
+			to: lastDayOf(last),
+		}),
+		repos.chartOfAccounts.listGroups(clinicId),
+		repos.chartOfAccounts.listCategories(clinicId),
 	]);
-	return { ...records, fixedCosts };
+	return {
+		...records,
+		expenses,
+		groups,
+		categories,
+		kindOf: kindByCategory(groups, categories),
+	};
 }
 
 /**
  * The statement of one month (default: the clinic's current month), reading
  * only that month's entries and receipts. Realized figures come from the terms
  * frozen on each receipt, so editing an entry never changes a past month.
- * Net profit already has the month's fixed costs taken out.
+ * Net profit already has the month's expenses taken out (`resultExpensesIn`:
+ * due in the month, of a group that counts in the result).
  *
  * Example: `getMonthlySummary(repos, context, { month: "2027-03" })`.
  */
@@ -68,14 +101,16 @@ export async function getMonthlySummary(
 	rawInput?: unknown,
 ): Promise<MonthlySummary> {
 	const month = getMonthlySummaryInput.parse(rawInput).month ?? currentMonth(context);
-	const { entries, receipts, fixedCosts } = await readPeriod(repos, context.clinic.id, [
-		month,
-	]);
+	const { entries, receipts, expenses, kindOf } = await readPeriod(
+		repos,
+		context.clinic.id,
+		[month],
+	);
 	return monthlySummary({
 		month,
 		entries,
 		receipts,
-		fixedCostsCents: totalFixedCosts(fixedCosts, month),
+		expensesCents: resultExpensesIn(expenses, month, kindOf),
 	});
 }
 
@@ -85,12 +120,23 @@ async function summariesOfYear(
 	year: number,
 ): Promise<MonthlySummary[]> {
 	const months = monthsOfYear(year) as [YearMonth, ...YearMonth[]];
-	const { entries, receipts, fixedCosts } = await readPeriod(repos, clinicId, months);
+	const { entries, receipts, expenses, kindOf } = await readPeriod(
+		repos,
+		clinicId,
+		months,
+	);
+	const byMonth = new Map<YearMonth, Expense[]>();
+	for (const expense of expenses) {
+		const month = monthOf(expense.dueDate);
+		const list = byMonth.get(month) ?? [];
+		list.push(expense);
+		byMonth.set(month, list);
+	}
 	return monthlySummaries({
 		months,
 		entries,
 		receipts,
-		fixedCostsOf: (month) => totalFixedCosts(fixedCosts, month),
+		expensesOf: (month) => resultExpensesIn(byMonth.get(month) ?? [], month, kindOf),
 	});
 }
 
@@ -141,8 +187,8 @@ function lastRealized(months: StatementMonth[]): YearMonth | null {
 /**
  * The yearly statement (default: the clinic's current year): the twelve
  * months, the totals of what has already happened and who gets a transfer
- * column. Months after the clinic's current one are forecasts (their fixed
- * costs already count) and stay out of the totals. A year is read in a fixed
+ * column. Months after the clinic's current one are forecasts (their
+ * expenses already count) and stay out of the totals. A year is read in a fixed
  * number of queries, whatever it holds.
  *
  * Example: `getYearlyStatement(repos, context, { year: 2027 })`.
@@ -179,13 +225,13 @@ export async function getYearlyStatement(
 	};
 }
 
-export interface MonthFixedCost {
-	id: string;
-	description: string;
-	category: string | null;
+/** The expenses of one category in the month (what makes up `summary.expensesCents`). */
+export interface MonthExpenseCategory {
+	categoryId: string;
+	categoryName: string;
+	groupName: string;
 	amountCents: Cents;
-	/** "override": typed for this month; "default": the item's standard amount. */
-	source: Exclude<FixedCostSource, "none">;
+	count: number;
 }
 
 /** A procedure's billed total, with its name. */
@@ -210,8 +256,8 @@ export interface MonthStatement {
 	byProcedure: NamedProcedureRevenue[];
 	/** Received per payment method, largest first. */
 	byMethod: MethodTotal[];
-	/** The items that make up `summary.fixedCostsCents`, largest first. */
-	fixedCosts: MonthFixedCost[];
+	/** The categories that make up `summary.expensesCents`, largest first. */
+	expenses: MonthExpenseCategory[];
 }
 
 function nameById(items: NamedItem[]): (id: string | null) => string | null {
@@ -219,24 +265,41 @@ function nameById(items: NamedItem[]): (id: string | null) => string | null {
 	return (id) => (id === null ? null : (names.get(id) ?? null));
 }
 
-function fixedCostsOfMonth(
-	costs: (FixedCost & Pick<FixedCostRecord, "description" | "category">)[],
+/**
+ * The month's expenses that count in the result, added up by category,
+ * largest first.
+ */
+export function expensesByCategory(
+	period: PeriodExpenses,
 	month: YearMonth,
-): MonthFixedCost[] {
-	const rows: MonthFixedCost[] = [];
-	for (const cost of costs) {
-		const { amountCents, source } = fixedCostCell(cost, month);
-		if (source === "none") continue;
-		const { id, description, category } = cost;
-		rows.push({ id, description, category, amountCents, source });
+): MonthExpenseCategory[] {
+	const groups = new Map(period.groups.map((group) => [group.id, group.name]));
+	const categories = new Map(
+		period.categories.map((category) => [category.id, category]),
+	);
+	const rows = new Map<string, MonthExpenseCategory>();
+	for (const expense of period.expenses) {
+		if (monthOf(expense.dueDate) !== month) continue;
+		if (period.kindOf(expense.categoryId) === "cash_only") continue;
+		const category = categories.get(expense.categoryId);
+		const row = rows.get(expense.categoryId) ?? {
+			categoryId: expense.categoryId,
+			categoryName: category?.name ?? "—",
+			groupName: (category && groups.get(category.groupId)) ?? "—",
+			amountCents: 0,
+			count: 0,
+		};
+		row.amountCents += expense.amountCents;
+		row.count += 1;
+		rows.set(expense.categoryId, row);
 	}
-	return rows.sort((a, b) => b.amountCents - a.amountCents);
+	return [...rows.values()].sort((a, b) => b.amountCents - a.amountCents);
 }
 
 /**
  * One month in detail (default: the clinic's current month): the same figures
  * as the yearly table plus revenue by kind and procedure, receipts by payment
- * method, transfers by partner and the fixed-cost items.
+ * method, transfers by partner and the expenses by category.
  *
  * Example: `getMonthStatement(repos, context, { month: "2027-03" })`.
  */
@@ -248,18 +311,18 @@ export async function getMonthStatement(
 	const today = currentMonth(context);
 	const month = getMonthlySummaryInput.parse(rawInput).month ?? today;
 	const clinicId = context.clinic.id;
-	const [{ entries, receipts, fixedCosts }, partners, procedures, methods] =
-		await Promise.all([
-			readPeriod(repos, clinicId, [month]),
-			repos.partners.list(clinicId),
-			repos.procedures.list(clinicId),
-			repos.paymentMethods.list(clinicId),
-		]);
+	const [period, partners, procedures, methods] = await Promise.all([
+		readPeriod(repos, clinicId, [month]),
+		repos.partners.list(clinicId),
+		repos.procedures.list(clinicId),
+		repos.paymentMethods.list(clinicId),
+	]);
+	const { entries, receipts } = period;
 	const summary = monthlySummary({
 		month,
 		entries,
 		receipts,
-		fixedCostsCents: totalFixedCosts(fixedCosts, month),
+		expensesCents: resultExpensesIn(period.expenses, month, period.kindOf),
 	});
 	const procedureName = nameById(procedures);
 	const methodName = nameById(methods);
@@ -279,6 +342,6 @@ export async function getMonthStatement(
 				paymentMethodName: methodName(receipt.paymentMethodId),
 			})),
 		),
-		fixedCosts: fixedCostsOfMonth(fixedCosts, month),
+		expenses: expensesByCategory(period, month),
 	};
 }

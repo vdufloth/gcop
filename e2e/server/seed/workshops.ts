@@ -9,7 +9,7 @@ import {
 import { seedContractsWorkshop } from "./workshop-contracts.ts";
 import { seedEntriesWorkshop } from "./workshop-entries.ts";
 import { seedEntriesEditWorkshop } from "./workshop-entries-edit.ts";
-import { seedFixedCostsWorkshop } from "./workshop-fixed-costs.ts";
+import { seedExpensesWorkshop } from "./workshop-expenses.ts";
 import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
 import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
@@ -34,7 +34,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	receipts: seedReceiptsWorkshop,
 	contracts: seedContractsWorkshop,
 	followUps: seedFollowUpsWorkshop,
-	fixedCosts: seedFixedCostsWorkshop,
+	expenses: seedExpensesWorkshop,
 	logo: seedLogoWorkshop,
 	theme: seedThemeWorkshop,
 };

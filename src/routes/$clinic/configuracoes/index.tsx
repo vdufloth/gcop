@@ -12,6 +12,7 @@ import {
 	togglePaymentMethod,
 	toggleProcedure,
 } from "../../../server/settings.functions.ts";
+import { ChartOfAccountsList } from "./-chart-of-accounts.tsx";
 import { ClinicForm } from "./-clinic-form.tsx";
 import { LogoForm } from "./-logo-form.tsx";
 import { MembersList } from "./-members.tsx";
@@ -37,6 +38,7 @@ function Settings() {
 					<TabsTrigger value="partners">Parceiros</TabsTrigger>
 					<TabsTrigger value="procedures">Procedimentos</TabsTrigger>
 					<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
+					<TabsTrigger value="chart">Plano de contas</TabsTrigger>
 					<TabsTrigger value="members">Usuários</TabsTrigger>
 				</ScrollTabsList>
 				<TabPanel value="clinic" className="mt-4 flex flex-col gap-8">
@@ -87,6 +89,9 @@ function Settings() {
 							toggle: togglePaymentMethod,
 						}}
 					/>
+				</TabPanel>
+				<TabPanel value="chart" className="mt-4">
+					<ChartOfAccountsList clinic={clinic} chart={settings.chart} />
 				</TabPanel>
 				<TabPanel value="members" className="mt-4">
 					<MembersList clinic={clinic} members={settings.members} />

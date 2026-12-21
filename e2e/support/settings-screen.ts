@@ -8,7 +8,12 @@ import { clinicPath, openScreen } from "./screen.ts";
  */
 
 export type SettingsTab =
-	"Clínica" | "Parceiros" | "Procedimentos" | "Formas de pagamento" | "Usuários";
+	| "Clínica"
+	| "Parceiros"
+	| "Procedimentos"
+	| "Formas de pagamento"
+	| "Plano de contas"
+	| "Usuários";
 
 /** Opens Configurações of a clinic on the given tab. */
 export async function openSettings(

@@ -21,7 +21,8 @@
 		"db:migrate": "node scripts/migrate.ts",
 		"user:create": "node scripts/create-user.ts",
 		"import:xlsx": "node scripts/import-xlsx.ts",
-		"import:parity": "node scripts/parity-xlsx.ts"
+		"import:parity": "node scripts/parity-xlsx.ts",
+		"expenses:verify": "node scripts/verify-expenses.ts"
 	},
 	"dependencies": {
 		"better-auth": "^1.7.30",

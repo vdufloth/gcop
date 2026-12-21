@@ -11,6 +11,7 @@ import {
 	type UpdateClinicSettingsInput,
 	updateClinicSettings,
 } from "../core/use-cases/clinic-settings.ts";
+import { listChartOfAccounts } from "../core/use-cases/expense-categories.ts";
 import {
 	type CreatePartnerInput,
 	createPartner,
@@ -54,13 +55,14 @@ export const getSettings = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [partners, procedures, paymentMethods, members, logoToken] =
+		const [partners, procedures, paymentMethods, members, logoToken, chart] =
 			await Promise.all([
 				listPartners(repos, context),
 				listProcedures(repos, context),
 				listPaymentMethods(repos, context),
 				listClinicMembers(repos, context),
 				getClinicLogoToken(repos, context),
+				listChartOfAccounts(repos, context),
 			]);
 		return {
 			clinic: getClinicSettings(context),
@@ -69,6 +71,7 @@ export const getSettings = createServerFn({ method: "GET" })
 			procedures,
 			paymentMethods,
 			members: members.map(({ name, email, role }) => ({ name, email, role })),
+			chart: chart.groups,
 		};
 	});
 

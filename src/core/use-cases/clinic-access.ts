@@ -11,6 +11,7 @@ import type {
 	UserClinic,
 } from "../ports/index.ts";
 import { DomainError } from "./context.ts";
+import { seedDefaultChart } from "./expense-categories.ts";
 import { recordName } from "./shared.ts";
 
 export const grantClinicAccessInput = z.object({
@@ -111,7 +112,7 @@ function assertPassword(password: string): void {
 }
 
 async function findOrCreateClinic(
-	repos: Pick<Repositories, "clinics">,
+	repos: Pick<Repositories, "clinics" | "chartOfAccounts">,
 	grant: AccessGrant,
 ): Promise<{ clinic: Clinic; created: boolean }> {
 	const existing = await repos.clinics.findBySlug(grant.clinicSlug);
@@ -123,6 +124,7 @@ async function findOrCreateClinic(
 		...CLINIC_DEFAULTS,
 	};
 	await repos.clinics.insert(clinic);
+	await seedDefaultChart(repos, clinic.id);
 	return { clinic, created: true };
 }
 

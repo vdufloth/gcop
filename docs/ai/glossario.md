@@ -27,26 +27,31 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Data prevista | `dueDate` | opcional, menos em "Agendado" |
 | Atrasados / Próximos / Sem data / Mais adiante / Concluídos | `overdue` / `upcoming` / `undated` / `later` / `done` | urgência (`urgency()`), calculada da data, da situação e da antecedência do alerta; são as abas da tela |
 | Atendimento de origem | `entryId` (do retorno) | o atendimento que gerou o retorno, quando há |
-| Custo fixo | `fixedCost` | um item (aluguel, internet) |
-| Valor padrão | `defaultCents` | por mês; vazio = só conta o que for digitado mês a mês |
-| Conta a partir de / Último mês | `activeFrom` / `activeUntil` | período em que o valor padrão vale |
-| Valor do mês | `override` (`fixed_cost_overrides`) | digitado para um mês; vence o padrão. Origem do valor: `source` = `override` / `default` / `none` |
-| Encerrar | `endFixedCost` | o item deixa de contar a partir de um mês |
-| Novo valor vale a partir de | `fromMonth` (`updateFixedCost`) | mês em que um valor padrão novo começa; antes dele vale o antigo |
-| Sucessor | `splitMonthOf`, `moveOverrides` | o item que continua outro com o valor padrão novo (mesma descrição e categoria) |
-| Mudar meses passados | `confirmPastMonths`, `pastMonthsChanged` | confirmação explícita de uma alteração que muda o total de meses anteriores ao atual |
-| Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | custos fixos já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do lançamento |
+| Despesa (saída) | `expense` (`expenses`) | uma saída da clínica: vencimento, valor, categoria, "pago em" |
+| Vencimento | `dueDate` | conta no Resumo pelo mês dele |
+| Pago em | `paidDate` | vazio = a pagar; conta no fluxo de caixa pelo mês dele |
+| Situação: Paga / A pagar / Vencida | `paid` / `due` / `overdue` (`expenseStatus`) | vencida = a pagar com vencimento antes de hoje |
+| Recorrência / Repete todo mês | `expenseSeries` (`expense_series`) | gera uma despesa por mês (`seriesMonth`) até o último mês ou até dezembro do ano seguinte (`seriesHorizon`) |
+| Dia do vencimento | `dueDay` | 1–31; no mês mais curto, o último dia (`dueDateIn`) |
+| Só este mês / Este e os seguintes | `updateExpense` / `updateExpenseSeries` (`fromMonth`) | o segundo muda a recorrência e as não pagas daquele mês em diante |
+| Encerrar recorrência | `endExpenseSeries` | deixa de acontecer a partir de um mês; as não pagas dali em diante são excluídas |
+| Gerar até | `extendExpenseSeries`, `extendUntil` | gera os meses que faltam das recorrências |
+| Plano de contas | `chartOfAccounts` | grupos (`expense_groups`) e categorias (`expense_categories`); padrão em `DEFAULT_CHART` |
+| Entra no resultado / Só no caixa | `kind` = `result` / `cash_only` | tipo do grupo: se desconta do lucro do Resumo ou só aparece no fluxo de caixa |
+| Fluxo de caixa (DFC) | `getCashFlow` / `CashFlowYear` | entradas, saídas e saldo por mês, pelo dinheiro (pago em), com previsão depois do mês atual |
+| Ainda a pagar | `unpaid` (`expenseCells`) | despesas vencendo até o mês atual sem pagamento: fora do saldo |
+| Custo fixo (até a fase 11) | `fixedCost` (`fixed_costs`) | o modelo antigo, convertido em despesas (`convertFixedCosts`, `migrateClinicToExpenses`); sai na 11c |
+| Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | as despesas que vencem nele já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do lançamento |
 | Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de lançamento sem parceiro: sai do lucro e não vai para o relatório de ninguém |
-| Sem valor em <ano> | `inYear: false` | item de custo fixo que não conta em nenhum mês do ano |
 | Desfazer (retorno) | `useQuickStatus` | grava de volta a situação anterior depois de uma mudança com um toque |
 | Endereço reservado | `RESERVED_CLINIC_SLUGS` | nomes que não podem ser slug de clínica (`api`, `login`…) |
-| Categoria | `category` | texto livre |
+| Categoria | `categoryId` | da despesa, no plano de contas |
 | Situação: Em aberto / Parcial / Pago | `open` / `partial` / `paid` | |
 | Previsto | `forecast` | |
 | Resumo mensal | `monthlySummary` | os números de um mês |
 | Resumo (ano) | `YearlyStatement` / `getYearlyStatement` | doze meses, totais e parceiros com repasse |
-| Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por tipo (`byKind`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e custos fixos |
-| Lucro antes dos custos fixos | `profitBeforeFixedCostsCents` | recebido − imposto − comissões − material |
+| Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por tipo (`byKind`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e despesas por categoria (`expenses`) |
+| Lucro antes das despesas | `profitBeforeExpensesCents` | recebido − imposto − comissões − material |
 | Logo da clínica | `clinicLogo` (`clinic_logos`) | PNG, JPEG ou WebP; público por `token` (coluna `version`), novo a cada envio |
 | Tema | `ClinicTheme` (`clinics.theme`) | `lavanda`, `rosa-algodao`, `menta`, `ceu`; `<html data-theme>` |
 | Marca no login | `loginBranding` / `getLoginBranding` | nome, logo e tema da clínica antes de entrar |

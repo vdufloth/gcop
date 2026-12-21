@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
-	fixedCostLines,
+	expenseLines,
 	type MonthSummary,
 	monthSummary,
 	receivedByMethod,
@@ -75,8 +75,8 @@ function figuresOf(
 		row.commission,
 		row.material,
 		...keys.map((key) => transferIn(row, key)),
-		row.profitBeforeFixedCosts,
-		row.fixedCosts,
+		row.profitBeforeExpenses,
+		row.expenses,
 		row.netProfit,
 		row.open,
 		...(overpaid ? [row.overpaid] : []),
@@ -92,8 +92,8 @@ function columnLabels(keys: TransferKey[], overpaid: boolean): string[] {
 		"Comissões",
 		"Material",
 		...keys.map(transferLabel),
-		"Lucro antes dos custos fixos",
-		"Custos fixos",
+		"Lucro antes das despesas",
+		"Despesas",
 		"Lucro líquido",
 		"Em aberto",
 		...(overpaid ? ["Pago a mais"] : []),
@@ -160,14 +160,14 @@ test.describe("year table", () => {
 		);
 	});
 
-	test("forecast months carry revenue and fixed costs but stay out of the totals", () => {
+	test("forecast months carry revenue and expenses but stay out of the totals", () => {
 		// Guards the dataset itself: without a forecast month that has figures,
 		// the totals test above could not tell "up to March" from "whole year".
 		const statement = yearStatement(CURRENT_YEAR);
 		const april = statement.months[3];
 		expect(april.forecast).toBe(true);
 		expect(april.revenue).toBeGreaterThan(0);
-		expect(april.fixedCosts).toBeGreaterThan(0);
+		expect(april.expenses).toBeGreaterThan(0);
 		const wholeYear = statement.months.reduce(
 			(total, month) => total + month.revenue,
 			0,
@@ -286,14 +286,14 @@ test.describe("month detail", () => {
 			await expectResult(page, expected);
 		});
 
-		test(`${month}: transfers, kinds, procedures, methods and fixed costs`, async ({
+		test(`${month}: transfers, kinds, procedures, methods and expenses`, async ({
 			page,
 		}) => {
 			await openMonth(page, month);
 			await expectTransfers(page, monthSummary(month));
 			await expectKinds(page, month);
 			await expectBreakdowns(page, month);
-			await expectFixedCosts(page, month);
+			await expectExpenses(page, month);
 		});
 	}
 
@@ -370,8 +370,8 @@ async function expectResult(page: Page, month: MonthSummary): Promise<void> {
 		["(−) Imposto", month.tax],
 		["(−) Comissões", month.commission],
 		["(−) Material repassado", month.material],
-		["(=) Lucro antes dos custos fixos", month.profitBeforeFixedCosts],
-		["(−) Custos fixos", month.fixedCosts],
+		["(=) Lucro antes das despesas", month.profitBeforeExpenses],
+		["(−) Despesas", month.expenses],
 		["(=) Lucro líquido", month.netProfit],
 	];
 	for (const [label, cents] of lines) {
@@ -435,16 +435,16 @@ async function expectBreakdowns(page: Page, month: string): Promise<void> {
 	await expect(byMethod.getByRole("listitem")).toHaveCount(methods.length);
 }
 
-async function expectFixedCosts(page: Page, month: string): Promise<void> {
-	const lines = fixedCostLines(month);
-	const costs = sectionOf(page, "Custos fixos do mês");
+async function expectExpenses(page: Page, month: string): Promise<void> {
+	const lines = expenseLines(month);
+	const expenses = sectionOf(page, "Despesas do mês");
 	for (const line of lines) {
-		const row = lineOf(costs, line.description, brl(line.amount));
+		const row = lineOf(expenses, line.category, brl(line.amount));
 		await expect(row).toBeVisible();
-		const typed = row.getByText("valor do mês");
-		await expect(typed).toHaveCount(line.source === "override" ? 1 : 0);
+		const count = line.count === 1 ? "1 despesa" : `${line.count} despesas`;
+		await expect(row).toContainText(`${line.group} · ${count}`);
 	}
 	const total = lines.reduce((sum, line) => sum + line.amount, 0);
-	await expect(lineOf(costs, "Total", brl(total))).toBeVisible();
-	await expect(costs.getByRole("listitem")).toHaveCount(lines.length + 1);
+	await expect(lineOf(expenses, "Total", brl(total))).toBeVisible();
+	await expect(expenses.getByRole("listitem")).toHaveCount(lines.length + 1);
 }

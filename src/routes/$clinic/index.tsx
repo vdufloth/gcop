@@ -62,7 +62,7 @@ function Dashboard() {
 						{
 							label: "Lucro líquido",
 							valueCents: summary.netProfitCents,
-							note: "após material e custos fixos",
+							note: "após material e despesas",
 						},
 					]}
 				/>

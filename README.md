@@ -34,12 +34,17 @@ Disponível hoje:
   marcar como agendado, compareceu ou desistiu com um toque (com "Desfazer"),
   agendar o próximo retorno ao registrar o comparecimento, link do WhatsApp do
   responsável e o número de atrasados no menu.
-- Custos fixos: item com valor padrão por mês, período de validade, valor diferente
-  em um mês específico e encerramento; grade do ano no computador, um mês por vez no
-  celular e no tablet. Mudar o valor padrão vale "a partir de" um mês: os meses
-  passados não são reescritos sem confirmação.
+- Despesas: cada saída com vencimento, valor, categoria e data do pagamento; as que se
+  repetem geram uma despesa por mês, e mudar uma vale só para aquele mês ou para ele e
+  os seguintes ainda não pagos. Pagar com outro valor (juros, desconto), desfazer o
+  pagamento, aviso das vencidas e filtros por categoria e situação. Plano de contas em
+  grupos e categorias, com um padrão para começar.
+- Fluxo de caixa: entradas por forma de pagamento, repasses a parceiros e despesas por
+  grupo e categoria, saldo do mês e acumulado no ano; o que foi pago conta no dia do
+  pagamento e os meses futuros aparecem como previsão. Por grupo ou geral, com a grade
+  do ano no computador e um mês por vez no celular.
 - Resumo: o ano mês a mês (faturamento, recebido, imposto, comissões, material,
-  repasse por parceiro, custos fixos, lucro líquido, em aberto e pago a mais) e o detalhe de cada
+  repasse por parceiro, despesas, lucro líquido, em aberto e pago a mais) e o detalhe de cada
   mês, por tipo, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
@@ -86,7 +91,7 @@ Disponível hoje:
   (ver "Como hospedar").
 - Regras de cálculo em um núcleo sem framework, todas com teste: imposto sobre nota
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
-  mensal, custos fixos, urgência de retornos e relatório de comissão por parceiro.
+  mensal, despesas e recorrências, fluxo de caixa, urgência de retornos e relatório de comissão por parceiro.
 
 - Importação da planilha de 2026 por linha de comando, com simulação, e conferência
   de paridade com os números que a própria planilha calculou.
@@ -178,7 +183,7 @@ aba e número de linha, nunca nome de paciente nem valor.
 mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica --dry-run
 # importa (tudo ou nada, em uma transação)
 mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica
-# compara o resumo, os repasses, os custos fixos e os retornos com a planilha
+# compara o resumo, os repasses, os custos fixos (agora despesas) e os retornos com a planilha
 mise run import:parity -- --file /caminho/2026.xlsx --clinic minha-clinica
 ```
 
@@ -252,6 +257,12 @@ docker compose exec gcop node scripts/create-user.ts \
   `Permissions-Policy`, `Cross-Origin-Opener-Policy` e, quando `BETTER_AUTH_URL` é
   https, `Strict-Transport-Security`. O proxy não precisa acrescentar nenhum.
 - Verificação de saúde: `GET /api/health`.
+- **Custos fixos → despesas (fase 11):** ao subir, depois das migrations, os custos fixos
+  de cada clínica viram despesas (uma vez só; meses passados ficam pagos no
+  vencimento). Depois do deploy, confira no servidor que nenhum mês do Resumo mudou:
+  `node scripts/verify-expenses.ts --clinic <slug>` (no container; fora dele,
+  `mise run expenses:verify -- --clinic <slug>`) diz "igual" ou "diferente" por mês,
+  sem valores.
 - Variáveis de ambiente:
 
 | Variável | Descrição |

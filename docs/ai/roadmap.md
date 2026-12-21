@@ -28,6 +28,9 @@ commit.
 | 10a | Pronto para produção: endereço do visitante por cabeçalho configurado (`GCOP_CLIENT_IP_HEADER`), limite por endereço nas rotas sem sessão (marca do login e logo), cabeçalhos de segurança e CSP com *nonce* enviados pelo app, imagem publicada no GHCR pelo CI (`sha-<commit>`, `main`, `v*`; deploy fixa o digest) | feito |
 | 10b | Implantação (repositório Ansible do mantenedor): container atrás do Cloudflare Tunnel, deploy contínuo a cada push no `main` com CI verde (um publicador no servidor segue a tag `main`, copia o banco antes, espera ficar saudável e volta sozinho banco e versão em caso de falha), backup diário do banco, importação real de 2026 com paridade conferida | feito |
 
+| 11a | Despesas no lugar dos custos fixos: plano de contas em 2 níveis (grupo → categoria, padrão em toda clínica), despesa com vencimento e "pago em", recorrência que gera uma despesa por mês ("só este" / "este e os seguintes", encerrar, gerar até), tela Despesas, Configurações → Plano de contas, Resumo lendo despesas pelo vencimento, conversão dos custos fixos ao subir (meses passados pagos no vencimento; mesmo total mês a mês), importação e paridade pela mesma conversão, `expenses:verify` | feito |
+| 11b | Fluxo de caixa (DFC): entradas por forma de pagamento, repasses calculados, despesas por grupo e categoria pelo dia do pagamento, previsão pelo vencimento, saldo e acumulado, imposto calculado como referência, "Por grupo / Geral", um mês por vez no celular; `/custos-fixos` redireciona para cá | feito |
+| 11c | Limpeza: depois de `expenses:verify` dar todos os meses iguais em produção, migration que apaga `fixed_costs` e `fixed_cost_overrides` e remoção da conversão, do domínio, dos casos de uso e dos repositórios de custos fixos | pendente |
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
 feita em paralelo com outra toca, de arquivos comuns, só os `index.ts` de `core/ports`
@@ -38,6 +41,21 @@ e `infra/db/repositories`, `infra/db/schema.ts` e a lista `NAV` de
 caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 ## Depois
+
+- **Controle de repasse pago** (fase 11, decidido deixar para depois): o repasse de
+  cada parceiro no mês como conta a pagar consolidada (vencimento num dia do mês
+  seguinte), com data e valor pagos e a diferença quando um recebimento muda depois.
+  Hoje o fluxo de caixa mostra comissões e material calculados no mês do recebimento
+  e do lançamento.
+- **Previsão do Resumo depois do horizonte** (revisão da fase 11): as recorrências são
+  geradas até dezembro do ano seguinte; num ano mais adiante, o Resumo mostra a
+  previsão sem elas (o fluxo de caixa oferece "Gerar até"; o Resumo ainda não).
+- **Guarda da conversão dos custos fixos** (até a 11c): ela roda numa clínica que tem
+  custos fixos e nenhuma despesa nem recorrência; se a clínica excluir todas as
+  despesas antes da 11c, o próximo início converte de novo. A 11c apaga as tabelas
+  antigas e fecha isso.
+- **Entrada prevista** no fluxo de caixa: lançamentos em aberto como previsão de
+  recebimento.
 
 - API REST `/api/v1` com token por clínica e documentação OpenAPI.
 - Servidor MCP para agentes de IA.

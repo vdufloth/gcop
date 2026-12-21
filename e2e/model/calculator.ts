@@ -8,13 +8,14 @@
 import {
 	CURRENT_MONTH,
 	ENTRIES,
-	FIXED_COSTS,
+	EXPENSE_CATEGORIES,
+	EXPENSE_SERIES,
 	FOLLOW_UP_ALERT_DAYS,
 	FOLLOW_UPS,
 	type ModelEntry,
-	type ModelFixedCost,
 	type ModelFollowUp,
 	type ModelReceipt,
+	ONE_OFF_EXPENSES,
 	PARTNERS,
 	type PartnerKey,
 	type PatientKey,
@@ -120,38 +121,120 @@ export function openEntries(): { key: string; open: number }[] {
 		.map(({ key, open }) => ({ key, open }));
 }
 
-export function fixedCostCell(
-	cost: ModelFixedCost,
-	month: string,
-): { amount: number; source: "override" | "default" | "none" } {
-	const typed = cost.typed[month];
-	if (typed !== undefined) return { amount: typed, source: "override" };
-	const inPeriod = month >= cost.from && (cost.until === null || month <= cost.until);
-	if (cost.standard === null || !inPeriod) return { amount: 0, source: "none" };
-	return { amount: cost.standard, source: "default" };
+/** The last month recurring expenses are generated to, seen from TODAY. */
+export const SERIES_HORIZON = "2028-12";
+
+function daysIn(month: string): number {
+	const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+	return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
 }
 
-export interface FixedCostLine {
+/** The month after `month`. */
+export function nextMonth(month: string): string {
+	const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+	return monthNumber === 12
+		? `${year + 1}-01`
+		: `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
+}
+
+/** The due date in `month` on day `day`, or on its last day when shorter. */
+export function dueDateIn(month: string, day: number): string {
+	return `${month}-${String(Math.min(day, daysIn(month))).padStart(2, "0")}`;
+}
+
+/** One expense as the screens list it. */
+export interface ExpenseInstance {
 	key: string;
 	description: string;
+	category: string;
+	group: string;
+	kind: "result" | "cash_only";
 	amount: number;
-	source: "override" | "default";
+	due: string;
+	paid: string | null;
+	recurring: boolean;
 }
 
-/** The items that count in a month. */
-export function fixedCostLines(month: string): FixedCostLine[] {
-	const lines: FixedCostLine[] = [];
-	for (const cost of FIXED_COSTS) {
-		const cell = fixedCostCell(cost, month);
-		if (cell.source === "none") continue;
-		const { key, description } = cost;
-		lines.push({ key, description, amount: cell.amount, source: cell.source });
+function categoryOf(category: string): { group: string; kind: "result" | "cash_only" } {
+	const found = EXPENSE_CATEGORIES[category];
+	if (!found)
+		throw new Error(`Model: category "${category}" is not in EXPENSE_CATEGORIES.`);
+	return found;
+}
+
+/** Every expense of the clinic: the recurring ones month by month, then the one-off ones. */
+export function allExpenses(): ExpenseInstance[] {
+	const all: ExpenseInstance[] = [];
+	for (const series of EXPENSE_SERIES) {
+		const last = series.until ?? SERIES_HORIZON;
+		for (let month = series.from; month <= last; month = nextMonth(month)) {
+			const due = dueDateIn(month, series.dueDay);
+			const paid = series.paidThrough !== null && month <= series.paidThrough;
+			all.push({
+				key: `${series.key}:${month}`,
+				description: series.description,
+				category: series.category,
+				...categoryOf(series.category),
+				amount: series.changed[month] ?? series.amount,
+				due,
+				paid: paid ? due : null,
+				recurring: true,
+			});
+		}
 	}
-	return lines;
+	for (const expense of ONE_OFF_EXPENSES) {
+		all.push({
+			key: expense.key,
+			description: expense.description,
+			category: expense.category,
+			...categoryOf(expense.category),
+			amount: expense.amount,
+			due: expense.due,
+			paid: expense.paid,
+			recurring: false,
+		});
+	}
+	return all;
 }
 
-export function fixedCostsOf(month: string): number {
-	return sum(fixedCostLines(month).map((line) => line.amount));
+/** The expenses due in a month, paid or not (what the Despesas screen lists). */
+export function expensesDueIn(month: string): ExpenseInstance[] {
+	return allExpenses().filter((expense) => expense.due.startsWith(month));
+}
+
+/** Paid, overdue (unpaid, due before today) or due. */
+export function expenseStatus(expense: ExpenseInstance): "paid" | "overdue" | "due" {
+	if (expense.paid !== null) return "paid";
+	return expense.due < TODAY ? "overdue" : "due";
+}
+
+export interface ExpenseCategoryLine {
+	category: string;
+	group: string;
+	amount: number;
+	count: number;
+}
+
+/** The Resumo's expenses of a month: due in it, of "result" groups, by category. */
+export function expenseLines(month: string): ExpenseCategoryLine[] {
+	const lines = new Map<string, ExpenseCategoryLine>();
+	for (const expense of expensesDueIn(month)) {
+		if (expense.kind !== "result") continue;
+		const line = lines.get(expense.category) ?? {
+			category: expense.category,
+			group: expense.group,
+			amount: 0,
+			count: 0,
+		};
+		line.amount += expense.amount;
+		line.count += 1;
+		lines.set(expense.category, line);
+	}
+	return [...lines.values()].sort((a, b) => b.amount - a.amount);
+}
+
+export function expensesOf(month: string): number {
+	return sum(expenseLines(month).map((line) => line.amount));
 }
 
 export function monthsOf(year: number): string[] {
@@ -161,9 +244,95 @@ export function monthsOf(year: number): string[] {
 	);
 }
 
-/** Whether a fixed cost counts (or has a typed amount) in any month of the year. */
-export function fixedCostInYear(cost: ModelFixedCost, year: number): boolean {
-	return monthsOf(year).some((month) => fixedCostCell(cost, month).source !== "none");
+/**
+ * Where an expense falls in the cash flow: the month paid; unpaid, its due
+ * month when after the current one; otherwise nowhere (still to pay).
+ */
+function cashMonthOf(expense: ExpenseInstance): string | null {
+	if (expense.paid !== null) return expense.paid.slice(0, 7);
+	const due = expense.due.slice(0, 7);
+	return due > CURRENT_MONTH ? due : null;
+}
+
+export interface CashFlowGroupModel {
+	cells: number[];
+	categories: Record<string, number[]>;
+}
+
+export interface CashFlowModel {
+	inflows: number[];
+	byMethod: Record<string, number[]>;
+	commission: number[];
+	material: number[];
+	transfers: number[];
+	/** Only the groups with movement, by name. */
+	groups: Record<string, CashFlowGroupModel>;
+	outflows: number[];
+	balance: number[];
+	cumulative: number[];
+	unpaid: number[];
+	tax: number[];
+}
+
+/** The cash flow of a year (docs/ai/regras-de-negocio.md, "Fluxo de caixa"). */
+export function cashFlow(year: number): CashFlowModel {
+	const months = monthsOf(year);
+	const zeros = () => months.map(() => 0);
+	const summaries = months.map(monthSummary);
+	const byMethod: Record<string, number[]> = {};
+	months.forEach((month, at) => {
+		for (const [label, line] of Object.entries(receivedByMethod(month))) {
+			const cells = byMethod[label] ?? zeros();
+			cells[at] = (cells[at] ?? 0) + line.received;
+			byMethod[label] = cells;
+		}
+	});
+	const groups: Record<string, CashFlowGroupModel> = {};
+	const unpaid = zeros();
+	for (const expense of allExpenses()) {
+		const cash = cashMonthOf(expense);
+		if (cash === null) {
+			const at = months.indexOf(expense.due.slice(0, 7));
+			if (at >= 0) unpaid[at] = (unpaid[at] ?? 0) + expense.amount;
+			continue;
+		}
+		const at = months.indexOf(cash);
+		if (at < 0) continue;
+		const group = groups[expense.group] ?? { cells: zeros(), categories: {} };
+		const category = group.categories[expense.category] ?? zeros();
+		group.cells[at] = (group.cells[at] ?? 0) + expense.amount;
+		category[at] = (category[at] ?? 0) + expense.amount;
+		group.categories[expense.category] = category;
+		groups[expense.group] = group;
+	}
+	const commission = summaries.map((month) => month.commission);
+	const material = summaries.map((month) => month.material);
+	const transfers = months.map((_, at) => (commission[at] ?? 0) + (material[at] ?? 0));
+	const outflows = months.map(
+		(_, at) =>
+			(transfers[at] ?? 0) +
+			sum(Object.values(groups).map((group) => group.cells[at] ?? 0)),
+	);
+	const inflows = summaries.map((month) => month.received);
+	const balance = months.map((_, at) => (inflows[at] ?? 0) - (outflows[at] ?? 0));
+	let running = 0;
+	const cumulative = balance.map((cell) => {
+		running += cell;
+		return running;
+	});
+	return {
+		inflows,
+		byMethod,
+		commission,
+		material,
+		transfers,
+		groups,
+		outflows,
+		balance,
+		cumulative,
+		unpaid,
+		tax: summaries.map((month) => month.tax),
+	};
 }
 
 export interface TransferLine {
@@ -185,8 +354,8 @@ export interface MonthSummary {
 	/** Only the lines that exist in the month (a 0% receipt opens the partner's line). */
 	transfers: Partial<Record<TransferKey, TransferLine>>;
 	transferTotal: number;
-	profitBeforeFixedCosts: number;
-	fixedCosts: number;
+	profitBeforeExpenses: number;
+	expenses: number;
 	netProfit: number;
 	/** Whether the month comes after the current one. */
 	forecast: boolean;
@@ -237,8 +406,8 @@ export function monthSummary(month: string): MonthSummary {
 		commission: 0,
 		transfers: {},
 		transferTotal: 0,
-		profitBeforeFixedCosts: 0,
-		fixedCosts: fixedCostsOf(month),
+		profitBeforeExpenses: 0,
+		expenses: expensesOf(month),
 		netProfit: 0,
 		forecast: month > CURRENT_MONTH,
 	};
@@ -249,9 +418,9 @@ export function monthSummary(month: string): MonthSummary {
 		}
 	}
 	summary.transferTotal = summary.commission + summary.material;
-	summary.profitBeforeFixedCosts =
+	summary.profitBeforeExpenses =
 		summary.received - summary.tax - summary.commission - summary.material;
-	summary.netProfit = summary.profitBeforeFixedCosts - summary.fixedCosts;
+	summary.netProfit = summary.profitBeforeExpenses - summary.expenses;
 	return summary;
 }
 
@@ -269,8 +438,8 @@ const SUMMED: (keyof YearTotals & keyof MonthSummary)[] = [
 	"tax",
 	"commission",
 	"transferTotal",
-	"profitBeforeFixedCosts",
-	"fixedCosts",
+	"profitBeforeExpenses",
+	"expenses",
 	"netProfit",
 ];
 
@@ -286,8 +455,8 @@ function emptyTotals(): YearTotals {
 		commission: 0,
 		transfers: {},
 		transferTotal: 0,
-		profitBeforeFixedCosts: 0,
-		fixedCosts: 0,
+		profitBeforeExpenses: 0,
+		expenses: 0,
 		netProfit: 0,
 	};
 }

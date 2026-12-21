@@ -45,7 +45,7 @@ function createdLines(created: SpreadsheetCreated, dryRun: boolean): string[] {
 		`  ${counted(created.partners, "parceiro", "parceiros")}, ${counted(created.procedures, "procedimento", "procedimentos")}, ${counted(created.paymentMethods, "forma de pagamento", "formas de pagamento")}`,
 		`  ${counted(created.patients, "paciente", "pacientes")}, ${counted(created.payers, "pagador", "pagadores")}`,
 		`  ${counted(created.appointments + created.contracts, "lançamento", "lançamentos")}, ${counted(created.receipts, "recebimento", "recebimentos")}, ${counted(created.followUps, "retorno", "retornos")}`,
-		`  ${counted(created.fixedCosts, "custo fixo", "custos fixos")} com ${counted(created.fixedCostMonths, "valor de mês", "valores de mês")}`,
+		`  custos fixos: ${counted(created.expenses, "despesa", "despesas")}, ${counted(created.recurringExpenses, "recorrente", "recorrentes")}`,
 	];
 }
 

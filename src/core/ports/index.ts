@@ -11,9 +11,12 @@
  * normalized name (`searchKey`), so accents and case never change the order
  * and it is the same on any database.
  */
+import type { ChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import type { ClinicRepository } from "./clinic.ts";
 import type { ClinicLogoRepository } from "./clinic-logo.ts";
 import type { EntryRepository } from "./entry.ts";
+import type { ExpenseRepository } from "./expense.ts";
+import type { ExpenseSeriesRepository } from "./expense-series.ts";
 import type { FixedCostRepository } from "./fixed-cost.ts";
 import type { FollowUpRepository } from "./follow-up.ts";
 import type { PartnerRepository } from "./partner.ts";
@@ -24,9 +27,12 @@ import type { ProcedureRepository } from "./procedure.ts";
 import type { ReceiptRepository } from "./receipt.ts";
 
 export type * from "./account.ts";
+export type * from "./chart-of-accounts.ts";
 export type * from "./clinic.ts";
 export type * from "./clinic-logo.ts";
 export type * from "./entry.ts";
+export type * from "./expense.ts";
+export type * from "./expense-series.ts";
 export type * from "./fixed-cost.ts";
 export type * from "./follow-up.ts";
 export type * from "./named-item.ts";
@@ -49,6 +55,9 @@ export interface Repositories {
 	receipts: ReceiptRepository;
 	followUps: FollowUpRepository;
 	fixedCosts: FixedCostRepository;
+	chartOfAccounts: ChartOfAccountsRepository;
+	expenses: ExpenseRepository;
+	expenseSeries: ExpenseSeriesRepository;
 	/**
 	 * Runs `work` atomically: everything it writes through the repositories it
 	 * receives is committed together, or nothing is when it throws. Inside

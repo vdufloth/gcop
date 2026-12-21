@@ -4,11 +4,12 @@ import {
 	getEntry,
 	updateEntry,
 } from "../../../src/core/use-cases/entries.ts";
+import { createExpenseSeries } from "../../../src/core/use-cases/expense-series.ts";
 import {
-	createFixedCost,
-	setFixedCostMonth,
-	updateFixedCost,
-} from "../../../src/core/use-cases/fixed-costs.ts";
+	createExpense,
+	payExpense,
+	updateExpense,
+} from "../../../src/core/use-cases/expenses.ts";
 import {
 	createFollowUp,
 	updateFollowUp,
@@ -25,10 +26,11 @@ import { registerReceipt } from "../../../src/core/use-cases/receipts.ts";
 import {
 	CLINIC,
 	ENTRIES,
-	FIXED_COSTS,
+	EXPENSE_SERIES,
 	FOLLOW_UPS,
 	type ModelEntry,
 	type ModelFollowUp,
+	ONE_OFF_EXPENSES,
 	OTHER_CLINIC,
 	OTHER_CLINIC_DATA,
 	PARTNERS,
@@ -135,53 +137,61 @@ async function seedEntry(
 	}
 }
 
-/**
- * Fixed costs. "Internet" is created with the first row's amount and then
- * changed "a partir de" the second row's first month, which is what makes the
- * two rows of the dataset.
- */
-async function seedFixedCosts(repos: Repos, context: ClinicContext): Promise<void> {
-	for (const cost of FIXED_COSTS) {
-		if (cost.key === "internetAfter") continue;
-		const fields = {
-			description: cost.description,
-			category: cost.category,
-			defaultCents: cost.standard,
-			activeFrom: cost.from,
-		};
-		if (cost.key === "internetBefore") {
-			await seedSplitCost(repos, context, fields);
-			continue;
-		}
-		const { id } = await createFixedCost(repos, context, {
-			...fields,
-			activeUntil: cost.until,
-		});
-		for (const [month, amountCents] of Object.entries(cost.typed)) {
-			await setFixedCostMonth(repos, context, { id, month, amountCents });
-		}
-	}
+async function categoryIds(repos: Repos, context: ClinicContext): Promise<Ids> {
+	const categories = await repos.chartOfAccounts.listCategories(context.clinic.id);
+	return new Map(
+		categories.map((category) => [`category:${category.name}`, category.id]),
+	);
 }
 
-async function seedSplitCost(
-	repos: Repos,
-	context: ClinicContext,
-	fields: Record<string, unknown>,
-): Promise<void> {
-	const successor = FIXED_COSTS.find((cost) => cost.key === "internetAfter");
-	if (!successor) throw new Error('Seed: FIXED_COSTS has no "internetAfter" row.');
-	const { id } = await createFixedCost(repos, context, fields);
-	const outcome = await updateFixedCost(repos, context, {
-		...fields,
-		id,
-		version: 1,
-		defaultCents: successor.standard,
-		fromMonth: successor.from,
-	});
-	if (outcome.status !== "saved") {
-		throw new Error(
-			`Seed: splitting "Internet" answered ${outcome.status}, expected saved.`,
-		);
+/**
+ * Expenses: each recurring one through "Nova despesa → repete todo mês", its
+ * months up to `paidThrough` paid on their due date and the `changed` months
+ * edited on their own; then the one-off expenses.
+ */
+async function seedExpenses(repos: Repos, context: ClinicContext): Promise<void> {
+	const ids = await categoryIds(repos, context);
+	for (const series of EXPENSE_SERIES) {
+		const { id } = await createExpenseSeries(repos, context, {
+			description: series.description,
+			categoryId: idOf(ids, `category:${series.category}`),
+			amountCents: series.amount,
+			dueDay: series.dueDay,
+			startMonth: series.from,
+			endMonth: series.until,
+		});
+		for (const expense of await repos.expenses.listOfSeries(context.clinic.id, id)) {
+			const month = expense.seriesMonth ?? "";
+			const amountCents = series.changed[month] ?? expense.amountCents;
+			let version = expense.version;
+			if (amountCents !== expense.amountCents) {
+				await updateExpense(repos, context, {
+					id: expense.id,
+					version,
+					description: expense.description,
+					categoryId: expense.categoryId,
+					amountCents,
+					dueDate: expense.dueDate,
+				});
+				version += 1;
+			}
+			if (series.paidThrough === null || month > series.paidThrough) continue;
+			await payExpense(repos, context, {
+				id: expense.id,
+				version,
+				paidDate: expense.dueDate,
+				amountCents,
+			});
+		}
+	}
+	for (const expense of ONE_OFF_EXPENSES) {
+		await createExpense(repos, context, {
+			description: expense.description,
+			categoryId: idOf(ids, `category:${expense.category}`),
+			amountCents: expense.amount,
+			dueDate: expense.due,
+			paidDate: expense.paid,
+		});
 	}
 }
 
@@ -261,7 +271,7 @@ export async function seedExampleClinics(kit: SeedKit): Promise<void> {
 	}
 	const ids = await seedRegistry(kit.repos, context);
 	for (const entry of ENTRIES) await seedEntry(kit.repos, context, ids, entry);
-	await seedFixedCosts(kit.repos, context);
+	await seedExpenses(kit.repos, context);
 	for (const followUp of FOLLOW_UPS)
 		await seedFollowUp(kit.repos, context, ids, followUp);
 	await deactivate(kit.repos, context, ids);

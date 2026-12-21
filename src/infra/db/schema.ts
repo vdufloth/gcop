@@ -545,3 +545,137 @@ export const fixedCostOverrides = sqliteTable(
 		index("fixed_cost_overrides_clinic_month_idx").on(table.clinicId, table.month),
 	],
 );
+
+// ---------------------------------------------------------------------------
+// Expenses (saídas): chart of accounts, recurring expenses and the expenses
+// ---------------------------------------------------------------------------
+
+/** First level of the chart of accounts; `kind` is an `ExpenseGroupKind`. */
+export const expenseGroups = sqliteTable(
+	"expense_groups",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		name: text("name").notNull(),
+		nameKey: nameKey(),
+		kind: text("kind", { enum: ["result", "cash_only"] }).notNull(),
+		sortOrder: integer("sort_order").notNull(),
+		active: active(),
+		...timestamps,
+	},
+	(table) => [
+		unique("expense_groups_clinic_id_key").on(table.clinicId, table.id),
+		unique("expense_groups_clinic_name_key").on(table.clinicId, table.nameKey),
+		check(
+			"expense_groups_kind_check",
+			sql`${table.kind} = 'result' or ${table.kind} = 'cash_only'`,
+		),
+	],
+);
+
+/** Second level: what an expense is labelled with. Names are unique per clinic. */
+export const expenseCategories = sqliteTable(
+	"expense_categories",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		groupId: text("group_id").notNull(),
+		name: text("name").notNull(),
+		nameKey: nameKey(),
+		active: active(),
+		...timestamps,
+	},
+	(table) => [
+		unique("expense_categories_clinic_id_key").on(table.clinicId, table.id),
+		unique("expense_categories_clinic_name_key").on(table.clinicId, table.nameKey),
+		foreignKey({
+			name: "expense_categories_group_fk",
+			columns: [table.clinicId, table.groupId],
+			foreignColumns: [expenseGroups.clinicId, expenseGroups.id],
+		}).onDelete("restrict"),
+		index("expense_categories_group_idx").on(table.clinicId, table.groupId),
+	],
+);
+
+/**
+ * A recurring expense: it generates one expense per month, from `start_month`
+ * to `end_month` (null: no end) and, so far, up to `generated_until`.
+ */
+export const expenseSeries = sqliteTable(
+	"expense_series",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		description: text("description").notNull(),
+		categoryId: text("category_id").notNull(),
+		amountCents: integer("amount_cents").notNull(),
+		dueDay: integer("due_day").notNull(),
+		startMonth: text("start_month").notNull(),
+		endMonth: text("end_month"),
+		generatedUntil: text("generated_until").notNull(),
+		notes: text("notes"),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		unique("expense_series_clinic_id_key").on(table.clinicId, table.id),
+		foreignKey({
+			name: "expense_series_category_fk",
+			columns: [table.clinicId, table.categoryId],
+			foreignColumns: [expenseCategories.clinicId, expenseCategories.id],
+		}).onDelete("restrict"),
+		notNegative("expense_series_amount_check", table.amountCents),
+		check(
+			"expense_series_due_day_check",
+			sql`${table.dueDay} >= 1 and ${table.dueDay} <= 31`,
+		),
+		check(
+			"expense_series_period_check",
+			sql`${table.endMonth} is null or ${table.endMonth} >= ${table.startMonth}`,
+		),
+	],
+);
+
+/**
+ * One expense. It counts in the Resumo in the month of `due_date` and in the
+ * cash flow in the month of `paid_date` (null: not paid yet).
+ */
+export const expenses = sqliteTable(
+	"expenses",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		description: text("description").notNull(),
+		categoryId: text("category_id").notNull(),
+		amountCents: integer("amount_cents").notNull(),
+		dueDate: text("due_date").notNull(),
+		paidDate: text("paid_date"),
+		seriesId: text("series_id"),
+		/** The month of the series this expense is ("YYYY-MM"); set with `series_id`. */
+		seriesMonth: text("series_month"),
+		notes: text("notes"),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		foreignKey({
+			name: "expenses_category_fk",
+			columns: [table.clinicId, table.categoryId],
+			foreignColumns: [expenseCategories.clinicId, expenseCategories.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "expenses_series_fk",
+			columns: [table.clinicId, table.seriesId],
+			foreignColumns: [expenseSeries.clinicId, expenseSeries.id],
+		}).onDelete("restrict"),
+		notNegative("expenses_amount_check", table.amountCents),
+		check(
+			"expenses_series_month_check",
+			sql`(${table.seriesId} is null and ${table.seriesMonth} is null) or (${table.seriesId} is not null and ${table.seriesMonth} is not null)`,
+		),
+		uniqueIndex("expenses_series_month_idx").on(table.seriesId, table.seriesMonth),
+		index("expenses_clinic_due_idx").on(table.clinicId, table.dueDate),
+		index("expenses_clinic_paid_idx").on(table.clinicId, table.paidDate),
+		index("expenses_series_idx").on(table.clinicId, table.seriesId),
+	],
+);

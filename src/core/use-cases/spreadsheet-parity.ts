@@ -32,7 +32,7 @@ export type SpreadsheetParityResult =
 
 type ParityRepos = Pick<
 	Repositories,
-	"entries" | "receipts" | "fixedCosts" | "partners" | "followUps"
+	"entries" | "receipts" | "expenses" | "chartOfAccounts" | "partners" | "followUps"
 >;
 
 function countByMonth(dates: Iterable<string>): Map<YearMonth, number> {
@@ -74,7 +74,7 @@ async function systemFigures(
 /**
  * Compares what the system computes for the workbook's year with what the
  * workbook's own formulas computed (its cached results): monthly summary,
- * transfers per partner, fixed costs and follow-up counts. It reads the clinic
+ * transfers per partner, fixed costs (now expenses) and follow-up counts. It reads the clinic
  * as it is, so it is meant to run right after `importSpreadsheet`, with the
  * same options. Writes nothing.
  *

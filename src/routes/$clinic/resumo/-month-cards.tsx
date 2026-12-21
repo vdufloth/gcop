@@ -191,7 +191,7 @@ export function MonthCards({
 			<MonthGroup title="Mês a mês" clinic={clinic} months={groups.realized} />
 			<MonthGroup
 				title="Previsão"
-				note="Meses que ainda não chegaram: os custos fixos já contam, o resto aparece conforme os lançamentos. Ficam fora do total."
+				note="Meses que ainda não chegaram: as despesas já lançadas contam, o resto aparece conforme os lançamentos. Ficam fora do total."
 				clinic={clinic}
 				months={groups.forecast}
 			/>

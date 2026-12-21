@@ -354,6 +354,52 @@ test("at 360 px the arrow brings the hidden tabs fully in sight; the fade lets t
 	await expect(last).toHaveAttribute("aria-selected", "true");
 });
 
+test.describe("chart of accounts", () => {
+	test("starts with the default groups, each with its kind", async ({ page }) => {
+		await openSettings(page, SLUG, "Plano de contas");
+		const tax = page.getByRole("region", { name: "Impostos", exact: true });
+		await expect(tax).toContainText("Só no caixa");
+		await expect(tax).toContainText("Impostos sobre a receita");
+		const rent = page.getByRole("region", { name: "Ocupação", exact: true });
+		await expect(rent).toContainText("Entra no resultado");
+	});
+
+	test("adds a group and a category in it, then offers the category to a new expense", async ({
+		page,
+	}, testInfo) => {
+		const group = uniqueName(testInfo, "Educação");
+		const category = uniqueName(testInfo, "Cursos");
+		await openSettings(page, SLUG, "Plano de contas");
+		await page.getByRole("button", { name: "Novo grupo" }).click();
+		await submitDialog(page, { Nome: group });
+		const section = page.getByRole("region", { name: group, exact: true });
+		await expect(section).toContainText("Entra no resultado");
+
+		await section.getByRole("button", { name: `Nova categoria em ${group}` }).click();
+		await submitDialog(page, { Nome: category });
+		await expect(section.getByText(category, { exact: true })).toBeVisible();
+
+		await page.goto(`/${SLUG}/despesas`);
+		await page.getByRole("button", { name: "Nova despesa" }).click();
+		const select = page.getByRole("dialog").getByLabel("Categoria", { exact: true });
+		expect(await optionTexts(select)).toContain(category);
+	});
+
+	test("refuses a category name already in use, ignoring case and accents", async ({
+		page,
+	}) => {
+		await openSettings(page, SLUG, "Plano de contas");
+		await page
+			.getByRole("region", { name: "Marketing", exact: true })
+			.getByRole("button", { name: "Nova categoria em Marketing" })
+			.click();
+		await submitDialog(page, { Nome: "ALUGUEL E CONDOMINIO" });
+		await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+			"Já existe uma categoria com esse nome.",
+		);
+	});
+});
+
 test.describe("users", () => {
 	test("lists who has access, read-only, with the way to the account screen", async ({
 		page,

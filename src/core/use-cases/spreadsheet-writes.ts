@@ -1,3 +1,8 @@
+import {
+	convertFixedCosts,
+	type FixedCostConversion,
+	type LegacyFixedCost,
+} from "../domain/fixed-cost-conversion.ts";
 import { isOpen } from "../domain/follow-up.ts";
 import { APPOINTMENTS_SHEET } from "../domain/spreadsheet/appointment-rows.ts";
 import {
@@ -15,9 +20,11 @@ import { importedRecordId } from "../domain/spreadsheet/record-id.ts";
 import { searchKey } from "../domain/text.ts";
 import { DomainError } from "./context.ts";
 import { createEntry } from "./entries.ts";
-import { createFixedCost, setFixedCostMonth } from "./fixed-costs.ts";
+import { conversionOptions, writeConversion } from "./expense-migration.ts";
+import { expenseDescription } from "./expenses.ts";
 import { createFollowUp, updateFollowUp } from "./follow-ups.ts";
 import { registerReceipt } from "./receipts.ts";
+import { recordName } from "./shared.ts";
 import type { IdsByKey, SpreadsheetRegistry } from "./spreadsheet-registry.ts";
 import { type SpreadsheetRun, writingRow } from "./spreadsheet-run.ts";
 
@@ -233,31 +240,80 @@ export async function writeFollowUps(
 	}
 }
 
+/**
+ * The sheet's cost as the old fixed cost it described: its standard amount
+ * counts from January of the workbook's year on, with no end, and the typed
+ * months win over it.
+ */
+function legacyCostOf(cost: FixedCostRow, year: number): LegacyFixedCost {
+	return {
+		id: String(cost.row),
+		description: cost.description,
+		category: cost.category,
+		defaultCents: cost.defaultCents,
+		activeFrom: `${year}-01`,
+		activeUntil: null,
+		overrides: new Map(
+			cost.typedMonths.map((typed) => [typed.month, typed.amountCents]),
+		),
+	};
+}
+
+/**
+ * What an earlier import of the row wrote, if anything: its recurring expense
+ * or any of its months (one may have been deleted on the screens since).
+ */
+async function importedBefore(
+	run: SpreadsheetRun,
+	seriesId: string,
+	conversion: FixedCostConversion,
+	expenseId: (month: string) => Promise<string>,
+): Promise<{ description: string } | null> {
+	const clinicId = run.context.clinic.id;
+	const series = await run.tx.expenseSeries.findById(clinicId, seriesId);
+	if (series) return series;
+	for (const expense of conversion.expenses) {
+		const found = await run.tx.expenses.findById(
+			clinicId,
+			await expenseId(expense.month),
+		);
+		if (found) return found;
+	}
+	return null;
+}
+
 async function writeFixedCost(run: SpreadsheetRun, cost: FixedCostRow): Promise<void> {
 	const { tx, context, plan } = run;
-	const id = await importedRecordId(context.clinic.id, FIXED_COSTS_SHEET, cost.row);
-	const existing = await tx.fixedCosts.findById(context.clinic.id, id);
+	const clinicId = context.clinic.id;
+	// The same checks as the expense form: the conversion writes past the use cases.
+	expenseDescription.parse(cost.description);
+	if (cost.category) recordName.parse(cost.category);
+	const conversion = convertFixedCosts(
+		[legacyCostOf(cost, plan.parameters.year)],
+		conversionOptions(context.today),
+	);
+	const seriesId = await importedRecordId(clinicId, FIXED_COSTS_SHEET, cost.row);
+	const expenseId = (month: string) =>
+		importedRecordId(clinicId, `${FIXED_COSTS_SHEET}|${month}`, cost.row);
+	const existing = await importedBefore(run, seriesId, conversion, expenseId);
 	if (existing) {
 		// Amounts may have been edited on the screens since then; which cost it is may not.
 		sameRowOrRefuse([searchKey(existing.description)], [searchKey(cost.description)]);
 		return;
 	}
-	await createFixedCost(tx, context, {
-		id,
-		description: cost.description,
-		category: cost.category,
-		defaultCents: cost.defaultCents,
-		// The sheet's costs count for the whole year it covers.
-		activeFrom: `${plan.parameters.year}-01`,
+	const written = await writeConversion(tx, clinicId, conversion, {
+		series: () => seriesId,
+		expense: (_source, month) => expenseId(month),
 	});
-	run.created.fixedCosts += 1;
-	for (const { month, amountCents } of cost.typedMonths) {
-		await setFixedCostMonth(tx, context, { id, month, amountCents });
-		run.created.fixedCostMonths += 1;
-	}
+	run.created.recurringExpenses += written.series;
+	run.created.expenses += written.expenses;
 }
 
-/** Creates the fixed costs with the amounts typed for each month. */
+/**
+ * Writes the sheet's fixed costs as expenses (`convertFixedCosts`): one per
+ * month with an amount, and a recurring expense for a cost with a standard
+ * amount.
+ */
 export async function writeFixedCosts(run: SpreadsheetRun): Promise<void> {
 	for (const cost of run.plan.fixedCosts) {
 		await writingRow(run, { sheet: FIXED_COSTS_SHEET, row: cost.row }, () =>

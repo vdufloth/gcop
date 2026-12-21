@@ -55,8 +55,8 @@ export interface MonthlySummary {
 	partners: PartnerTransfer[];
 	/** Sum of `partners`: always `commissionCents + materialCents`. */
 	transferTotalCents: Cents;
-	profitBeforeFixedCostsCents: Cents;
-	fixedCostsCents: Cents;
+	profitBeforeExpensesCents: Cents;
+	expensesCents: Cents;
 	netProfitCents: Cents;
 }
 
@@ -121,15 +121,15 @@ export function monthlySummary(input: {
 	month: YearMonth;
 	entries: Iterable<SummaryEntry>;
 	receipts: Iterable<SummaryReceipt>;
-	fixedCostsCents: Cents;
+	expensesCents: Cents;
 }): MonthlySummary {
-	const { month, fixedCostsCents } = input;
+	const { month, expensesCents } = input;
 	const entries = [...input.entries];
 	const receipts = [...input.receipts];
 	const billed = billedIn(month, entries);
 	const { profitCents, ...cash } = cashIn(month, receipts);
 	const partners = partnerTransfers({ month, entries, receipts });
-	const profitBeforeFixedCostsCents = profitCents - billed.materialCents;
+	const profitBeforeExpensesCents = profitCents - billed.materialCents;
 	return {
 		month,
 		...billed,
@@ -137,9 +137,9 @@ export function monthlySummary(input: {
 		...cash,
 		partners,
 		transferTotalCents: transferTotal(partners),
-		profitBeforeFixedCostsCents,
-		fixedCostsCents,
-		netProfitCents: profitBeforeFixedCostsCents - fixedCostsCents,
+		profitBeforeExpensesCents,
+		expensesCents,
+		netProfitCents: profitBeforeExpensesCents - expensesCents,
 	};
 }
 
@@ -161,13 +161,13 @@ function groupByMonth<T extends { date: IsoDate }>(
  * (they are grouped by month first, not filtered again for each month).
  *
  * Example: `monthlySummaries({ months: monthsOfYear(2027), entries, receipts,
- * fixedCostsOf: (month) => totalFixedCosts(costs, month) })` → twelve summaries.
+ * expensesOf: (month) => resultExpensesIn(expenses, month, kindOf) })` → twelve summaries.
  */
 export function monthlySummaries(input: {
 	months: readonly YearMonth[];
 	entries: Iterable<SummaryEntry>;
 	receipts: Iterable<SummaryReceipt>;
-	fixedCostsOf: (month: YearMonth) => Cents;
+	expensesOf: (month: YearMonth) => Cents;
 }): MonthlySummary[] {
 	const entries = groupByMonth(input.entries);
 	const receipts = groupByMonth(input.receipts);
@@ -176,7 +176,7 @@ export function monthlySummaries(input: {
 			month,
 			entries: entries.get(month) ?? [],
 			receipts: receipts.get(month) ?? [],
-			fixedCostsCents: input.fixedCostsOf(month),
+			expensesCents: input.expensesOf(month),
 		}),
 	);
 }
@@ -195,8 +195,8 @@ const SUMMED_COLUMNS = [
 	"taxCents",
 	"commissionCents",
 	"transferTotalCents",
-	"profitBeforeFixedCostsCents",
-	"fixedCostsCents",
+	"profitBeforeExpensesCents",
+	"expensesCents",
 	"netProfitCents",
 ] as const satisfies readonly (keyof SummaryTotals)[];
 

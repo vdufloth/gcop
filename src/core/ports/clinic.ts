@@ -36,6 +36,8 @@ export interface UserClinic {
 
 export interface ClinicRepository {
 	findBySlug(slug: string): Promise<Clinic | null>;
+	/** Every clinic, in no particular order (data migrations). */
+	listAll(): Promise<Clinic[]>;
 	/** Rejects a slug that is already taken. */
 	insert(clinic: Clinic): Promise<void>;
 	roleOf(clinicId: string, userId: string): Promise<Role | null>;

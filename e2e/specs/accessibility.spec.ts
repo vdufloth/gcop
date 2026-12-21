@@ -120,7 +120,8 @@ test.describe("axe", () => {
 			`${HOME}/contratos`,
 			`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
 			report,
-			`${HOME}/custos-fixos`,
+			`${HOME}/despesas`,
+			`${HOME}/fluxo-de-caixa`,
 			`${HOME}/resumo`,
 			`${HOME}/resumo/${CURRENT_MONTH}`,
 			`${HOME}/configuracoes`,
@@ -340,10 +341,10 @@ test.describe("where focus starts", () => {
 			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
 			await page
 				.getByRole("dialog", { name: "Mais" })
-				.getByRole("link", { name: "Custos fixos" })
+				.getByRole("link", { name: "Despesas" })
 				.click();
 			await expect(
-				page.getByRole("heading", { name: "Custos fixos", level: 1 }),
+				page.getByRole("heading", { name: "Despesas", level: 1 }),
 			).toBeFocused();
 		} else {
 			await mainMenu(page).getByRole("link", { name: "Recebimentos" }).click();
@@ -351,9 +352,9 @@ test.describe("where focus starts", () => {
 				page.getByRole("heading", { name: "Recebimentos", level: 1 }),
 			).toBeFocused();
 			await mainMenu(page).getByRole("button", { name: "Mais" }).click();
-			await page.getByRole("menuitem", { name: "Custos fixos" }).click();
+			await page.getByRole("menuitem", { name: "Despesas" }).click();
 			await expect(
-				page.getByRole("heading", { name: "Custos fixos", level: 1 }),
+				page.getByRole("heading", { name: "Despesas", level: 1 }),
 			).toBeFocused();
 		}
 

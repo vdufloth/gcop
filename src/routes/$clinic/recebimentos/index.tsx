@@ -130,7 +130,7 @@ function Receipts() {
 					{
 						label: "Lucro dos recebimentos",
 						valueCents: totals.profitCents,
-						note: "antes de material e custos fixos",
+						note: "antes de material e despesas",
 					},
 				]}
 			/>
@@ -144,7 +144,7 @@ function Receipts() {
 				>
 					Resumo do mês
 				</Link>{" "}
-				ainda desconta material e custos fixos.
+				ainda desconta material e despesas.
 			</p>
 			<MethodTotals rows={byMethod} />
 			{receipts.length === 0 ? (

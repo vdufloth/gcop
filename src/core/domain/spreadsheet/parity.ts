@@ -194,7 +194,7 @@ function compareBilled(comparing: Comparing, row: SystemRow, sheet: SheetSummary
 	compareMoney(comparing, "recebido", actual.receivedCents, sheet.received);
 	compareMoney(comparing, "em aberto", actual.nettedOpenCents, sheet.open);
 	compareMoney(comparing, "material", actual.materialCents, sheet.material);
-	compareMoney(comparing, "custos fixos", actual.fixedCostsCents, sheet.fixedCosts);
+	compareMoney(comparing, "custos fixos", actual.expensesCents, sheet.fixedCosts);
 	compareCount(comparing, "atendimentos", actual.entryCount, sheet.entryCount, {
 		amount: -row.skippedRows,
 		cause: "rows_without_amount",
@@ -223,9 +223,9 @@ function compareCash(
 		cash.taxCents -
 		commissionsOf(cash, "all") -
 		actual.materialCents;
-	const profit = actual.profitBeforeFixedCostsCents;
+	const profit = actual.profitBeforeExpensesCents;
 	money("lucro antes dos custos", profit, sheet.profitBeforeFixedCosts, exactProfit);
-	const exactNet = exactProfit - actual.fixedCostsCents;
+	const exactNet = exactProfit - actual.expensesCents;
 	money("lucro líquido", actual.netProfitCents, sheet.netProfit, exactNet);
 }
 
@@ -295,7 +295,7 @@ function compareFixedCosts(
 		compareMoney(
 			{ report, scope: month },
 			"custos fixos (aba Custos Fixos)",
-			actual?.fixedCostsCents ?? 0,
+			actual?.expensesCents ?? 0,
 			sheetTotal,
 		);
 	}

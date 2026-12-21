@@ -3,6 +3,7 @@ import type { FollowUpStatus } from "../core/domain/follow-up.ts";
 import { newId } from "../core/domain/id.ts";
 import type { Repositories } from "../core/ports/index.ts";
 import { type ClinicContext, resolveClinicContext } from "../core/use-cases/context.ts";
+import { seedDefaultChart } from "../core/use-cases/expense-categories.ts";
 import { createDb, type Db } from "../infra/db/client.ts";
 import { runMigrations } from "../infra/db/migrate.ts";
 import { createRepositories } from "../infra/db/repositories/index.ts";
@@ -48,6 +49,7 @@ export function createTestApp(): TestApp {
 				name: `Clínica ${slug}`,
 				...CLINIC_DEFAULTS,
 			});
+			await seedDefaultChart(repos, clinicId);
 			await db.insert(schema.user).values({
 				id: userId,
 				name: `Pessoa ${userId}`,

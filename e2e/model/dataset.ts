@@ -287,78 +287,142 @@ export const ENTRIES: ModelEntry[] = [
 ];
 
 /**
- * A fixed-cost row as the screen shows it. `until` is the last month that
- * counts. "Internet" is two rows: the seed changes its standard amount "a
- * partir de" March, which ends the first row in February and creates the
- * second one.
+ * The groups of the default chart of accounts the dataset uses, with their
+ * kind: "result" counts in the Resumo's profit, "cash_only" only in the cash
+ * flow. Category → group, as the default chart has them.
  */
-export interface ModelFixedCost {
+export const EXPENSE_CATEGORIES: Record<
+	string,
+	{ group: string; kind: "result" | "cash_only" }
+> = {
+	"Aluguel e condomínio": { group: "Ocupação", kind: "result" },
+	"Internet e telefone": { group: "Ocupação", kind: "result" },
+	"Limpeza e manutenção": { group: "Ocupação", kind: "result" },
+	"Materiais e insumos": { group: "Operação clínica", kind: "result" },
+	Contabilidade: { group: "Administrativo", kind: "result" },
+	"Impostos sobre a receita": { group: "Impostos", kind: "cash_only" },
+};
+
+/** The groups in the order the chart lists them. */
+export const EXPENSE_GROUP_ORDER = [
+	"Pessoal",
+	"Ocupação",
+	"Operação clínica",
+	"Administrativo",
+	"Marketing",
+	"Impostos",
+	"Investimentos e retiradas",
+];
+
+/**
+ * A recurring expense: one expense a month from `from` (to `until`, or to
+ * December of next year: 2028), due on `dueDay` (the last day of a shorter
+ * month). Months up to `paidThrough` are paid on their due date; `changed`
+ * holds a month edited on its own ("só este mês").
+ */
+export interface ModelExpenseSeries {
 	key: string;
 	description: string;
-	category: string | null;
-	standard: number | null;
+	category: string;
+	amount: number;
+	dueDay: number;
 	from: string;
 	until: string | null;
-	typed: Record<string, number>;
+	paidThrough: string | null;
+	changed: Record<string, number>;
 }
 
-export const FIXED_COSTS: ModelFixedCost[] = [
+export const EXPENSE_SERIES: ModelExpenseSeries[] = [
 	{
 		key: "rent",
 		description: "Aluguel Exemplo",
-		category: "Imóvel",
-		standard: 250000,
+		category: "Aluguel e condomínio",
+		amount: 250000,
+		dueDay: 10,
 		from: "2026-01",
 		until: null,
-		typed: { "2027-02": 265000 },
+		paidThrough: "2027-02",
+		changed: { "2027-02": 265000 },
 	},
 	{
-		key: "internetBefore",
+		key: "internet",
 		description: "Internet",
-		category: "Serviços",
-		standard: 10000,
+		category: "Internet e telefone",
+		amount: 12000,
+		dueDay: 31,
 		from: "2026-01",
-		until: "2027-02",
-		typed: {},
-	},
-	{
-		key: "internetAfter",
-		description: "Internet",
-		category: "Serviços",
-		standard: 12000,
-		from: "2027-03",
 		until: null,
-		typed: {},
+		paidThrough: "2027-01",
+		changed: {},
 	},
-	// Ended: counts in January 2027 only.
+	// Ended: its last month is January 2027.
 	{
 		key: "insurance",
 		description: "Seguro",
-		category: "Serviços",
-		standard: 8000,
-		from: "2026-01",
-		until: "2027-01",
-		typed: {},
-	},
-	// Whole period in 2026: listed under "Sem valor em 2027".
-	{
-		key: "course",
-		description: "Curso Exemplo",
-		category: "Serviços",
-		standard: 30000,
+		category: "Limpeza e manutenção",
+		amount: 8000,
+		dueDay: 5,
 		from: "2026-06",
-		until: "2026-08",
-		typed: {},
+		until: "2027-01",
+		paidThrough: "2027-01",
+		changed: {},
 	},
-	// No standard amount: only what is typed month by month.
+];
+
+/** A one-off expense. `paid` null: still to pay. */
+export interface ModelExpense {
+	key: string;
+	description: string;
+	category: string;
+	amount: number;
+	due: string;
+	paid: string | null;
+}
+
+export const ONE_OFF_EXPENSES: ModelExpense[] = [
 	{
-		key: "accountant",
+		key: "accountantJan",
 		description: "Contadora",
-		category: null,
-		standard: null,
-		from: "2026-01",
-		until: null,
-		typed: { "2027-01": 45000, "2027-03": 48050 },
+		category: "Contabilidade",
+		amount: 45000,
+		due: "2027-01-20",
+		paid: "2027-01-22",
+	},
+	// Due in March, not paid yet (today is the 15th): "a pagar".
+	{
+		key: "accountantMar",
+		description: "Contadora",
+		category: "Contabilidade",
+		amount: 48050,
+		due: "2027-03-20",
+		paid: null,
+	},
+	// Due in March, not paid: overdue.
+	{
+		key: "gloves",
+		description: "Luvas",
+		category: "Materiais e insumos",
+		amount: 8000,
+		due: "2027-03-05",
+		paid: null,
+	},
+	// Due in February, paid in March: the Resumo counts February, the cash flow March.
+	{
+		key: "repair",
+		description: "Conserto",
+		category: "Limpeza e manutenção",
+		amount: 15000,
+		due: "2027-02-25",
+		paid: "2027-03-02",
+	},
+	// The tax paid by hand: only in the cash flow (the Resumo computes its own tax).
+	{
+		key: "taxGuide",
+		description: "Guia do Simples",
+		category: "Impostos sobre a receita",
+		amount: 30000,
+		due: "2027-02-20",
+		paid: "2027-02-20",
 	},
 ];
 

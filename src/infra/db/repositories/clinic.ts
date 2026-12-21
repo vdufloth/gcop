@@ -26,6 +26,10 @@ export function createClinicRepository(db: Db): ClinicRepository {
 			// A theme the app no longer offers is drawn as the default one.
 			return row ? { ...row, theme: clinicThemeOrDefault(row.theme) } : null;
 		},
+		async listAll() {
+			const rows = await db.select(clinicColumns).from(clinics);
+			return rows.map((row) => ({ ...row, theme: clinicThemeOrDefault(row.theme) }));
+		},
 		async insert(clinic) {
 			await rejecting("unique", "Já existe uma clínica com esse endereço.", () =>
 				db.insert(clinics).values(clinic),
