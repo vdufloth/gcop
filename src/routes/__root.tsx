@@ -61,7 +61,7 @@ export const Route = createRootRoute({
 			// Inline, before the app's scripts: Chromium may offer the install before
 			// the app starts (lib/web-app.ts), and keys and forms are held until the
 			// app takes over (lib/app-ready.ts).
-			// Phase 10's CSP must allow both (hash).
+			// The router gives both the page's CSP nonce (server/security-headers.ts).
 			scripts: [
 				{ children: EARLY_INSTALL_PROMPT_SCRIPT },
 				{ children: HOLD_INPUT_SCRIPT },

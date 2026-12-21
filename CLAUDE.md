@@ -49,7 +49,8 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   - páginas, server functions e `/api/*` saem com `Cache-Control: no-store`
     (`src/server/privacy-headers.ts`, aplicado em `src/server.ts`); só o logo, que
     é identidade pública da clínica e nunca dado de paciente, tem cache próprio
-    (público, pelo endereço com token);
+    (`private, max-age=31536000, immutable`, pelo endereço com token: só no
+    navegador, nunca em cache compartilhado ou CDN);
   - a resposta de "Sair" leva `Clear-Site-Data: "cache"` (segunda trava: esvazia o
     cache HTTP) e o app sai recarregando a página (`window.location`), sem
     memória do que foi visto; voltar ("back") pede a página ao servidor, que
@@ -120,6 +121,20 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   endereço da clínica. O token atual não é segredo (o login o mostra a quem souber o
   slug); ele protege os logos trocados ou removidos. Arquivo com dado de paciente nunca vai por esse caminho:
   precisaria de rota que confira a clínica e a sessão.
+- **Rotas sem sessão** (hoje `getLoginBranding` e `/api/logos/<token>`): toda rota ou
+  server function nova que responda sem sessão passa pelo limite por endereço
+  (`server/public-request-limit.ts`, um nome novo em `PublicEndpoint`). O endereço do
+  visitante sai sempre de `clientAddressOf` (`infra/auth/client-address.ts`, a mesma
+  regra do login); nunca leia `X-Forwarded-For` ou `CF-Connecting-IP` direto.
+- **CSP** (`server/security-headers.ts`): script só do próprio site ou inline com o
+  *nonce* da página. Script inline novo entra em `head().scripts` de uma rota (o
+  roteador põe o *nonce*) ou leva `nonce` de `router.options.ssr`; nada de `eval`,
+  `new Function` ou atributo `on*` no HTML. Imagem, fonte ou conexão de outra origem
+  exige mudar a política de propósito. Um bloqueio da CSP é erro de console e
+  derruba a suíte de navegador. Módulo que monta esquema zod importa
+  `core/use-cases/zod-setup.ts` (ou `shared.ts`): ele liga `jitless`, senão o zod
+  testa `new Function` e a CSP registra uma violação a cada página
+  (`zod-setup.test.ts` confere).
 - **Tema da clínica:** só temas prontos (`core/domain/clinic-theme.ts`, um bloco
   `[data-theme]` em `src/styles.css`), nunca cor livre. Cor de tela vem de token
   (`bg-primary`, `text-status-paid-foreground`, `text-urgency-overdue`), nunca de

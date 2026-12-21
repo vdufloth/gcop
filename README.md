@@ -76,6 +76,10 @@ Disponível hoje:
 - Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
   janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da
   clínica fica guardado no aparelho (ver "Instalar no celular").
+- Pronto para publicar na internet: cabeçalhos de segurança e Content-Security-Policy
+  estrita enviados pelo próprio app, limite de tentativas no login e de requisições
+  nas rotas sem sessão, por endereço do visitante, e imagem Docker publicada pelo CI
+  (ver "Como hospedar").
 - Regras de cálculo em um núcleo sem framework, todas com teste: imposto sobre nota
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
   mensal, custos fixos, urgência de retornos e relatório de comissão por parceiro.
@@ -196,7 +200,8 @@ A aplicação é um único container com o banco SQLite em um volume.
 
 ```bash
 cp .env.example .env
-# Em .env: BETTER_AUTH_URL com o endereço público (https://...) e BETTER_AUTH_SECRET
+# Em .env: BETTER_AUTH_URL com o endereço público (https://...), BETTER_AUTH_SECRET
+# e GCOP_CLIENT_IP_HEADER (ver "Endereço do visitante" abaixo)
 docker compose up -d --build
 
 # Primeiro usuário e clínica:
@@ -216,10 +221,27 @@ docker compose exec gcop node scripts/create-user.ts \
   declara um tamanho maior, e interrompe com o mesmo 413 o envio sem tamanho
   declarado (em pedaços) assim que ele passa do limite; o limite do proxy continua
   recomendado, para barrar esses envios antes de chegarem ao app.
-- O proxy deve enviar `X-Forwarded-For` com o IP do visitante: é por ele que o limite
-  de tentativas de login (10 por minuto) é contado por pessoa. Sem esse cabeçalho o
-  limite vale para todos juntos. (A troca de senha tem limite próprio, por sessão e
-  por conta, que não depende do IP.)
+- **Endereço do visitante (obrigatório em produção).** O limite de tentativas de
+  login (10 por minuto) e o limite das rotas públicas (abaixo) contam por endereço.
+  Diga ao app, em `GCOP_CLIENT_IP_HEADER`, qual cabeçalho o proxy **sempre** preenche
+  com o endereço real; sem ela o container não sobe.
+  - Atrás do Cloudflare: `cf-connecting-ip`. **Não** use `x-forwarded-for` ali: o
+    Cloudflare acrescenta o endereço real ao que o visitante mandou, e uma lista não
+    serve de endereço.
+  - Atrás de um proxy que **sobrescreve** `X-Forwarded-For` (nginx com
+    `$remote_addr`, Caddy, Traefik): `x-forwarded-for`.
+
+  (A troca de senha tem limite próprio, por sessão e por conta, que não depende do
+  endereço.)
+- **Rotas sem sessão** (a marca da clínica no login e o logo, `/api/logos/<token>`):
+  até 60 requisições por minuto por endereço em cada uma; acima disso, 429 com
+  `Retry-After`. Requisição sem endereço não é contada (e o servidor avisa uma vez
+  no log): só acontece com o que não passou pelo proxy.
+- **Cabeçalhos de segurança** saem do próprio app: `Content-Security-Policy` com
+  *nonce* por página (scripts só do próprio site ou com o *nonce*),
+  `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
+  `Permissions-Policy`, `Cross-Origin-Opener-Policy` e, quando `BETTER_AUTH_URL` é
+  https, `Strict-Transport-Security`. O proxy não precisa acrescentar nenhum.
 - Verificação de saúde: `GET /api/health`.
 - Variáveis de ambiente:
 
@@ -228,9 +250,25 @@ docker compose exec gcop node scripts/create-user.ts \
 | `BETTER_AUTH_URL` | endereço público do sistema |
 | `BETTER_AUTH_SECRET` | segredo aleatório com 32+ caracteres |
 | `DATABASE_URL` | caminho do arquivo SQLite (padrão no container: `/data/gcop.db`) |
+| `GCOP_CLIENT_IP_HEADER` | obrigatória em produção: o único cabeçalho de onde ler o endereço do visitante (`cf-connecting-ip` atrás do Cloudflare; `x-forwarded-for` só atrás de proxy que o sobrescreve) |
 | `GCOP_PORT` | porta publicada em `127.0.0.1` pelo docker compose (padrão 3000) |
 
-A plataforma de hospedagem e o deploy automático ainda serão definidos.
+### Imagem publicada
+
+O CI publica a imagem em `ghcr.io/vdufloth/gcop` a cada push em `main`, depois que
+os testes, os testes de navegador e o teste do container passam:
+
+- `sha-<7 primeiros caracteres do commit>`: uma por commit, nunca muda;
+- `main`: acompanha o último commit de `main`;
+- `v<versão>`: para cada tag de versão.
+
+Em produção, fixe a imagem pelo *digest* (o resumo do job "publish" no GitHub Actions
+mostra o valor), por exemplo `ghcr.io/vdufloth/gcop:sha-1a2b3c4@sha256:<digest>`, em
+vez de `image:` com `build: .` do `docker-compose.yml`. Assim o que roda é exatamente
+o que passou no CI, e uma atualização é uma troca explícita de digest.
+
+A implantação do mantenedor (servidor, proxy, backup diário do volume) fica em um
+repositório Ansible separado, fora deste.
 
 ## Instalar no celular
 

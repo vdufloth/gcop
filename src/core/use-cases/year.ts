@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-setup.ts";
 import { isKnownYear, yearOf } from "../domain/dates.ts";
 import type { ClinicContext } from "./context.ts";
 

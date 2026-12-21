@@ -27,7 +27,7 @@ const IOS_STEPS = /Compartilhar e depois em Adicionar à Tela de Início/;
 
 /** Public files the worker may cache, besides the hashed `/assets/` of the build. */
 const PUBLIC_CACHED =
-	/^\/(icons\/[\w.-]+\.(png|svg)|manifest\.webmanifest|offline\.html)$/;
+	/^\/(icons\/[\w.-]+\.(png|svg)|manifest\.webmanifest|offline\.(html|js))$/;
 
 interface ManifestIcon {
 	src: string;
@@ -124,7 +124,7 @@ test("the service worker registers and caches only versioned static files", asyn
 	expect(names[0]).toMatch(/^gcop-static-[0-9a-f]+$/);
 	const paths = caches[names[0]];
 	expect(paths).toEqual(
-		expect.arrayContaining(["/offline.html", "/manifest.webmanifest"]),
+		expect.arrayContaining(["/offline.html", "/offline.js", "/manifest.webmanifest"]),
 	);
 	expect(paths.some((path) => path.startsWith("/assets/"))).toBe(true);
 	for (const path of paths) {

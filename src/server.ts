@@ -15,7 +15,10 @@
  *
  * Every answer of the app then gets the privacy headers (`no-store` on pages,
  * server functions and `/api`; `Clear-Site-Data` on sign-out), from
- * `server/privacy-headers.ts`.
+ * `server/privacy-headers.ts`, and the security headers, from
+ * `server/security-headers.ts`. Each request gets a CSP nonce, handed to the
+ * framework as request context (`context.nonce`); `src/router.tsx` reads it
+ * back into `ssr.nonce`, so every script of the page carries it.
  *
  * There is no `src/start.ts`: without it the framework adds its same-origin
  * (CSRF) check to server functions by itself.
@@ -28,22 +31,54 @@ import {
 	wholeRequest,
 } from "./server/client-abort.ts";
 import { withPrivacyHeaders } from "./server/privacy-headers.ts";
+import { configuredClientIpHeader } from "./server/public-request-limit.ts";
 import { refusalForBodySize } from "./server/request-limits.ts";
+import {
+	isHttpsUrl,
+	newCspNonce,
+	withSecurityHeaders,
+} from "./server/security-headers.ts";
+
+// A GCOP_CLIENT_IP_HEADER that is not a header name (or missing in production)
+// fails here, when the entry loads (on the first request): every request then
+// answers 500. The container refuses it before starting the server
+// (scripts/check-config.ts).
+configuredClientIpHeader();
 
 const respond = createStartHandler(defaultStreamHandler);
 type RequestOptions = Parameters<typeof respond>[1];
 
+const STRICT_TRANSPORT = isHttpsUrl(process.env.BETTER_AUTH_URL);
+/** Vite's dev client writes inline scripts without the nonce: CSP only in builds. */
+const WITH_CSP = import.meta.env.PROD;
+
 /** Refuses what is too large, waits for the body, then lets the app answer. */
-async function answer(request: Request, options: RequestOptions): Promise<Response> {
+async function answer(
+	request: Request,
+	options: RequestOptions,
+	nonce: string | null,
+): Promise<Response> {
 	const refusal = refusalForBodySize(request);
 	if (refusal) return refusal;
 	const whole = await wholeRequest(request);
 	if (whole === null) return clientGoneResponse();
 	if (whole instanceof Response) return whole;
-	return withPrivacyHeaders(whole, await respond(whole, options));
+	const context = { ...options?.context, ...(nonce === null ? {} : { nonce }) };
+	const response = await respond(whole, { ...options, context });
+	return withPrivacyHeaders(whole, response);
+}
+
+/** Every answer of the entry, refusals included, leaves with the security headers. */
+async function securedAnswer(
+	request: Request,
+	options: RequestOptions,
+): Promise<Response> {
+	const nonce = WITH_CSP ? newCspNonce() : null;
+	const response = await answer(request, options, nonce);
+	return withSecurityHeaders(response, { nonce, strictTransport: STRICT_TRANSPORT });
 }
 
 export default createServerEntry({
 	fetch: (request, options) =>
-		quietOnClientAbort(request, () => answer(request, options)),
+		quietOnClientAbort(request, () => securedAnswer(request, options)),
 });

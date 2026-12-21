@@ -8,6 +8,7 @@ import {
 	createAuth,
 	PASSWORD_ATTEMPT_LIMIT,
 } from "./auth.ts";
+import { clientIpHeaderFromEnvironment } from "./client-address.ts";
 import { createSessionAccount } from "./session-account.ts";
 
 let instance: Auth | undefined;
@@ -17,6 +18,7 @@ export function getAuth(): Auth {
 	instance ??= createAuth({
 		db: getDb(),
 		secret: process.env.BETTER_AUTH_SECRET,
+		clientIpHeader: clientIpHeaderFromEnvironment(process.env),
 		plugins: [tanstackStartCookies()],
 	});
 	return instance;

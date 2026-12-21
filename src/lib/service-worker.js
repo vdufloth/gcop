@@ -9,7 +9,7 @@
  *
  * Privacy rule (CLAUDE.md, "Privacidade"): the cache holds only the files
  * listed in PRECACHE, fixed at build time: the hashed JS and CSS, fonts, the
- * icons, the manifest and the offline page. Nothing is added at run time
+ * icons, the manifest and the offline page (with its script). Nothing is added at run time
  * (there is no `cache.put`), so no page of a clinic, no server-function or
  * `/api` answer and no clinic logo is ever kept on the device.
  *

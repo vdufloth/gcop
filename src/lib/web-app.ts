@@ -51,7 +51,7 @@ const EARLY_PROMPT_KEY = "__gcopInstallPrompt";
  * Inline in the page head (`routes/__root.tsx`), so it runs before the app:
  * Chromium may fire `beforeinstallprompt` before React starts, and an event
  * nobody listened to is lost. Keeps it (and stops the browser's own banner)
- * for `keepInstallPrompt` to pick up. A future CSP must allow it by hash.
+ * for `keepInstallPrompt` to pick up. The router gives it the page's CSP nonce.
  */
 export const EARLY_INSTALL_PROMPT_SCRIPT = `addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.${EARLY_PROMPT_KEY}=e})`;
 

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { pt } from "zod/locales";
 import {
 	EARLIEST_RECORD_DATE,
 	formatDate,
@@ -14,13 +13,7 @@ import {
 import { formatBRL, MAX_MONEY_CENTS } from "../domain/money.ts";
 import { TEXT_LIMITS } from "../domain/text.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
-
-/*
- * Every validation message a user can read is in Portuguese. The schemas give
- * their own messages; the locale covers whatever they leave out (an unexpected
- * type, a missing field). Every use case module imports this one.
- */
-z.config(pt());
+import "./zod-setup.ts";
 
 /** Zod pieces and checks shared by the registry use cases. */
 

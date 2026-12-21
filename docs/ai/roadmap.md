@@ -24,7 +24,8 @@ commit.
 | 9.2a | Atritos do dia a dia (`backlog-ui.md`): toque antes da hidratação, 16 px e 44 px no celular, abas que rolam, texto longo, diálogos com rodapé fixo, toasts embaixo, seletor de mês próprio, recarga após deploy, `/login` com sessão, títulos de erro, "Sair" único com confirmação, avisos ao ativar/desativar, contador de caracteres, "pago a mais" no ano, nascimento na lista de pacientes, retornos compactos no Início | feito |
 | 9.2b | Acessibilidade (`backlog-ui.md`): voltar à página pedida depois de entrar (`redirect` validado), foco devolvido a quem abriu o diálogo, "Pular para o conteúdo", descrição dos diálogos, prévia lida pelo leitor de tela, busca com setas (combobox), tabelas com legenda e `scope`, selos fora dos títulos, anel de foco visível, axe em todas as telas no e2e (contraste fica com o tema) | feito |
 | 9.3 | Tema por clínica e marca no login (`backlog-ui.md`, `temas-propostos.md`): quatro temas prontos (Lavanda padrão, Rosa Algodão, Menta, Céu) escolhidos em Configurações e aplicados pelo servidor, fontes no próprio app, flores nas margens e no cabeçalho, cores de situação e urgência comuns a todos, contraste AA conferido por teste e pelo axe em cada tema, login com nome, logo e tema da clínica (pelo `redirect` ou pelo cookie da última clínica), logo público por token, cor de acento no PDF | feito |
-| 10 | Hospedagem e deploy automático | a decidir |
+| 10 | Hospedagem e deploy automático | em andamento |
+| 10a | Pronto para produção: endereço do visitante por cabeçalho configurado (`GCOP_CLIENT_IP_HEADER`), limite por endereço nas rotas sem sessão (marca do login e logo), cabeçalhos de segurança e CSP com *nonce* enviados pelo app, imagem publicada no GHCR pelo CI (`sha-<commit>`, `main`, `v*`; deploy fixa o digest) | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -42,7 +43,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - PostgreSQL (ver `arquitetura.md`).
 - Entrada de novas clínicas e troca de clínica na interface.
 - Papéis com permissões diferentes (recepção, parceiro com acesso ao próprio relatório).
-- Backup automático do banco.
+- Backup automático do banco (feito fora deste repositório, na implantação).
 
 ## Pendências técnicas conhecidas
 
@@ -51,22 +52,21 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   lançador, áreas seguras com notch e barra de gestos, página "Sem conexão" e a
   troca do cache depois de um deploy. Só foram testados no Chromium headless.
 
-- **Fase 10 (hospedagem), obrigatório:** o proxy reverso precisa **sobrescrever**
-  `X-Forwarded-For` com o endereço real do cliente (ou o better-auth ser configurado,
-  em `advanced.ipAddress`, para ler só o cabeçalho que o proxy garante). O limite de
-  tentativas de login conta por esse cabeçalho, como ele chega: sem isso, quem troca o
-  valor a cada tentativa passa pelo limite. A suíte de navegador usa exatamente esse
-  comportamento para dar um endereço a cada teste.
-  **E sem endereço nenhum é pior:** na revisão da 9.2b o servidor registrou "Rate
-  limiting could not determine a client IP" e o limite caiu num balde único,
-  compartilhado por todos. Em produção, configurar `advanced.ipAddress.ipAddressHeaders`
-  do better-auth (e o proxy como confiável) junto com o item acima; senão todos os
-  usuários dividem as 10 tentativas de login por minuto.
-
-- **Fase 10, limite de requisições no login com marca (9.3):** `getLoginBranding`
-  responde sem sessão e diz se um slug existe (devolve nome, tema e logo; aceito pelo
-  dono). Pôr limite de requisições por endereço nela (e na rota `/api/logos/<token>`),
-  para ninguém varrer slugs.
+- **Fase 10, fora deste repositório:** a implantação (a imagem do GHCR fixada por
+  digest, atrás do Cloudflare, com `GCOP_CLIENT_IP_HEADER=cf-connecting-ip`), o
+  backup diário do volume e a importação real de 2026 ficam no repositório Ansible
+  do mantenedor. Depois disso, conferir o web-app em aparelho de verdade
+  (item acima).
+- **(feito na 10a) endereço do visitante e limite das rotas públicas.** O login e as
+  rotas sem sessão leem o endereço do mesmo jeito (`infra/auth/client-address.ts`),
+  só do cabeçalho em `GCOP_CLIENT_IP_HEADER`, **obrigatório em produção** (o
+  container não sobe sem ele: o Cloudflare acrescenta a `X-Forwarded-For`, e sem a
+  variável o limite das rotas públicas poderia ser contornado). A suíte de navegador
+  roda o build de produção com `GCOP_CLIENT_IP_HEADER=x-forwarded-for` para dar um
+  endereço a cada teste. O limite das rotas públicas (`server/public-request-limit.ts`)
+  não conta requisição sem endereço (avisa uma vez no log), para não repetir o balde
+  único do better-auth; com o cabeçalho do Cloudflare sempre presente, isso só
+  acontece com o que não passou pelo túnel.
 
 - Testes de navegador (`e2e/`, fase 8.1): o que **não** está coberto, por decisão ou
   por depender de dados em massa:
@@ -89,18 +89,26 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - Fora do reforço da base (fase 4.1), por decisão:
   - **papéis:** `owner` e `admin` não têm diferença de permissão; nenhum caso de uso
     confere o papel (qualquer membro exclui lançamento, recebimento e paciente);
-  - **cabeçalhos de segurança / CSP:** nenhum é enviado pelo app (hoje dependeria do
-    proxy);
+  - (feito na 10a) **cabeçalhos de segurança / CSP:** enviados pelo app
+    (`server/security-headers.ts`); a CSP de script é estrita (`'self'` e *nonce*
+    por página, sem `'unsafe-inline'` nem `'unsafe-eval'`). Estilo continua com
+    `'unsafe-inline'` (o React escreve atributos `style`, o Radix posiciona menus
+    com eles e o sonner acrescenta um `<style>`). Os arquivos estáticos (`/assets`,
+    `/sw.js`, ícones, manifesto) são servidos pelo Nitro antes da entrada do app e
+    saem sem esses cabeçalhos; nenhum é página com dado;
   - **log estruturado:** não há log de aplicação (nem de auditoria de alterações);
-  - **backup do volume** `gcop-data`: manual, sem rotina;
+  - **backup do volume** `gcop-data`: nenhuma rotina no repositório; a implantação do
+    mantenedor faz o backup diário (fase 10);
   - **dependências:** sem Dependabot/Renovate nem `pnpm audit` no CI;
   - **GitHub Actions** referenciadas por tag, não por SHA;
   - **`bigint` nas somas do PostgreSQL:** `coalesce(sum(...), 0)` é lido com `Number`;
     conferir ao trocar de banco.
 - Conhecido depois do reforço:
   - o limite de tentativas de login fica em memória (zera ao reiniciar) e, sem
-    `X-Forwarded-For` do proxy, vale para todos os usuários juntos (quem bater 10
-    vezes por minuto no login bloqueia os demais por um minuto);
+    endereço do visitante (`GCOP_CLIENT_IP_HEADER` ou `X-Forwarded-For` do proxy),
+    vale para todos os usuários juntos (quem bater 10 vezes por minuto no login
+    bloqueia os demais por um minuto). O limite das rotas públicas também fica em
+    memória;
   - um processo, uma conexão: transações rodam uma por vez e seguram as leituras
     enquanto abertas. Sobra para o volume de uma clínica; some com o PostgreSQL;
   - `scripts/create-user.ts` cria a conta antes da clínica: se a segunda parte falhar,

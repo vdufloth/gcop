@@ -11,6 +11,10 @@ services:
       DATABASE_URL: /data/gcop.db
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?defina BETTER_AUTH_URL no .env}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
+      # Header with the visitor's address, required in production: cf-connecting-ip
+      # behind Cloudflare; x-forwarded-for only behind a proxy that overwrites it
+      # (README, "Como hospedar").
+      GCOP_CLIENT_IP_HEADER: ${GCOP_CLIENT_IP_HEADER:?defina GCOP_CLIENT_IP_HEADER no .env}
     volumes:
       - gcop-data:/data
 

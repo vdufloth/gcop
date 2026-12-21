@@ -1,5 +1,10 @@
 import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import {
+	getRequest,
+	setResponseHeader,
+	setResponseStatus,
+} from "@tanstack/react-start/server";
 import { publicLogoPath } from "../core/domain/logo.ts";
 import { listUserClinics, signInLanding } from "../core/use-cases/clinic-access.ts";
 import { loginBranding } from "../core/use-cases/clinic-branding.ts";
@@ -13,6 +18,7 @@ import { getMonthlySummary } from "../core/use-cases/summaries.ts";
 import { clinicOnly } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { readLastClinic, rememberLastClinic } from "./last-clinic.ts";
+import { takePublicRequest } from "./public-request-limit.ts";
 import { currentUser, repositories } from "./session.ts";
 
 /**
@@ -66,10 +72,21 @@ export const loginLanding = createServerFn({ method: "POST" })
  * browser signed in to; null for a neutral login (no clinic, or an unknown
  * one). Outside a clinic, and without a session on purpose: it answers only
  * the clinic's public face. POST, like `loginLanding`.
+ *
+ * Limited per client address (`public-request-limit.ts`), so nobody can sweep
+ * slugs. Over the limit it answers 429 with `Retry-After` and the neutral
+ * login (null): the page still works, and the answer says nothing about the
+ * slug.
  */
 export const getLoginBranding = createServerFn({ method: "POST" })
 	.validator(redirectOf)
 	.handler(async ({ data }) => {
+		const verdict = takePublicRequest("login-branding", getRequest().headers);
+		if (!verdict.allowed) {
+			setResponseStatus(429);
+			setResponseHeader("Retry-After", String(verdict.retryAfterSeconds));
+			return null;
+		}
 		const branding = await loginBranding(repositories(), {
 			redirect: data.redirect,
 			lastClinic: readLastClinic(),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-setup.ts";
 import { formatPercent } from "../domain/money.ts";
 import type { RowNote } from "../domain/spreadsheet/grid.ts";
 import type { SpreadsheetPlan } from "../domain/spreadsheet/plan.ts";

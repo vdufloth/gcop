@@ -24,7 +24,7 @@ const PRECACHE_MARK = "/* __GCOP_SW_PRECACHE__ */ []";
 const BUNDLE_PREFIX = "assets/";
 const BUNDLE_EXTENSIONS = /\.(js|css|woff2?|ttf|otf)$/;
 /** Public files served from the cache, besides the icons folder. */
-const PUBLIC_FILES = ["manifest.webmanifest", "offline.html"];
+const PUBLIC_FILES = ["manifest.webmanifest", "offline.html", "offline.js"];
 const ICONS_DIR = "icons";
 
 /** The public files to cache, as paths relative to the public folder. */

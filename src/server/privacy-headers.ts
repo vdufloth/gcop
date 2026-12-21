@@ -7,8 +7,9 @@
  *   no-store`: the browser keeps no copy on disk, and Chromium keeps no such
  *   page in the back/forward cache, so "back" after "Sair" asks the server
  *   again (which answers the login);
- * - the clinic logo (`/api/logos/<token>`) keeps its own long public
- *   caching: it is the clinic's public branding, never patient data, and its
+ * - the clinic logo (`/api/logos/<token>`) keeps its own long caching
+ *   (`private`, a year, immutable: in the browser only, never in a shared
+ *   cache): it is the clinic's public branding, never patient data, and its
  *   token changes on every upload;
  * - the sign-out answer carries `Clear-Site-Data: "cache"`, which empties the
  *   browser's HTTP cache of this site. Nothing private is meant to be in it

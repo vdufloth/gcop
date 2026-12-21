@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-setup.ts";
 import { isClinicSlug } from "../domain/clinic.ts";
 import type { ClinicTheme } from "../domain/clinic-theme.ts";
 import { clinicOfReturnPath } from "../domain/return-path.ts";

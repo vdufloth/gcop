@@ -1,6 +1,35 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import { AppError } from "./components/app-error.tsx";
 import { routeTree } from "./routeTree.gen";
+
+/** The nonce the server entry made for the request being served. */
+function requestNonce(): string | undefined {
+	try {
+		// The framework types the request context from the app's middlewares
+		// (none): `nonce` is the one the entry passes (its `BaseContext`).
+		return (getGlobalStartContext() as { nonce?: string } | undefined)?.nonce;
+	} catch {
+		// A server function that redirects builds a router outside the request
+		// context; it writes no page, so it needs no nonce.
+		return undefined;
+	}
+}
+
+/**
+ * The page's CSP nonce (`server/security-headers.ts`). On the server, the one
+ * the entry made for this request (`src/server.ts`); in the browser, the one
+ * the router wrote into the page (`<meta property="csp-nonce">`), so the
+ * head and scripts it renders there match the server's. Undefined in
+ * development, where there is no CSP.
+ */
+const pageNonce = createIsomorphicFn()
+	.server(requestNonce)
+	.client(
+		(): string | undefined =>
+			document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.content ||
+			undefined,
+	);
 
 export function getRouter() {
 	const router = createTanStackRouter({
@@ -10,6 +39,7 @@ export function getRouter() {
 		defaultPreloadStaleTime: 0,
 		// Inside a clinic the error takes the screen's place, under the header and menu.
 		defaultErrorComponent: AppError,
+		ssr: { nonce: pageNonce() },
 	});
 
 	return router;

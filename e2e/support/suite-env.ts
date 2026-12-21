@@ -119,6 +119,9 @@ export function suiteChildEnvironment(
 		DATABASE_URL: suiteDatabasePath(port),
 		BETTER_AUTH_URL: suiteBaseUrl(port),
 		BETTER_AUTH_SECRET: SUITE_SECRET,
+		// Production requires it; each test sends its own X-Forwarded-For
+		// (fixtures.ts), and the suite is the server's only client.
+		GCOP_CLIENT_IP_HEADER: "x-forwarded-for",
 		GCOP_PASSWORD: SUITE_PASSWORD,
 		GCOP_E2E_DIR: suiteDirectory(port),
 		GCOP_E2E_NOW: now,

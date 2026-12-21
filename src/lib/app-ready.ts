@@ -29,8 +29,8 @@ export const STALLED_AFTER_MS = 12_000;
 export const STALLED_BAR_ID = "app-stalled";
 
 /**
- * Inline in the page head, before the app's scripts. A future CSP must allow
- * it by hash, like the install-prompt script (lib/web-app.ts). `change` cannot
+ * Inline in the page head, before the app's scripts; the router gives it the
+ * page's CSP nonce (`server/security-headers.ts`). `change` cannot
  * be cancelled, so keys and typing are stopped before they change a value.
  */
 export const HOLD_INPUT_SCRIPT = `(function(){var d=document;function busy(){var b=d.body;return!!b&&b.getAttribute("aria-busy")==="true"}function field(t){return!!t&&typeof t.closest==="function"&&!!t.closest("input,select,textarea,button,[role=combobox],[role=switch],[role=tab],[contenteditable]")}d.addEventListener("submit",function(e){if(busy())e.preventDefault()},true);d.addEventListener("keydown",function(e){if(busy()&&e.key!=="Tab"&&field(e.target))e.preventDefault()},true);d.addEventListener("beforeinput",function(e){if(busy())e.preventDefault()},true);setTimeout(function(){if(!busy()||d.getElementById("${STALLED_BAR_ID}"))return;var bar=d.createElement("div");bar.id="${STALLED_BAR_ID}";bar.setAttribute("role","alert");bar.style.cssText="position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));z-index:100;display:flex;gap:.75rem;align-items:center;justify-content:space-between;padding:.75rem 1rem;border:1px solid currentColor;border-radius:.5rem;background:Canvas;color:CanvasText;font:inherit;cursor:auto";var text=d.createElement("span");text.textContent="O app n\\u00e3o terminou de carregar.";var link=d.createElement("a");link.href=location.href;link.textContent="Recarregar";link.style.cssText="font-weight:600;text-decoration:underline;padding:.5rem";bar.appendChild(text);bar.appendChild(link);d.body.appendChild(bar)},${STALLED_AFTER_MS})})()`;

@@ -18,8 +18,9 @@ src/
       repositories/     um arquivo por agregado + index.ts (createRepositories)
     auth/               better-auth (auth.ts), as rotas que ele serve
                         (served-routes.ts), o registro de contas (accounts.ts), a
-                        conta da sessão (session-account.ts) e o limite de
-                        tentativas da troca de senha (attempt-limiter.ts)
+                        conta da sessão (session-account.ts), o limite de
+                        tentativas da troca de senha (attempt-limiter.ts) e o
+                        endereço do visitante (client-address.ts)
     xlsx/               .xlsx → grades simples; o único lugar que conhece a biblioteca
   server/               sessão, clinic-middleware.ts, action.ts e um
                         <área>.functions.ts por área
@@ -318,6 +319,24 @@ só para identidade pública: arquivo com dado de paciente precisaria de rota qu
 conferisse sessão e clínica (`resolveClinicContext`), com cache `private`. Rota nova
 segue o mesmo desenho: função testável em `src/server`, rota só com a fiação.
 
+**Limite das rotas sem sessão** (`server/public-request-limit.ts`, regra pura em
+`core/domain/request-limit.ts`). `getLoginBranding` e `/api/logos/$token` respondem
+sem sessão; para ninguém varrer slugs ou tokens, cada uma aceita até 60 requisições
+por minuto por endereço (`PUBLIC_REQUEST_LIMIT`, janela fixa a partir da primeira;
+recusa não empurra o fim). Uso real pede a marca uma vez por abertura do login e cada
+logo uma vez por navegador (cache de um ano); a equipe de uma clínica atrás do mesmo
+roteador divide o endereço e fica longe disso. Acima do limite: a rota do logo
+responde 429 com `Retry-After` (`publicRequestRefusal`), e `getLoginBranding`
+responde 429 com `Retry-After` **e** `null` (login neutro): a tela funciona e a
+resposta não diz nada do slug; no carregamento pelo servidor, a própria página de
+login sai com 429. O endereço é o do limite de login (`clientAddressOf`, abaixo).
+**Sem endereço, a requisição não é contada** (e o servidor avisa uma vez no log, em
+JSON): juntar todas num balde só deixaria um cliente bloquear todos, o problema
+conhecido do better-auth. Em produção o proxy sempre manda o cabeçalho, então isso
+só acontece com o que não passou por ele. Em memória, um contador por rota; janelas
+vencidas são varridas no máximo uma vez por janela. **Rota ou server function nova
+sem sessão recebe o mesmo limite** (um nome novo em `PublicEndpoint`).
+
 **Login com a marca da clínica.** O `/login` mostra o nome, o logo (ou o dente do
 app) e o tema da clínica antes de alguém entrar. A clínica vem, nesta ordem: do
 `redirect` (`/login?redirect=/<slug>/…`, `clinicOfReturnPath`), quando ela existe;
@@ -329,8 +348,8 @@ padrão; o dente na cor do tema). A decisão é `loginBranding` (`core/use-cases
 por `getLoginBranding`, que devolve `{ name, theme, logoUrl }` ou `null` e nada
 mais. Ela revela, a quem souber ou tentar um slug, **se a clínica existe**, o nome, o
 tema e o endereço do logo atual (aceito pelo dono: é a identidade pública, sem dado de
-paciente). Sem limite de tentativas por enquanto: a fase 10 põe limite de requisições
-nela (roadmap). Clínica desconhecida custa
+paciente). Por isso tem limite por endereço (ver "Limite das rotas sem sessão").
+Clínica desconhecida custa
 uma consulta, e a conhecida duas (o token do logo); a diferença de tempo não revela
 nada que o próprio resultado já não mostre.
 
@@ -352,6 +371,12 @@ mais duas coisas que precisam acontecer antes de o corpo ser lido:
   silêncio (499, que ninguém recebe) quando o cliente some — na leitura ou depois,
   quando o framework desiste com o motivo do sinal de cancelamento da requisição.
   Só esses casos são tratados assim; qualquer outro erro continua indo para o log.
+
+Depois de responder, a entrada acrescenta os cabeçalhos de privacidade
+(`privacy-headers.ts`, ver "Web-app instalável") e os de segurança
+(`security-headers.ts`, ver "Cabeçalhos de segurança e CSP"). Cada requisição ganha
+um *nonce* novo, passado ao framework como contexto da requisição
+(`context.nonce`).
 
 Não há `src/start.ts`: sem ele o framework aplica sozinho a conferência de mesma
 origem (CSRF) às server functions. Se um dia for criado (middleware global), o de
@@ -497,9 +522,21 @@ ainda).
   faltar ou tiver menos de 32 caracteres (a mensagem mostra só o tamanho).
 - Cadastro nunca abre sessão (`autoSignIn: false`).
 - Limite de tentativas explícito, em memória: 120 requisições por minuto por IP em
-  `/api/auth/*` e 10 por minuto em `/sign-in/email`. O IP vem de `X-Forwarded-For`: o
-  proxy precisa enviá-lo. Sem IP, o better-auth usa um balde único por rota (avisa no
-  log), ou seja, o limite de login passa a valer para todos os usuários juntos.
+  `/api/auth/*` e 10 por minuto em `/sign-in/email`. **O IP** sai de
+  `infra/auth/client-address.ts`, a mesma regra do limite das rotas sem sessão: com
+  `GCOP_CLIENT_IP_HEADER` (ex.: `cf-connecting-ip`, validado e passado a minúsculas;
+  valor inválido impede o container de subir, `scripts/check-config.ts`), só desse cabeçalho (`advanced.ipAddress.ipAddressHeaders`
+  do better-auth). **Em produção (`NODE_ENV=production`) a variável é
+  obrigatória**: o Cloudflare *acrescenta* a `X-Forwarded-For` ("o que o visitante
+  escreveu, o endereço real"), uma lista não é endereço para a biblioteca, e
+  requisição sem endereço passaria pelo limite das rotas públicas sem ser contada.
+  `x-forwarded-for` explícito só serve atrás de proxy que sobrescreve o cabeçalho; a
+  suíte de navegador (build de produção) usa assim, para dar um endereço a cada
+  teste. Fora de produção, sem a variável, vale `X-Forwarded-For` como chega (o
+  padrão da biblioteca). Em ambos, um endereço só e válido
+  (uma lista é ignorada), IPv6 agrupado por /64 (`getIP` da própria biblioteca). Sem
+  IP, o better-auth usa um balde único por rota (avisa no log), ou seja, o limite de
+  login passa a valer para todos os usuários juntos.
 - **Rotas da biblioteca:** por HTTP, `/api/auth/*` responde só o que está em
   `SERVED_AUTH_PATHS` (`infra/auth/served-routes.ts`): `/sign-in/email`, `/sign-out`,
   `/get-session` (o que o cliente de autenticação do navegador usa), `/ok` e `/error`.
@@ -612,7 +649,9 @@ isolamento.
   mesmo número é comparado entre telas (Início × Resumo do mês × tabela do ano;
   Resumo × relatório do parceiro).
 
-**Sessões.** O login tem limite de 10 tentativas por minuto por endereço. O projeto
+**Sessões.** O login tem limite de 10 tentativas por minuto por endereço (e a marca
+do login e o logo, de 60; `security.spec.ts` prova os dois limites das rotas sem
+sessão com um endereço só seu). O projeto
 `setup` entra uma vez por usuário e guarda a sessão (`support/sessions.ts`, no
 diretório temporário); os specs reaproveitam. Um teste que precisa sair ou trocar a
 senha entra de novo com um usuário próprio: sair de uma sessão compartilhada derruba
@@ -670,8 +709,8 @@ celular lento isso dura o bastante para alguém tocar. A solução é uma só, p
   `change` não se cancela; por isso a tecla é barrada antes); e cancela o `submit`,
   que mandaria o formulário do jeito do navegador. Todo `<form>` do app tem também
   `method="post"`: se um dia sair assim mesmo, a senha ou o nome não vão para o
-  endereço. **Fase 10:** a CSP precisa liberar o script pelo hash, como o do convite
-  de instalação;
+  endereço. Sai com o *nonce* da página, como todo script inline (ver "Cabeçalhos
+  de segurança e CSP");
 - se o app não assumir em 12 s (o código não chegou), o mesmo script mostra uma barra
   "O app não terminou de carregar." com um link "Recarregar" (link: funciona com a
   página ocupada); o app a tira quando assume.
@@ -946,7 +985,7 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   "GCOP" com o dente escuro: o manifesto e os ícones são um só.
 - **Sem modo escuro por enquanto.** O bloco `.dark` do shadcn saiu; cada tema é claro.
   Entrar com modo escuro dobra a conferência de contraste.
-- **Fase 10 (CSP):** o papel de parede é `data:` em CSS (`img-src 'self' data:`) e as
+- **CSP:** o papel de parede é `data:` em CSS (`img-src 'self' data:`) e as
   fontes vêm do próprio site (`font-src 'self'`).
 
 ## Web-app instalável (PWA)
@@ -1000,8 +1039,9 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   - `src/server/privacy-headers.ts`, aplicado a toda resposta em `src/server.ts`:
     páginas (HTML), server functions e `/api/*` com `Cache-Control: no-store`
     (nada no disco; o Chromium também não guarda essas páginas no *back/forward
-    cache*). O logo (`/api/logos/<token>`) mantém o próprio cache, público: é
-    identidade da clínica, não dado de paciente, e o token muda a cada envio;
+    cache*). O logo (`/api/logos/<token>`) mantém o próprio cache (`private`, um ano,
+    `immutable`: só no navegador): é identidade da clínica, não dado de paciente,
+    e o token muda a cada envio;
   - a resposta de `/api/auth/sign-out` leva `Clear-Site-Data: "cache"`: o
     navegador esvazia o cache HTTP do site. Com páginas e dados em `no-store` e o
     logo público, nada privado deveria estar lá; fica como segunda trava. O Cache
@@ -1029,8 +1069,7 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   `installOfferFor`, testada em `web-app.test.ts`. O evento pode vir antes de o
   React começar: um **script inline** no `<head>` (`EARLY_INSTALL_PROMPT_SCRIPT`,
   em `__root.tsx`) o guarda em `window.__gcopInstallPrompt`, e `startWebApp` o
-  recolhe. **Fase 10:** a CSP precisa liberar esse script pelo hash (ou trocar por
-  um arquivo).
+  recolhe. Sai com o *nonce* da página (ver "Cabeçalhos de segurança e CSP").
 - **Casca:** `viewport-fit=cover`, `theme-color` (a cor da faixa do cabeçalho do
   tema da clínica, `THEME_COLORS` em `lib/clinic-theme.ts`; o manifesto continua um
   só, neutro: "GCOP" e o dente), `apple-touch-icon` e as metas
@@ -1044,6 +1083,64 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   sair não mostra a clínica e o convite para instalar. Nos outros specs o worker
   fica bloqueado (`serviceWorkers: "block"` no `playwright.config.ts`, e no
   `openBrowser`): o `page.route` não intercepta o que um worker responde.
+
+## Cabeçalhos de segurança e CSP (fase 10a)
+
+Não há proxy nosso para acrescentar cabeçalhos: o app os envia
+(`server/security-headers.ts`, aplicado pela entrada do servidor a toda resposta que
+passa por ela, recusas da própria entrada incluídas; um cabeçalho que a resposta já
+tem fica, como a CSP de sandbox do logo). **Arquivos estáticos não passam por ela**
+(ver abaixo):
+
+- em toda resposta da entrada: `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+  same-origin` (`no-referrer` faria o navegador mandar `Origin: null` nos POSTs do
+  próprio app, que as conferências de mesma origem recusam), `X-Frame-Options:
+  DENY`, `Permissions-Policy` sem câmera, microfone e localização,
+  `Cross-Origin-Opener-Policy: same-origin` e, quando `BETTER_AUTH_URL` é https,
+  `Strict-Transport-Security: max-age=31536000` (sem `includeSubDomains`: o domínio
+  tem outros serviços);
+- em páginas (HTML), só no build de produção: `Content-Security-Policy` com
+  `script-src 'self' 'nonce-<nonce>'` (sem `'unsafe-inline'`, sem `'unsafe-eval'`),
+  `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `font-src 'self'`,
+  `connect-src`, `worker-src` e `manifest-src 'self'`, `object-src 'none'`,
+  `base-uri 'none'`, `form-action 'self'` e `frame-ancestors 'none'`. Em
+  desenvolvimento não há CSP (o cliente do Vite escreve scripts inline próprios).
+  Respostas que não são página (server functions, `/api`) não recebem CSP.
+
+**O *nonce*.** 128 bits aleatórios por requisição (`newCspNonce`), entregues ao
+framework como `context.nonce` (`src/server.ts`). `src/router.tsx` o lê de volta no
+servidor (`getGlobalStartContext()`) e o põe em `ssr.nonce`; o roteador o escreve em
+todo script que gera (estado desidratado, restauração de rolagem, entrada do
+cliente, os `head().scripts` da raiz) e o React no que acrescenta. No navegador,
+`ssr.nonce` vem da `<meta property="csp-nonce">` que o roteador escreve, para a
+cabeça renderizada no cliente bater com a do servidor. **Script inline novo** entra
+em `head().scripts` de uma rota (recebe o *nonce* sozinho) ou leva
+`nonce={router.options.ssr?.nonce}`; sem isso o navegador o recusa e a suíte falha
+pelo erro de console. Nada de `eval`, `new Function` nem atributo `on*` em HTML.
+
+**Por que estilo inline fica liberado:** o React escreve atributos `style` no HTML,
+o Radix posiciona menus e diálogos com eles, o sonner acrescenta um `<style>` e a
+tela do relatório monta o seu (`-print-style.tsx`). Um *nonce* em `style-src`
+desligaria o `'unsafe-inline'` e quebraria os atributos.
+
+**Arquivos estáticos** (`/assets/*`, `/sw.js`, ícones, manifesto, `offline.html` e
+`offline.js`) são servidos pelo Nitro antes da entrada do app e saem **sem nenhum**
+desses cabeçalhos (nem `nosniff`); nenhum leva dado. `offline.html` não tem script
+inline (o "Tentar de novo" está em `offline.js`, guardado pelo worker junto com a
+página), para uma CSP posta ali um dia não quebrá-lo.
+
+**zod sem `eval`.** O zod testa `new Function("")` ao montar o primeiro esquema de
+objeto, para compilar validadores mais rápidos; com a CSP, isso é uma violação a
+cada página (não aparece no console). `core/use-cases/zod-setup.ts` liga
+`jitless` (com o idioma pt), importado por todo módulo que monta esquema
+(`zod-setup.test.ts` confere).
+
+**Testes.** `e2e/specs/security.spec.ts` confere os cabeçalhos, que todo `<script>`
+da página leva o *nonce*, que o *nonce* muda a cada página e que carregamentos
+completos não disparam `securitypolicyviolation` (o evento pega o que o console não
+mostra); o resto da suíte falha se a CSP bloquear algo que vá ao console. O job
+`docker` do CI confere os cabeçalhos no container e que o limite conta pelo
+cabeçalho configurado.
 
 ## API e MCP (futuro)
 

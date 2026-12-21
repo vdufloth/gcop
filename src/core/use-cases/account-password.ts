@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-setup.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../domain/account.ts";
 import type { SessionAccount } from "../ports/index.ts";
 import { type ClinicContext, DomainError, SessionEndedError } from "./context.ts";
