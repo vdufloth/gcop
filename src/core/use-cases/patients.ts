@@ -333,7 +333,7 @@ async function isDeletable(
 	id: string,
 ): Promise<boolean> {
 	const links = await repos.patients.countLinks(clinicId, id);
-	return links.entries === 0 && links.followUps === 0 && links.healthForms === 0;
+	return Object.values(links).every((count) => count === 0);
 }
 
 export async function getPatient(
@@ -487,7 +487,7 @@ export async function setPatientActive(
 }
 
 /**
- * Deletes a patient that has no entries, follow-ups or health forms (a
+ * Deletes a patient that has no entries, follow-ups, health forms or notes (a
  * registration made by mistake). With any of them, the patient can only be deactivated.
  */
 export async function deletePatient(
@@ -503,7 +503,7 @@ export async function deletePatient(
 		if (!(await isDeletable(tx, clinicId, id))) {
 			throw new DomainError(
 				"invalid",
-				"Este paciente tem lançamentos, retornos ou fichas de saúde. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos, fichas de saúde ou anotações clínicas. Desative-o em vez de excluir.",
 			);
 		}
 		await tx.patients.delete(clinicId, id);

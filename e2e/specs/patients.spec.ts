@@ -63,7 +63,7 @@ function nextDueText(dueDate: string): string {
 }
 
 const NOT_DELETABLE =
-	"Com lançamentos, retornos ou fichas de saúde, o paciente não pode ser excluído, só desativado.";
+	"Com lançamentos, retornos, fichas de saúde ou anotações clínicas, o paciente não pode ser excluído, só desativado.";
 
 function ownName(testInfo: TestInfo): string {
 	return uniqueName(testInfo, "Paciente Novo");

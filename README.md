@@ -73,6 +73,8 @@ Disponível hoje:
   por data (concluída, não muda mais), rascunho salvo sozinho, atualização com as
   respostas da anterior e o que mudou, alertas de alergias e doenças na página do
   paciente e impressão com a marca da clínica para assinar e arquivar.
+- Anotações clínicas no atendimento ou avulsas, alteráveis só no dia em que são escritas
+  (depois, complementos), e o histórico do paciente numa linha do tempo.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
   lançamentos de cada um.
 - Configurações: nome, tema e logo da clínica, alíquota de nota fiscal, antecedência do

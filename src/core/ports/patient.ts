@@ -69,6 +69,7 @@ export interface PatientLinks {
 	followUps: number;
 	/** Health forms, drafts included. */
 	healthForms: number;
+	clinicalNotes: number;
 }
 
 export interface PatientRepository {
@@ -116,7 +117,7 @@ export interface PatientRepository {
 	countLinks(clinicId: string, patientId: string): Promise<PatientLinks>;
 	/**
 	 * Takes the guardians along. Refused with a `DomainError` while entries,
-	 * follow-ups or health forms point to the patient.
+	 * follow-ups, health forms or clinical notes point to the patient.
 	 */
 	delete(clinicId: string, patientId: string): Promise<void>;
 }

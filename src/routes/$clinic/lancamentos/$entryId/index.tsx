@@ -12,6 +12,7 @@ import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx
 import { FollowUpList } from "../../../../components/follow-up-list.tsx";
 import { ForecastSummary } from "../../../../components/forecast-summary.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
+import { HealthAlerts } from "../../../../components/health-alerts.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { useReceiptDialogs } from "../../../../components/receipt-dialogs.tsx";
 import { ReceiptList } from "../../../../components/receipt-list.tsx";
@@ -25,22 +26,28 @@ import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
+import { getClinicalSideOf } from "../../../../server/clinical-notes.functions.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
 import { ENTRY_KIND_LABELS } from "../-entry-kinds.ts";
+import { EntryNote } from "./-clinical-note.tsx";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
-	// One read: the entry, its receipts and its follow-ups.
-	loader: ({ params }) =>
-		getEntryDetail({
-			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
-		}),
+	// The entry with its receipts and follow-ups, and its clinical side.
+	loader: async ({ params }) => {
+		const { clinic: clinicSlug, entryId } = params;
+		const [detail, clinical] = await Promise.all([
+			getEntryDetail({ data: { clinicSlug, input: { id: entryId } } }),
+			getClinicalSideOf({ data: { clinicSlug, input: { entryId } } }),
+		]);
+		return { ...detail, clinical };
+	},
 	head: ({ match }) => clinicHead("Lançamento", match),
 	component: EntryDetail,
 	notFoundComponent: ClinicNotFound,
 });
 
 function EntryDetail() {
-	const { entry, forecast, receipts, followUps } = Route.useLoaderData();
+	const { entry, forecast, receipts, followUps, clinical } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const receiptDialogs = useReceiptDialogs(clinic);
 	const followUpDialogs = useFollowUpDialogs(clinic);
@@ -64,14 +71,27 @@ function EntryDetail() {
 				>
 					<SettlementBadge status={entry.settlement.status} />
 				</PageHeader>
+				{clinical ? <HealthAlerts warnings={clinical.warnings} /> : null}
 				<EntryActions
 					clinic={clinic}
 					entry={entry}
-					blockers={{ receipts: receipts.length, followUps: followUps.length }}
+					blockers={{
+						receipts: receipts.length,
+						followUps: followUps.length,
+						note: clinical?.note ?? null,
+					}}
 					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
 					onPlanFollowUp={planFollowUp}
 				/>
 			</div>
+			{clinical ? (
+				<EntryNote
+					clinic={clinic}
+					entryId={entry.id}
+					date={entry.date}
+					note={clinical.note}
+				/>
+			) : null}
 			<StatCards
 				cards={[
 					{ label: "Valor", valueCents: entry.amountCents },
@@ -141,15 +161,23 @@ function followUpTargetOf(entry: EntryView): FollowUpTarget {
 interface DeleteBlockers {
 	receipts: number;
 	followUps: number;
+	/** A clinical note is part of the patient's record: it stays. */
+	note: { editable: boolean } | null;
 }
 
 /**
  * Why the entry cannot be deleted, or null when it can.
  *
- * Example: `{ receipts: 2, followUps: 0 }` → "Ele tem 2 recebimentos. Exclua-os
+ * Example: `{ receipts: 2, followUps: 0, note: null }` → "Ele tem 2 recebimentos. Exclua-os
  * antes, ou edite o lançamento."
  */
 function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
+	if (blockers.note?.editable) {
+		return "Ele tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o lançamento.";
+	}
+	if (blockers.note) {
+		return "Ele tem uma anotação clínica, que faz parte do histórico do paciente. Edite o lançamento.";
+	}
 	const links = [
 		blockers.receipts > 0
 			? counted(blockers.receipts, "recebimento", "recebimentos")
@@ -226,6 +254,8 @@ function DeleteEntryButton({
 			to: "/$clinic/lancamentos",
 			params: { clinic },
 			search: listSearchOf(entry),
+			// A note typed and not saved went with the entry: nothing left to ask.
+			ignoreBlocker: true,
 		});
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();

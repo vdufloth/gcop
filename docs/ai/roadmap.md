@@ -33,7 +33,7 @@ commit.
 | 11c | Limpeza: depois de `expenses:verify` dar todos os meses iguais em produção, migration que apaga `fixed_costs` e `fixed_cost_overrides` e remoção da conversão, do domínio, dos casos de uso e dos repositórios de custos fixos | pendente |
 | 12a | Cadastro completo do paciente: sexo, CPF, endereço, mãe, pai e outros responsáveis (`patient_guardians`), um deles o contato; página "Editar cadastro"; cadastro rápido continua curto | feito |
 | 12b | Ficha de saúde: questionário por data, rascunho e conclusão, alertas na página do paciente, impressão para assinar e arquivar (`health_forms`) | feito |
-| 12c | Anotações clínicas por atendimento e histórico do paciente em linha do tempo | pendente |
+| 12c | Anotações clínicas por atendimento e histórico do paciente em linha do tempo (`clinical_notes`) | feito |
 | 12d | Odontograma: arcadas, dentes decíduos e permanentes, condições por face e evolução | pendente |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada

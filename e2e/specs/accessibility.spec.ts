@@ -85,6 +85,7 @@ test.describe("axe", () => {
 			`${HOME}/pacientes`,
 			patient,
 			`${patient}?tab=ficha`,
+			`${patient}?tab=historico`,
 			`${patient}?tab=financeiro`,
 			`${patient}/editar`,
 			`${HOME}/retornos`,

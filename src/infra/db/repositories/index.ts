@@ -3,6 +3,7 @@ import { type Db, withConnection, withTransaction } from "../client.ts";
 import { createChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import { createClinicRepository } from "./clinic.ts";
 import { createClinicLogoRepository } from "./clinic-logo.ts";
+import { createClinicalNoteRepository } from "./clinical-note.ts";
 import { createEntryRepository } from "./entry.ts";
 import { createExpenseRepository } from "./expense.ts";
 import { createExpenseSeriesRepository } from "./expense-series.ts";
@@ -31,6 +32,7 @@ function aggregateRepositories(db: Db): AggregateRepositories {
 		receipts: createReceiptRepository(db),
 		followUps: createFollowUpRepository(db),
 		healthForms: createHealthFormRepository(db),
+		clinicalNotes: createClinicalNoteRepository(db),
 		fixedCosts: createFixedCostRepository(db),
 		chartOfAccounts: createChartOfAccountsRepository(db),
 		expenses: createExpenseRepository(db),

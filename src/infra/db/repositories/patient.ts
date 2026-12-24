@@ -4,6 +4,7 @@ import type { PatientRepository, PatientSearch } from "../../../core/ports/patie
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
 import {
+	clinicalNotes,
 	entries,
 	followUps,
 	healthForms,
@@ -150,30 +151,43 @@ export function createPatientRepository(db: Db): PatientRepository {
 			return saved.length > 0;
 		},
 		async countLinks(clinicId, patientId) {
-			const [entryCount, followUpCount, healthFormCount] = await Promise.all([
-				db.$count(
-					entries,
-					and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
-				),
-				db.$count(
-					followUps,
-					and(eq(followUps.clinicId, clinicId), eq(followUps.patientId, patientId)),
-				),
-				db.$count(
-					healthForms,
-					and(eq(healthForms.clinicId, clinicId), eq(healthForms.patientId, patientId)),
-				),
-			]);
+			const [entryCount, followUpCount, healthFormCount, noteCount] = await Promise.all(
+				[
+					db.$count(
+						entries,
+						and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
+					),
+					db.$count(
+						followUps,
+						and(eq(followUps.clinicId, clinicId), eq(followUps.patientId, patientId)),
+					),
+					db.$count(
+						healthForms,
+						and(
+							eq(healthForms.clinicId, clinicId),
+							eq(healthForms.patientId, patientId),
+						),
+					),
+					db.$count(
+						clinicalNotes,
+						and(
+							eq(clinicalNotes.clinicId, clinicId),
+							eq(clinicalNotes.patientId, patientId),
+						),
+					),
+				],
+			);
 			return {
 				entries: entryCount,
 				followUps: followUpCount,
 				healthForms: healthFormCount,
+				clinicalNotes: noteCount,
 			};
 		},
 		async delete(clinicId, patientId) {
 			await rejecting(
 				"foreignKey",
-				"Este paciente tem lançamentos, retornos ou fichas de saúde. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos, fichas de saúde ou anotações clínicas. Desative-o em vez de excluir.",
 				() => db.delete(patients).where(byId(clinicId, patientId)),
 			);
 		},

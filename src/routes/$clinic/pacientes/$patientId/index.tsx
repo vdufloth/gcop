@@ -16,11 +16,13 @@ import { Tabs, TabsTrigger } from "../../../../components/ui/tabs.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../../components/use-search-filters.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
+import { getNotesOf } from "../../../../server/clinical-notes.functions.ts";
 import { getEntriesOf } from "../../../../server/entries.functions.ts";
 import { getPatientFollowUps } from "../../../../server/follow-ups.functions.ts";
 import { getHealthOf } from "../../../../server/health-forms.functions.ts";
 import { getPatientRecord } from "../../../../server/patients.functions.ts";
 import { HealthFormCard, HealthFormsPanel } from "./-health-forms.tsx";
+import { PatientHistory } from "./-history.tsx";
 import { PatientLifecycle } from "./-lifecycle.tsx";
 import { PatientRegistrationView } from "./-registration-view.tsx";
 import {
@@ -40,13 +42,14 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId/")({
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
 		const patientId = params.patientId;
-		const [patient, entries, followUps, health] = await Promise.all([
+		const [patient, entries, followUps, health, notes] = await Promise.all([
 			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
 			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
 			getPatientFollowUps({ data: { clinicSlug, input: { patientId } } }),
 			getHealthOf({ data: { clinicSlug, input: { patientId } } }),
+			getNotesOf({ data: { clinicSlug, input: { patientId } } }),
 		]);
-		return { patient, entries, followUps, health };
+		return { patient, entries, followUps, health, notes };
 	},
 	head: ({ match }) => clinicHead("Paciente", match),
 	component: PatientPage,
@@ -107,6 +110,9 @@ function PatientPage() {
 						active={patient.active}
 						health={health}
 					/>
+				</TabPanel>
+				<TabPanel value="historico" className="mt-4">
+					<PatientHistory />
 				</TabPanel>
 				<TabPanel value="financeiro" className="mt-4">
 					<Financial />

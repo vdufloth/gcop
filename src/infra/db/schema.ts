@@ -424,6 +424,50 @@ export const healthForms = sqliteTable(
 	],
 );
 
+/** What was done and decided in each visit; a complement points to its note. */
+export const clinicalNotes = sqliteTable(
+	"clinical_notes",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		patientId: text("patient_id").notNull(),
+		/** The appointment, when there is one; unique: one note for each. */
+		entryId: text("entry_id"),
+		complementsId: text("complements_id"),
+		date: text("date").notNull(),
+		/** The clinic's day it was written on; it can be changed only on that day. */
+		writtenOn: text("written_on").notNull(),
+		text: text("text").notNull(),
+		/** A user, kept as a plain id: a record outlives the account. */
+		createdBy: text("created_by").notNull(),
+		/** Whoever last changed the text; null while it is as first written. */
+		updatedBy: text("updated_by"),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		unique("clinical_notes_clinic_id_key").on(table.clinicId, table.id),
+		unique("clinical_notes_entry_key").on(table.clinicId, table.entryId),
+		foreignKey({
+			name: "clinical_notes_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "clinical_notes_entry_fk",
+			columns: [table.clinicId, table.entryId],
+			foreignColumns: [entries.clinicId, entries.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "clinical_notes_complements_fk",
+			columns: [table.clinicId, table.complementsId],
+			foreignColumns: [table.clinicId, table.id],
+		}).onDelete("restrict"),
+		index("clinical_notes_patient_idx").on(table.clinicId, table.patientId),
+		index("clinical_notes_complements_idx").on(table.clinicId, table.complementsId),
+	],
+);
+
 /** Organizations billed by contract (e.g. a city hall paying for hours). */
 export const payers = sqliteTable(
 	"payers",

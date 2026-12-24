@@ -213,11 +213,24 @@ export async function getPatientHealth(
 ): Promise<PatientHealth> {
 	const { patientId } = patientHealthInput.parse(rawInput);
 	const forms = await repos.healthForms.listOf(context.clinic.id, patientId);
-	const latest = latestCompleted(forms);
 	return {
 		forms: forms.map((form) => summaryOf(form, forms)),
-		warnings: latest ? { formDate: latest.date, ...warningsOf(latest) } : null,
+		warnings: latestWarnings(forms),
 	};
+}
+
+function latestWarnings(forms: readonly HealthForm[]): HealthWarnings | null {
+	const latest = latestCompleted(forms);
+	return latest ? { formDate: latest.date, ...warningsOf(latest) } : null;
+}
+
+/** Only what the latest completed form warns about, for the screens of a visit. */
+export async function healthWarningsOf(
+	repos: Pick<Repositories, "healthForms">,
+	context: ClinicContext,
+	patientId: string,
+): Promise<HealthWarnings | null> {
+	return latestWarnings(await repos.healthForms.listOf(context.clinic.id, patientId));
 }
 
 function identityOf(patient: PatientRegistration): FormIdentity {

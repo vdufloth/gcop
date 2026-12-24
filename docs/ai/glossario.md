@@ -12,6 +12,8 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Paciente | `patient` | |
 | Responsável | `guardian` (`GuardianDetails`) | mãe, pai e outros; o parentesco é `relationship` |
 | Ficha de saúde | `healthForm` (`health_forms`) | questionário por data; "ficha" sozinha, no código antigo, é a página do paciente |
+| Anotação clínica | `clinicalNote` (`clinical_notes`) | o que foi feito na visita; não é a observação (`notes`) do lançamento |
+| Complemento | `complement` | acréscimo a uma anotação já travada |
 | Seção conferida | `reviewedSections` | seção da ficha pela qual quem preenche já passou |
 | Contato | `isContact` | o responsável que recebe o WhatsApp e aparece nas listas |
 | Cadastro (do paciente) | `PatientRegistration` | dados pessoais, endereço e responsáveis |

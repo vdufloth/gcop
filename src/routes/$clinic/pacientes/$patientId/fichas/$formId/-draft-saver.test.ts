@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_QUESTIONNAIRE } from "../../../../../../core/domain/health-form/questionnaire.ts";
+import { SAVE_TIMEOUT_MS } from "../../../../../../lib/in-time.ts";
 import {
 	createDraftSaver,
 	type DraftFields,
 	type DraftSaver,
 	SAVE_DELAY_MS,
-	SAVE_TIMEOUT_MS,
 	type SaveState,
 } from "./-draft-saver.ts";
 

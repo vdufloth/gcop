@@ -14,13 +14,14 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "./ui/dialog.tsx";
+import { useDirtyGuard } from "./use-dirty-guard.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 
 /**
  * What a submit handler answers: "done" closes the dialog, "stay" keeps it
  * open (the handler changed what is shown), and an error is displayed.
- * `conflict` marks the error of an edit made over an old copy of the record:
- * the dialog then offers to reload.
+ * `conflict` marks the error of a change made over an old copy of the record
+ * (edited, locked or deleted since): the dialog then offers to reload.
  */
 export type SubmitOutcome = "done" | "stay" | { error: string; conflict?: boolean };
 
@@ -30,7 +31,8 @@ export type SubmitOutcome = "done" | "stay" | { error: string; conflict?: boolea
  * Example: `if (!result.ok) return failureOf(result)`.
  */
 export function failureOf(result: { message: string; code?: string }): SubmitOutcome {
-	return { error: result.message, conflict: result.code === "conflict" };
+	const outdated = ["conflict", "locked", "not_found"].includes(result.code ?? "");
+	return { error: result.message, conflict: outdated };
 }
 
 /** A button that leaves the form for something else (see `FormDialogProps.exits`). */
@@ -67,7 +69,8 @@ interface FormDialogProps {
 /**
  * A dialog holding one form, with pending state and error message handled.
  * Once something was typed, a tap outside, Escape or the close button asks
- * "Descartar alterações?" instead of throwing the form away; "Cancelar" is an
+ * "Descartar alterações?" instead of throwing the form away, and so does the
+ * browser when the page is left (back button, closing the tab); "Cancelar" is an
  * explicit choice and closes at once. A second submit while the first is
  * running is ignored.
  */
@@ -95,6 +98,8 @@ export function FormDialog({
 	);
 	const [dirty, setDirty] = useState(false);
 	const [askingDiscard, setAskingDiscard] = useState(false);
+	// Off while saving: what the handler does next (often leaving) is wanted.
+	useDirtyGuard(open && dirty && !pending);
 	/** Where an exit leads once the form was closed (or its discard confirmed). */
 	const afterClose = useRef<(() => void) | null>(null);
 
@@ -154,7 +159,7 @@ export function FormDialog({
 	}
 
 	async function reload() {
-		await router.invalidate();
+		await router.invalidate({ sync: true });
 		close();
 	}
 
@@ -242,7 +247,13 @@ export function FormDialog({
 									{cancelLabel}
 								</Button>
 								{hideSubmit ? null : (
-									<Button type="submit" disabled={pending}>
+									// Not `disabled`: that would drop the focus to the page while it
+									// saves. A second submit is ignored above.
+									<Button
+										type="submit"
+										aria-disabled={pending}
+										className="aria-disabled:opacity-50"
+									>
 										{pending ? pendingLabel : submitLabel}
 									</Button>
 								)}

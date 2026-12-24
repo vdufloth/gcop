@@ -87,8 +87,8 @@ export function PatientLifecycle({
 				</Button>
 			) : (
 				<p className="text-sm text-muted-foreground">
-					Com lançamentos, retornos ou fichas de saúde, o paciente não pode ser
-					excluído, só desativado.
+					Com lançamentos, retornos, fichas de saúde ou anotações clínicas, o paciente
+					não pode ser excluído, só desativado.
 				</p>
 			)}
 			<DeactivateDialog
@@ -101,7 +101,7 @@ export function PatientLifecycle({
 				open={deleting}
 				onOpenChange={setDeleting}
 				title="Excluir paciente?"
-				description="O cadastro não tem lançamentos, retornos nem fichas de saúde. A exclusão não pode ser desfeita."
+				description="O cadastro não tem lançamentos, retornos, fichas de saúde nem anotações clínicas. A exclusão não pode ser desfeita."
 				confirmLabel="Excluir"
 				pendingLabel="Excluindo…"
 				onConfirm={remove}

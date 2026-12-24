@@ -492,8 +492,8 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   repetindo com `allowDuplicate` gravam. Onde se escolhe ou compara paciente, uma
   segunda linha distingue homônimos: responsável ou, na falta, nascimento
   (`patientHint`).
-- **Excluir ou desativar paciente:** sem lançamentos, retornos nem fichas de saúde (rascunho
-  conta), pode ser
+- **Excluir ou desativar paciente:** sem lançamentos, retornos, fichas de saúde (rascunho
+  conta) nem anotações clínicas, pode ser
   excluído (`deletePatient`; `getPatient` informa `deletable`). Com vínculos, só
   desativado (`setPatientActive`): some das buscas de escolha e da lista padrão
   (`includeInactive` traz de volta), mantém o histórico e não recebe lançamento novo.
@@ -517,6 +517,24 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
     respondidas. Doença contagiosa fica só na ficha, fora também da lista do que mudou: os alertas ficam à vista
     de outras pessoas, e os cuidados são os mesmos para todos.
   - Só a equipe preenche; a origem já é gravada (`source = staff`).
+- **Anotação clínica** (`clinical_notes`, `core/use-cases/clinical-notes.ts`): o que foi
+  feito numa visita, separado das observações (financeiras) do lançamento.
+  - De um atendimento (uma por atendimento; paciente e data são os do lançamento, mesmo
+    que a data seja corrigida depois; antes do dia dele não há anotação) ou de uma visita
+    sem lançamento, com data até hoje. Paciente inativo não recebe anotação avulsa.
+  - Pode ser alterada ou excluída só no dia em que foi escrita (`written_on`, no fuso da
+    clínica). Depois trava (`DomainError("locked")`) e só recebe **complementos**, cada um
+    com a mesma regra do dia; complemento é sempre da anotação original.
+  - Mostra quem escreveu e, se outra pessoa alterou o texto no dia, também quem alterou
+    (`updated_by`).
+  - Reenvio com o mesmo id (resposta perdida) grava o texto mais novo; se a anotação já
+    mudou desde então, é recusado (`conflict`).
+  - Lançamento com anotação não é excluído nem troca de paciente.
+- **Histórico do paciente** (`patientHistory`): anotações, fichas concluídas, atendimentos
+  e retornos encerrados, do mais novo ao mais antigo. Atendimento com anotação aparece uma
+  vez, com ela. Atendimento futuro não aparece; retorno encerrado antes da data prevista
+  fica junto dos de hoje; retorno sem data fica no fim. Doença contagiosa não é citada: a ficha
+  entra só com o número de respostas que mudaram.
 - **Busca de paciente:** o termo é comparado com o nome do paciente e com o do
   responsável, na forma normalizada (`searchKey`: minúsculas, sem acentos), guardada
   em `patients.search_name` e `patients.guardian_search_name`. Nada de collation ou

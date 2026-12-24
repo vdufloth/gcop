@@ -31,6 +31,7 @@ type WriteRepos = Pick<
 	Repositories,
 	| "entries"
 	| "receipts"
+	| "clinicalNotes"
 	| "partners"
 	| "patients"
 	| "payers"
@@ -263,13 +264,34 @@ export async function updateEntry(
 			);
 		}
 		const changes = await entryChanges(tx, clinicId, input, previous);
+		await assertNoteStaysWithPatient(tx, context, previous, changes.patientId);
 		assertSaved(await tx.entries.update(clinicId, id, changes, version));
 	});
 }
 
+/** A clinical note is about the patient it was written for: it never changes hands. */
+async function assertNoteStaysWithPatient(
+	repos: Pick<Repositories, "clinicalNotes">,
+	{ clinic, today }: ClinicContext,
+	previous: EntryRecord,
+	patientId: string | null,
+): Promise<void> {
+	if (previous.patientId === patientId) return;
+	const note = await repos.clinicalNotes.findByEntry(clinic.id, previous.id);
+	if (!note) return;
+	const refusal =
+		"Este atendimento tem anotação clínica: o paciente não pode ser trocado.";
+	throw new DomainError(
+		"invalid",
+		note.writtenOn === today
+			? `${refusal} Se foi engano, exclua a anotação ainda hoje e troque o paciente.`
+			: refusal,
+	);
+}
+
 /**
- * Deletes an entry that has no receipts and no follow-ups; with either, the
- * caller must remove them first, so money and history never vanish silently.
+ * Deletes an entry that has no receipts, no follow-ups and no clinical note;
+ * with any of them it is refused, so money and history never vanish silently.
  */
 export async function deleteEntry(
 	repos: Transactional,
@@ -281,15 +303,15 @@ export async function deleteEntry(
 	await repos.transaction(async (tx) => {
 		const entry = await tx.entries.findById(clinicId, id);
 		if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
-		await assertNothingLinked(tx, clinicId, id);
+		await assertNothingLinked(tx, context, id);
 		await tx.entries.delete(clinicId, id);
 	});
 }
 
-/** Receipts and follow-ups must be removed by hand before their entry. */
+/** Receipts and follow-ups must be removed by hand before their entry; a note stays. */
 async function assertNothingLinked(
-	repos: Pick<Repositories, "receipts" | "followUps">,
-	clinicId: string,
+	repos: Pick<Repositories, "receipts" | "followUps" | "clinicalNotes">,
+	{ clinic: { id: clinicId }, today }: ClinicContext,
 	entryId: string,
 ): Promise<void> {
 	if ((await repos.receipts.countFor(clinicId, entryId)) > 0) {
@@ -302,6 +324,15 @@ async function assertNothingLinked(
 		throw new DomainError(
 			"invalid",
 			"Este lançamento tem retornos vinculados. Exclua os retornos antes de excluir o lançamento.",
+		);
+	}
+	const note = await repos.clinicalNotes.findByEntry(clinicId, entryId);
+	if (note) {
+		throw new DomainError(
+			"invalid",
+			note.writtenOn === today
+				? "Este lançamento tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o lançamento."
+				: "Este lançamento tem anotação clínica e não pode ser excluído.",
 		);
 	}
 }

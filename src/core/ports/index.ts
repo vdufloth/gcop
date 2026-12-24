@@ -14,6 +14,7 @@
 import type { ChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import type { ClinicRepository } from "./clinic.ts";
 import type { ClinicLogoRepository } from "./clinic-logo.ts";
+import type { ClinicalNoteRepository } from "./clinical-note.ts";
 import type { EntryRepository } from "./entry.ts";
 import type { ExpenseRepository } from "./expense.ts";
 import type { ExpenseSeriesRepository } from "./expense-series.ts";
@@ -31,6 +32,7 @@ export type * from "./account.ts";
 export type * from "./chart-of-accounts.ts";
 export type * from "./clinic.ts";
 export type * from "./clinic-logo.ts";
+export type * from "./clinical-note.ts";
 export type * from "./entry.ts";
 export type * from "./expense.ts";
 export type * from "./expense-series.ts";
@@ -57,6 +59,7 @@ export interface Repositories {
 	receipts: ReceiptRepository;
 	followUps: FollowUpRepository;
 	healthForms: HealthFormRepository;
+	clinicalNotes: ClinicalNoteRepository;
 	fixedCosts: FixedCostRepository;
 	chartOfAccounts: ChartOfAccountsRepository;
 	expenses: ExpenseRepository;

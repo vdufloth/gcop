@@ -190,7 +190,10 @@ atendimento de origem e as observações ficam lá).
   retornos, um aviso diz de saída que não pode e por quê: "Ele tem 2 recebimentos e
   1 retorno. Exclua-os antes…") e, em atendimentos,
   "Agendar retorno" (abre o diálogo de retorno com o paciente e o atendimento de
-  origem). Em atendimentos, a seção "Retornos" lista os retornos criados a partir
+  origem). Em atendimentos, os alertas de saúde do paciente e a seção "Anotação
+  clínica" (`-clinical-note.tsx`) vêm antes dos valores: campo na própria tela enquanto
+  não há anotação; depois, o texto com "Editar"/"Excluir" (no dia) ou "Complementar".
+  Com anotação, o lançamento não pode ser excluído. A seção "Retornos" lista os retornos criados a partir
   dele, com as mesmas ações da tela de Retornos.
 
 ## 3. Recebimentos
@@ -295,7 +298,8 @@ abaixo de `lg`); ver "Navegação".
   (`isContactBlank`). Sair com algo digitado pergunta antes.
 - Página do paciente (`/$clinic/pacientes/$patientId`): botão "Editar cadastro", a faixa
   de alertas de saúde (`components/health-alerts.tsx`, da última ficha concluída; sem
-  ficha concluída, não aparece) e três abas (`?tab=ficha`, `?tab=financeiro`):
+  ficha concluída, não aparece) e quatro abas (`?tab=ficha`, `?tab=historico`,
+  `?tab=financeiro`):
   - **Resumo:** o cadastro (nascimento com a idade, responsável e observações sempre; os
     demais campos só quando preenchidos), a situação da ficha de saúde com o próximo
     passo, o próximo retorno em aberto (`nextOpen`), os 3 últimos lançamentos e
@@ -303,12 +307,14 @@ abaixo de `lg`); ver "Navegação".
   - **Ficha de saúde:** todas as fichas, da mais nova à mais antiga (`-health-forms.tsx`):
     rascunho (Continuar, Descartar) ou concluída (o que mudou desde a anterior, "Marcar
     como arquivada", "Ver e imprimir"). Só um rascunho por vez;
+  - **Histórico** (`-history.tsx`): linha do tempo com anotações, fichas, atendimentos e
+    retornos encerrados, filtro por tipo e "Nova anotação" (visita sem lançamento);
   - **Financeiro:** todos os lançamentos e todos os retornos.
   "Desativar"/"Reativar"
   (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
   confirmação, diz quantos são e oferece marcá-los como "Desistiu" — desmarcado por
   padrão, eles continuam abertos);
-  "Excluir" só quando não há lançamentos, retornos nem fichas de saúde. Com o paciente
+  "Excluir" só quando não há lançamentos, retornos, fichas de saúde nem anotações. Com o paciente
   ativo, os atalhos "Novo lançamento" e "Novo retorno".
 - Preencher ficha (`/fichas/$formId/preencher`, `-editor.tsx`): uma seção por vez, na
   ordem do papel, com a lista de seções ao lado (no celular, um seletor). Cada pergunta

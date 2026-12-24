@@ -96,7 +96,7 @@ describe("deactivating and deleting a patient", () => {
 	it("refuses to delete a patient with entries or follow-ups", async () => {
 		await seedAppointment(app, context, mine);
 		const refusal =
-			"Este paciente tem lançamentos, retornos ou fichas de saúde. Desative-o em vez de excluir.";
+			"Este paciente tem lançamentos, retornos, fichas de saúde ou anotações clínicas. Desative-o em vez de excluir.";
 		expect(
 			(await getPatient(app.repos, context, { id: mine.patientId })).deletable,
 		).toBe(false);

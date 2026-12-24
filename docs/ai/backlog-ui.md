@@ -392,3 +392,17 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Fichas da mesma data: mostrar a hora da conclusão para distinguir.
 - [ ] "O que mudou" e "Mudou · antes" com respostas longas: encurtar ou empilhar.
 - [ ] Tablet: lista de seções (40 px), abas e botões pequenos abaixo de 44 px.
+
+## Anotações clínicas e Histórico (revisão de interface, dez/2026)
+
+- [ ] Excluir uma linha do Histórico leva o foco e a página para o título; melhor ficar
+      no cabeçalho do Histórico ou na linha seguinte.
+- [ ] Botão que confirma exclusão com cor de perigo (hoje é a cor do tema, em todo o app).
+- [ ] Anotações muito longas no Histórico: encurtar, com "ver mais".
+- [ ] Atendimento sem procedimento, com anotação: título "Atendimento" ao lado da etiqueta
+      "Anotação" fica estranho.
+- [ ] Celular com alertas: o campo da anotação começa abaixo da faixa e de duas linhas de
+      botões.
+- [ ] "Editar lançamento" recusado (troca de paciente): o foco cai na página, não na
+      mensagem.
+- [ ] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura.

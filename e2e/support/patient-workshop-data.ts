@@ -32,3 +32,10 @@ export const WIDE_PATIENT = {
 	/** Before the suite's today (15/03/2027): overdue. */
 	dueDate: "2027-03-02",
 };
+
+/** A patient with a note of an earlier day, locked by now: it only takes complements. */
+export const NOTED_PATIENT = {
+	name: "Paciente Com Anotação Antiga",
+	writtenOn: "2027-03-10",
+	text: "Profilaxia e flúor. Cárie inicial a acompanhar.",
+};

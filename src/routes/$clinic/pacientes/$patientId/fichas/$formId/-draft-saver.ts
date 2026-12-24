@@ -1,12 +1,11 @@
 import { cleanAnswers } from "../../../../../../core/domain/health-form/answers.ts";
 import type { Questionnaire } from "../../../../../../core/domain/health-form/questionnaire.ts";
 import type { SaveHealthFormInput } from "../../../../../../core/use-cases/health-forms.ts";
+import { inTime } from "../../../../../../lib/in-time.ts";
 import type { ActionResult } from "../../../../../../server/action.ts";
 
 /** How long after the last change the draft is sent. */
 export const SAVE_DELAY_MS = 800;
-/** A save with no answer by then failed (also what a session that ended looks like). */
-export const SAVE_TIMEOUT_MS = 20_000;
 
 const FAILED = "Não foi possível salvar.";
 const NO_ANSWER =
@@ -65,14 +64,6 @@ export function isSameDraft(
 	questionnaire: Questionnaire,
 ): boolean {
 	return comparable(one, questionnaire) === comparable(other, questionnaire);
-}
-
-function inTime<T>(work: Promise<T>): Promise<T | "timeout"> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const limit = new Promise<"timeout">((resolve) => {
-		timer = setTimeout(() => resolve("timeout"), SAVE_TIMEOUT_MS);
-	});
-	return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /**

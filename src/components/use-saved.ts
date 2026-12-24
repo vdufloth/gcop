@@ -13,7 +13,8 @@ export function useSaved(): (message: string) => Promise<void> {
 	return useCallback(
 		async (message: string) => {
 			// The toast comes once the screen shows the fresh data: it means "done".
-			await router.invalidate();
+			// `sync`: without it the page's own loaders are still running here.
+			await router.invalidate({ sync: true });
 			toast.success(message);
 		},
 		[router],

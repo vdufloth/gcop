@@ -4,6 +4,7 @@ import type { IsoDate } from "../../../../core/domain/dates.ts";
 export const PATIENT_TABS = [
 	{ value: "resumo", label: "Resumo" },
 	{ value: "ficha", label: "Ficha de saúde" },
+	{ value: "historico", label: "Histórico" },
 	{ value: "financeiro", label: "Financeiro" },
 ] as const;
 

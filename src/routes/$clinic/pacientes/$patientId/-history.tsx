@@ -1,0 +1,267 @@
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import {
+	type NoteDialogs,
+	useNoteDialogs,
+} from "../../../../components/clinical-note-dialogs.tsx";
+import { ClinicalNoteText } from "../../../../components/clinical-note-text.tsx";
+import { EmptyState } from "../../../../components/empty-state.tsx";
+import { Badge } from "../../../../components/ui/badge.tsx";
+import { Button } from "../../../../components/ui/button.tsx";
+import { useClinicOptions } from "../../../../components/use-clinic.ts";
+import { formatDate, type IsoDate } from "../../../../core/domain/dates.ts";
+import { FOLLOW_UP_STATUS_LABELS } from "../../../../core/domain/follow-up.ts";
+import {
+	type HistoryItem,
+	type HistoryKind,
+	patientHistory,
+} from "../../../../core/domain/patient-history.ts";
+import { counted } from "../../../../core/domain/text.ts";
+import type { ClinicalNoteView } from "../../../../core/use-cases/clinical-notes.ts";
+import type { EntryView } from "../../../../core/use-cases/entries.ts";
+import type { FollowUpView } from "../../../../core/use-cases/follow-ups.ts";
+import type { HealthFormSummary } from "../../../../core/use-cases/health-forms.ts";
+import { respondentText } from "./-health-form-labels.ts";
+
+const route = getRouteApi("/$clinic/pacientes/$patientId/");
+
+const FILTERS: { kind: HistoryKind | null; label: string }[] = [
+	{ kind: null, label: "Tudo" },
+	{ kind: "note", label: "Anotações" },
+	{ kind: "form", label: "Fichas" },
+	{ kind: "appointment", label: "Atendimentos" },
+	{ kind: "followUp", label: "Retornos" },
+];
+
+type PatientData = ReturnType<typeof route.useLoaderData>;
+
+type Item = HistoryItem<ClinicalNoteView, HealthFormSummary, EntryView, FollowUpView>;
+
+function historyOf(data: PatientData, today: IsoDate): Item[] {
+	const { notes, health, entries, followUps } = data;
+	return patientHistory({ notes, forms: health.forms, entries, followUps, today });
+}
+
+/** What happened with the patient, newest first, and "Nova anotação". */
+export function PatientHistory() {
+	const data = route.useLoaderData();
+	const { clinic } = route.useParams();
+	const { today } = useClinicOptions();
+	const [kind, setKind] = useState<HistoryKind | null>(null);
+	const dialogs = useNoteDialogs(clinic);
+	const { patient } = data;
+
+	function addNote() {
+		// Under another filter the new note would be saved and not be seen.
+		if (kind !== "note") setKind(null);
+		dialogs.addVisit(patient.id);
+	}
+
+	const items = historyOf(data, today).filter(
+		(item) => kind === null || item.kinds.includes(kind),
+	);
+	return (
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<h2 className="font-medium">Histórico</h2>
+				{patient.active ? (
+					<Button size="sm" onClick={() => addNote()}>
+						<Plus aria-hidden="true" />
+						Nova anotação
+					</Button>
+				) : null}
+			</div>
+			<fieldset className="flex min-w-0 flex-wrap gap-2">
+				<legend className="sr-only">Mostrar no histórico</legend>
+				{FILTERS.map((filter) => (
+					<button
+						key={filter.label}
+						type="button"
+						aria-pressed={kind === filter.kind}
+						onClick={() => setKind(filter.kind)}
+						className="min-h-11 rounded-full border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:min-h-9"
+					>
+						{filter.label}
+					</button>
+				))}
+			</fieldset>
+			{items.length === 0 ? (
+				<EmptyState
+					title={
+						kind === null ? "Nada no histórico deste paciente." : "Nada deste tipo."
+					}
+				/>
+			) : (
+				<ol aria-label="Histórico" className="divide-y border-y">
+					{items.map((item) => (
+						<HistoryRow key={keyOf(item)} item={item} clinic={clinic} notes={dialogs} />
+					))}
+				</ol>
+			)}
+			{dialogs.dialogs}
+		</div>
+	);
+}
+
+function keyOf(item: Item): string {
+	if (item.of === "note") return item.note.id;
+	if (item.of === "form") return item.form.id;
+	if (item.of === "appointment") return item.entry.id;
+	return item.followUp.id;
+}
+
+function HistoryRow({
+	item,
+	clinic,
+	notes,
+}: {
+	item: Item;
+	clinic: string;
+	notes: NoteDialogs;
+}) {
+	const { patientId } = route.useParams();
+	const { today } = useClinicOptions();
+	const date = item.date ? formatDate(item.date) : "Sem data";
+	if (item.of === "note") {
+		const { note } = item;
+		return (
+			<Row
+				date={date}
+				badge={<Kind colors="bg-secondary text-secondary-foreground">Anotação</Kind>}
+				title={
+					note.entry ? (
+						<EntryLink clinic={clinic} entryId={note.entry.id}>
+							{note.entry.procedureName ?? "Atendimento"}
+						</EntryLink>
+					) : (
+						"Visita sem lançamento"
+					)
+				}
+			>
+				<ClinicalNoteText note={note} actions={notes} />
+			</Row>
+		);
+	}
+	if (item.of === "form") {
+		const { form } = item;
+		return (
+			<Row
+				date={date}
+				badge={<Kind colors="bg-status-paid text-status-paid-foreground">Ficha</Kind>}
+				title={
+					<Link
+						to="/$clinic/pacientes/$patientId/fichas/$formId"
+						params={{ clinic, patientId, formId: form.id }}
+						className="underline underline-offset-4"
+					>
+						Ficha de saúde concluída
+					</Link>
+				}
+			>
+				<p className="wrap-anywhere">{formText(form)}</p>
+			</Row>
+		);
+	}
+	if (item.of === "appointment") {
+		return (
+			<Row
+				date={date}
+				badge={
+					<Kind colors="bg-status-open text-status-open-foreground">Atendimento</Kind>
+				}
+				title={
+					<EntryLink clinic={clinic} entryId={item.entry.id}>
+						{item.entry.procedureName ?? "Atendimento"}
+					</EntryLink>
+				}
+			>
+				<p className="text-muted-foreground">Sem anotação clínica.</p>
+			</Row>
+		);
+	}
+	return (
+		<Row
+			date={date}
+			badge={
+				<Kind colors="bg-status-scheduled text-status-scheduled-foreground">
+					Retorno
+				</Kind>
+			}
+			title={FOLLOW_UP_STATUS_LABELS[item.followUp.status]}
+		>
+			{item.date && item.date > today ? (
+				<p className="text-muted-foreground">Encerrado antes da data prevista.</p>
+			) : null}
+			{item.followUp.notes ? (
+				<p className="whitespace-pre-wrap wrap-anywhere">{item.followUp.notes}</p>
+			) : null}
+		</Row>
+	);
+}
+
+/** "Respondida por Mãe Teste (mãe). 3 respostas mudaram desde 10/03/2026." */
+function formText({ respondent, previous }: HealthFormSummary): string {
+	const answered = `Respondida por ${respondentText(respondent)}.`;
+	if (!previous) return answered;
+	const count = previous.changes.length + (previous.hasPrivateChange ? 1 : 0);
+	const changed =
+		count === 0 ? "Nada mudou" : counted(count, "resposta mudou", "respostas mudaram");
+	return `${answered} ${changed} desde ${formatDate(previous.date)}.`;
+}
+
+function EntryLink({
+	clinic,
+	entryId,
+	children,
+}: {
+	clinic: string;
+	entryId: string;
+	children: ReactNode;
+}) {
+	return (
+		<Link
+			to="/$clinic/lancamentos/$entryId"
+			params={{ clinic, entryId }}
+			preload={false}
+			className="underline underline-offset-4"
+		>
+			{children}
+		</Link>
+	);
+}
+
+function Kind({ colors, children }: { colors: string; children: string }) {
+	return (
+		<Badge variant="ghost" className={colors}>
+			{children}
+		</Badge>
+	);
+}
+
+function Row({
+	date,
+	title,
+	badge,
+	children,
+}: {
+	date: string;
+	title: ReactNode;
+	badge: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<li className="grid gap-1 py-4 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
+			<span className="text-sm text-muted-foreground tabular-nums sm:pt-0.5">
+				{date}
+			</span>
+			<div className="flex min-w-0 flex-col gap-1">
+				<div className="flex flex-wrap items-center gap-2">
+					<h3 className="font-medium wrap-anywhere">{title}</h3>
+					{badge}
+				</div>
+				{children}
+			</div>
+		</li>
+	);
+}

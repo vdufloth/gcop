@@ -250,7 +250,7 @@ export function createEntryRepository(db: Db): EntryRepository {
 		async delete(clinicId, entryId) {
 			await rejecting(
 				"foreignKey",
-				"Este lançamento tem recebimentos ou retornos vinculados. Exclua-os antes de excluir o lançamento.",
+				"Este lançamento tem recebimentos, retornos ou anotação clínica e não pode ser excluído.",
 				() => db.delete(entries).where(byId(clinicId, entryId)),
 			);
 		},

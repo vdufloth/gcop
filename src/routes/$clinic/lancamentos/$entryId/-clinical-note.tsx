@@ -1,0 +1,187 @@
+import { useRouter } from "@tanstack/react-router";
+import { type FormEvent, useRef, useState } from "react";
+import {
+	NOTE_LABEL,
+	useNoteDialogs,
+} from "../../../../components/clinical-note-dialogs.tsx";
+import { ClinicalNoteText } from "../../../../components/clinical-note-text.tsx";
+import { FormField } from "../../../../components/form-field.tsx";
+import { LimitedTextarea } from "../../../../components/limited-field.tsx";
+import { Button } from "../../../../components/ui/button.tsx";
+import { useClinicOptions } from "../../../../components/use-clinic.ts";
+import { useDirtyGuard } from "../../../../components/use-dirty-guard.ts";
+import { useSaved } from "../../../../components/use-saved.ts";
+import type { IsoDate } from "../../../../core/domain/dates.ts";
+import { newId } from "../../../../core/domain/id.ts";
+import { TEXT_LIMITS } from "../../../../core/domain/text.ts";
+import type { ClinicalNoteView } from "../../../../core/use-cases/clinical-notes.ts";
+import { inTime } from "../../../../lib/in-time.ts";
+import { writeNote } from "../../../../server/clinical-notes.functions.ts";
+
+/**
+ * "Anotação clínica" of an appointment: the note, or the field to write it.
+ * When someone else writes the note meanwhile, both show: what was typed here
+ * stays until its author copies or discards it.
+ */
+export function EntryNote({
+	clinic,
+	entryId,
+	date,
+	note,
+}: {
+	clinic: string;
+	entryId: string;
+	/** The day of the appointment: before it there is nothing to write down. */
+	date: IsoDate;
+	note: ClinicalNoteView | null;
+}) {
+	const dialogs = useNoteDialogs(clinic);
+	const { today } = useClinicOptions();
+	const [typing, setTyping] = useState(false);
+	const heading = useRef<HTMLHeadingElement>(null);
+	const focusHeading = () => heading.current?.focus({ preventScroll: true });
+	return (
+		<section
+			aria-labelledby="entry-note-title"
+			className="flex flex-col gap-3 rounded-lg border p-4"
+		>
+			<h2
+				id="entry-note-title"
+				ref={heading}
+				tabIndex={-1}
+				className="font-medium outline-none"
+			>
+				Anotação clínica
+			</h2>
+			{note ? <ClinicalNoteText note={note} actions={dialogs} /> : null}
+			{!note && date > today ? (
+				<p className="text-sm text-muted-foreground">
+					Este atendimento ainda não aconteceu. A anotação é escrita a partir do dia
+					dele.
+				</p>
+			) : null}
+			{typing || (!note && date <= today) ? (
+				<NewEntryNote
+					clinic={clinic}
+					entryId={entryId}
+					alreadyNoted={note !== null}
+					dirty={typing}
+					onDirty={setTyping}
+					onDone={focusHeading}
+				/>
+			) : null}
+			{dialogs.dialogs}
+		</section>
+	);
+}
+
+const NO_ANSWER =
+	"Sem resposta ao salvar. Se a sua sessão terminou, entre de novo em outra aba e tente outra vez.";
+const NOT_SAVED = "Não foi possível salvar. Tente de novo.";
+
+function NewEntryNote({
+	clinic,
+	entryId,
+	alreadyNoted,
+	dirty,
+	onDirty,
+	onDone,
+}: {
+	clinic: string;
+	entryId: string;
+	/** Someone else wrote the note while this one was being typed. */
+	alreadyNoted: boolean;
+	dirty: boolean;
+	onDirty: (dirty: boolean) => void;
+	/** The field gives way to the note: the focus needs somewhere to go. */
+	onDone: () => void;
+}) {
+	const router = useRouter();
+	const saved = useSaved();
+	const [id] = useState(() => newId());
+	const [pending, setPending] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
+	const field = useRef<HTMLFormElement>(null);
+	/** Set synchronously: two taps in the same tick must not save twice. */
+	const submitting = useRef(false);
+	useDirtyGuard(dirty);
+
+	async function send(text: string): Promise<string | null> {
+		const input = { about: "entry", id, entryId, text } as const;
+		const result = await inTime(writeNote({ data: { clinicSlug: clinic, input } }));
+		if (result === "timeout") return NO_ANSWER;
+		if (!result.ok) {
+			// It may be someone else's note: bring it in, beside what was typed.
+			await router.invalidate({ sync: true });
+			return result.message;
+		}
+		await saved("Anotação salva.");
+		onDirty(false);
+		onDone();
+		return null;
+	}
+
+	async function onSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (submitting.current) return;
+		submitting.current = true;
+		setPending(true);
+		const text = String(new FormData(event.currentTarget).get("text") ?? "");
+		const refusal = await send(text).catch(() => NOT_SAVED);
+		submitting.current = false;
+		setPending(false);
+		setProblem(refusal);
+		if (refusal) field.current?.querySelector("textarea")?.focus();
+	}
+
+	return (
+		<form ref={field} method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
+			<FormField label={NOTE_LABEL} htmlFor="entry-note">
+				<LimitedTextarea
+					id="entry-note"
+					name="text"
+					className="min-h-28"
+					required
+					readOnly={pending}
+					limit={TEXT_LIMITS.clinicalNote}
+					onChange={(event) => onDirty(event.target.value.trim() !== "")}
+				/>
+			</FormField>
+			{alreadyNoted && !pending ? (
+				<div role="alert" className="flex flex-col items-start gap-2 text-sm">
+					<p className="text-destructive">
+						Outra tela salvou a anotação acima enquanto você escrevia, e o seu texto não
+						foi salvo. Copie o que faltar para ela e depois descarte o seu.
+					</p>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						onClick={() => {
+							onDirty(false);
+							onDone();
+						}}
+					>
+						Descartar meu texto
+					</Button>
+				</div>
+			) : null}
+			{problem && !alreadyNoted ? (
+				<p role="alert" className="text-sm wrap-anywhere text-destructive">
+					{problem}
+				</p>
+			) : null}
+			<div
+				className="flex flex-wrap items-center gap-3"
+				hidden={alreadyNoted && !pending}
+			>
+				<Button type="submit" size="sm" aria-disabled={pending}>
+					{pending ? "Salvando…" : "Salvar anotação"}
+				</Button>
+				<span className="text-sm text-muted-foreground">
+					Pode ser alterada até o fim do dia; depois, só complementada.
+				</span>
+			</div>
+		</form>
+	);
+}
