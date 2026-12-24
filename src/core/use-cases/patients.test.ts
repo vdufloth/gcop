@@ -53,6 +53,25 @@ describe("createPatient and getPatient", () => {
 			notes: "Observação inventada.",
 			active: true,
 			version: 1,
+			sex: null,
+			cpf: null,
+			address: null,
+			addressNumber: null,
+			district: null,
+			city: null,
+			zipCode: null,
+			guardians: [
+				{
+					relationship: "unknown",
+					name: "Responsável Teste",
+					phone: "11987654321",
+					profession: null,
+					workplace: null,
+					cpf: null,
+					email: null,
+					isContact: true,
+				},
+			],
 			deletable: true,
 			openFollowUps: 0,
 		});
@@ -199,7 +218,7 @@ describe("searchPatients", () => {
 			id,
 			version: 1,
 			name: "Criança Teste",
-			guardianName: "Pai Exemplar",
+			guardians: [{ relationship: "father", name: "Pai Exemplar" }],
 		});
 		expect(await namesFor("mae")).toEqual([]);
 		expect(await namesFor("pai exemplar")).toEqual(["Criança Teste"]);
@@ -211,7 +230,7 @@ describe("searchPatients", () => {
 			id,
 			version: 1,
 			name: "Paciente Renomeado",
-			guardianPhone: "11 3456-7890",
+			guardians: [{ relationship: "mother", phone: "11 3456-7890" }],
 		});
 		expect(await namesFor("antigo")).toEqual([]);
 		expect(await namesFor("renomeado")).toEqual(["Paciente Renomeado"]);
@@ -257,7 +276,12 @@ describe("tenant isolation", () => {
 			code: "not_found",
 		});
 		await expect(
-			updatePatient(app.repos, other, { id, version: 1, name: "Invadido" }),
+			updatePatient(app.repos, other, {
+				id,
+				version: 1,
+				name: "Invadido",
+				guardians: [],
+			}),
 		).rejects.toMatchObject({ code: "not_found" });
 		// Even calling the repository directly with the wrong clinic changes nothing.
 		await app.repos.patients.update(other.clinic.id, id, { name: "Invadido" }, 1);

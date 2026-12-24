@@ -116,6 +116,7 @@ test.describe("axe", () => {
 			`${HOME}/recebimentos`,
 			`${HOME}/pacientes`,
 			patient,
+			`${patient}/editar`,
 			`${HOME}/retornos`,
 			`${HOME}/contratos`,
 			`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,

@@ -1,8 +1,9 @@
 import { and, asc, eq, gt, like, or, type SQL } from "drizzle-orm";
+import { newId } from "../../../core/domain/id.ts";
 import type { PatientRepository, PatientSearch } from "../../../core/ports/patient.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { entries, followUps, patients } from "../schema.ts";
+import { entries, followUps, patientGuardians, patients } from "../schema.ts";
 
 const columns = {
 	id: patients.id,
@@ -13,6 +14,28 @@ const columns = {
 	notes: patients.notes,
 	active: patients.active,
 	version: patients.version,
+};
+
+const registrationColumns = {
+	...columns,
+	sex: patients.sex,
+	cpf: patients.cpf,
+	address: patients.address,
+	addressNumber: patients.addressNumber,
+	district: patients.district,
+	city: patients.city,
+	zipCode: patients.zipCode,
+};
+
+const guardianColumns = {
+	relationship: patientGuardians.relationship,
+	name: patientGuardians.name,
+	profession: patientGuardians.profession,
+	workplace: patientGuardians.workplace,
+	cpf: patientGuardians.cpf,
+	phone: patientGuardians.phone,
+	email: patientGuardians.email,
+	isContact: patientGuardians.isContact,
 };
 
 function searchConditions(clinicId: string, search: PatientSearch): SQL[] {
@@ -45,6 +68,12 @@ export function createPatientRepository(db: Db): PatientRepository {
 	const byId = (clinicId: string, patientId: string) =>
 		and(eq(patients.clinicId, clinicId), eq(patients.id, patientId));
 
+	const guardiansOf = (clinicId: string, patientId: string) =>
+		and(
+			eq(patientGuardians.clinicId, clinicId),
+			eq(patientGuardians.patientId, patientId),
+		);
+
 	return {
 		async search(clinicId, search) {
 			return db
@@ -60,6 +89,32 @@ export function createPatientRepository(db: Db): PatientRepository {
 				.from(patients)
 				.where(byId(clinicId, patientId));
 			return row ?? null;
+		},
+		async findRegistration(clinicId, patientId) {
+			const [row] = await db
+				.select(registrationColumns)
+				.from(patients)
+				.where(byId(clinicId, patientId));
+			if (!row) return null;
+			const guardians = await db
+				.select(guardianColumns)
+				.from(patientGuardians)
+				.where(guardiansOf(clinicId, patientId))
+				.orderBy(asc(patientGuardians.sortOrder));
+			return { ...row, guardians };
+		},
+		async replaceGuardians(clinicId, patientId, guardians) {
+			await db.delete(patientGuardians).where(guardiansOf(clinicId, patientId));
+			if (guardians.length === 0) return;
+			await db.insert(patientGuardians).values(
+				guardians.map((guardian, sortOrder) => ({
+					...guardian,
+					id: newId(),
+					clinicId,
+					patientId,
+					sortOrder,
+				})),
+			);
 		},
 		async findPageAnchor(clinicId, patientId) {
 			const [row] = await db

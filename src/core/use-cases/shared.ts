@@ -75,13 +75,36 @@ export const recordName = z
  * Example: `description: optionalText("A descrição deve")` → "A descrição deve
  * ter no máximo 2000 caracteres."
  */
-export function optionalText(subject: string) {
+export function optionalText(subject: string, limit: number = TEXT_LIMITS.text) {
 	return z
 		.string({ error: "Texto inválido." })
 		.trim()
-		.max(TEXT_LIMITS.text, `${subject} ter no máximo ${TEXT_LIMITS.text} caracteres.`)
+		.max(limit, `${subject} ter no máximo ${limit} caracteres.`)
 		.nullish()
 		.transform((value) => value || null);
+}
+
+/**
+ * An optional number written with any punctuation and stored as digits: blank
+ * becomes null, and what `normalize` does not recognize is refused.
+ *
+ * Example: `cpf: optionalDigits(normalizeCpf, "CPF inválido.")`.
+ */
+export function optionalDigits(
+	normalize: (input: string) => string | null,
+	message: string,
+) {
+	return z
+		.string({ error: message })
+		.trim()
+		.nullish()
+		.transform((value, issue) => {
+			if (!value) return null;
+			const digits = normalize(value);
+			if (digits !== null) return digits;
+			issue.addIssue({ code: "custom", message });
+			return z.NEVER;
+		});
 }
 
 /** The notes of a record (`optionalText`). */

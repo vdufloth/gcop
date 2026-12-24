@@ -25,6 +25,7 @@ import {
 	unique,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { GUARDIAN_RELATIONSHIPS } from "../../core/domain/guardian.ts";
 
 const now = () => new Date();
 
@@ -295,6 +296,10 @@ export const patients = sqliteTable(
 		/** `searchKey(name)`: lowercase, no accents. Kept in sync by the repository. */
 		searchName: text("search_name").notNull(),
 		birthDate: text("birth_date"),
+		/**
+		 * Name and phone of the guardian who is the contact, copied from
+		 * `patient_guardians` in the same transaction: lists and search read them.
+		 */
 		guardianName: text("guardian_name"),
 		/**
 		 * `searchKey(guardian_name)`, for the search by the guardian. Kept in sync
@@ -302,6 +307,14 @@ export const patients = sqliteTable(
 		 */
 		guardianSearchName: text("guardian_search_name"),
 		guardianPhone: text("guardian_phone"),
+		sex: text("sex", { enum: ["female", "male"] }),
+		/** CPF and CEP: digits only. */
+		cpf: text("cpf"),
+		address: text("address"),
+		addressNumber: text("address_number"),
+		district: text("district"),
+		city: text("city"),
+		zipCode: text("zip_code"),
 		notes: text("notes"),
 		active: active(),
 		version: version(),
@@ -310,6 +323,39 @@ export const patients = sqliteTable(
 	(table) => [
 		unique("patients_clinic_id_key").on(table.clinicId, table.id),
 		index("patients_clinic_search_name_idx").on(table.clinicId, table.searchName),
+	],
+);
+
+/**
+ * Mother, father and other guardians: part of the patient's registration,
+ * edited with it (`patients.version` covers both) and deleted with it. Every
+ * save writes the rows anew: nothing may point to their ids.
+ */
+export const patientGuardians = sqliteTable(
+	"patient_guardians",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		patientId: text("patient_id").notNull(),
+		relationship: text("relationship", { enum: GUARDIAN_RELATIONSHIPS }).notNull(),
+		name: text("name"),
+		profession: text("profession"),
+		workplace: text("workplace"),
+		cpf: text("cpf"),
+		phone: text("phone"),
+		email: text("email"),
+		isContact: integer("is_contact", { mode: "boolean" }).notNull(),
+		sortOrder: integer("sort_order").notNull(),
+		...timestamps,
+	},
+	(table) => [
+		unique("patient_guardians_clinic_id_key").on(table.clinicId, table.id),
+		foreignKey({
+			name: "patient_guardians_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("cascade"),
+		index("patient_guardians_patient_idx").on(table.clinicId, table.patientId),
 	],
 );
 

@@ -42,7 +42,7 @@ async function names(includeInactive = false): Promise<string[]> {
 describe("renaming a patient", () => {
 	it("warns when the new name is another patient's, and saves after confirmation", async () => {
 		const id = await seedPatient(app, context, "Paciente Novo");
-		const rename = { id, version: 1, name: "paciente  TESTE" };
+		const rename = { id, version: 1, name: "paciente  TESTE", guardians: [] };
 		const warned = await updatePatient(app.repos, context, rename);
 		expect(warned).toMatchObject({
 			status: "duplicate",
@@ -64,6 +64,7 @@ describe("renaming a patient", () => {
 			id: twin,
 			version: 1,
 			name: "Paciente Teste",
+			guardians: [],
 			notes: "Irmão do outro.",
 		});
 		expect(saved).toEqual({ status: "updated" });
@@ -76,6 +77,7 @@ describe("renaming a patient", () => {
 			id,
 			version: 1,
 			name: "Paciente Raro",
+			guardians: [],
 		});
 		expect(saved).toEqual({ status: "updated" });
 	});

@@ -54,8 +54,6 @@ import { WORKSHOPS } from "../support/workshops.ts";
 
 const WORKSHOP = WORKSHOPS.patients.slug;
 const EXAMPLE = CLINIC.slug;
-const CONFLICT =
-	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
 /** The next follow-up as the list words it: the date, and how far when overdue or near. */
 function nextDueText(dueDate: string): string {
 	const days = daysFromToday(dueDate);
@@ -76,7 +74,7 @@ async function openSeededFicha(page: Page): Promise<void> {
 	await patientRows(page, "Responsável Um")
 		.getByRole("link", { name: /^Paciente Teste/ })
 		.click();
-	await expect(figureOf(page, "Responsável")).toHaveText("Responsável Um");
+	await expect(figureOf(page, "Responsável")).toContainText("Responsável Um");
 }
 
 test.describe("list and search", () => {
@@ -98,11 +96,12 @@ test.describe("list and search", () => {
 		await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
 		await page.getByRole("button", { name: "Abrir ficha" }).click();
 		await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-		await expect(figureOf(page, "Data de nascimento")).toHaveText("17/05/2020");
-		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Novo");
-		await expect(figureOf(page, "WhatsApp do responsável")).toHaveText(
-			"(11) 98765-4321",
+		await expect(figureOf(page, "Data de nascimento")).toHaveText(
+			`17/05/2020 (${ageText("2020-05-17")})`,
 		);
+		// Nobody said who the guardian is: just "Responsável".
+		await expect(figureOf(page, "Responsável")).toContainText("Responsável Novo");
+		await expect(figureOf(page, "Responsável")).toContainText("(11) 98765-4321");
 		await expect(figureOf(page, "Observações")).toHaveText(
 			"Prefere atendimento pela manhã.",
 		);
@@ -190,7 +189,7 @@ test.describe("list and search", () => {
 		]);
 		// A click anywhere on the row opens the ficha.
 		await patientRows(page, "Responsável Um").getByText("(11) 98765-4321").click();
-		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Um");
+		await expect(figureOf(page, "Responsável")).toContainText("Responsável Um");
 	});
 
 	test("a card shows the guardian and the visits on a phone @phone-only", async ({
@@ -392,63 +391,6 @@ test.describe("registration dialog", () => {
 });
 
 test.describe("ficha", () => {
-	test("edits the patient and warns when renaming onto another patient", async ({
-		page,
-	}, testInfo) => {
-		const taken = ownName(testInfo);
-		const name = ownName(testInfo);
-		await registerPatient(page, WORKSHOP, { name: taken });
-		await registerPatient(page, WORKSHOP, { name });
-		await page.getByRole("button", { name: "Editar" }).click();
-		const dialog = patientDialog(page, "Editar paciente");
-		await fillPatient(dialog, {
-			guardianName: "Responsável Editado",
-			guardianPhone: "11 91234 5678",
-		});
-		await dialog.getByRole("button", { name: "Salvar" }).click();
-		await expect(page.getByText("Paciente salvo.")).toBeVisible();
-		await expect(figureOf(page, "WhatsApp do responsável")).toHaveText(
-			"(11) 91234-5678",
-		);
-
-		await page.getByRole("button", { name: "Editar" }).click();
-		await expect(dialog.getByLabel("Responsável", { exact: true })).toHaveValue(
-			"Responsável Editado",
-		);
-		await fillPatient(dialog, { name: taken });
-		await dialog.getByRole("button", { name: "Salvar" }).click();
-		await expect(dialog.getByRole("alert")).toContainText(
-			"Já existe paciente com esse nome:",
-		);
-		await dialog.getByRole("button", { name: "Salvar mesmo assim" }).click();
-		await expect(page.getByRole("heading", { name: taken, level: 1 })).toBeVisible();
-	});
-
-	test("an edit over a copy changed in another tab is refused", async ({
-		page,
-		context,
-	}, testInfo) => {
-		const name = ownName(testInfo);
-		await registerPatient(page, WORKSHOP, { name });
-		const otherTab = await context.newPage();
-		await otherTab.goto(page.url());
-		await page.getByRole("button", { name: "Editar" }).click();
-		const stale = patientDialog(page, "Editar paciente");
-		await fillPatient(stale, { guardianName: "Responsável Da Aba Antiga" });
-
-		await otherTab.getByRole("button", { name: "Editar" }).click();
-		const fresh = patientDialog(otherTab, "Editar paciente");
-		await fillPatient(fresh, { guardianName: "Responsável Da Outra Aba" });
-		await fresh.getByRole("button", { name: "Salvar" }).click();
-		await expect(otherTab.getByText("Paciente salvo.")).toBeVisible();
-
-		await stale.getByRole("button", { name: "Salvar" }).click();
-		await expect(stale.getByRole("alert")).toContainText(CONFLICT);
-		await stale.getByRole("button", { name: "Recarregar" }).click();
-		await expect(stale).toBeHidden();
-		await expect(figureOf(page, "Responsável")).toHaveText("Responsável Da Outra Aba");
-	});
-
 	test("deactivates and reactivates a patient without follow-ups", async ({
 		page,
 	}, testInfo) => {

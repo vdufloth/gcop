@@ -1,16 +1,13 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { findPatientChoices } from "../server/patients.functions.ts";
-import {
-	PatientDialog,
-	PatientHintLine,
-	type SavedPatient,
-} from "./patient-dialog.tsx";
+import { PatientHintLine, type PatientIdentity } from "./homonym-warning.tsx";
+import { PatientDialog } from "./patient-dialog.tsx";
 import { SearchPicker } from "./search-picker.tsx";
 import { Button } from "./ui/button.tsx";
 
 /** The patient chosen, with what tells it apart from a homonym. */
-export type PickedPatient = SavedPatient;
+export type PickedPatient = PatientIdentity;
 
 function PatientOption({ patient }: { patient: PickedPatient }) {
 	return (

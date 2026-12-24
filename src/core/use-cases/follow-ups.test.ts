@@ -324,8 +324,13 @@ describe("listFollowUps", () => {
 			id: mine.patientId,
 			version: 1,
 			name: "Paciente Teste",
-			guardianName: "Responsável Teste",
-			guardianPhone: "(11) 98765-4321",
+			guardians: [
+				{
+					relationship: "mother",
+					name: "Responsável Teste",
+					phone: "(11) 98765-4321",
+				},
+			],
 			allowDuplicate: true,
 		});
 		const entryId = await seedAppointment(app, context, mine, {
@@ -386,6 +391,7 @@ describe("listFollowUps", () => {
 			version: 1,
 			name: "Paciente Teste",
 			birthDate: "2020-05-17",
+			guardians: [],
 			allowDuplicate: true,
 		});
 		await plan({ patientId: twin, dueDate: "2027-04-02" });

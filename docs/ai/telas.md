@@ -11,7 +11,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
-| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId` | (nome digitado) | feito |
+| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar` | (nome digitado) | feito |
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
 | 7 | Despesas | `/$clinic/despesas` | Custos Fixos | feito |
 | 7b | Fluxo de caixa | `/$clinic/fluxo-de-caixa` (`/custos-fixos` redireciona para cá) | — | feito |
@@ -274,13 +274,28 @@ abaixo de `lg`); ver "Navegação".
   responsável, mostra o responsável na segunda linha e usa uma consulta leve
   (`searchPatientChoices`: 8 ativos, sem atendimentos nem retornos). "Novo paciente" cadastra e fica na lista, com um toast que leva à
   ficha.
-- Cadastro e edição em diálogo (`components/patient-dialog.tsx`, reutilizável no
-  formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. Nome
-  repetido (no cadastro ou ao renomear) gera um aviso com link para os homônimos, o
+- Cadastro rápido em diálogo (`components/patient-dialog.tsx`, reutilizável no
+  formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. O
+  resto se completa em "Editar cadastro". Nome repetido (no cadastro ou ao renomear)
+  gera um aviso com link para os homônimos (`components/homonym-warning.tsx`), o
   responsável ou o nascimento de cada um, e a opção "Cadastrar/Salvar mesmo assim".
   Diálogos com algo digitado perguntam "Descartar alterações?" antes de fechar por
   Esc ou toque fora.
-- Ficha (`/$clinic/pacientes/$patientId`): dados e edição; "Desativar"/"Reativar"
+- "Editar cadastro" (`/$clinic/pacientes/$patientId/editar`,
+  `$patientId/-registration-form.tsx`): página com nome, sexo, nascimento, CPF, CEP,
+  endereço, número, bairro, cidade, um bloco para a mãe, um para o pai, "Adicionar
+  outro responsável" (parentesco, até 6 no total) e observações. Cada responsável tem
+  nome, profissão, local de trabalho, CPF, celular e e-mail; um deles é o "Contato da
+  clínica (recebe o WhatsApp)". Só o nome do paciente é obrigatório. Quem foi
+  cadastrado sem parentesco aparece primeiro, com "Não informado" para escolher. CPF,
+  CEP, celular e e-mail são conferidos ao sair do campo (`CheckedInput`) e de novo ao
+  salvar; a mensagem aparece sem mover a página, para o toque em "Salvar" não se perder.
+  Se o salvamento é recusado, o foco vai ao campo marcado ou, sem nenhum, à mensagem.
+  Escolher como contato um responsável em branco, havendo outro preenchido, é recusado
+  (`isContactBlank`). Sair com algo digitado pergunta antes.
+- Ficha (`/$clinic/pacientes/$patientId`): o cadastro (nascimento com a idade,
+  responsável e observações sempre; os demais campos só quando preenchidos) e o
+  botão "Editar cadastro"; "Desativar"/"Reativar"
   (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
   confirmação, diz quantos são e oferece marcá-los como "Desistiu" — desmarcado por
   padrão, eles continuam abertos);

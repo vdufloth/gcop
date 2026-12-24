@@ -106,6 +106,32 @@ describe("clinic isolation in the database", () => {
 	});
 });
 
+describe("a patient's guardians", () => {
+	it("are deleted with the patient, and only that patient's", async () => {
+		const deleted = await seedPatient(mine.clinic.id);
+		const kept = await seedPatient(mine.clinic.id);
+		for (const patientId of [deleted, kept]) {
+			await repos.patients.replaceGuardians(mine.clinic.id, patientId, [
+				{
+					relationship: "mother",
+					name: "Mãe Teste",
+					profession: null,
+					workplace: null,
+					cpf: null,
+					phone: null,
+					email: null,
+					isContact: true,
+				},
+			]);
+		}
+		await repos.patients.delete(mine.clinic.id, deleted);
+		const left = await app.db
+			.select({ patientId: schema.patientGuardians.patientId })
+			.from(schema.patientGuardians);
+		expect(left).toEqual([{ patientId: kept }]);
+	});
+});
+
 describe("check constraints", () => {
 	it("refuses an appointment without a patient", async () => {
 		const entry = { ...appointmentFor("unused"), patientId: null };

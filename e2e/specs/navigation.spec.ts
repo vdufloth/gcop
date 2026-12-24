@@ -202,6 +202,8 @@ test.describe("document titles", () => {
 		await page.goto(`${HOME}/pacientes`);
 		await page.getByRole("link", { name: "Ágata Exemplo" }).click();
 		await expect(page).toHaveTitle(titleOf("Paciente"));
+		await page.goto(`${new URL(page.url()).pathname}/editar`);
+		await expect(page).toHaveTitle(titleOf("Editar cadastro"));
 	});
 
 	test("a partner's report is titled as the PDF will be named", async ({ page }) => {

@@ -117,7 +117,8 @@ arquivos são compartilhados entre fases:
 Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormDialog`
 (diálogo com um formulário; cuida de envio, erro e fechamento), `PercentInput` +
 `readPercent` (campo em %, valor em pontos-base), `InactiveBadge`, `PatientDialog`
-(cadastro e edição de paciente, com o aviso de nome repetido) e a navegação
+(cadastro rápido de paciente, com o aviso de nome repetido, `HomonymWarning`),
+`CheckedInput` (campo conferido e formatado ao sair dele: CPF, CEP, celular) e a navegação
 (`clinic-nav.tsx`). Avisos rápidos usam `toast` do `sonner`. Desde a fase 4:
 
 | Componente | Para quê |
@@ -486,7 +487,9 @@ de `infra/db` muda.
 - Dado que o SQL sozinho não calcula (tirar acentos como `searchKey`) é preenchido
   por `infra/db/backfills.ts`, que `runMigrations` roda depois das migrations; cada
   passo só toca linhas ainda sem o valor, então rodar de novo não faz nada. Hoje:
-  `guardian_search_name` dos pacientes gravados antes da migration `0002`.
+  `guardian_search_name` dos pacientes gravados antes da migration `0002` e o contato
+  em `patient_guardians` (migration `0004`), que segue o nome e o telefone gravados no
+  paciente quando a versão anterior do app gravou por último.
 
 ### Arquivos no banco
 

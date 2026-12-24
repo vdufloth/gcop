@@ -443,7 +443,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 
 - Não existem IDs visíveis; recebimentos e retornos são criados a partir do lançamento
   ou do paciente.
-- Paciente é um cadastro (nome, nascimento, responsável, WhatsApp, observações).
+- Paciente é um cadastro (dados pessoais, endereço, responsáveis, observações).
 - Percentuais congelados no lançamento e, para o realizado, em cada recebimento (a
   planilha recalculava o histórico).
 - "Em aberto" não desconta o que foi pago a mais em outros lançamentos (a planilha
@@ -472,6 +472,21 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 - **Paciente:** só o nome é obrigatório. Nascimento não pode ser data futura (no fuso da
   clínica) nem anterior a 1900. O WhatsApp do responsável aceita qualquer pontuação e é guardado só com
   dígitos (10 a 13: DDD + número, com ou sem 55) — `normalizePhone`.
+- **Cadastro completo do paciente** (`updatePatient`): sexo, CPF, CEP, endereço e
+  responsáveis, todos opcionais. CPF precisa ter os dígitos verificadores certos
+  (`normalizeCpf`), CEP tem 8 dígitos (`normalizeZipCode`); os dois são guardados só
+  com dígitos. A idade e o endereço nunca são deduzidos. CPF, endereço e responsáveis
+  só saem na leitura da ficha (`getPatient`), nunca em listas ou buscas.
+- **Responsáveis** (`patient_guardians`, até 6): fazem parte do cadastro do paciente
+  (salvos inteiros com ele, sob a mesma `version`, e excluídos com ele). Bloco em
+  branco é descartado. Havendo responsável, exatamente um é o **contato**: o marcado
+  ou, se o marcado ficou em branco, o primeiro preenchido (`filledGuardians`); dois
+  marcados são recusados. O nome e o WhatsApp do contato são copiados para o paciente
+  (`guardian_name`, `guardian_phone`), de onde saem listas, busca e link do WhatsApp.
+  O cadastro rápido cria um contato de parentesco "não informado"; os responsáveis de
+  antes da tabela foram convertidos assim (`syncPatientContacts`, que também acerta a
+  linha do contato se a versão anterior do app tiver gravado por último, depois de um
+  deploy desfeito).
 - **Paciente com nome repetido é permitido**, mas avisado: `createPatient` e
   `updatePatient` (ao renomear) devolvem `duplicate` com os homônimos e não gravam;
   repetindo com `allowDuplicate` gravam. Onde se escolhe ou compara paciente, uma

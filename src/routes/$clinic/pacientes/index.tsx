@@ -3,12 +3,10 @@ import { Plus, Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import type { PatientIdentity } from "../../../components/homonym-warning.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
-import {
-	PatientDialog,
-	type SavedPatient,
-} from "../../../components/patient-dialog.tsx";
+import { PatientDialog } from "../../../components/patient-dialog.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
@@ -44,7 +42,7 @@ function Patients() {
 	}
 
 	/** Stays on the list: the next patient is usually registered right after. */
-	async function created(patient: SavedPatient) {
+	async function created(patient: PatientIdentity) {
 		await list.refresh();
 		toast.success("Paciente cadastrado.", {
 			action: {

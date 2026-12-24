@@ -358,3 +358,24 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Resumo mensal e Fluxo de caixa entre 1024 e 1279 px usam a apresentação do
       celular (cartões, um mês por vez); a grade só aparece a partir de 1280. No
       Resumo, a "Previsão" com nove meses quase zerados deixa a página longa: recolher.
+
+## Cadastro completo do paciente (revisão de interface, dez/2026)
+
+- [ ] Dois responsáveis com o mesmo parentesco (duas "Mãe") são aceitos sem aviso;
+      avaliar um aviso que não impeça de salvar.
+- [ ] Depois de "Recarregar" num conflito, voltar ao topo e levar o foco ao título.
+- [ ] Vários "Outro responsável": numerar as legendas, dar nome próprio a cada
+      "Remover" e pedir confirmação quando o bloco estiver preenchido.
+- [ ] Responsável sem nome (só profissão, por exemplo) aparece na ficha como se a
+      profissão fosse o nome; mostrar "Sem nome" ou pedir o nome.
+- [ ] Contato sem celular: avisar no campo que não há como enviar WhatsApp.
+- [ ] Mensagem de recusa: lista em vez de um parágrafo e dizer de qual responsável é
+      o erro. Data de nascimento no futuro: marcar o campo.
+- [ ] Endereço na ficha: o CEP pode quebrar no meio da linha.
+- [ ] Em 390: "Remover" sozinho numa linha, Número e Bairro em linhas separadas, e
+      campos parcialmente atrás da barra de baixo ao navegar com Tab
+      (`scroll-padding-bottom`).
+- [ ] Legendas dos responsáveis na fonte dos títulos; mostrar de quem é o cadastro no
+      link de voltar, que no celular tem só 20 px de altura (`BackLink`, app todo).
+- [ ] Lista de pacientes: nome de responsável muito longo e sem espaços empurra a
+      coluna do telefone para fora do quadro.

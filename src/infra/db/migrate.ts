@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { backfillGuardianSearchNames } from "./backfills.ts";
+import { backfillGuardianSearchNames, syncPatientContacts } from "./backfills.ts";
 import type { Db } from "./client.ts";
 
 /**
@@ -12,6 +12,7 @@ import type { Db } from "./client.ts";
 export function runMigrations(db: Db, migrationsFolder = "./drizzle"): void {
 	migrate(db, { migrationsFolder });
 	backfillGuardianSearchNames(db);
+	syncPatientContacts(db);
 }
 
 function appliedMigrationCount(db: Db): number {

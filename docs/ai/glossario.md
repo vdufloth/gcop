@@ -10,7 +10,9 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Contrato / outra receita | `contract` | lançamento ligado a pagador |
 | Recebimento | `receipt` | pagamento ou parcela |
 | Paciente | `patient` | |
-| Responsável | `guardian` | |
+| Responsável | `guardian` (`GuardianDetails`) | mãe, pai e outros; o parentesco é `relationship` |
+| Contato | `isContact` | o responsável que recebe o WhatsApp e aparece nas listas |
+| Cadastro (do paciente) | `PatientRegistration` | dados pessoais, endereço e responsáveis |
 | Pagador | `payer` | ex.: prefeitura |
 | Parceiro | `partner` | recebe comissão |
 | Comissão | `commission` | % do parceiro sobre cada recebimento, com o percentual guardado no recebimento |

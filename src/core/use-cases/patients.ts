@@ -1,25 +1,36 @@
 import { z } from "zod";
+import { normalizeCpf } from "../domain/cpf.ts";
 import {
 	daysBetween,
 	EARLIEST_BIRTH_DATE,
 	type IsoDate,
 	isIsoDate,
 } from "../domain/dates.ts";
+import { isEmailAddress } from "../domain/email.ts";
 import {
 	type FollowUpUrgency,
 	OPEN_FOLLOW_UP_STATUSES,
 	openUrgency,
 } from "../domain/follow-up.ts";
+import {
+	filledGuardians,
+	GUARDIAN_RELATIONSHIPS,
+	type GuardianDetails,
+	MAX_GUARDIANS,
+} from "../domain/guardian.ts";
 import { newId } from "../domain/id.ts";
 import { normalizePhone } from "../domain/phone.ts";
 import { searchKey, TEXT_LIMITS } from "../domain/text.ts";
-import type { Patient, Repositories } from "../ports/index.ts";
+import { normalizeZipCode } from "../domain/zip-code.ts";
+import type { Patient, PatientRegistration, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
 	activeFlag,
 	assertSameVersion,
 	assertSaved,
 	notesText,
+	optionalDigits,
+	optionalText,
 	recordId,
 	recordName,
 	recordVersion,
@@ -37,7 +48,8 @@ export const PATIENT_SEARCH_LIMIT = 50;
 /** How many patients a picker offers while a name is typed. */
 export const PATIENT_CHOICES_LIMIT = 8;
 
-const patientFields = {
+/** What every form of a patient asks for. */
+const commonFields = {
 	name: recordName,
 	birthDate: z
 		.string({ error: "Data de nascimento inválida." })
@@ -47,33 +59,64 @@ const patientFields = {
 			(value) => value === null || isIsoDate(value),
 			"Data de nascimento inválida.",
 		),
-	guardianName: z
-		.string({ error: "Nome do responsável inválido." })
-		.trim()
-		.max(
-			TEXT_LIMITS.name,
-			`O nome do responsável deve ter no máximo ${TEXT_LIMITS.name} caracteres.`,
-		)
+	notes: notesText,
+};
+
+const guardianName = optionalText("O nome do responsável deve", TEXT_LIMITS.name);
+
+/** The short registration: the contact's name and WhatsApp stand for the guardian. */
+const quickFields = {
+	...commonFields,
+	guardianName,
+	/** Any punctuation is accepted, digits are stored. */
+	guardianPhone: optionalDigits(
+		normalizePhone,
+		"WhatsApp inválido: informe o DDD e o número.",
+	),
+};
+
+const guardianInput = z.object({
+	relationship: z.enum(GUARDIAN_RELATIONSHIPS, { error: "Parentesco inválido." }),
+	name: guardianName,
+	profession: optionalText("A profissão deve", TEXT_LIMITS.name),
+	workplace: optionalText("O local de trabalho deve", TEXT_LIMITS.name),
+	cpf: optionalDigits(normalizeCpf, "CPF do responsável inválido."),
+	phone: optionalDigits(
+		normalizePhone,
+		"Celular do responsável inválido: informe o DDD e o número.",
+	),
+	email: optionalText("O e-mail deve", TEXT_LIMITS.email).refine(
+		(value) => value === null || isEmailAddress(value),
+		"E-mail do responsável inválido.",
+	),
+	isContact: z.boolean({ error: "Contato inválido." }).default(false),
+});
+
+/** The full registration, edited on the patient's own page. */
+const registrationFields = {
+	...commonFields,
+	sex: z
+		.enum(["", "female", "male"], { error: "Sexo inválido." })
 		.nullish()
 		.transform((value) => value || null),
-	/** WhatsApp of the guardian; any punctuation is accepted, digits are stored. */
-	guardianPhone: z
-		.string({ error: "WhatsApp inválido: informe o DDD e o número." })
-		.trim()
-		.nullish()
-		.transform((value, issue) => {
-			if (!value) return null;
-			const digits = normalizePhone(value);
-			if (!digits) {
-				issue.addIssue({
-					code: "custom",
-					message: "WhatsApp inválido: informe o DDD e o número.",
-				});
-				return z.NEVER;
-			}
-			return digits;
-		}),
-	notes: notesText,
+	cpf: optionalDigits(normalizeCpf, "CPF do paciente inválido."),
+	address: optionalText("O endereço deve", TEXT_LIMITS.name),
+	addressNumber: optionalText("O número deve", TEXT_LIMITS.addressNumber),
+	district: optionalText("O bairro deve", TEXT_LIMITS.name),
+	city: optionalText("A cidade deve", TEXT_LIMITS.name),
+	zipCode: optionalDigits(normalizeZipCode, "CEP inválido: são 8 números."),
+	/**
+	 * Every guardian, blank blocks included (they are dropped). Required: a
+	 * caller that forgot it must not erase the ones registered.
+	 */
+	guardians: z
+		.array(guardianInput, { error: "Informe os responsáveis." })
+		.max(MAX_GUARDIANS, `São no máximo ${MAX_GUARDIANS} responsáveis.`)
+		.refine(
+			(guardians) => guardians.filter((each) => each.isContact).length <= 1,
+			"Escolha só um responsável como contato.",
+		)
+		.transform((guardians) => filledGuardians(guardians)),
 };
 
 export const searchPatientsInput = z.object({
@@ -97,11 +140,11 @@ export const patientChoicesInput = z.object({
 export const getPatientInput = z.object({ id: recordId });
 /** Set after the user saw the duplicate warning and chose to go on. */
 const allowDuplicate = z.boolean({ error: "Confirmação inválida." }).default(false);
-export const createPatientInput = z.object({ ...patientFields, allowDuplicate });
+export const createPatientInput = z.object({ ...quickFields, allowDuplicate });
 export const updatePatientInput = z.object({
 	id: recordId,
 	version: recordVersion,
-	...patientFields,
+	...registrationFields,
 	allowDuplicate,
 });
 export const setPatientActiveInput = z.object({
@@ -158,7 +201,7 @@ export interface PatientPage {
 }
 
 /** A patient as its own page shows it. */
-export interface PatientDetail extends Patient {
+export interface PatientDetail extends PatientRegistration {
 	/** Follow-ups still open (unscheduled or scheduled): deactivating asks about them. */
 	openFollowUps: number;
 	/** No entry and no follow-up points to it: it may be deleted, not only deactivated. */
@@ -300,7 +343,7 @@ export async function getPatient(
 ): Promise<PatientDetail> {
 	const { id } = getPatientInput.parse(rawInput);
 	const clinicId = context.clinic.id;
-	const patient = await repos.patients.findById(clinicId, id);
+	const patient = await repos.patients.findRegistration(clinicId, id);
 	if (!patient) throw new DomainError("not_found", NOT_FOUND);
 	const [deletable, openFollowUps] = await Promise.all([
 		isDeletable(repos, clinicId, id),
@@ -312,8 +355,35 @@ export async function getPatient(
 	return { ...patient, openFollowUps, deletable };
 }
 
+/** The guardian of a short registration: the contact, nobody said of which kind. */
+function quickGuardians(name: string | null, phone: string | null): GuardianDetails[] {
+	return filledGuardians([
+		{
+			relationship: "unknown",
+			name,
+			phone,
+			profession: null,
+			workplace: null,
+			cpf: null,
+			email: null,
+			isContact: true,
+		},
+	]);
+}
+
+/** The copy of the contact kept on the patient, for lists, search and WhatsApp. */
+function contactColumns(guardians: readonly GuardianDetails[]) {
+	const contact = guardians.find((guardian) => guardian.isContact);
+	const name = contact?.name ?? null;
+	return {
+		guardianName: name,
+		guardianSearchName: guardianSearchName(name),
+		guardianPhone: contact?.phone ?? null,
+	};
+}
+
 /**
- * Registers a patient. Two patients may share a name (siblings' names repeat,
+ * Registers a patient with the short form. Two patients may share a name (siblings' names repeat,
  * and so do common names), so a duplicate is a warning, not an error: the
  * first call returns the matches, and the caller repeats it with
  * `allowDuplicate` to save anyway.
@@ -340,12 +410,19 @@ export async function createPatient(
 			searchName,
 			guardianSearchName: guardianSearchName(input.guardianName),
 		});
+		const { guardianName, guardianPhone } = input;
+		await tx.patients.replaceGuardians(
+			clinicId,
+			id,
+			quickGuardians(guardianName, guardianPhone),
+		);
 		return { status: "created", id, patient: { ...patient, version: 1 } };
 	});
 }
 
 /**
- * Edits a patient. Renaming onto another patient's name warns like a create
+ * Saves the whole registration of a patient, guardians included (the ones not
+ * sent are gone). Renaming onto another patient's name warns like a create
  * does (`duplicate`, nothing saved) until repeated with `allowDuplicate`;
  * keeping the name never warns. `version` must be the one the caller loaded.
  */
@@ -354,7 +431,7 @@ export async function updatePatient(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<UpdatePatientResult> {
-	const { id, version, allowDuplicate, ...changes } =
+	const { id, version, allowDuplicate, guardians, ...changes } =
 		updatePatientInput.parse(rawInput);
 	assertBirthDate(changes.birthDate, context);
 	const clinicId = context.clinic.id;
@@ -371,14 +448,11 @@ export async function updatePatient(
 		const saved = await tx.patients.update(
 			clinicId,
 			id,
-			{
-				...changes,
-				searchName,
-				guardianSearchName: guardianSearchName(changes.guardianName),
-			},
+			{ ...changes, searchName, ...contactColumns(guardians) },
 			version,
 		);
 		assertSaved(saved);
+		await tx.patients.replaceGuardians(clinicId, id, guardians);
 		return { status: "updated" };
 	});
 }

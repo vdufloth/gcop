@@ -65,7 +65,8 @@ Disponível hoje:
   aplicativo instalado continua "GCOP" com o ícone do dente.
 - Pacientes: busca pelo nome do paciente ou do responsável (ignora maiúsculas e
   acentos), lista em páginas de 50 com rolagem infinita, com responsável, WhatsApp,
-  idade, último atendimento e próximo retorno, cadastro, edição, ficha
+  idade, último atendimento e próximo retorno, cadastro rápido, cadastro completo (CPF,
+  endereço, mãe, pai e outros responsáveis, com um deles como contato), ficha
   com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
   excluir.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os

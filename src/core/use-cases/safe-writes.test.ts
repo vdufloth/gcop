@@ -182,6 +182,7 @@ describe("editing over an old copy", () => {
 				id: created.id,
 				version: 1,
 				name: "Paciente Novo",
+				guardians: [],
 				notes,
 			});
 		await edit("Primeira nota.");
