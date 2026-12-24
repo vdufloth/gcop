@@ -10,6 +10,7 @@ import {
 	healthForms,
 	patientGuardians,
 	patients,
+	toothRecords,
 } from "../schema.ts";
 
 const columns = {
@@ -151,8 +152,8 @@ export function createPatientRepository(db: Db): PatientRepository {
 			return saved.length > 0;
 		},
 		async countLinks(clinicId, patientId) {
-			const [entryCount, followUpCount, healthFormCount, noteCount] = await Promise.all(
-				[
+			const [entryCount, followUpCount, healthFormCount, noteCount, toothCount] =
+				await Promise.all([
 					db.$count(
 						entries,
 						and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
@@ -175,19 +176,26 @@ export function createPatientRepository(db: Db): PatientRepository {
 							eq(clinicalNotes.patientId, patientId),
 						),
 					),
-				],
-			);
+					db.$count(
+						toothRecords,
+						and(
+							eq(toothRecords.clinicId, clinicId),
+							eq(toothRecords.patientId, patientId),
+						),
+					),
+				]);
 			return {
 				entries: entryCount,
 				followUps: followUpCount,
 				healthForms: healthFormCount,
 				clinicalNotes: noteCount,
+				toothRecords: toothCount,
 			};
 		},
 		async delete(clinicId, patientId) {
 			await rejecting(
 				"foreignKey",
-				"Este paciente tem lançamentos, retornos, fichas de saúde ou anotações clínicas. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
 				() => db.delete(patients).where(byId(clinicId, patientId)),
 			);
 		},

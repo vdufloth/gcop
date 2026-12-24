@@ -88,6 +88,7 @@ function EntryDetail() {
 				<EntryNote
 					clinic={clinic}
 					entryId={entry.id}
+					patientId={entry.patientId}
 					date={entry.date}
 					note={clinical.note}
 				/>

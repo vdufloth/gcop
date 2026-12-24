@@ -1,9 +1,10 @@
-import type { IsoDate } from "../../../../core/domain/dates.ts";
+import { type IsoDate, isIsoDate } from "../../../../core/domain/dates.ts";
 
 /** The areas of a patient's page, in order; the first one is the default. */
 export const PATIENT_TABS = [
 	{ value: "resumo", label: "Resumo" },
 	{ value: "ficha", label: "Ficha de saúde" },
+	{ value: "odontograma", label: "Odontograma" },
 	{ value: "historico", label: "Histórico" },
 	{ value: "financeiro", label: "Financeiro" },
 ] as const;
@@ -17,6 +18,19 @@ export function patientTabFromSearch(
 	const [first, ...others] = PATIENT_TABS;
 	if (search.tab === first.value) return undefined;
 	return others.find((tab) => tab.value === search.tab)?.value;
+}
+
+/** What the address of a patient's page holds. */
+export interface PatientSearch {
+	tab?: PatientTab;
+	/** The day new tooth marks start at, when they come from an appointment. */
+	dia?: IsoDate;
+}
+
+export function patientSearchFrom(search: Record<string, unknown>): PatientSearch {
+	const { dia } = search;
+	const day = typeof dia === "string" && isIsoDate(dia) ? dia : undefined;
+	return { tab: patientTabFromSearch(search), dia: day };
 }
 
 /**

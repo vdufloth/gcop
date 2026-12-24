@@ -11,6 +11,7 @@ describe("patientHistory", () => {
 			{ id: "f1", date: "2027-03-12", status: "draft" },
 			{ id: "f2", date: "2027-03-10", status: "completed" },
 		],
+		teeth: [{ date: "2027-03-10" }],
 		entries: [
 			{ id: "e1", date: "2027-03-10" },
 			{ id: "e2", date: "2027-03-14" },
@@ -32,6 +33,7 @@ describe("patientHistory", () => {
 			["2027-03-10", "note"],
 			["2027-03-10", "note"],
 			["2027-03-10", "form"],
+			["2027-03-10", "teeth"],
 			["2027-01-05", "followUp"],
 			[null, "followUp"],
 		]);

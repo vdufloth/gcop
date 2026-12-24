@@ -34,7 +34,7 @@ commit.
 | 12a | Cadastro completo do paciente: sexo, CPF, endereço, mãe, pai e outros responsáveis (`patient_guardians`), um deles o contato; página "Editar cadastro"; cadastro rápido continua curto | feito |
 | 12b | Ficha de saúde: questionário por data, rascunho e conclusão, alertas na página do paciente, impressão para assinar e arquivar (`health_forms`) | feito |
 | 12c | Anotações clínicas por atendimento e histórico do paciente em linha do tempo (`clinical_notes`) | feito |
-| 12d | Odontograma: arcadas, dentes decíduos e permanentes, condições por face e evolução | pendente |
+| 12d | Odontograma: arcadas, dentes decíduos e permanentes, condições por face e evolução (`tooth_records`) | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja

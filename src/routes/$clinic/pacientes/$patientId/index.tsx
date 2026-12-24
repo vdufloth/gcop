@@ -21,14 +21,17 @@ import { getEntriesOf } from "../../../../server/entries.functions.ts";
 import { getPatientFollowUps } from "../../../../server/follow-ups.functions.ts";
 import { getHealthOf } from "../../../../server/health-forms.functions.ts";
 import { getPatientRecord } from "../../../../server/patients.functions.ts";
+import { getTeethOf } from "../../../../server/tooth-records.functions.ts";
 import { HealthFormCard, HealthFormsPanel } from "./-health-forms.tsx";
 import { PatientHistory } from "./-history.tsx";
 import { PatientLifecycle } from "./-lifecycle.tsx";
+import { Odontogram } from "./-odontogram.tsx";
 import { PatientRegistrationView } from "./-registration-view.tsx";
 import {
 	nextOpen,
 	PATIENT_TABS,
-	type PatientTab,
+	type PatientSearch,
+	patientSearchFrom,
 	patientTabFromSearch,
 } from "./-tabs.ts";
 
@@ -36,20 +39,19 @@ import {
 const LATEST_ENTRIES = 3;
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId/")({
-	validateSearch: (search: Record<string, unknown>): { tab?: PatientTab } => ({
-		tab: patientTabFromSearch(search),
-	}),
+	validateSearch: patientSearchFrom,
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
 		const patientId = params.patientId;
-		const [patient, entries, followUps, health, notes] = await Promise.all([
+		const [patient, entries, followUps, health, notes, teeth] = await Promise.all([
 			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
 			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
 			getPatientFollowUps({ data: { clinicSlug, input: { patientId } } }),
 			getHealthOf({ data: { clinicSlug, input: { patientId } } }),
 			getNotesOf({ data: { clinicSlug, input: { patientId } } }),
+			getTeethOf({ data: { clinicSlug, input: { patientId } } }),
 		]);
-		return { patient, entries, followUps, health, notes };
+		return { patient, entries, followUps, health, notes, teeth };
 	},
 	head: ({ match }) => clinicHead("Paciente", match),
 	component: PatientPage,
@@ -61,7 +63,7 @@ function PatientPage() {
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
 	const navigate = useNavigate();
-	const { shown, show } = useSearchFilters<{ tab?: PatientTab }>(search, (next) =>
+	const { shown, show } = useSearchFilters<PatientSearch>(search, (next) =>
 		navigate({
 			to: "/$clinic/pacientes/$patientId",
 			params: { clinic, patientId: patient.id },
@@ -110,6 +112,9 @@ function PatientPage() {
 						active={patient.active}
 						health={health}
 					/>
+				</TabPanel>
+				<TabPanel value="odontograma" className="mt-4">
+					<Odontogram active={patient.active} />
 				</TabPanel>
 				<TabPanel value="historico" className="mt-4">
 					<PatientHistory />

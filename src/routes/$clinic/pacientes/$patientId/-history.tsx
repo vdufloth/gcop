@@ -1,6 +1,7 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { ChoiceChips } from "../../../../components/choice-chips.tsx";
 import {
 	type NoteDialogs,
 	useNoteDialogs,
@@ -12,6 +13,15 @@ import { Button } from "../../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { formatDate, type IsoDate } from "../../../../core/domain/dates.ts";
 import { FOLLOW_UP_STATUS_LABELS } from "../../../../core/domain/follow-up.ts";
+import {
+	CONDITIONS,
+	dailyMarks,
+	isPresence,
+	MARK_KIND_LABELS,
+	markText,
+	type ToothCondition,
+	type ToothMark,
+} from "../../../../core/domain/odontogram/marks.ts";
 import {
 	type HistoryItem,
 	type HistoryKind,
@@ -26,21 +36,36 @@ import { respondentText } from "./-health-form-labels.ts";
 
 const route = getRouteApi("/$clinic/pacientes/$patientId/");
 
-const FILTERS: { kind: HistoryKind | null; label: string }[] = [
-	{ kind: null, label: "Tudo" },
-	{ kind: "note", label: "Anotações" },
-	{ kind: "form", label: "Fichas" },
-	{ kind: "appointment", label: "Atendimentos" },
-	{ kind: "followUp", label: "Retornos" },
+const FILTERS: { value: HistoryKind | null; label: string }[] = [
+	{ value: null, label: "Tudo" },
+	{ value: "note", label: "Anotações" },
+	{ value: "form", label: "Fichas" },
+	{ value: "teeth", label: "Dentes" },
+	{ value: "appointment", label: "Atendimentos" },
+	{ value: "followUp", label: "Retornos" },
 ];
 
 type PatientData = ReturnType<typeof route.useLoaderData>;
 
-type Item = HistoryItem<ClinicalNoteView, HealthFormSummary, EntryView, FollowUpView>;
+type Item = HistoryItem<
+	ClinicalNoteView,
+	HealthFormSummary,
+	{ date: IsoDate; marks: ToothMark[] },
+	EntryView,
+	FollowUpView
+>;
 
 function historyOf(data: PatientData, today: IsoDate): Item[] {
 	const { notes, health, entries, followUps } = data;
-	return patientHistory({ notes, forms: health.forms, entries, followUps, today });
+	const teeth = dailyMarks(data.teeth);
+	return patientHistory({
+		notes,
+		forms: health.forms,
+		teeth,
+		entries,
+		followUps,
+		today,
+	});
 }
 
 /** What happened with the patient, newest first, and "Nova anotação". */
@@ -72,20 +97,13 @@ export function PatientHistory() {
 					</Button>
 				) : null}
 			</div>
-			<fieldset className="flex min-w-0 flex-wrap gap-2">
-				<legend className="sr-only">Mostrar no histórico</legend>
-				{FILTERS.map((filter) => (
-					<button
-						key={filter.label}
-						type="button"
-						aria-pressed={kind === filter.kind}
-						onClick={() => setKind(filter.kind)}
-						className="min-h-11 rounded-full border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:min-h-9"
-					>
-						{filter.label}
-					</button>
-				))}
-			</fieldset>
+			<ChoiceChips
+				legend="Mostrar no histórico"
+				hideLegend
+				choices={FILTERS}
+				isOn={(value) => value === kind}
+				onPick={setKind}
+			/>
 			{items.length === 0 ? (
 				<EmptyState
 					title={
@@ -107,6 +125,7 @@ export function PatientHistory() {
 function keyOf(item: Item): string {
 	if (item.of === "note") return item.note.id;
 	if (item.of === "form") return item.form.id;
+	if (item.of === "teeth") return item.teeth.date;
 	if (item.of === "appointment") return item.entry.id;
 	return item.followUp.id;
 }
@@ -163,6 +182,34 @@ function HistoryRow({
 			</Row>
 		);
 	}
+	if (item.of === "teeth") {
+		return (
+			<Row
+				date={date}
+				badge={
+					<Kind colors="bg-status-partial text-status-partial-foreground">Dentes</Kind>
+				}
+				title={
+					<Link
+						to="/$clinic/pacientes/$patientId"
+						params={{ clinic, patientId }}
+						search={{ tab: "odontograma" }}
+						className="underline underline-offset-4"
+					>
+						Odontograma
+					</Link>
+				}
+			>
+				<ul className="flex flex-col gap-0.5">
+					{toothLines(item.teeth.marks).map((line) => (
+						<li key={line} className="wrap-anywhere">
+							{line}
+						</li>
+					))}
+				</ul>
+			</Row>
+		);
+	}
 	if (item.of === "appointment") {
 		return (
 			<Row
@@ -198,6 +245,29 @@ function HistoryRow({
 			) : null}
 		</Row>
 	);
+}
+
+/**
+ * What was marked in a day: one line for each mark, and the teeth that came or
+ * went together, which may be the whole mouth.
+ */
+function toothLines(marks: readonly ToothMark[]): string[] {
+	const others = marks
+		.filter((mark) => !isPresence(mark.condition))
+		.map((mark) => {
+			const kind = MARK_KIND_LABELS[mark.kind].toLowerCase();
+			return `Dente ${mark.tooth}: ${markText(mark)}, ${kind}`;
+		});
+	const together = (condition: ToothCondition, label: string) => {
+		const teeth = marks.filter((mark) => mark.condition === condition);
+		const numbers = [...new Set(teeth.map((mark) => mark.tooth))].sort((a, b) => a - b);
+		return numbers.length > 0 ? [`${label}: ${numbers.join(", ")}`] : [];
+	};
+	return [
+		...new Set(others),
+		...together("erupted", CONDITIONS.erupted.label),
+		...together("missing", CONDITIONS.missing.label),
+	];
 }
 
 /** "Respondida por Mãe Teste (mãe). 3 respostas mudaram desde 10/03/2026." */

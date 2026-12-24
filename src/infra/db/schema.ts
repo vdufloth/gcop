@@ -468,6 +468,41 @@ export const clinicalNotes = sqliteTable(
 	],
 );
 
+/** What was marked on each tooth. Records add up; a mistake is voided, never edited. */
+export const toothRecords = sqliteTable(
+	"tooth_records",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		patientId: text("patient_id").notNull(),
+		date: text("date").notNull(),
+		/** FDI number: 11 to 48 permanent, 51 to 85 deciduous. */
+		tooth: integer("tooth").notNull(),
+		/** Comma-separated; empty for what is about the whole tooth. */
+		surfaces: text("surfaces").notNull(),
+		condition: text("condition").notNull(),
+		kind: text("kind").notNull(),
+		/** The filling of the whole mouth that wrote it. */
+		batchId: text("batch_id"),
+		/** A user, kept as a plain id: a record outlives the account. */
+		createdBy: text("created_by").notNull(),
+		voidedOn: text("voided_on"),
+		voidedBy: text("voided_by"),
+		/** The filling that wrote or voided it, while it can still be undone. */
+		openBatchId: text("open_batch_id"),
+		...timestamps,
+	},
+	(table) => [
+		unique("tooth_records_clinic_id_key").on(table.clinicId, table.id),
+		foreignKey({
+			name: "tooth_records_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("restrict"),
+		index("tooth_records_patient_idx").on(table.clinicId, table.patientId),
+	],
+);
+
 /** Organizations billed by contract (e.g. a city hall paying for hours). */
 export const payers = sqliteTable(
 	"payers",

@@ -18,7 +18,7 @@ export function patientHint(patient: {
 }
 
 /** Whole months from `birthDate` to `today` (a month counts once its day comes). */
-function monthsOld(birthDate: IsoDate, today: IsoDate): number {
+export function monthsOld(birthDate: IsoDate, today: IsoDate): number {
 	const [birthYear, birthMonth, birthDay] = birthDate.split("-").map(Number) as [
 		number,
 		number,

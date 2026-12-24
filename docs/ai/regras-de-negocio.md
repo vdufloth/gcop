@@ -493,7 +493,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   segunda linha distingue homônimos: responsável ou, na falta, nascimento
   (`patientHint`).
 - **Excluir ou desativar paciente:** sem lançamentos, retornos, fichas de saúde (rascunho
-  conta) nem anotações clínicas, pode ser
+  conta), anotações clínicas nem odontograma, pode ser
   excluído (`deletePatient`; `getPatient` informa `deletable`). Com vínculos, só
   desativado (`setPatientActive`): some das buscas de escolha e da lista padrão
   (`includeInactive` traz de volta), mantém o histórico e não recebe lançamento novo.
@@ -530,7 +530,29 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   - Reenvio com o mesmo id (resposta perdida) grava o texto mais novo; se a anotação já
     mudou desde então, é recusado (`conflict`).
   - Lançamento com anotação não é excluído nem troca de paciente.
-- **Histórico do paciente** (`patientHistory`): anotações, fichas concluídas, atendimentos
+- **Odontograma** (`tooth_records`, `core/domain/odontogram/`, `core/use-cases/tooth-records.ts`):
+  dentes pela numeração FDI (11 a 48 permanentes, 51 a 85 decíduos).
+  - Marcação = dente, faces, condição, tipo (encontrado, planejado, feito) e data até hoje.
+    Marcações **se somam**; um erro é **anulado** (fica na evolução, riscado, com quem
+    anulou) e deixa de contar. A situação de cada face é a última marcação dela, pela data.
+  - Cada condição diz se é do dente inteiro e que tipos fazem sentido (`CONDITIONS`): cárie
+    e fratura só "encontrado"; extração indicada só "planejado".
+  - **Presença:** o decíduo está na boca até ser marcado como ausente ou esfoliado, ou como
+    "ainda não nasceu" (bebês: nunca "ausente"); o permanente só depois de marcado "na
+    boca". Um nunca é deduzido do outro: a posição pode ter os dois, um ou nenhum
+    (`placeChanges`). Só se marca dente que está na boca; um que não nasceu pode ser dito
+    ausente (não se formou).
+  - Paciente sem marcação que conte: "ainda não preenchido", nunca uma boca suposta. Até a
+    boca toda ser preenchida, marcação e posição são recusadas.
+  - **Boca toda** (`fillMouth`): só de leite, o comum na idade (`usualPresence`, ponto de
+    partida, **tabela ainda não conferida pela dentista**) ou toda permanente até o segundo
+    molar. O que foi dito à mão, dente por dente, vale mais (`mouthChanges`): uma
+    perda continua perda e um dente visto na boca só sai dela por perda. `undoFill` desfaz
+    no mesmo dia e só enquanto nada mudou depois (`openFilling`; `open_batch_id`), de
+    qualquer aba ou aparelho. A mesma marcação duas vezes no mesmo dia é recusada.
+  - Paciente inativo: só leitura.
+- **Histórico do paciente** (`patientHistory`): anotações, fichas concluídas, marcações nos
+  dentes (um item por dia, sem as anuladas), atendimentos
   e retornos encerrados, do mais novo ao mais antigo. Atendimento com anotação aparece uma
   vez, com ela. Atendimento futuro não aparece; retorno encerrado antes da data prevista
   fica junto dos de hoje; retorno sem data fica no fim. Doença contagiosa não é citada: a ficha

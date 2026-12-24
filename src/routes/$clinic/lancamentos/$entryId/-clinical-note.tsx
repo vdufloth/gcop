@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import {
 	NOTE_LABEL,
@@ -26,11 +26,13 @@ import { writeNote } from "../../../../server/clinical-notes.functions.ts";
 export function EntryNote({
 	clinic,
 	entryId,
+	patientId,
 	date,
 	note,
 }: {
 	clinic: string;
 	entryId: string;
+	patientId: string | null;
 	/** The day of the appointment: before it there is nothing to write down. */
 	date: IsoDate;
 	note: ClinicalNoteView | null;
@@ -69,6 +71,19 @@ export function EntryNote({
 					onDirty={setTyping}
 					onDone={focusHeading}
 				/>
+			) : null}
+			{patientId && date <= today ? (
+				<div className="border-t pt-3">
+					<Button size="sm" variant="outline" asChild>
+						<Link
+							to="/$clinic/pacientes/$patientId"
+							params={{ clinic, patientId }}
+							search={{ tab: "odontograma", dia: date }}
+						>
+							Marcar dentes
+						</Link>
+					</Button>
+				</div>
 			) : null}
 			{dialogs.dialogs}
 		</section>

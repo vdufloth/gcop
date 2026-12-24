@@ -38,6 +38,27 @@ describe("colour arithmetic", () => {
 	});
 });
 
+describe("odontogram", () => {
+	it("has every mark at least 3:1 on the enamel, and the words readable", () => {
+		const tokens = themeTokens("lavanda");
+		const marks = [...tokens.keys()].filter((name) => name.startsWith("--mark-"));
+		expect(marks).toHaveLength(8);
+		const onEnamel = marks.flatMap((name) =>
+			["--tooth-deciduous", "--tooth-permanent"].map((enamel) => ({
+				label: `${name} on ${enamel}`,
+				ratio: contrast(themeColor(tokens, name), themeColor(tokens, enamel)),
+				minimum: 3,
+			})),
+		);
+		const words = ["--mouth-palate", "--mouth-tongue", "--mouth-gum"].map((place) => ({
+			label: `--mouth-text on ${place}`,
+			ratio: contrast(themeColor(tokens, "--mouth-text"), themeColor(tokens, place)),
+			minimum: 4.5,
+		}));
+		expect(failing([...onEnamel, ...words])).toEqual([]);
+	});
+});
+
 describe.each(CLINIC_THEME_IDS)("theme %s", (theme) => {
 	it("passes WCAG AA for text, the focus ring and field outlines", () => {
 		expect(failing(themeContrastPairs(theme))).toEqual([]);

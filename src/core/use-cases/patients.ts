@@ -487,7 +487,7 @@ export async function setPatientActive(
 }
 
 /**
- * Deletes a patient that has no entries, follow-ups, health forms or notes (a
+ * Deletes a patient that has no entries, follow-ups, health forms, notes or tooth records (a
  * registration made by mistake). With any of them, the patient can only be deactivated.
  */
 export async function deletePatient(
@@ -503,7 +503,7 @@ export async function deletePatient(
 		if (!(await isDeletable(tx, clinicId, id))) {
 			throw new DomainError(
 				"invalid",
-				"Este paciente tem lançamentos, retornos, fichas de saúde ou anotações clínicas. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
 			);
 		}
 		await tx.patients.delete(clinicId, id);

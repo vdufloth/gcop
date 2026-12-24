@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { nextOpen, patientTabFromSearch } from "./-tabs.ts";
+import { nextOpen, patientSearchFrom, patientTabFromSearch } from "./-tabs.ts";
 
 describe("patientTabFromSearch", () => {
 	it("reads the known tabs and leaves the default out of the address", () => {
 		expect(patientTabFromSearch({ tab: "ficha" })).toBe("ficha");
 		expect(patientTabFromSearch({ tab: "resumo" })).toBeUndefined();
 		expect(patientTabFromSearch({ tab: "outra" })).toBeUndefined();
+	});
+});
+
+describe("patientSearchFrom", () => {
+	it("keeps the day of the marks only when it is a date", () => {
+		const search = { tab: "odontograma", dia: "2027-03-12" };
+		expect(patientSearchFrom(search)).toEqual(search);
+		expect(patientSearchFrom({ ...search, dia: "ontem" }).dia).toBeUndefined();
 	});
 });
 

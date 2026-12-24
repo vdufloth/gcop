@@ -50,6 +50,13 @@
       "when": 1798080211626,
       "tag": "0006_clinical_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798107755160,
+      "tag": "0007_tooth_records",
+      "breakpoints": true
     }
   ]
 }

@@ -406,3 +406,15 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] "Editar lançamento" recusado (troca de paciente): o foco cai na página, não na
       mensagem.
 - [ ] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura.
+
+## Odontograma (revisão de interface, dez/2026)
+
+- [ ] Desenho da boca: letra igual para canal planejado e feito; só a última marcação tem
+      letra (canal sob coroa não aparece no desenho, só no nome do dente e no painel).
+- [ ] "Extração indicada": repetir o X nas vistas do painel do dente.
+- [ ] Celular: da boca até "Registrar marcação" são cerca de 1.000 px de rolagem. Avaliar
+      botão fixo, lista de condições mais compacta ou recolher "Preencher a boca toda".
+- [ ] Data diferente de hoje vai de um dente para o outro: destacar.
+- [ ] Histórico: agrupar as marcações do dia por dente.
+- [ ] Contorno de foco do dente é largo e passa por cima dos vizinhos.
+- [ ] O aviso de "salvo" ainda cobre por 2 s o que está no canto.
