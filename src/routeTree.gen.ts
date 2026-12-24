@@ -35,6 +35,8 @@ import { Route as ClinicLancamentosEntryIdEditarRouteImport } from './routes/$cl
 import { Route as ClinicPacientesPatientIdIndexRouteImport } from './routes/$clinic/pacientes/$patientId/index'
 import { Route as ClinicPacientesPatientIdEditarRouteImport } from './routes/$clinic/pacientes/$patientId/editar'
 import { Route as ClinicRelatoriosParceiroIndexRouteImport } from './routes/$clinic/relatorios/parceiro/index'
+import { Route as ClinicPacientesPatientIdFichasFormIdIndexRouteImport } from './routes/$clinic/pacientes/$patientId/fichas/$formId/index'
+import { Route as ClinicPacientesPatientIdFichasFormIdPreencherRouteImport } from './routes/$clinic/pacientes/$patientId/fichas/$formId/preencher'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -173,6 +175,18 @@ const ClinicRelatoriosParceiroIndexRoute =
     path: '/relatorios/parceiro/',
     getParentRoute: () => ClinicRouteRoute,
   } as any)
+const ClinicPacientesPatientIdFichasFormIdIndexRoute =
+  ClinicPacientesPatientIdFichasFormIdIndexRouteImport.update({
+    id: '/pacientes/$patientId/fichas/$formId/',
+    path: '/pacientes/$patientId/fichas/$formId/',
+    getParentRoute: () => ClinicRouteRoute,
+  } as any)
+const ClinicPacientesPatientIdFichasFormIdPreencherRoute =
+  ClinicPacientesPatientIdFichasFormIdPreencherRouteImport.update({
+    id: '/pacientes/$patientId/fichas/$formId/preencher',
+    path: '/pacientes/$patientId/fichas/$formId/preencher',
+    getParentRoute: () => ClinicRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -201,6 +215,8 @@ export interface FileRoutesByFullPath {
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/pacientes/$patientId/': typeof ClinicPacientesPatientIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId/preencher': typeof ClinicPacientesPatientIdFichasFormIdPreencherRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId/': typeof ClinicPacientesPatientIdFichasFormIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -228,6 +244,8 @@ export interface FileRoutesByTo {
   '/$clinic/lancamentos/$entryId': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/pacientes/$patientId': typeof ClinicPacientesPatientIdIndexRoute
   '/$clinic/relatorios/parceiro': typeof ClinicRelatoriosParceiroIndexRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId/preencher': typeof ClinicPacientesPatientIdFichasFormIdPreencherRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId': typeof ClinicPacientesPatientIdFichasFormIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -257,6 +275,8 @@ export interface FileRoutesById {
   '/$clinic/lancamentos/$entryId/': typeof ClinicLancamentosEntryIdIndexRoute
   '/$clinic/pacientes/$patientId/': typeof ClinicPacientesPatientIdIndexRoute
   '/$clinic/relatorios/parceiro/': typeof ClinicRelatoriosParceiroIndexRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId/preencher': typeof ClinicPacientesPatientIdFichasFormIdPreencherRoute
+  '/$clinic/pacientes/$patientId/fichas/$formId/': typeof ClinicPacientesPatientIdFichasFormIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -287,6 +307,8 @@ export interface FileRouteTypes {
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/pacientes/$patientId/'
     | '/$clinic/relatorios/parceiro/'
+    | '/$clinic/pacientes/$patientId/fichas/$formId/preencher'
+    | '/$clinic/pacientes/$patientId/fichas/$formId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -314,6 +336,8 @@ export interface FileRouteTypes {
     | '/$clinic/lancamentos/$entryId'
     | '/$clinic/pacientes/$patientId'
     | '/$clinic/relatorios/parceiro'
+    | '/$clinic/pacientes/$patientId/fichas/$formId/preencher'
+    | '/$clinic/pacientes/$patientId/fichas/$formId'
   id:
     | '__root__'
     | '/'
@@ -342,6 +366,8 @@ export interface FileRouteTypes {
     | '/$clinic/lancamentos/$entryId/'
     | '/$clinic/pacientes/$patientId/'
     | '/$clinic/relatorios/parceiro/'
+    | '/$clinic/pacientes/$patientId/fichas/$formId/preencher'
+    | '/$clinic/pacientes/$patientId/fichas/$formId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -537,6 +563,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClinicRelatoriosParceiroIndexRouteImport
       parentRoute: typeof ClinicRouteRoute
     }
+    '/$clinic/pacientes/$patientId/fichas/$formId/': {
+      id: '/$clinic/pacientes/$patientId/fichas/$formId/'
+      path: '/pacientes/$patientId/fichas/$formId'
+      fullPath: '/$clinic/pacientes/$patientId/fichas/$formId/'
+      preLoaderRoute: typeof ClinicPacientesPatientIdFichasFormIdIndexRouteImport
+      parentRoute: typeof ClinicRouteRoute
+    }
+    '/$clinic/pacientes/$patientId/fichas/$formId/preencher': {
+      id: '/$clinic/pacientes/$patientId/fichas/$formId/preencher'
+      path: '/pacientes/$patientId/fichas/$formId/preencher'
+      fullPath: '/$clinic/pacientes/$patientId/fichas/$formId/preencher'
+      preLoaderRoute: typeof ClinicPacientesPatientIdFichasFormIdPreencherRouteImport
+      parentRoute: typeof ClinicRouteRoute
+    }
   }
 }
 
@@ -561,6 +601,8 @@ interface ClinicRouteRouteChildren {
   ClinicLancamentosEntryIdIndexRoute: typeof ClinicLancamentosEntryIdIndexRoute
   ClinicPacientesPatientIdIndexRoute: typeof ClinicPacientesPatientIdIndexRoute
   ClinicRelatoriosParceiroIndexRoute: typeof ClinicRelatoriosParceiroIndexRoute
+  ClinicPacientesPatientIdFichasFormIdPreencherRoute: typeof ClinicPacientesPatientIdFichasFormIdPreencherRoute
+  ClinicPacientesPatientIdFichasFormIdIndexRoute: typeof ClinicPacientesPatientIdFichasFormIdIndexRoute
 }
 
 const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
@@ -584,6 +626,10 @@ const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
   ClinicLancamentosEntryIdIndexRoute: ClinicLancamentosEntryIdIndexRoute,
   ClinicPacientesPatientIdIndexRoute: ClinicPacientesPatientIdIndexRoute,
   ClinicRelatoriosParceiroIndexRoute: ClinicRelatoriosParceiroIndexRoute,
+  ClinicPacientesPatientIdFichasFormIdPreencherRoute:
+    ClinicPacientesPatientIdFichasFormIdPreencherRoute,
+  ClinicPacientesPatientIdFichasFormIdIndexRoute:
+    ClinicPacientesPatientIdFichasFormIdIndexRoute,
 }
 
 const ClinicRouteRouteWithChildren = ClinicRouteRoute._addFileChildren(

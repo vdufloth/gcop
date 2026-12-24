@@ -8,16 +8,19 @@ import { getEntryDetail } from "../../../../server/entries.functions.ts";
 import { EntryForm } from "../-entry-form.tsx";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
-	loader: async ({ params }) => {
-		const detail = await getEntryDetail({
-			data: { clinicSlug: params.clinic, input: { id: params.entryId } },
-		});
-		return { entry: detail.entry, receiptCount: detail.receipts.length };
+	loader: {
+		staleReloadMode: "blocking",
+		handler: async ({ params }) => {
+			const detail = await getEntryDetail({
+				data: { clinicSlug: params.clinic, input: { id: params.entryId } },
+			});
+			return { entry: detail.entry, receiptCount: detail.receipts.length };
+		},
 	},
-	// A form must never open on an old copy of the entry: nothing is kept after
-	// leaving (visited or preloaded), so every opening waits for a fresh read.
-	// Without this the router showed the cached entry while it reloaded, and
-	// the form's fields had already been filled from it.
+	// A form must never open on an old copy: every opening waits for a fresh read.
+	// `gcTime` alone is not enough, since the router compares it with the server's
+	// clock, and a device running late would still show what it had.
+	shouldReload: true,
 	gcTime: 0,
 	preloadGcTime: 0,
 	preload: false,

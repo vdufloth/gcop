@@ -204,7 +204,7 @@ export interface PatientPage {
 export interface PatientDetail extends PatientRegistration {
 	/** Follow-ups still open (unscheduled or scheduled): deactivating asks about them. */
 	openFollowUps: number;
-	/** No entry and no follow-up points to it: it may be deleted, not only deactivated. */
+	/** No entry, follow-up or health form points to it: it may be deleted, not only deactivated. */
 	deletable: boolean;
 }
 
@@ -333,7 +333,7 @@ async function isDeletable(
 	id: string,
 ): Promise<boolean> {
 	const links = await repos.patients.countLinks(clinicId, id);
-	return links.entries === 0 && links.followUps === 0;
+	return links.entries === 0 && links.followUps === 0 && links.healthForms === 0;
 }
 
 export async function getPatient(
@@ -487,8 +487,8 @@ export async function setPatientActive(
 }
 
 /**
- * Deletes a patient that has no entries and no follow-ups (a registration made
- * by mistake). With either, the patient can only be deactivated.
+ * Deletes a patient that has no entries, follow-ups or health forms (a
+ * registration made by mistake). With any of them, the patient can only be deactivated.
  */
 export async function deletePatient(
 	repos: WriteRepos,
@@ -503,7 +503,7 @@ export async function deletePatient(
 		if (!(await isDeletable(tx, clinicId, id))) {
 			throw new DomainError(
 				"invalid",
-				"Este paciente tem lançamentos ou retornos. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos ou fichas de saúde. Desative-o em vez de excluir.",
 			);
 		}
 		await tx.patients.delete(clinicId, id);

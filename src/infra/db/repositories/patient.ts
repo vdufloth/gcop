@@ -3,7 +3,13 @@ import { newId } from "../../../core/domain/id.ts";
 import type { PatientRepository, PatientSearch } from "../../../core/ports/patient.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { entries, followUps, patientGuardians, patients } from "../schema.ts";
+import {
+	entries,
+	followUps,
+	healthForms,
+	patientGuardians,
+	patients,
+} from "../schema.ts";
 
 const columns = {
 	id: patients.id,
@@ -144,7 +150,7 @@ export function createPatientRepository(db: Db): PatientRepository {
 			return saved.length > 0;
 		},
 		async countLinks(clinicId, patientId) {
-			const [entryCount, followUpCount] = await Promise.all([
+			const [entryCount, followUpCount, healthFormCount] = await Promise.all([
 				db.$count(
 					entries,
 					and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
@@ -153,13 +159,21 @@ export function createPatientRepository(db: Db): PatientRepository {
 					followUps,
 					and(eq(followUps.clinicId, clinicId), eq(followUps.patientId, patientId)),
 				),
+				db.$count(
+					healthForms,
+					and(eq(healthForms.clinicId, clinicId), eq(healthForms.patientId, patientId)),
+				),
 			]);
-			return { entries: entryCount, followUps: followUpCount };
+			return {
+				entries: entryCount,
+				followUps: followUpCount,
+				healthForms: healthFormCount,
+			};
 		},
 		async delete(clinicId, patientId) {
 			await rejecting(
 				"foreignKey",
-				"Este paciente tem lançamentos ou retornos. Desative-o em vez de excluir.",
+				"Este paciente tem lançamentos, retornos ou fichas de saúde. Desative-o em vez de excluir.",
 				() => db.delete(patients).where(byId(clinicId, patientId)),
 			);
 		},

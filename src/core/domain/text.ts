@@ -1,8 +1,8 @@
 /**
  * The longest texts the app keeps, in characters: names (patients, partners,
  * procedures, the clinic, a fixed cost's description), free texts (notes, an
- * entry's description), a fixed cost's category, a house number and an e-mail
- * address. The forms count against them (`components/limited-field.tsx`).
+ * entry's description), a fixed cost's category, a house number, an e-mail
+ * address, an identity document (RG) and an answer of the health form. The forms count against them (`components/limited-field.tsx`).
  */
 export const TEXT_LIMITS = {
 	name: 120,
@@ -10,6 +10,8 @@ export const TEXT_LIMITS = {
 	category: 60,
 	addressNumber: 20,
 	email: 254,
+	identityDocument: 30,
+	answer: 500,
 } as const;
 
 /**

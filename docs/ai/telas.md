@@ -11,7 +11,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
-| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar` | (nome digitado) | feito |
+| 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar`, `/fichas/$formId`, `/fichas/$formId/preencher` | (nome digitado); ficha de saúde em papel | feito |
 | 6 | Contratos e outras receitas | `/$clinic/contratos` | (linha avulsa) | feito |
 | 7 | Despesas | `/$clinic/despesas` | Custos Fixos | feito |
 | 7b | Fluxo de caixa | `/$clinic/fluxo-de-caixa` (`/custos-fixos` redireciona para cá) | — | feito |
@@ -293,16 +293,38 @@ abaixo de `lg`); ver "Navegação".
   Se o salvamento é recusado, o foco vai ao campo marcado ou, sem nenhum, à mensagem.
   Escolher como contato um responsável em branco, havendo outro preenchido, é recusado
   (`isContactBlank`). Sair com algo digitado pergunta antes.
-- Ficha (`/$clinic/pacientes/$patientId`): o cadastro (nascimento com a idade,
-  responsável e observações sempre; os demais campos só quando preenchidos) e o
-  botão "Editar cadastro"; "Desativar"/"Reativar"
+- Página do paciente (`/$clinic/pacientes/$patientId`): botão "Editar cadastro", a faixa
+  de alertas de saúde (`components/health-alerts.tsx`, da última ficha concluída; sem
+  ficha concluída, não aparece) e três abas (`?tab=ficha`, `?tab=financeiro`):
+  - **Resumo:** o cadastro (nascimento com a idade, responsável e observações sempre; os
+    demais campos só quando preenchidos), a situação da ficha de saúde com o próximo
+    passo, o próximo retorno em aberto (`nextOpen`), os 3 últimos lançamentos e
+    desativar/excluir;
+  - **Ficha de saúde:** todas as fichas, da mais nova à mais antiga (`-health-forms.tsx`):
+    rascunho (Continuar, Descartar) ou concluída (o que mudou desde a anterior, "Marcar
+    como arquivada", "Ver e imprimir"). Só um rascunho por vez;
+  - **Financeiro:** todos os lançamentos e todos os retornos.
+  "Desativar"/"Reativar"
   (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
   confirmação, diz quantos são e oferece marcá-los como "Desistiu" — desmarcado por
   padrão, eles continuam abertos);
-  "Excluir" só quando não há lançamentos nem retornos; histórico de lançamentos
-  do paciente (mais novo primeiro) com o atalho "Novo lançamento"; histórico de
-  retornos do paciente (mais novo primeiro, qualquer situação, com as ações da tela
-  de Retornos) e, com o paciente ativo, o atalho "Novo retorno".
+  "Excluir" só quando não há lançamentos, retornos nem fichas de saúde. Com o paciente
+  ativo, os atalhos "Novo lançamento" e "Novo retorno".
+- Preencher ficha (`/fichas/$formId/preencher`, `-editor.tsx`): uma seção por vez, na
+  ordem do papel, com a lista de seções ao lado (no celular, um seletor). Cada pergunta
+  tem botões de opção ou texto; o "Qual?" só aparece com a opção que o pede. Numa
+  atualização, o que mudou leva "Mudou · antes: …". O rascunho é salvo sozinho no
+  servidor (`-draft-saver.ts`: pouco depois de cada mudança, ao sair e quando o celular
+  põe a página em segundo plano), com o estado à vista e "Tentar de novo" se falhar ou
+  não houver resposta em 20 s. Se a resposta se perde mas o servidor gravou, o app
+  reconhece a própria gravação em vez de acusar conflito; mudança feita em outra tela
+  pede "Recarregar", com aviso do que se perde. Data ou CPF pela metade não impede de
+  salvar o resto. "Conferida, próxima seção" marca a seção; a
+  última etapa pede quem respondeu, documentos e a data da ficha, e conclui.
+- Ver e imprimir a ficha (`/fichas/$formId`, `-sheet.tsx` e `-print-style.tsx`): só
+  leitura; "Imprimir / salvar PDF" manda ao papel a própria tela, com logo, nome e cor
+  da clínica, alertas no topo e o espaço da assinatura no fim. O título (nome do PDF)
+  não diz de quem é a ficha.
 
 ## 6. Contratos e outras receitas
 Um cartão por pagador (nome, observações, ativar/desativar, edição) com os 5

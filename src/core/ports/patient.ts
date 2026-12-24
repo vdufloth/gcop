@@ -67,6 +67,8 @@ export interface PatientSearch {
 export interface PatientLinks {
 	entries: number;
 	followUps: number;
+	/** Health forms, drafts included. */
+	healthForms: number;
 }
 
 export interface PatientRepository {
@@ -113,8 +115,8 @@ export interface PatientRepository {
 	): Promise<boolean>;
 	countLinks(clinicId: string, patientId: string): Promise<PatientLinks>;
 	/**
-	 * Takes the guardians along. Refused with a `DomainError` while entries or
-	 * follow-ups point to the patient.
+	 * Takes the guardians along. Refused with a `DomainError` while entries,
+	 * follow-ups or health forms point to the patient.
 	 */
 	delete(clinicId: string, patientId: string): Promise<void>;
 }

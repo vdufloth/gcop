@@ -7,12 +7,17 @@ import { getPatientRecord } from "../../../../server/patients.functions.ts";
 import { RegistrationForm } from "./-registration-form.tsx";
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId/editar")({
-	loader: ({ params }) =>
-		getPatientRecord({
-			data: { clinicSlug: params.clinic, input: { id: params.patientId } },
-		}),
-	// A form must never open on an old copy of the patient: every opening waits
-	// for a fresh read (same as `lancamentos/$entryId/editar`).
+	loader: {
+		staleReloadMode: "blocking",
+		handler: ({ params }) =>
+			getPatientRecord({
+				data: { clinicSlug: params.clinic, input: { id: params.patientId } },
+			}),
+	},
+	// A form must never open on an old copy: every opening waits for a fresh read.
+	// `gcTime` alone is not enough, since the router compares it with the server's
+	// clock, and a device running late would still show what it had.
+	shouldReload: true,
 	gcTime: 0,
 	preloadGcTime: 0,
 	preload: false,

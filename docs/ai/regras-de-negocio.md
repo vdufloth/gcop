@@ -492,10 +492,31 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   repetindo com `allowDuplicate` gravam. Onde se escolhe ou compara paciente, uma
   segunda linha distingue homônimos: responsável ou, na falta, nascimento
   (`patientHint`).
-- **Excluir ou desativar paciente:** sem lançamentos e sem retornos, pode ser
+- **Excluir ou desativar paciente:** sem lançamentos, retornos nem fichas de saúde (rascunho
+  conta), pode ser
   excluído (`deletePatient`; `getPatient` informa `deletable`). Com vínculos, só
   desativado (`setPatientActive`): some das buscas de escolha e da lista padrão
   (`includeInactive` traz de volta), mantém o histórico e não recebe lançamento novo.
+- **Ficha de saúde** (`health_forms`, `core/use-cases/health-forms.ts`): uma por data.
+  - As perguntas vêm de um catálogo com versão (`core/domain/health-form/`). A ficha guarda
+    os ids das respostas e a versão, nunca os rótulos; versão em uso não muda: texto ou
+    pergunta nova é versão nova.
+  - "Não respondido" é diferente de "Não"; "Nenhuma" é uma resposta e exclui as demais.
+    Resposta que deixou de ser perguntada é descartada ao salvar (`cleanAnswers`); numa
+    versão nova do questionário, só o que ela não tem mais se perde (`carriedAnswers`).
+  - No máximo um rascunho por paciente (`draft_key` único). Começa com a data de hoje e as
+    respostas da última concluída, com todas as seções por conferir. A data pode ser
+    anterior (papel antigo), nunca futura.
+  - Concluir exige todas as seções conferidas e quem respondeu, com o parentesco. Perguntas
+    podem ficar sem resposta. Concluída, a ficha trava com uma cópia do cadastro daquele
+    momento (`identity`); só a data de arquivamento do papel ainda muda. Nunca é excluída.
+  - **Alertas** (`healthAlerts`): da ficha concluída de data mais recente. Alergia a remédio,
+    outras alergias (menos rinite), hemorragia, problema com anestesia, doenças e
+    necessidades especiais. Pergunta de alerta sem resposta é dita ("Não respondido:
+    alergia a remédio", `unansweredAlerts`): "sem alertas" só quando todas foram
+    respondidas. Doença contagiosa fica só na ficha, fora também da lista do que mudou: os alertas ficam à vista
+    de outras pessoas, e os cuidados são os mesmos para todos.
+  - Só a equipe preenche; a origem já é gravada (`source = staff`).
 - **Busca de paciente:** o termo é comparado com o nome do paciente e com o do
   responsável, na forma normalizada (`searchKey`: minúsculas, sem acentos), guardada
   em `patients.search_name` e `patients.guardian_search_name`. Nada de collation ou

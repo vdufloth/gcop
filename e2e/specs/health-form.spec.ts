@@ -1,0 +1,315 @@
+import type { TestInfo } from "@playwright/test";
+import { axeViolations } from "../support/axe.ts";
+import { expect, test } from "../support/fixtures.ts";
+import {
+	answer,
+	completeForm,
+	expectDraftSaved,
+	expectSection,
+	question,
+	reviewFrom,
+	reviewSection,
+	startForm,
+} from "../support/health-form-screen.ts";
+import { registerPatient } from "../support/patient-screen.ts";
+import { readPdfText } from "../support/pdf-text.ts";
+import { figureOf, uniqueName } from "../support/screen.ts";
+import { WORKSHOPS } from "../support/workshops.ts";
+
+/*
+ * The health form of a patient: filled in as a draft, completed (locked),
+ * printed, filed and updated. Each test registers its own patient in
+ * "oficina-pacientes". "Today" is 15/03/2027.
+ */
+
+const WORKSHOP = WORKSHOPS.patients.slug;
+const DRUG_ALLERGY = "4. É alérgico";
+const CONDITIONS = "1. Já teve ou tem";
+const CONTAGIOUS = "9. Tem doença contagiosa";
+const LONG_ANSWER = "Observação inventada bem longa. ".repeat(15).trim();
+
+function ownName(testInfo: TestInfo): string {
+	return uniqueName(testInfo, "Paciente Ficha");
+}
+
+test("fills in, completes and files a form; its alerts show on the patient @phone", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await registerPatient(page, WORKSHOP, { name, birthDate: "2020-05-17" });
+	await startForm(page);
+	await expect(page).toHaveTitle(
+		`Preencher ficha de saúde · ${WORKSHOPS.patients.name} · GCOP`,
+	);
+	await page.getByLabel("Motivo da consulta").fill("Revisão");
+	await reviewSection(page, "Saúde geral");
+	await answer(page, CONDITIONS, "Asma");
+	// "Qual?" is asked only with "Sim".
+	await expect(page.getByLabel("A quê?")).toHaveCount(0);
+	await answer(page, DRUG_ALLERGY, "Sim");
+	await page.getByLabel("A quê?").fill("Amoxicilina");
+	expect(await axeViolations(page)).toEqual([]);
+	await reviewFrom(page, "Saúde geral");
+	await expect(page.getByText("Todas as seções foram conferidas.")).toBeVisible();
+	await completeForm(page);
+
+	// The page of the form: read only, with what was answered.
+	await expect(
+		page.getByRole("heading", { name: "Ficha de 15/03/2027" }),
+	).toBeVisible();
+	await expect(figureOf(page, "Motivo da consulta")).toHaveText("Revisão");
+	await expect(
+		figureOf(page, "É alérgico ou já teve reação anormal com algum remédio?"),
+	).toHaveText("Sim · Amoxicilina");
+	await expect(figureOf(page, "Usa fio dental?")).toHaveText("Não respondido");
+
+	expect(await axeViolations(page)).toEqual([]);
+
+	await page.getByRole("button", { name: "Marcar como arquivada" }).click();
+	await expect(page.getByText("Ficha marcada como arquivada.")).toBeVisible();
+	await expect(page.getByText(/arquivada em 15\/03\/2027/)).toBeVisible();
+
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	const alerts = page.getByRole("region", { name: "Alertas de saúde" });
+	await expect(alerts.getByRole("listitem")).toHaveText([
+		"Alergia: Amoxicilina",
+		"Asma",
+	]);
+	await expect(alerts).toContainText("da ficha de 15/03/2027");
+	const item = page.getByRole("listitem").filter({ hasText: "Ficha de 15/03/2027" });
+	await expect(item).toContainText("Respondida por Mãe Teste (mãe)");
+	await expect(item).not.toContainText("Falta arquivar");
+});
+
+test("“Nenhuma” stands alone, and “Não” drops what was typed under “Sim”", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewSection(page, "Saúde geral");
+	const option = (label: string) =>
+		question(page, CONDITIONS).getByRole("button", { name: label, exact: true });
+	await option("Asma").click();
+	await option("Anemia").click();
+	await expect(option("Asma")).toHaveAttribute("aria-pressed", "true");
+	await option("Nenhuma").click();
+	await expect(option("Asma")).toHaveAttribute("aria-pressed", "false");
+	await expect(option("Anemia")).toHaveAttribute("aria-pressed", "false");
+	await answer(page, CONTAGIOUS, "Sim");
+	await question(page, CONTAGIOUS).getByLabel("Qual?").fill("Engano");
+	await answer(page, CONTAGIOUS, "Não");
+	await expect(question(page, CONTAGIOUS).getByLabel("Qual?")).toHaveCount(0);
+	await expectDraftSaved(page);
+	await page.reload();
+	await expectSection(page, "Saúde geral");
+	await expect(option("Nenhuma")).toHaveAttribute("aria-pressed", "true");
+	await answer(page, CONTAGIOUS, "Sim");
+	await expect(question(page, CONTAGIOUS).getByLabel("Qual?")).toHaveValue("");
+});
+
+test("a draft goes on from where it stopped, saved even when leaving at once @phone", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await page.getByLabel("Quem recomendou nosso consultório?").fill("Uma amiga");
+	// No wait: leaving sends what is pending.
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	const draft = page.getByRole("listitem").filter({ hasText: "Rascunho" });
+	await expect(draft).toContainText("0 de 7 seções conferidas");
+	// One draft at a time: nothing else can be started.
+	await expect(page.getByRole("button", { name: /ficha$/ })).toHaveCount(0);
+	await draft.getByRole("link", { name: "Continuar" }).click();
+	await expect(page.getByLabel("Quem recomendou nosso consultório?")).toHaveValue(
+		"Uma amiga",
+	);
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	await draft.getByRole("button", { name: "Descartar" }).click();
+	await page
+		.getByRole("dialog", { name: "Descartar rascunho?" })
+		.getByRole("button", { name: "Descartar" })
+		.click();
+	await expect(
+		page.getByText("Nenhuma ficha de saúde para este paciente."),
+	).toBeVisible();
+});
+
+test("is not completed with sections to go through or without who answered", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	const steps = page.getByRole("navigation", { name: "Seções da ficha" });
+	await steps.getByRole("button", { name: "Responsável e conclusão" }).click();
+	await expect(page.getByText(/^Falta conferir: Consulta, Saúde geral/)).toBeVisible();
+	const conclude = page.getByRole("button", { name: "Concluir ficha" });
+	await conclude.click();
+	const alert = page.getByRole("alert");
+	await expect(alert).toHaveText("Informe quem respondeu e o parentesco.");
+	await expect(page.getByLabel("Preenchida por")).toBeFocused();
+	await page.getByLabel("Preenchida por").fill("Pai Teste");
+	await page.getByLabel("Parentesco").selectOption("Pai");
+	await page.getByLabel("CPF").fill("123");
+	await conclude.click();
+	await expect(alert).toHaveText("CPF de quem respondeu inválido.");
+	await expect(page.getByLabel("CPF")).toBeFocused();
+	await page.getByLabel("CPF").fill("");
+	await conclude.click();
+	await expect(alert).toContainText("Falta conferir: Consulta");
+});
+
+test("an update brings the answers, marks what changed and lists it", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewFrom(page, "Consulta");
+	await page.getByLabel("Data da ficha").fill("2027-01-10");
+	await completeForm(page);
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	await expect(
+		page.getByText(
+			/^Não respondido: alergia a remédio, .+ \(na ficha de 10\/01\/2027\)/,
+		),
+	).toBeVisible();
+
+	await startForm(page, "Atualizar ficha");
+	await expect(page.getByText(/com as respostas de 10\/01\/2027/)).toBeVisible();
+	await reviewSection(page, "Saúde geral");
+	await answer(page, CONDITIONS, "Diabetes");
+	await expect(
+		question(page, CONDITIONS).getByText("Mudou · antes: Não respondido"),
+	).toBeVisible();
+	await reviewFrom(page, "Saúde geral");
+	await expect(page.getByLabel("Preenchida por")).toHaveValue("Mãe Teste");
+	await completeForm(page);
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	const newest = page.getByRole("listitem").filter({ hasText: "Ficha de 15/03/2027" });
+	await expect(newest).toContainText("O que mudou desde 10/01/2027");
+	await expect(newest).toContainText("De “Não respondido” para “Diabetes”");
+	await expect(
+		page.getByRole("region", { name: "Alertas de saúde" }).getByRole("listitem"),
+	).toHaveText(["Diabetes"]);
+});
+
+test("a draft changed in another tab is not overwritten", async ({
+	page,
+	context,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	const otherTab = await context.newPage();
+	await otherTab.goto(page.url());
+	await otherTab.getByLabel("Motivo da consulta").fill("Da outra aba");
+	await expectDraftSaved(otherTab);
+	await page.getByLabel("Motivo da consulta").fill("Da aba antiga");
+	const alert = page.getByRole("alert");
+	await expect(alert).toContainText("Este registro foi alterado em outra tela.");
+	page.once("dialog", (dialog) => dialog.accept());
+	await alert.getByRole("button", { name: "Recarregar" }).click();
+	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Da outra aba");
+	await expectDraftSaved(page);
+});
+
+test("a date being typed does not stop the answers from being saved", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewFrom(page, "Consulta");
+	const date = page.getByLabel("Data da ficha");
+	await date.fill("");
+	await expect(page.getByText("Data inválida: use uma data até hoje.")).toBeVisible();
+	await page
+		.getByRole("navigation", { name: "Seções da ficha" })
+		.getByRole("button", { name: "Consulta" })
+		.click();
+	await page.getByLabel("Motivo da consulta").fill("Dor");
+	await expect(page.getByText("Salvo, menos data")).toBeVisible();
+	await page.reload();
+	await expect(date).toHaveValue("2027-03-15");
+	await page
+		.getByRole("navigation", { name: "Seções da ficha" })
+		.getByRole("button", { name: "Consulta" })
+		.click();
+	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Dor");
+});
+
+test("a save that fails keeps the answer on screen and works on a new try", async ({
+	page,
+	expectProblem,
+}, testInfo) => {
+	expectProblem(/request failed: POST .*\/_serverFn\/.* net::ERR_FAILED/);
+	expectProblem(/Failed to load resource/);
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await page.route("**/_serverFn/**", (route) => route.abort());
+	await page.getByLabel("Motivo da consulta").fill("Dor");
+	const alert = page.getByRole("alert");
+	await expect(alert).toContainText("Não foi possível salvar.");
+	await page.unroute("**/_serverFn/**");
+	await alert.getByRole("button", { name: "Tentar de novo" }).click();
+	await expectDraftSaved(page);
+	await page.reload();
+	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Dor");
+});
+
+test("opens on what the server has, on a device whose clock runs late", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await page.addInitScript(() => {
+		const now = Date.now;
+		Date.now = () => now() - 5 * 60_000;
+	});
+	await page.reload();
+	await page.getByLabel("Motivo da consulta").fill("Dor");
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	await page.getByRole("link", { name: "Continuar" }).click();
+	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Dor");
+	await page.getByLabel("Motivo da consulta").fill("Dor e revisão");
+	await expectDraftSaved(page);
+});
+
+test("the paper has the clinic, every answer in full and the signature, on A4", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await registerPatient(page, WORKSHOP, { name, birthDate: "2020-05-17" });
+	await startForm(page);
+	await page.getByLabel("Motivo da consulta").fill(LONG_ANSWER);
+	await reviewSection(page, "Saúde geral");
+	await answer(page, CONDITIONS, "Problemas cardíacos");
+	await reviewFrom(page, "Saúde geral");
+	await completeForm(page);
+
+	const pdf = await readPdfText(
+		await page.pdf({ format: "A4", preferCSSPageSize: true }),
+	);
+	const dense = (text: string) => text.replace(/\s+/g, "");
+	const printed = dense(pdf.pages.join(""));
+	expect(pdf.pages.length).toBeLessThanOrEqual(2);
+	expect(Math.round(pdf.size.width)).toBe(595);
+	for (const text of [
+		WORKSHOPS.patients.name,
+		"Ficha de saúde",
+		"Alertas",
+		"Problemas cardíacos",
+		name,
+		"17/05/2020 (6 anos)",
+		LONG_ANSWER,
+		"Vai à escola?",
+		"Não respondido",
+		"Mãe Teste (mãe), RG 12.345.678-9, CPF 529.982.247-25",
+		"Assinatura do responsável",
+		`Página ${pdf.pages.length} de ${pdf.pages.length}`,
+	]) {
+		expect(printed, `the paper says "${text}"`).toContain(dense(text));
+	}
+	for (const text of ["Imprimir", "arquivada", "Lançamentos", "Sair"]) {
+		expect(printed).not.toContain(text);
+	}
+	// The title names the saved file: never the patient.
+	expect(pdf.title).toBe(`Ficha de saúde · ${WORKSHOPS.patients.name} · GCOP`);
+});

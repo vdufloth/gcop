@@ -20,6 +20,7 @@ import {
 	planFollowUp,
 	STATUS_LABELS,
 } from "../support/follow-up-screen.ts";
+import { openPatientTab } from "../support/health-form-screen.ts";
 import {
 	fillPatient,
 	openPatients,
@@ -62,7 +63,7 @@ function nextDueText(dueDate: string): string {
 }
 
 const NOT_DELETABLE =
-	"Com lançamentos ou retornos, o paciente não pode ser excluído, só desativado.";
+	"Com lançamentos, retornos ou fichas de saúde, o paciente não pode ser excluído, só desativado.";
 
 function ownName(testInfo: TestInfo): string {
 	return uniqueName(testInfo, "Paciente Novo");
@@ -428,6 +429,7 @@ test.describe("ficha", () => {
 		await expect(close).not.toBeChecked();
 		await dialog.getByRole("button", { name: "Desativar" }).click();
 		await expect(page.getByText("Paciente desativado.", { exact: true })).toBeVisible();
+		await openPatientTab(page, "Financeiro");
 		await expect(
 			page.getByText(STATUS_LABELS.unscheduled, { exact: true }),
 		).toHaveCount(2);
@@ -450,6 +452,7 @@ test.describe("ficha", () => {
 		await expect(
 			page.getByText("Paciente desativado. 1 retorno marcado como “Desistiu”."),
 		).toBeVisible();
+		await openPatientTab(page, "Financeiro");
 		await expect(page.getByText(STATUS_LABELS.dropped, { exact: true })).toHaveCount(1);
 		await expect(
 			page.getByText(STATUS_LABELS.unscheduled, { exact: true }),
@@ -489,6 +492,9 @@ test.describe("ficha", () => {
 		);
 		const followUps = FOLLOW_UPS.filter((followUp) => followUp.patient === "teste1");
 		await openSeededFicha(page);
+		await expect(page.getByText(NOT_DELETABLE)).toBeVisible();
+		// The summary has the latest ones; "Financeiro" has them all.
+		await openPatientTab(page, "Financeiro");
 		const rows = page
 			.getByRole("listitem")
 			.filter({ hasText: /Recebido|Nada recebido/ });
@@ -504,7 +510,6 @@ test.describe("ficha", () => {
 			const row = page.getByRole("listitem").filter({ hasText: due });
 			await expect(row).toContainText(STATUS_LABELS[followUp.status]);
 		}
-		await expect(page.getByText(NOT_DELETABLE)).toBeVisible();
 	});
 
 	test("the ficha plans a follow-up for the patient without asking who", async ({
@@ -517,6 +522,6 @@ test.describe("ficha", () => {
 		await expect(dialog.getByText(name, { exact: true })).toBeVisible();
 		await expect(dialog.getByRole("searchbox")).toHaveCount(0);
 		await dialog.getByRole("button", { name: "Cancelar" }).click();
-		await expect(page.getByText("Nenhum retorno para este paciente.")).toBeVisible();
+		await expect(page.getByText("Nenhum retorno em aberto.")).toBeVisible();
 	});
 });

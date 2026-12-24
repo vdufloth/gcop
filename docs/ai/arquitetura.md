@@ -232,7 +232,7 @@ Padrões de tela que as próximas fases devem repetir:
   `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
   (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
   de um lançamento usam um título genérico.
-- **Tela que se imprime** (relatório do parceiro): não há rota de impressão; o que se
+- **Tela que se imprime** (relatório do parceiro e ficha de saúde): não há rota de impressão; o que se
   vê é o que vai para o papel. O cabeçalho do app e as duas navegações têm
   `print:hidden` no layout da clínica, em todas as telas; a tela marca com
   `print:hidden` os próprios controles (título da página, filtros, botões) e com

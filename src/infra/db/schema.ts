@@ -26,6 +26,8 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { GUARDIAN_RELATIONSHIPS } from "../../core/domain/guardian.ts";
+import type { Answers } from "../../core/domain/health-form/answers.ts";
+import type { FormIdentity } from "../../core/ports/health-form.ts";
 
 const now = () => new Date();
 
@@ -356,6 +358,69 @@ export const patientGuardians = sqliteTable(
 			foreignColumns: [patients.clinicId, patients.id],
 		}).onDelete("cascade"),
 		index("patient_guardians_patient_idx").on(table.clinicId, table.patientId),
+	],
+);
+
+/**
+ * The health forms of a patient, one per date. A draft is edited; a completed
+ * form is not, except for the date its signed paper was filed.
+ *
+ * `answers`, `reviewed_sections` and `identity` are JSON kept as text: always
+ * read and written whole, never queried inside.
+ */
+export const healthForms = sqliteTable(
+	"health_forms",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		patientId: text("patient_id").notNull(),
+		date: text("date").notNull(),
+		status: text("status", { enum: ["draft", "completed"] }).notNull(),
+		/**
+		 * The patient's id while a draft, null once completed: unique, so a
+		 * patient has one draft at most (a partial index would not be portable).
+		 */
+		draftKey: text("draft_key"),
+		questionnaireVersion: integer("questionnaire_version").notNull(),
+		answers: text("answers", { mode: "json" }).$type<Answers>().notNull(),
+		reviewedSections: text("reviewed_sections", { mode: "json" })
+			.$type<string[]>()
+			.notNull(),
+		/** The registration as it was on completion; null while a draft. */
+		identity: text("identity", { mode: "json" }).$type<FormIdentity>(),
+		respondentName: text("respondent_name"),
+		respondentRelationship: text("respondent_relationship", {
+			enum: GUARDIAN_RELATIONSHIPS,
+		}),
+		respondentRg: text("respondent_rg"),
+		respondentCpf: text("respondent_cpf"),
+		/** The completed form this one started from. */
+		previousFormId: text("previous_form_id"),
+		/** Who filled it in. "staff" today; a guardian may, one day. */
+		source: text("source", { enum: ["staff"] }).notNull(),
+		/** Users, kept as plain ids: a record outlives the account. */
+		createdBy: text("created_by").notNull(),
+		completedBy: text("completed_by"),
+		completedAt: integer("completed_at", { mode: "timestamp_ms" }),
+		/** When the signed paper was filed. */
+		archivedOn: text("archived_on"),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		unique("health_forms_clinic_id_key").on(table.clinicId, table.id),
+		unique("health_forms_draft_key").on(table.clinicId, table.draftKey),
+		foreignKey({
+			name: "health_forms_patient_fk",
+			columns: [table.clinicId, table.patientId],
+			foreignColumns: [patients.clinicId, patients.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "health_forms_previous_fk",
+			columns: [table.clinicId, table.previousFormId],
+			foreignColumns: [table.clinicId, table.id],
+		}).onDelete("restrict"),
+		index("health_forms_patient_idx").on(table.clinicId, table.patientId, table.date),
 	],
 );
 

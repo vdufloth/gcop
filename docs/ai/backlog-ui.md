@@ -379,3 +379,16 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       link de voltar, que no celular tem só 20 px de altura (`BackLink`, app todo).
 - [ ] Lista de pacientes: nome de responsável muito longo e sem espaços empurra a
       coluna do telefone para fora do quadro.
+
+## Ficha de saúde (revisão de interface, dez/2026)
+
+- [ ] Faixa de alertas com textos longos ocupa muito no celular: encurtar, com "ver
+      ficha". Doença escrita em "Outra" aparece sem rótulo.
+- [ ] Ficha concluída na tela: mostrar RG e CPF de quem respondeu (hoje só no papel).
+- [ ] Última etapa: nomes das seções que faltam conferir como links; não repetir a lista
+      na mensagem de recusa.
+- [ ] Depois de "Recarregar", voltar à seção em que se estava, não à primeira por
+      conferir.
+- [ ] Fichas da mesma data: mostrar a hora da conclusão para distinguir.
+- [ ] "O que mudou" e "Mudou · antes" com respostas longas: encurtar ou empilhar.
+- [ ] Tablet: lista de seções (40 px), abas e botões pequenos abaixo de 44 px.

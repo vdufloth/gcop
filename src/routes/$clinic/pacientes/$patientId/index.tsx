@@ -1,58 +1,71 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Pencil, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
-import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
 import { EntryList } from "../../../../components/entry-list.tsx";
 import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../../components/follow-up-list.tsx";
-import {
-	FormDialog,
-	failureOf,
-	type SubmitOutcome,
-} from "../../../../components/form-dialog.tsx";
+import { HealthAlerts } from "../../../../components/health-alerts.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
+import { ScrollTabsList, TabPanel } from "../../../../components/scroll-tabs.tsx";
 import { InactiveBadge } from "../../../../components/status-badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
+import { Tabs, TabsTrigger } from "../../../../components/ui/tabs.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
-import { counted } from "../../../../core/domain/text.ts";
+import { useSearchFilters } from "../../../../components/use-search-filters.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
 import { getEntriesOf } from "../../../../server/entries.functions.ts";
 import { getPatientFollowUps } from "../../../../server/follow-ups.functions.ts";
-import {
-	getPatientRecord,
-	removePatient,
-	togglePatient,
-} from "../../../../server/patients.functions.ts";
-import { toggledMessage } from "../-patient-labels.ts";
+import { getHealthOf } from "../../../../server/health-forms.functions.ts";
+import { getPatientRecord } from "../../../../server/patients.functions.ts";
+import { HealthFormCard, HealthFormsPanel } from "./-health-forms.tsx";
+import { PatientLifecycle } from "./-lifecycle.tsx";
 import { PatientRegistrationView } from "./-registration-view.tsx";
+import {
+	nextOpen,
+	PATIENT_TABS,
+	type PatientTab,
+	patientTabFromSearch,
+} from "./-tabs.ts";
+
+/** How many of the latest entries the summary shows. */
+const LATEST_ENTRIES = 3;
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId/")({
+	validateSearch: (search: Record<string, unknown>): { tab?: PatientTab } => ({
+		tab: patientTabFromSearch(search),
+	}),
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
 		const patientId = params.patientId;
-		const [patient, entries, followUps] = await Promise.all([
+		const [patient, entries, followUps, health] = await Promise.all([
 			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
 			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
 			getPatientFollowUps({ data: { clinicSlug, input: { patientId } } }),
+			getHealthOf({ data: { clinicSlug, input: { patientId } } }),
 		]);
-		return { patient, entries, followUps };
+		return { patient, entries, followUps, health };
 	},
 	head: ({ match }) => clinicHead("Paciente", match),
-	component: PatientDetail,
+	component: PatientPage,
 	notFoundComponent: ClinicNotFound,
 });
 
-type PatientRecord = Awaited<ReturnType<typeof getPatientRecord>>;
-
-function PatientDetail() {
-	const { patient, entries, followUps } = Route.useLoaderData();
+function PatientPage() {
+	const { patient, health } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
-	const { today } = useClinicOptions();
-	const followUpDialogs = useFollowUpDialogs(clinic);
+	const search = Route.useSearch();
+	const navigate = useNavigate();
+	const { shown, show } = useSearchFilters<{ tab?: PatientTab }>(search, (next) =>
+		navigate({
+			to: "/$clinic/pacientes/$patientId",
+			params: { clinic, patientId: patient.id },
+			search: next,
+			replace: true,
+		}),
+	);
 	return (
 		<section>
 			<BackLink to="/$clinic/pacientes" params={{ clinic }}>
@@ -60,7 +73,7 @@ function PatientDetail() {
 			</BackLink>
 			<PageHeader
 				title={patient.name}
-				description={<InactiveBadge active={patient.active} />}
+				description={patient.active ? null : <InactiveBadge active={false} />}
 			>
 				<Button size="sm" variant="outline" asChild>
 					<Link
@@ -72,10 +85,109 @@ function PatientDetail() {
 					</Link>
 				</Button>
 			</PageHeader>
+			<HealthAlerts warnings={health.warnings} />
+			<Tabs
+				value={shown.tab ?? PATIENT_TABS[0].value}
+				onValueChange={(tab) => show({ tab: patientTabFromSearch({ tab }) })}
+			>
+				<ScrollTabsList aria-label="Áreas do paciente">
+					{PATIENT_TABS.map(({ value, label }) => (
+						<TabsTrigger key={value} value={value}>
+							{label}
+						</TabsTrigger>
+					))}
+				</ScrollTabsList>
+				<TabPanel value="resumo" className="mt-4">
+					<Summary />
+				</TabPanel>
+				<TabPanel value="ficha" className="mt-4">
+					<HealthFormsPanel
+						clinic={clinic}
+						patientId={patient.id}
+						active={patient.active}
+						health={health}
+					/>
+				</TabPanel>
+				<TabPanel value="financeiro" className="mt-4">
+					<Financial />
+				</TabPanel>
+			</Tabs>
+		</section>
+	);
+}
+
+/** The registration, where the health form stands, and what is next and latest. */
+function Summary() {
+	const { patient, entries, followUps, health } = Route.useLoaderData();
+	const { clinic } = Route.useParams();
+	const { today } = useClinicOptions();
+	const next = nextOpen(followUps);
+	return (
+		<div className="flex flex-col gap-6">
 			<PatientRegistrationView patient={patient} today={today} />
+			<HealthFormCard
+				clinic={clinic}
+				patientId={patient.id}
+				active={patient.active}
+				health={health}
+			/>
+			<FollowUps
+				title="Próximo retorno"
+				empty="Nenhum retorno em aberto."
+				followUps={next ? [next] : []}
+			/>
+			<Entries
+				title="Últimos lançamentos"
+				entries={entries.slice(0, LATEST_ENTRIES)}
+				hidden={entries.length - LATEST_ENTRIES}
+			/>
 			<PatientLifecycle clinic={clinic} patient={patient} />
-			<div className="mt-6 mb-2 flex items-center justify-between gap-3">
-				<h2 className="font-medium">Lançamentos</h2>
+		</div>
+	);
+}
+
+/** Every entry and every follow-up of the patient. */
+function Financial() {
+	const { entries, followUps } = Route.useLoaderData();
+	return (
+		<div className="flex flex-col gap-6">
+			<Entries title="Lançamentos" entries={entries} />
+			<FollowUps
+				title="Retornos"
+				empty="Nenhum retorno para este paciente."
+				followUps={followUps}
+			/>
+		</div>
+	);
+}
+
+/** A heading with the action that adds to its list. */
+function ListHeading({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<div className="mb-2 flex items-center justify-between gap-3">
+			<h2 className="font-medium">{title}</h2>
+			{children}
+		</div>
+	);
+}
+
+type PatientData = ReturnType<typeof Route.useLoaderData>;
+
+function Entries({
+	title,
+	entries,
+	hidden = 0,
+}: {
+	title: string;
+	entries: PatientData["entries"];
+	/** How many more there are, on "Financeiro". */
+	hidden?: number;
+}) {
+	const { patient } = Route.useLoaderData();
+	const { clinic } = Route.useParams();
+	return (
+		<section aria-label={title}>
+			<ListHeading title={title}>
 				{patient.active ? (
 					<Button size="sm" variant="outline" asChild>
 						<Link
@@ -88,175 +200,65 @@ function PatientDetail() {
 						</Link>
 					</Button>
 				) : null}
-			</div>
+			</ListHeading>
 			{entries.length === 0 ? (
 				<EmptyState title="Nenhum lançamento para este paciente." />
 			) : (
 				<EntryList clinic={clinic} entries={entries} hideWho />
 			)}
-			<div className="mt-6 mb-2 flex items-center justify-between gap-3">
-				<h2 className="font-medium">Retornos</h2>
+			{hidden > 0 ? (
+				<Link
+					to="/$clinic/pacientes/$patientId"
+					params={{ clinic, patientId: patient.id }}
+					search={{ tab: "financeiro" }}
+					className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline"
+				>
+					Ver todos os lançamentos
+				</Link>
+			) : null}
+		</section>
+	);
+}
+
+function FollowUps({
+	title,
+	empty,
+	followUps,
+}: {
+	title: string;
+	empty: string;
+	followUps: PatientData["followUps"];
+}) {
+	const { patient } = Route.useLoaderData();
+	const { clinic } = Route.useParams();
+	const dialogs = useFollowUpDialogs(clinic);
+	return (
+		<section aria-label={title}>
+			<ListHeading title={title}>
 				{patient.active ? (
 					<Button
 						size="sm"
 						variant="outline"
 						onClick={() =>
-							followUpDialogs.add({ patientId: patient.id, patientName: patient.name })
+							dialogs.add({ patientId: patient.id, patientName: patient.name })
 						}
 					>
 						<Plus aria-hidden="true" />
 						Novo retorno
 					</Button>
 				) : null}
-			</div>
+			</ListHeading>
 			{followUps.length === 0 ? (
-				<EmptyState title="Nenhum retorno para este paciente." />
+				<EmptyState title={empty} />
 			) : (
 				<FollowUpList
 					clinic={clinic}
 					followUps={followUps}
-					actions={followUpDialogs}
+					actions={dialogs}
 					hidePatient
 				/>
 			)}
-			{followUpDialogs.dialogs}
+			{dialogs.dialogs}
 		</section>
-	);
-}
-
-/**
- * Deactivate or reactivate, and delete when nothing points to the patient. A
- * patient with entries or follow-ups can only be deactivated: it leaves the
- * pickers and the default list, and its history stays.
- */
-function PatientLifecycle({
-	clinic,
-	patient,
-}: {
-	clinic: string;
-	patient: PatientRecord;
-}) {
-	const router = useRouter();
-	const navigate = useNavigate();
-	const [deleting, setDeleting] = useState(false);
-	const [deactivating, setDeactivating] = useState(false);
-	/** Set synchronously: two taps must not send two requests. */
-	const toggling = useRef(false);
-
-	/** Sends the change; answers the server's refusal, if any. */
-	async function setActive(active: boolean, closeFollowUps = false) {
-		const input = { id: patient.id, active, closeFollowUps };
-		const result = await togglePatient({ data: { clinicSlug: clinic, input } });
-		if (!result.ok) return result;
-		await router.invalidate();
-		toast.success(toggledMessage(active, result.value.closedFollowUps));
-		return result;
-	}
-
-	async function toggle() {
-		// Open follow-ups: ask what becomes of them before deactivating.
-		if (patient.active && patient.openFollowUps > 0) return setDeactivating(true);
-		if (toggling.current) return;
-		toggling.current = true;
-		try {
-			const result = await setActive(!patient.active);
-			if (!result.ok) toast.error(result.message);
-		} catch {
-			toast.error("Não foi possível salvar. Tente de novo.");
-		} finally {
-			toggling.current = false;
-		}
-	}
-
-	async function deactivate(form: FormData): Promise<SubmitOutcome> {
-		const result = await setActive(false, form.get("closeFollowUps") === "on");
-		return result.ok ? "done" : failureOf(result);
-	}
-
-	async function remove(): Promise<SubmitOutcome> {
-		const result = await removePatient({
-			data: { clinicSlug: clinic, input: { id: patient.id } },
-		});
-		if (!result.ok) return failureOf(result);
-		await navigate({ to: "/$clinic/pacientes", params: { clinic } });
-		// After leaving: reloading this page first would answer "not found".
-		await router.invalidate();
-		toast.success("Paciente excluído.");
-		return "done";
-	}
-
-	return (
-		<div className="mt-3 flex flex-wrap items-center gap-2">
-			<Button size="sm" variant="outline" onClick={toggle}>
-				{patient.active ? "Desativar" : "Reativar"}
-			</Button>
-			{patient.deletable ? (
-				<Button size="sm" variant="outline" onClick={() => setDeleting(true)}>
-					<Trash2 aria-hidden="true" />
-					Excluir
-				</Button>
-			) : (
-				<p className="text-sm text-muted-foreground">
-					Com lançamentos ou retornos, o paciente não pode ser excluído, só desativado.
-				</p>
-			)}
-			<DeactivateDialog
-				open={deactivating}
-				onOpenChange={setDeactivating}
-				openFollowUps={patient.openFollowUps}
-				onSubmit={deactivate}
-			/>
-			<ConfirmDialog
-				open={deleting}
-				onOpenChange={setDeleting}
-				title="Excluir paciente?"
-				description="O cadastro não tem lançamentos nem retornos. A exclusão não pode ser desfeita."
-				confirmLabel="Excluir"
-				pendingLabel="Excluindo…"
-				onConfirm={remove}
-			/>
-		</div>
-	);
-}
-
-/**
- * Deactivating a patient who still has open follow-ups: says how many and
- * offers to close them as "Desistiu" along with it. Unless asked, they stay
- * open (and show the patient as inactive in the lists).
- */
-function DeactivateDialog({
-	open,
-	onOpenChange,
-	openFollowUps,
-	onSubmit,
-}: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	openFollowUps: number;
-	onSubmit: (form: FormData) => Promise<SubmitOutcome>;
-}) {
-	const followUps = counted(openFollowUps, "retorno em aberto", "retornos em aberto");
-	return (
-		<FormDialog
-			open={open}
-			onOpenChange={onOpenChange}
-			title="Desativar paciente?"
-			description={`Este paciente tem ${followUps}. Desativado, ele sai das buscas e não recebe novos lançamentos nem retornos; o histórico fica.`}
-			submitLabel="Desativar"
-			pendingLabel="Desativando…"
-			onSubmit={onSubmit}
-		>
-			<label className="flex min-h-10 items-start gap-3 text-sm">
-				<input type="checkbox" name="closeFollowUps" className="mt-0.5 size-5" />
-				<span>
-					Marcar {openFollowUps === 1 ? "o retorno em aberto" : `os ${followUps}`} como
-					“Desistiu”
-					<span className="block text-muted-foreground">
-						Sem marcar, {openFollowUps === 1 ? "ele continua" : "eles continuam"} em
-						Retornos, com o paciente indicado como inativo.
-					</span>
-				</span>
-			</label>
-		</FormDialog>
 	);
 }

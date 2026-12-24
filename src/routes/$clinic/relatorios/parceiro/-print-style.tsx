@@ -1,4 +1,4 @@
-import { cssString } from "./-report-labels.ts";
+import { cssString } from "../../../../lib/css-string.ts";
 
 /**
  * Print rules of the partner report, mounted only while the report is on

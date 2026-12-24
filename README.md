@@ -69,6 +69,10 @@ Disponível hoje:
   endereço, mãe, pai e outros responsáveis, com um deles como contato), ficha
   com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
   excluir.
+- Ficha de saúde do paciente: o questionário da clínica preenchido no sistema, uma ficha
+  por data (concluída, não muda mais), rascunho salvo sozinho, atualização com as
+  respostas da anterior e o que mudou, alertas de alergias e doenças na página do
+  paciente e impressão com a marca da clínica para assinar e arquivar.
 - Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
   lançamentos de cada um.
 - Configurações: nome, tema e logo da clínica, alíquota de nota fiscal, antecedência do

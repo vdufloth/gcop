@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
+import { axeViolations } from "../support/axe.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { recordRows } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
@@ -15,38 +15,6 @@ import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.t
  */
 
 const HOME = `/${CLINIC.slug}`;
-
-/**
- * What axe checks: WCAG 2.1 A and AA plus its best practices. A violation
- * of impact "moderate" or above fails the test: besides the serious ones
- * (names, labels, roles), that keeps heading order, one `main` and content
- * inside landmarks, all clean today. Only "minor" findings pass. Colour
- * contrast is checked too, in every theme (`color-contrast`; the token pairs
- * themselves are also checked by src/lib/theme-contrast.test.ts).
- */
-const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
-const FAILING_IMPACTS = ["moderate", "serious", "critical"];
-
-/** The violations on the page as it is now, one line each (rule, impact, where). */
-async function axeViolations(page: Page): Promise<string[]> {
-	// A dialog still fading in would be measured half transparent.
-	await page.waitForFunction(() =>
-		document.getAnimations().every((animation) => animation.playState !== "running"),
-	);
-	const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-	return result.violations
-		.filter((violation) => FAILING_IMPACTS.includes(violation.impact ?? ""))
-		.map(
-			(violation) =>
-				`${violation.id} (${violation.impact}): ${violation.nodes
-					.slice(0, 3)
-					.map(
-						(node) =>
-							`${node.target.join(" ")} ${node.html.slice(0, 160)} ${(node.failureSummary ?? "").replace(/\s+/g, " ").slice(0, 240)}`,
-					)
-					.join(" | ")}`,
-		);
-}
 
 /** Opens a screen, waits for its first heading and checks it. */
 /** The app has taken over the page (no `aria-busy`) and the screen shows its title. */
@@ -116,6 +84,8 @@ test.describe("axe", () => {
 			`${HOME}/recebimentos`,
 			`${HOME}/pacientes`,
 			patient,
+			`${patient}?tab=ficha`,
+			`${patient}?tab=financeiro`,
 			`${patient}/editar`,
 			`${HOME}/retornos`,
 			`${HOME}/contratos`,
