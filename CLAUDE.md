@@ -19,8 +19,6 @@ mise run icons          # PNG do ícone do app a partir de public/icons/icon.svg
 mise run db:generate -- --name <nome>   # nova migration a partir do schema
 mise run db:migrate     # aplica migrations
 mise run user:create -- --email <e> --name "<n>" --clinic <slug>
-mise run import:xlsx -- --file <planilha> --clinic <slug> [--dry-run]   # planilha de 2026
-mise run import:parity -- --file <planilha> --clinic <slug>             # confere com a planilha
 ```
 
 O `mise` carrega o `.env` (`mise.toml`) e ele **vence** variáveis já exportadas: com um
@@ -71,10 +69,6 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
 - `src/core/` são as regras, sem framework e sem banco. Regra de negócio nova entra em
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
   server function.
-- **Planilha (`.xlsx`):** só `src/infra/xlsx` conhece a biblioteca; `src/core` recebe
-  grades simples (`core/domain/spreadsheet`) e grava pelos casos de uso. O que é
-  específico de uma planilha real (ex.: qual procedimento é contrato) chega por
-  argumento, nunca fica no código.
 - `src/lib/` é o que só existe no navegador (escolhas do aparelho, preparo do logo,
   impressão, web-app e o modelo do service worker).
 - `tools/` é ferramenta de build e de desenvolvimento (plugin do Vite que gera o
@@ -225,7 +219,6 @@ Regras para os agentes desse processo:
 | `arquitetura.md` | camadas, fluxo, multi-clínica, banco, portabilidade |
 | `roadmap.md` | fases, estado e pendências |
 | `glossario.md` | termos em português ↔ nomes no código |
-| `importacao-2026.md` | comandos, regras de conversão e paridade da planilha de 2026 |
 | `backlog-ui.md` | refinamentos de interface, mobile e PWA (fase final) |
 
 Ao concluir uma fase: atualize `roadmap.md`, `telas.md` (coluna Estado) e o

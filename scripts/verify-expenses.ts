@@ -15,7 +15,7 @@ import { verifyExpenseMigration } from "../src/core/use-cases/expense-migration.
 import { createDb } from "../src/infra/db/client.ts";
 import { hasPendingMigrations } from "../src/infra/db/migrate.ts";
 import { createRepositories } from "../src/infra/db/repositories/index.ts";
-import { runCommand } from "./spreadsheet-cli.ts";
+import { runCommand } from "./run-command.ts";
 
 const { values } = parseArgs({ options: { clinic: { type: "string" } } });
 const slug = values.clinic;

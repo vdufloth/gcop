@@ -174,8 +174,6 @@ describe("amounts against what was received", () => {
 		expect(march).toMatchObject({
 			openCents: 10_000,
 			overpaidCents: 5000,
-			// What the spreadsheet called "em aberto": 500,00 billed − 450,00 received.
-			nettedOpenCents: 5000,
 		});
 	});
 

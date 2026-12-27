@@ -103,9 +103,6 @@ Disponível hoje:
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
   mensal, despesas e recorrências, fluxo de caixa, urgência de retornos e relatório de comissão por parceiro.
 
-- Importação da planilha de 2026 por linha de comando, com simulação, e conferência
-  de paridade com os números que a própria planilha calculou.
-
 Planejado (em ordem):
 
 - Refinamento visual e de uso no celular.
@@ -153,8 +150,6 @@ Outros comandos:
 | `mise run db:generate -- --name <nome>` | gera uma migration após mudar o schema |
 | `mise run db:migrate` | aplica as migrations pendentes |
 | `GCOP_PASSWORD=<senha> "$(mise which node)" e2e/server/seed.ts --database <arquivo novo>` | cria um banco de demonstração com dados fictícios (ver abaixo) |
-| `mise run import:xlsx -- --file <arquivo> --clinic <slug>` | importa a planilha de 2026 (ver abaixo) |
-| `mise run import:parity -- --file <arquivo> --clinic <slug>` | confere os números importados com os da planilha |
 
 ### Testes de navegador
 
@@ -182,36 +177,6 @@ torno de março de 2027). O arquivo é sempre dito na linha de comando: `DATABAS
 ignorada, e um arquivo que já existe é recusado sem ser aberto. Chame o `node` direto,
 como acima: pelo `mise run db:seed` as variáveis do `.env` vencem as exportadas (um
 `GCOP_PASSWORD` do `.env` seria usado no lugar do seu).
-
-### Importar a planilha de 2026
-
-A planilha fica onde está (nunca no repositório): os comandos só a leem. A saída cita
-aba e número de linha, nunca nome de paciente nem valor.
-
-```bash
-# simula: valida tudo e lista avisos e problemas, sem gravar
-mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica --dry-run
-# importa (tudo ou nada, em uma transação)
-mise run import:xlsx -- --file /caminho/2026.xlsx --clinic minha-clinica
-# compara o resumo, os repasses, os custos fixos (agora despesas) e os retornos com a planilha
-mise run import:parity -- --file /caminho/2026.xlsx --clinic minha-clinica
-```
-
-- `--contract-procedure "<nome>"`: o procedimento cujas linhas são contratos com um
-  pagador (por exemplo, horas contratadas por uma prefeitura), e não atendimentos de
-  pacientes.
-- `--skip-without-amount`: deixa de fora as linhas sem valor em vez de recusar a
-  planilha (o paciente é cadastrado e os retornos ficam com ele).
-- A clínica precisa existir (`user:create`) e não ter lançamentos; rodar de novo é
-  recusado (`--allow-existing-entries` libera para a mesma planilha, sem mudanças:
-  não duplica, e recusa tudo se uma linha já importada não for mais a mesma).
-- O banco precisa estar com as migrations aplicadas (`mise run db:migrate`); os
-  comandos de importação não as aplicam.
-- Em produção: importe em um banco local e copie o arquivo do banco para o volume
-  antes de começar a usar o sistema, ou rode `node scripts/import-xlsx.ts` dentro do
-  container com a planilha copiada temporariamente para ele.
-
-Regras de conversão e causas das diferenças: `docs/ai/importacao-2026.md`.
 
 ## Como hospedar
 

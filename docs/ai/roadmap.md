@@ -17,7 +17,7 @@ commit.
 | 7 | Relatório do parceiro, impresso pelo navegador | feito |
 | 7.1 | Integração das fases 5–7 (navegação, ligações entre telas, impressão) e logo da clínica | feito |
 | 7.2 | Rodada de correção das fases 5–7 (revisão de código e conferência no navegador) | feito |
-| 8 | Importação de 2026 e teste de paridade (`importacao-2026.md`) | feito |
+| 8 | Importação de 2026 e teste de paridade | feito; o importador foi removido depois de usado (está no histórico do git) |
 | 8.1 | Testes de navegador versionados (`e2e/`, Playwright) e job próprio no CI | feito |
 | 9 | Refinamento visual, mobile e instalação como web-app (`backlog-ui.md`) | em andamento |
 | 9.1 | Web-app instalável: manifesto, ícones, service worker só com arquivos estáticos, página sem conexão, convite para instalar, áreas seguras | feito |
@@ -104,8 +104,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     estão); repetição do `POST` de recebimento (a do lançamento está);
   - estilo: negrito/sublinhado do valor digitado, vermelho de negativos e atrasados,
     transbordo horizontal em 360 px;
-  - importação da planilha (`import:xlsx`, coberta por testes de caso de uso) e
-    `user:create` (coberto pelo job `docker` do CI);
+  - `user:create` (coberto pelo job `docker` do CI);
   - só Chromium: Firefox e Safari não rodam na suíte.
 
 - Nitro em *release candidate*.
@@ -214,22 +213,3 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     lançamento já traz os retornos em uma leitura só;
   - os demais refinamentos de interface apontados na conferência estão em
     `backlog-ui.md`.
-- Fase 8 (importação de 2026), deixado para depois ou para decisão de quem usa:
-  - **linhas sem valor:** atendimentos sem valor do serviço não viram lançamento
-    (`--skip-without-amount`); o paciente e os retornos são importados. Se essas
-    visitas precisarem aparecer no histórico, falta um tipo de registro sem valor;
-  - **retornos com paciente digitado diferente do atendimento** ficam com o paciente
-    digitado, sem lançamento de origem, e saem como aviso para revisão;
-  - **nomes parecidos** não são unidos: saem como aviso, e a união é manual (não há
-    tela para unir dois pacientes);
-  - a configuração da clínica (alíquota, dias de alerta) não é alterada pela
-    importação; diferença em relação à planilha sai como aviso;
-  - custos fixos da planilha sem valor em mês nenhum são importados e ficam em "Sem
-    valor em 2026" (podem ser excluídos na tela);
-  - o id de cada registro importado deriva de aba + linha, então só dá para repetir
-    a importação da mesma planilha (uma linha que deixou de ser a importada recusa
-    tudo); reimportar uma planilha alterada pede uma chave própria por linha, que a
-    planilha não tem para recebimentos, retornos e custos fixos;
-  - `import:xlsx` em um banco em uso segura a conexão durante a transação (segundos);
-  - dados que a planilha não tem (nascimento, responsável, WhatsApp, data de
-    conclusão do retorno) ficam vazios.

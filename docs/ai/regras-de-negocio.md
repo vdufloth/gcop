@@ -129,8 +129,7 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
 - **Em aberto**: recebido ≤ 0; **Pago**: nada em aberto; **Parcial**: o restante;
 - "Em aberto" de qualquer total soma só saldos positivos: um lançamento pago a mais
   não reduz o que os outros devem. As telas mostram "pago a mais R$ X" à parte. O
-  número líquido da planilha continua disponível em `nettedBalanceCents` (por
-  lançamento) e `nettedOpenCents` (resumo mensal).
+  saldo com sinal de um lançamento sai de `nettedBalanceCents`.
 
 ## Realizado (por recebimento, regime de caixa) — `receiptBreakdown`
 
@@ -150,7 +149,6 @@ congelados no recebimento (ver acima).
 | Faturamento | data do lançamento | soma dos valores |
 | Em aberto | data do lançamento | soma dos saldos positivos (valor − tudo que já foi recebido) |
 | Pago a mais | data do lançamento | soma do que passou do valor (`overpaidCents`) |
-| Em aberto líquido | data do lançamento | em aberto − pago a mais (`nettedOpenCents`, o número da planilha) |
 | Nº de lançamentos | data do lançamento | contagem |
 | Material repassado | data do lançamento | soma do material |
 | Recebido | data do recebimento | soma dos recebimentos |
@@ -432,7 +430,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 - Dinheiro é sempre inteiro em **centavos**; percentuais são inteiros em **pontos-base**
   (40% = 4000).
 - Imposto e comissão são arredondados ao centavo em cada recebimento. A planilha não
-  arredondava, então somas podem diferir dela em centavos; ver `importacao-2026.md`.
+  arredondava, então somas podem diferir dela em centavos.
 - **Valor digitado** (`parseBRL`): com vírgula, os pontos são separadores de milhar
   (`1.234,56`). Sem vírgula, um ponto seguido de **exatamente três dígitos** também é
   milhar: `1.234` vale R$ 1.234,00 e `12.345.678` vale R$ 12.345.678,00 (é como se

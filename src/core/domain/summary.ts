@@ -38,12 +38,6 @@ export interface MonthlySummary {
 	openCents: Cents;
 	/** Sum of what was received beyond the amount of overpaid entries. */
 	overpaidCents: Cents;
-	/**
-	 * Billed minus received with overpayments subtracted (`openCents -
-	 * overpaidCents`): the spreadsheet's "em aberto", kept for the 2026 parity
-	 * check (docs/ai/importacao-2026.md). Screens show `openCents`.
-	 */
-	nettedOpenCents: Cents;
 	entryCount: number;
 	materialCents: Cents;
 	/** By receipt date (cash basis). */
@@ -133,7 +127,6 @@ export function monthlySummary(input: {
 	return {
 		month,
 		...billed,
-		nettedOpenCents: billed.openCents - billed.overpaidCents,
 		...cash,
 		partners,
 		transferTotalCents: transferTotal(partners),
@@ -188,7 +181,6 @@ const SUMMED_COLUMNS = [
 	"revenueCents",
 	"openCents",
 	"overpaidCents",
-	"nettedOpenCents",
 	"entryCount",
 	"materialCents",
 	"receivedCents",
