@@ -30,6 +30,7 @@ import {
 	moneyCents,
 	optionalMonth,
 	optionalText,
+	rateBps,
 	recordId,
 	recordVersion,
 } from "./shared.ts";
@@ -45,6 +46,8 @@ const invoiceFields = {
 		"O valor da nota deve ser maior que zero.",
 	),
 	number: optionalText("O número deve", TEXT_LIMITS.invoiceNumber),
+	/** Absent: the clinic's rate on a new invoice, the same one on an edit. */
+	taxRateBps: rateBps.optional(),
 };
 
 const invoiceSource = z.discriminatedUnion("of", [
@@ -67,6 +70,12 @@ export const createInvoiceInput = z.object({
 	id: clientId,
 	source: invoiceSource,
 	...invoiceFields,
+	/**
+	 * What the caller saw as still to be invoiced. Sent by the one tap "Emitida
+	 * hoje", which shows no form: another tap or device that got there first
+	 * is then refused instead of doubling the invoice.
+	 */
+	seenMissingCents: moneyCents("Valor inválido.").optional(),
 });
 export const updateInvoiceInput = z.object({
 	id: recordId,
@@ -76,12 +85,16 @@ export const updateInvoiceInput = z.object({
 export const invoiceIdInput = z.object({ id: recordId });
 export const listInvoicesInput = z.object({ month: optionalMonth }).default({});
 export const listInvoicesOfInput = invoiceSource;
+export const listPendingInvoicesInput = z
+	.object({ limit: z.number().int().min(1).optional() })
+	.default({});
 
 export type CreateInvoiceInput = z.input<typeof createInvoiceInput>;
 export type UpdateInvoiceInput = z.input<typeof updateInvoiceInput>;
 export type InvoiceIdInput = z.input<typeof invoiceIdInput>;
 export type ListInvoicesInput = z.input<typeof listInvoicesInput>;
 export type ListInvoicesOfInput = z.input<typeof listInvoicesOfInput>;
+export type ListPendingInvoicesInput = z.input<typeof listPendingInvoicesInput>;
 
 /** An invoice is a document that exists: it is never dated ahead. */
 function assertIssueDate(date: IsoDate, context: ClinicContext): void {
@@ -105,11 +118,11 @@ export async function issueWith(
 		throw new DomainError("invalid", "Marque “Com nota fiscal” para registrar a nota.");
 	}
 	assertIssueDate(issued.issueDate, context);
-	const { id, ...fields } = issued;
+	const { id, taxRateBps = context.clinic.taxRateBps, ...fields } = issued;
 	await tx.invoices.insert(context.clinic.id, {
 		id: id ?? newId(),
 		source: saved.source,
-		taxRateBps: context.clinic.taxRateBps,
+		taxRateBps,
 		...fields,
 	});
 }
@@ -147,7 +160,7 @@ async function assertInvoiceable(
 	tx: SourceRepos,
 	clinicId: string,
 	source: InvoiceSource,
-): Promise<void> {
+): Promise<{ hasInvoice: boolean; amountCents: Cents }> {
 	const found =
 		source.of === "entry"
 			? await tx.entries.findById(clinicId, source.entryId)
@@ -160,15 +173,31 @@ async function assertInvoiceable(
 				: "Recebimento não encontrado.",
 		);
 	}
-	if (found.hasInvoice) return;
+	if (found.hasInvoice) return found;
 	throw new DomainError(
 		"invalid",
 		"Está marcado como sem nota fiscal. Edite e marque “Com nota fiscal” antes.",
 	);
 }
 
+async function assertStillMissing(
+	tx: Pick<Repositories, "invoices">,
+	clinicId: string,
+	source: InvoiceSource,
+	amounts: { hasInvoice: boolean; amountCents: Cents; seenMissingCents: Cents },
+): Promise<void> {
+	const invoiced = await tx.invoices.totalOf(clinicId, source);
+	const missing = missingInvoiceCents(amounts, invoiced.amountCents);
+	if (missing === amounts.seenMissingCents) return;
+	throw new DomainError(
+		"conflict",
+		"O que falta emitir mudou: a nota pode já ter sido registrada. Confira a lista.",
+	);
+}
+
 /**
- * Registers an invoice the clinic issued, freezing the clinic's tax rate.
+ * Registers an invoice the clinic issued, freezing its tax rate: the one typed
+ * (the invoice of a month with another rate), or the clinic's current one.
  * There may be several for the same appointment (installments), and their sum
  * may differ from its value: the screen says so, nothing is refused.
  *
@@ -182,32 +211,44 @@ export async function createInvoice(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<{ id: string }> {
-	const { id: sentId, source, ...fields } = createInvoiceInput.parse(rawInput);
+	const {
+		id: sentId,
+		source,
+		seenMissingCents,
+		taxRateBps = context.clinic.taxRateBps,
+		...fields
+	} = createInvoiceInput.parse(rawInput);
 	assertIssueDate(fields.issueDate, context);
 	const clinicId = context.clinic.id;
 	const id = sentId ?? newId();
 	await repos.transaction(async (tx) => {
 		if (sentId && (await tx.invoices.findById(clinicId, sentId))) return;
-		await assertInvoiceable(tx, clinicId, source);
-		const { taxRateBps } = context.clinic;
+		const found = await assertInvoiceable(tx, clinicId, source);
+		if (seenMissingCents !== undefined) {
+			await assertStillMissing(tx, clinicId, source, { ...found, seenMissingCents });
+		}
 		await tx.invoices.insert(clinicId, { id, source, taxRateBps, ...fields });
 	});
 	return { id };
 }
 
-/** Changes the date, the amount or the number; the tax rate stays the frozen one. */
+/** Changes the date, the amount, the number or the tax rate (which stays when not sent). */
 export async function updateInvoice(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<void> {
-	const { id, version, ...changes } = updateInvoiceInput.parse(rawInput);
-	assertIssueDate(changes.issueDate, context);
+	const { id, version, ...typed } = updateInvoiceInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
 		const previous = await tx.invoices.findById(clinicId, id);
 		if (!previous) throw new DomainError("not_found", NOT_FOUND);
 		assertSameVersion(previous.version, version);
+		// A date that stays is not judged again: old records may be dated ahead.
+		const changes = { ...typed, taxRateBps: typed.taxRateBps ?? previous.taxRateBps };
+		if (changes.issueDate !== previous.issueDate) {
+			assertIssueDate(changes.issueDate, context);
+		}
 		assertSaved(await tx.invoices.update(clinicId, id, changes, version));
 	});
 }
@@ -261,8 +302,10 @@ export interface PendingInvoiceView extends PendingInvoice {
 }
 
 export interface PendingInvoices {
-	/** The oldest first. */
+	/** The oldest first, up to the limit asked for. */
 	items: PendingInvoiceView[];
+	/** How many there are, and what they miss, also beyond the limit. */
+	count: number;
 	missingCents: Cents;
 }
 
@@ -271,12 +314,14 @@ export interface PendingInvoices {
  * not add up to its value yet, of any month.
  *
  * Example: `listPendingInvoices(repos, context)` → `{ items: [{ who, missingCents:
- * 30_000, ... }], missingCents: 30_000 }`.
+ * 30_000, ... }], count: 1, missingCents: 30_000 }`.
  */
 export async function listPendingInvoices(
 	repos: Pick<Repositories, "invoices">,
 	context: ClinicContext,
+	rawInput?: unknown,
 ): Promise<PendingInvoices> {
+	const { limit } = listPendingInvoicesInput.parse(rawInput);
 	const found = await repos.invoices.listPending(context.clinic.id, context.today);
 	const items = found.map((item) => ({
 		...item,
@@ -286,7 +331,8 @@ export async function listPendingInvoices(
 		),
 	}));
 	return {
-		items,
+		items: items.slice(0, limit),
+		count: items.length,
 		missingCents: items.reduce((total, item) => total + item.missingCents, 0),
 	};
 }

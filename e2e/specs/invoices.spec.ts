@@ -112,7 +112,7 @@ test.describe("together with the appointment", () => {
 		await openNewEntry(page, SLUG);
 		await pickNewPatient(page, patient);
 		await fillEntry(page, { amount: "300", invoice: true });
-		await page.getByRole("button", { name: "Mudar data, valor ou número" }).click();
+		await page.getByRole("button", { name: "Mudar dados da nota" }).click();
 		const amount = page.getByLabel("Valor da nota");
 		await expect(amount).toHaveValue("300,00");
 		// Typed key by key: the field keeps the focus and what was typed.
@@ -120,13 +120,87 @@ test.describe("together with the appointment", () => {
 		await amount.pressSequentially("100");
 		await page.getByLabel("Emitida em").fill("2027-03-01");
 		await page.getByLabel("Número (opcional)").fill("55");
+		await expect(page.getByLabel("Alíquota do imposto")).toHaveValue("6");
+		await page.getByLabel("Alíquota do imposto").fill("9");
 		await expect(amount).toHaveValue("100,00");
 		await saveEntryForm(page, patient);
 
 		await expect(rowsOf(entryInvoices(page))).toContainText(
 			"Emitida em 01/03/2027 · nº 55",
 		);
+		await expect(entryInvoices(page)).toContainText("Imposto R$ 9,00");
 		await expect(entryInvoices(page)).toContainText("Falta emitir R$ 200,00.");
+	});
+
+	test("a double tap issues one invoice, not the next patient's too @phone", async ({
+		page,
+	}, testInfo) => {
+		for (const name of ["Paciente Toque A", "Paciente Toque B"]) {
+			await createAppointment(page, SLUG, uniqueName(testInfo, name), {
+				amount: "180",
+				invoice: true,
+				issued: false,
+			});
+		}
+		await openInvoices(page, SLUG);
+		const rows = rowsOf(sectionOf(page, "Notas a emitir"));
+		const first = rows.first();
+		const who = await first.getByRole("link").innerText();
+		const next = await rows.nth(1).getByRole("link").innerText();
+		const button = first.getByRole("button", { name: /^Emitida hoje/ });
+		await button.click();
+		await expect(rows.filter({ hasText: who })).toHaveCount(0);
+		await expect(first).toContainText(next);
+		// The next row is where the finger still is.
+		await expect(button).toBeDisabled();
+		await expect(button).toBeEnabled();
+		await expect(first).toContainText(next);
+	});
+
+	test("an invoice above the value or of years ago asks first", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Engano");
+		await openNewEntry(page, SLUG);
+		await pickNewPatient(page, patient);
+		await fillEntry(page, { amount: "250", invoice: true });
+		await page.getByRole("button", { name: "Mudar dados da nota" }).click();
+		await expect(page.getByLabel("Emitida em")).toBeFocused();
+		await page.getByLabel("Valor da nota").fill("2500");
+		await page.getByLabel("Emitida em").fill("2017-03-15");
+		const warning = page.getByRole("alert").filter({ hasText: "nota" });
+		await expect(warning).toContainText("A nota passa do valor em R$ 2.250,00.");
+		await expect(warning).toContainText("A data da nota, 15/03/2017,");
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(
+			page.getByRole("button", { name: "Salvar mesmo assim" }),
+		).toBeVisible();
+	});
+
+	test("a second tab that still shows it does not issue it twice", async ({
+		page,
+		context,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Duas Abas");
+		await createAppointment(page, SLUG, patient, {
+			amount: "180",
+			invoice: true,
+			issued: false,
+		});
+		const entryUrl = page.url();
+		const other = await context.newPage();
+		await openInvoices(page, SLUG);
+		await openInvoices(other, SLUG);
+		const issue = { name: /^Emitida hoje/ };
+		await pendingRow(page, patient).getByRole("button", issue).click();
+		await expect(pendingRow(page, patient)).toHaveCount(0);
+		await pendingRow(other, patient).getByRole("button", issue).click();
+		await expect(other.getByText(/O que falta emitir mudou/)).toBeVisible();
+		await expect(pendingRow(other, patient)).toHaveCount(0);
+		await other.close();
+
+		await page.goto(entryUrl);
+		await expect(rowsOf(entryInvoices(page))).toHaveCount(1);
 	});
 
 	test("not issued yet waits in the list, and one tap issues it, with a way back", async ({

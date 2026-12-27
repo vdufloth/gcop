@@ -5,16 +5,23 @@ import { PageHeader } from "../../../../components/page-header.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
 import { getEntryDetail } from "../../../../server/entries.functions.ts";
+import { getInvoicesOf } from "../../../../server/invoices.functions.ts";
 import { EntryForm } from "../-entry-form.tsx";
 
 export const Route = createFileRoute("/$clinic/atendimentos/$entryId/editar")({
 	loader: {
 		staleReloadMode: "blocking",
 		handler: async ({ params }) => {
-			const detail = await getEntryDetail({
-				data: { clinicSlug: params.clinic, input: { id: params.entryId } },
-			});
-			return { entry: detail.entry, receiptCount: detail.receipts.length };
+			const { clinic: clinicSlug, entryId } = params;
+			const [detail, invoices] = await Promise.all([
+				getEntryDetail({ data: { clinicSlug, input: { id: entryId } } }),
+				getInvoicesOf({ data: { clinicSlug, input: { of: "entry", entryId } } }),
+			]);
+			return {
+				entry: detail.entry,
+				receiptCount: detail.receipts.length,
+				invoiceCount: invoices.length,
+			};
 		},
 	},
 	// A form must never open on an old copy: every opening waits for a fresh read.
@@ -30,7 +37,7 @@ export const Route = createFileRoute("/$clinic/atendimentos/$entryId/editar")({
 });
 
 function EditEntry() {
-	const { entry, receiptCount } = Route.useLoaderData();
+	const { entry, receiptCount, invoiceCount } = Route.useLoaderData();
 	const { clinic, entryId } = Route.useParams();
 	const options = useClinicOptions();
 	return (
@@ -52,6 +59,7 @@ function EditEntry() {
 				options={options}
 				entry={entry}
 				receiptCount={receiptCount}
+				invoiceCount={invoiceCount}
 			/>
 		</section>
 	);

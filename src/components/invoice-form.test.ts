@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { newInvoiceDraft, readInvoiceDraft } from "./invoice-form.ts";
+import {
+	invoiceDraftConcerns,
+	newInvoiceDraft,
+	readInvoiceDraft,
+} from "./invoice-form.ts";
 
 const TODAY = "2027-03-15";
 
@@ -17,6 +21,16 @@ describe("readInvoiceDraft", () => {
 		});
 	});
 
+	it("carries a rate typed over the clinic's, and refuses an invalid one", () => {
+		const draft = newInvoiceDraft(TODAY);
+		expect(readInvoiceDraft({ ...draft, taxRateBps: 900 }, 40_000)).toMatchObject({
+			value: { taxRateBps: 900 },
+		});
+		expect(readInvoiceDraft({ ...draft, taxRateBps: null }, 40_000)).toHaveProperty(
+			"error",
+		);
+	});
+
 	it("has nothing to register when it was not issued yet, or has no invoice", () => {
 		expect(readInvoiceDraft(newInvoiceDraft(TODAY, false), 40_000)).toEqual({
 			value: null,
@@ -27,5 +41,25 @@ describe("readInvoiceDraft", () => {
 	it("refuses an amount that is not one", () => {
 		const draft = { ...newInvoiceDraft(TODAY), amountCents: null };
 		expect(readInvoiceDraft(draft, 40_000)).toHaveProperty("error");
+	});
+});
+
+describe("invoiceDraftConcerns", () => {
+	it("asks about an amount above the value and a date years away", () => {
+		const draft = {
+			...newInvoiceDraft(TODAY),
+			amountCents: 60_000,
+			issueDate: "2017-03-16",
+		};
+		expect(invoiceDraftConcerns(draft, 50_000, TODAY)).toEqual([
+			{ kind: "invoice-excess", excessCents: 10_000 },
+			{ kind: "far-invoice", date: "2017-03-16" },
+		]);
+	});
+
+	it("has nothing to ask about the suggested one, or one not issued", () => {
+		expect(invoiceDraftConcerns(newInvoiceDraft(TODAY), 50_000, TODAY)).toEqual([]);
+		const later = { ...newInvoiceDraft(TODAY, false), amountCents: 60_000 };
+		expect(invoiceDraftConcerns(later, 50_000, TODAY)).toEqual([]);
 	});
 });

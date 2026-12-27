@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoiceTotals, missingInvoiceCents } from "../core/domain/invoice.ts";
-import type { Cents } from "../core/domain/money.ts";
+import { type Cents, formatBRL } from "../core/domain/money.ts";
 import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
 import { getInvoicesOf } from "../server/invoices.functions.ts";
 import { FormDialog } from "./form-dialog.tsx";
@@ -49,10 +49,9 @@ export function RevenueInvoicesDialog({
 		open();
 	};
 	const source: InvoiceSource = { of: "other", revenueId };
-	const missingCents = missingInvoiceCents(
-		revenue,
-		invoiceTotals(invoices ?? []).invoicedCents,
-	);
+	const { invoicedCents } = invoiceTotals(invoices ?? []);
+	const missingCents = missingInvoiceCents(revenue, invoicedCents);
+	const excessCents = invoicedCents - revenue.amountCents;
 
 	return (
 		<FormDialog
@@ -84,6 +83,14 @@ export function RevenueInvoicesDialog({
 						remove: (invoice) => leave(() => actions.remove(invoice)),
 					}}
 				/>
+			) : null}
+			{invoices && missingCents > 0 ? (
+				<p className="text-sm">Falta emitir {formatBRL(missingCents)}.</p>
+			) : null}
+			{excessCents > 0 ? (
+				<p className="text-sm text-muted-foreground">
+					As notas passam em {formatBRL(excessCents)} do valor deste registro.
+				</p>
 			) : null}
 			{invoices && revenue.hasInvoice ? (
 				<Button

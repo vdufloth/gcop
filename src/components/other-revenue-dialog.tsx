@@ -16,7 +16,11 @@ import {
 	failureOf,
 	type SubmitOutcome,
 } from "./form-dialog.tsx";
-import { newInvoiceDraft, readInvoiceDraft } from "./invoice-form.ts";
+import {
+	invoiceDraftConcerns,
+	newInvoiceDraft,
+	readInvoiceDraft,
+} from "./invoice-form.ts";
 import { InvoiceLine } from "./invoice-line.tsx";
 import {
 	KeptTerms,
@@ -68,7 +72,10 @@ export function OtherRevenueDialog({
 	);
 	/** `concernsKey` of what the user already agreed to save. */
 	const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
-	const concerns = farDateConcern(date, options.today);
+	const concerns = [
+		...farDateConcern(date, options.today),
+		...invoiceDraftConcerns(asksInvoice ? invoice : null, amountCents, options.today),
+	];
 	const arrived = revenue !== undefined && revenue.date !== null;
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
@@ -124,7 +131,6 @@ export function OtherRevenueDialog({
 			<PayerField payers={options.payers} payerId={revenue?.payerId} />
 			<WhatFields revenue={revenue} onAmount={setAmountCents} />
 			<WhenFields revenue={revenue} options={options} date={date} onDate={setDate} />
-			<ConcernWarnings concerns={concerns} subject="receipt" />
 			<label className="flex min-h-10 shrink-0 items-center gap-3 text-sm">
 				<input
 					type="checkbox"
@@ -148,6 +154,7 @@ export function OtherRevenueDialog({
 				<TermsFields terms={revenue?.terms} partners={options.partners} />
 			)}
 			<NotesField notes={revenue?.notes} />
+			<ConcernWarnings concerns={concerns} subject="receipt" />
 		</FormDialog>
 	);
 }

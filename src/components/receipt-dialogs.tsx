@@ -167,7 +167,7 @@ export function useReceiptDialogs(
 				title="Excluir recebimento?"
 				description={
 					deleting
-						? `${formatBRL(deleting.amountCents)} em ${formatDate(deleting.date)}. O saldo do atendimento volta a subir nesse valor.`
+						? `${formatBRL(deleting.amountCents)} em ${formatDate(deleting.date)}. O saldo do atendimento volta a subir nesse valor. Se há nota fiscal, ela continua registrada.`
 						: undefined
 				}
 				confirmLabel="Excluir"

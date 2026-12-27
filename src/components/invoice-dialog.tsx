@@ -1,10 +1,17 @@
 import { useState } from "react";
+import {
+	concernsKey,
+	invoiceConcerns,
+	mustConfirm,
+} from "../core/domain/confirmation.ts";
 import type { IsoDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
-import { type Cents, formatBRL } from "../core/domain/money.ts";
+import { type BasisPoints, type Cents, formatBRL } from "../core/domain/money.ts";
 import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
 import { addInvoice, saveInvoice } from "../server/invoices.functions.ts";
+import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import { INVALID_TAX_RATE } from "./invoice-form.ts";
 import { InvoiceInputs } from "./invoice-line.tsx";
 
 /** What a new invoice is for, and how much is still to be invoiced of it. */
@@ -42,18 +49,33 @@ export function InvoiceDialog({
 			| null
 			| undefined,
 		number: invoice?.number ?? "",
+		taxRateBps: invoice?.taxRateBps as BasisPoints | null | undefined,
 	}));
 	const missing = target?.missingCents ?? null;
 	const excess =
 		missing !== null && fields.amountCents ? fields.amountCents - missing : 0;
 
+	/** `concernsKey` of what the user already agreed to save. */
+	const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
+	// The amount above what is missing has its own line below: only the date asks.
+	const concerns = invoiceConcerns({
+		issueDate: fields.issueDate,
+		amountCents: fields.amountCents ?? 0,
+		today,
+	});
+
 	async function submit(): Promise<SubmitOutcome> {
-		const { issueDate, number } = fields;
+		const { issueDate, number, taxRateBps } = fields;
 		const amountCents = fields.amountCents ?? null;
 		if (amountCents === null) {
 			return { error: "Valor inválido. Use um número como 150,00." };
 		}
-		const values = { issueDate, amountCents, number };
+		if (taxRateBps === null) return { error: INVALID_TAX_RATE };
+		if (mustConfirm(concerns, confirmedKey)) {
+			setConfirmedKey(concernsKey(concerns));
+			return "stay";
+		}
+		const values = { issueDate, amountCents, number, taxRateBps };
 		if (invoice) {
 			const { id, version } = invoice;
 			const result = await saveInvoice({
@@ -83,6 +105,11 @@ export function InvoiceDialog({
 			}}
 			title={invoice ? "Editar nota fiscal" : "Registrar nota fiscal"}
 			description={invoice?.who ?? target?.who}
+			submitLabel={
+				concerns.length > 0 && !mustConfirm(concerns, confirmedKey)
+					? SAVE_ANYWAY
+					: "Salvar"
+			}
 			onSubmit={submit}
 		>
 			<InvoiceInputs
@@ -90,8 +117,10 @@ export function InvoiceDialog({
 				issueDate={fields.issueDate}
 				amountCents={fields.amountCents ?? null}
 				number={fields.number}
+				taxRateBps={fields.taxRateBps}
 				onChange={(changes) => setFields((current) => ({ ...current, ...changes }))}
 			/>
+			<ConcernWarnings concerns={concerns} subject="receipt" />
 			{excess > 0 ? (
 				<p role="status" className="text-sm text-muted-foreground">
 					{missing === 0

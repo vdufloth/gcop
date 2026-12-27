@@ -4,6 +4,7 @@
  */
 import {
 	type InvoiceDraft,
+	invoiceDraftConcerns,
 	newInvoiceDraft,
 	readInvoiceDraft,
 } from "../../../components/invoice-form.ts";
@@ -196,13 +197,15 @@ function receivedNowOf(draft: EntryDraft): ReadResult<EntryInputFields["received
 
 /**
  * Whether the form asks for the invoice: "Com nota fiscal" was just ticked. An
- * entry that already had it keeps its invoices on its own page.
+ * entry that already had it, or that has invoices from when it did, keeps them
+ * on its own page.
  */
 export function asksForInvoice(
 	draft: Pick<EntryDraft, "hasInvoice">,
 	entry: Pick<EntryView, "hasInvoice"> | undefined,
+	invoiceCount = 0,
 ): boolean {
-	return draft.hasInvoice && !entry?.hasInvoice;
+	return draft.hasInvoice && !entry?.hasInvoice && invoiceCount === 0;
 }
 
 /** Turns the form into what the use case takes; field rules stay in the use case. */
@@ -211,6 +214,7 @@ export function readEntryInput(
 	draft: EntryDraft,
 	partner: PartnerOption | null,
 	entry?: Pick<EntryView, "hasInvoice">,
+	invoiceCount = 0,
 ): ReadResult<EntryInputFields> {
 	if (draft.amountCents === null) {
 		return { error: "Valor inválido. Use um número como 250,00." };
@@ -222,7 +226,7 @@ export function readEntryInput(
 	const received = receivedNowOf(draft);
 	if ("error" in received) return received;
 	const invoice = readInvoiceDraft(
-		asksForInvoice(draft, entry) ? draft.invoice : null,
+		asksForInvoice(draft, entry, invoiceCount) ? draft.invoice : null,
 		draft.amountCents,
 	);
 	if ("error" in invoice) return invoice;
@@ -300,7 +304,8 @@ export function previewTerms(
 
 /**
  * What the form must warn about before saving: an amount below what was
- * received (already, or by "recebido agora") and a date far from today.
+ * received (already, or by "recebido agora"), a date far from today, and an
+ * unusual invoice.
  *
  * Example: editing an entry with 300,00 received down to 250,00 → one
  * "overpayment" of 50,00.
@@ -309,15 +314,19 @@ export function draftConcerns(
 	draft: EntryDraft,
 	entry: EntryView | undefined,
 	today: IsoDate,
+	invoiceCount = 0,
 ): Concern[] {
-	if (draft.amountCents === null) return [];
+	const { amountCents, invoice } = draft;
+	if (amountCents === null) return [];
 	const already = entry?.settlement.receivedCents ?? 0;
-	return entryConcerns({
-		amountCents: draft.amountCents,
+	const asked = asksForInvoice(draft, entry, invoiceCount) ? invoice : null;
+	const concerns = entryConcerns({
+		amountCents,
 		receivedCents: already + (receivedNowCents(draft) ?? 0),
 		date: draft.date,
 		today,
 	});
+	return [...concerns, ...invoiceDraftConcerns(asked, amountCents, today)];
 }
 
 /**

@@ -116,6 +116,7 @@ describe("readEntryInput", () => {
 		expect(asksForInvoice({ hasInvoice: true }, undefined)).toBe(true);
 		expect(asksForInvoice({ hasInvoice: true }, { hasInvoice: false })).toBe(true);
 		expect(asksForInvoice({ hasInvoice: true }, { hasInvoice: true })).toBe(false);
+		expect(asksForInvoice({ hasInvoice: true }, { hasInvoice: false }, 1)).toBe(false);
 		expect(asksForInvoice({ hasInvoice: false }, undefined)).toBe(false);
 	});
 

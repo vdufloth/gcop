@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	concernsKey,
 	mustConfirm,
@@ -76,6 +77,13 @@ export function ReceiveRevenueDialog({
 		});
 		if (!result.ok) return failureOf(result);
 		await onSaved("Recebimento registrado.", paymentMethodId);
+		const { restInvoicedCents } = result.value;
+		if (restInvoicedCents > 0) {
+			toast.warning(
+				`Confira as notas: ${formatBRL(restInvoicedCents)} do que ficou a receber já têm nota, mas aparecem em “Notas a emitir”.`,
+				{ duration: 15_000 },
+			);
+		}
 		return "done";
 	}
 

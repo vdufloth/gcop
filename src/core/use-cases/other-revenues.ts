@@ -332,6 +332,10 @@ export async function updateOtherRevenue(
  * difference is given up. When the invoices already cover the whole amount,
  * the rest has none to issue.
  *
+ * An invoice belongs to one record, so when the invoices pass what arrived
+ * without covering everything, the rest asks for an invoice of its whole value:
+ * `restInvoicedCents` says how much of it they already cover, for the screen to warn.
+ *
  * Example: 2.000,00 expected and 1.500,00 received with `keepRest` → one receipt
  * of 1.500,00 and 500,00 still expected.
  */
@@ -339,12 +343,12 @@ export async function receiveOtherRevenue(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<void> {
+): Promise<{ restInvoicedCents: Cents }> {
 	const { id, version, keepRest, restId, ...received } =
 		receiveOtherRevenueInput.parse(rawInput);
 	assertRecordDate(received.date, context);
 	const clinicId = context.clinic.id;
-	await repos.transaction(async (tx) => {
+	return repos.transaction(async (tx) => {
 		const previous = await findRevenue(tx, clinicId, id, version);
 		if (previous.date !== null) {
 			throw new DomainError("invalid", "Este valor já foi recebido.");
@@ -360,14 +364,17 @@ export async function receiveOtherRevenue(
 			await tx.otherRevenues.update(clinicId, id, { ...fields, ...received }, version),
 		);
 		const restCents = previous.amountCents - received.amountCents;
-		if (!keepRest || restCents <= 0) return;
+		if (!keepRest || restCents <= 0) return { restInvoicedCents: 0 };
 		const invoiced = await tx.invoices.totalOf(clinicId, sourceOf(id));
+		const covered = invoiced.amountCents >= previous.amountCents;
 		await tx.otherRevenues.insert(clinicId, {
 			...fields,
 			id: restId ?? newId(),
 			amountCents: restCents,
-			hasInvoice: fields.hasInvoice && invoiced.amountCents < previous.amountCents,
+			hasInvoice: fields.hasInvoice && !covered,
 		});
+		const beyond = Math.max(0, invoiced.amountCents - received.amountCents);
+		return { restInvoicedCents: covered ? 0 : beyond };
 	});
 }
 
@@ -400,8 +407,9 @@ export async function deleteOtherRevenue(
 	const { id, version } = otherRevenueVersionInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
-		await findRevenue(tx, clinicId, id, version);
-		await assertNoInvoices(tx, clinicId, sourceOf(id), "recebimento");
+		const { date } = await findRevenue(tx, clinicId, id, version);
+		const what = date === null ? "valor a receber" : "recebimento";
+		await assertNoInvoices(tx, clinicId, sourceOf(id), what);
 		await tx.otherRevenues.delete(clinicId, id);
 	});
 }

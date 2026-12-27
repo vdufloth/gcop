@@ -34,7 +34,9 @@ export const Route = createFileRoute("/$clinic/")({
 				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
 			}),
 			getExpectedRevenue({ data: { clinicSlug } }),
-			getPendingInvoices({ data: { clinicSlug } }),
+			getPendingInvoices({
+				data: { clinicSlug, input: { limit: PENDING_INVOICES_SHOWN } },
+			}),
 			getFollowUpAlerts({ data: { clinicSlug } }),
 		]);
 		return { summary, open, expected, invoices, followUps };
@@ -164,22 +166,19 @@ function InvoicesToIssue({
 	pending: Awaited<ReturnType<typeof getPendingInvoices>>;
 }) {
 	const dialogs = useInvoiceDialogs(clinic);
-	const { items, missingCents } = pending;
-	const first = items.slice(0, PENDING_INVOICES_SHOWN);
+	const { items, count, missingCents } = pending;
 	return (
 		<>
 			{items.length > 0 ? (
 				<>
 					<h2 className="mt-2 font-medium">Notas a emitir</h2>
-					<PendingInvoiceList clinic={clinic} items={first} actions={dialogs} />
+					<PendingInvoiceList clinic={clinic} items={items} actions={dialogs} />
 					<p className="text-sm text-muted-foreground">
-						{items.length > first.length
-							? `Mostrando as ${first.length} mais antigas. `
+						{count > items.length
+							? `Mostrando as ${items.length} mais antigas. `
 							: null}
 						<Link to="/$clinic/notas-fiscais" params={{ clinic }} className="underline">
-							{items.length === 1
-								? "Ver a nota a emitir"
-								: `Ver as ${items.length} notas a emitir`}
+							{count === 1 ? "Ver a nota a emitir" : `Ver as ${count} notas a emitir`}
 						</Link>{" "}
 						({formatBRL(missingCents)}).
 					</p>

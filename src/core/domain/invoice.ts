@@ -1,8 +1,8 @@
 import { applyRate, type BasisPoints, type Cents } from "./money.ts";
 
 /**
- * A "nota fiscal" as the statements read it. The rate is the clinic's on the
- * day the invoice was registered, so a later change never rewrites a month.
+ * A "nota fiscal" as the statements read it. The rate is the invoice's
+ * own, so a later change of the clinic's never rewrites a month.
  */
 export interface InvoiceFinancials {
 	amountCents: Cents;

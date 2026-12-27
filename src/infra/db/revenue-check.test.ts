@@ -61,7 +61,7 @@ describe("compareRevenue", () => {
 		db.$client.exec("update receipts set amount_cents = 1 where id = 'partly'");
 		const checks = await compareRevenue(db, await contextOf(db), before);
 		expect(checks.filter((check) => check.different.length > 0)).toEqual([
-			{ slug: "exemplo", what: "2027-02", different: ["imposto", "lucro"] },
+			{ slug: "exemplo", what: "2027-02", different: ["notas", "imposto", "lucro"] },
 			{ slug: "exemplo", what: "a receber", different: ["saldo"] },
 		]);
 	});

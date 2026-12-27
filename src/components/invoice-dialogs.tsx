@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
@@ -11,6 +11,12 @@ import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { InvoiceDialog, type InvoiceTarget } from "./invoice-dialog.tsx";
 import { useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
+
+/**
+ * How long "Emitida hoje" stays off after the list reloads: the next row slides
+ * under the finger, and a double tap would issue that patient's invoice too.
+ */
+const DOUBLE_TAP_MS = 1000;
 
 type Open =
 	| { kind: "new"; target: InvoiceTarget }
@@ -42,6 +48,12 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 	const { today } = useClinicOptions();
 	const [open, setOpen] = useState<Open>(null);
 	const [issuing, setIssuing] = useState(false);
+	const undoToast = useRef<string | number | undefined>(undefined);
+	/** "Desfazer" cannot be tapped behind a dialog, so its toast leaves first. */
+	const show = (next: Open) => {
+		if (undoToast.current !== undefined) toast.dismiss(undoToast.current);
+		setOpen(next);
+	};
 	const close = () => setOpen(null);
 
 	async function removeById(id: string): Promise<SubmitOutcome> {
@@ -66,18 +78,30 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 		if (issuing) return;
 		setIssuing(true);
 		const id = newId();
-		const input = { id, source, issueDate: today, amountCents: missingCents };
+		const input = {
+			id,
+			source,
+			issueDate: today,
+			amountCents: missingCents,
+			seenMissingCents: missingCents,
+		};
 		try {
 			const result = await addInvoice({ data: { clinicSlug: clinic, input } });
 			await router.invalidate({ sync: true });
 			if (!result.ok) return void toast.error(result.message);
-			toast.success(`Nota de ${formatBRL(missingCents)} para ${who}, emitida hoje.`, {
+			const said = `Nota de ${formatBRL(missingCents)} para ${who}, emitida hoje.`;
+			undoToast.current = toast.success(said, {
+				duration: 8000,
 				action: { label: "Desfazer", onClick: () => void undo(id) },
 			});
 		} catch {
-			toast.error("Não foi possível registrar a nota. Tente de novo.");
+			// The answer may have been lost after saving: the list says which it was.
+			toast.error(
+				"Não foi possível confirmar a nota. Confira se ela já saiu da lista.",
+			);
+			await router.invalidate({ sync: true }).catch(() => undefined);
 		} finally {
-			setIssuing(false);
+			setTimeout(() => setIssuing(false), DOUBLE_TAP_MS);
 		}
 	}
 
@@ -113,11 +137,11 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 	);
 
 	return {
-		add: (target) => setOpen({ kind: "new", target }),
+		add: (target) => show({ kind: "new", target }),
 		issueToday,
 		issuing,
-		edit: (invoice) => setOpen({ kind: "edit", invoice }),
-		remove: (invoice) => setOpen({ kind: "delete", invoice }),
+		edit: (invoice) => show({ kind: "edit", invoice }),
+		remove: (invoice) => show({ kind: "delete", invoice }),
 		dialogs,
 	};
 }

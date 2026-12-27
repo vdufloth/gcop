@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
+import { DomainError } from "../../core/use-cases/context.ts";
 import { backfillGuardianSearchNames, syncPatientContacts } from "./backfills.ts";
 import type { Db } from "./client.ts";
 
@@ -39,7 +40,8 @@ function assertContractsCanLeave(db: Db): void {
 	const notes = hasNotes ? contractsWith(linkedIn("clinical_notes")) : 0;
 	const empty = contractsWith(`e.amount_cents = 0 and not ${linkedIn("receipts")}`);
 	if (material + followUps + notes + empty === 0) return;
-	throw new Error(
+	throw new DomainError(
+		"invalid",
 		`Migração interrompida, nada foi gravado. Contratos com material: ${material}; com retorno: ${followUps}; com anotação clínica: ${notes}; sem valor: ${empty}.`,
 	);
 }

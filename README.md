@@ -242,6 +242,11 @@ docker compose exec gcop node scripts/create-user.ts \
   `node scripts/verify-expenses.ts --clinic <slug>` (no container; fora dele,
   `mise run expenses:verify -- --clinic <slug>`) diz "igual" ou "diferente" por mês,
   sem valores.
+- **Contratos → outras receitas e notas fiscais (fase 13):** confira **antes** do deploy,
+  com o código novo e o banco ainda antigo (o contêiner novo migra assim que sobe):
+  `node scripts/verify-revenue-migration.ts --database <arquivo.db>`. O script migra uma
+  cópia temporária e diz "igual" ou "diferente" por mês, sem nomes nem valores. Contrato
+  com material, retorno, anotação ou sem valor interrompe a migração, sem gravar nada.
 - Variáveis de ambiente:
 
 | Variável | Descrição |

@@ -55,6 +55,7 @@ export function EntryForm({
 	options,
 	entry,
 	receiptCount = 0,
+	invoiceCount = 0,
 	start = {},
 }: {
 	clinic: string;
@@ -62,6 +63,8 @@ export function EntryForm({
 	entry?: EntryView;
 	/** How many receipts the entry being edited already has. */
 	receiptCount?: number;
+	/** How many invoices it already has. */
+	invoiceCount?: number;
 	start?: EntryFormStart;
 }) {
 	const navigate = useNavigate();
@@ -96,7 +99,7 @@ export function EntryForm({
 
 	const partner = options.partners.find((item) => item.id === draft.partnerId) ?? null;
 	const terms = previewTerms(draft, partner, entry, options.taxRateBps);
-	const concerns = draftConcerns(draft, entry, options.today);
+	const concerns = draftConcerns(draft, entry, options.today, invoiceCount);
 	const confirmed = concerns.length > 0 && !mustConfirm(concerns, confirmedKey);
 
 	async function save(input: EntryInputFields): Promise<Saved> {
@@ -147,7 +150,13 @@ export function EntryForm({
 		event.preventDefault();
 		if (submitting.current) return;
 		const form = event.currentTarget;
-		const read = readEntryInput(new FormData(form), draft, partner, entry);
+		const read = readEntryInput(
+			new FormData(form),
+			draft,
+			partner,
+			entry,
+			invoiceCount,
+		);
 		if ("error" in read) return setFailure({ error: read.error, conflict: false });
 		if (mustConfirm(concerns, confirmedKey)) {
 			setFailure(null);
@@ -203,6 +212,7 @@ export function EntryForm({
 			/>
 			<MoneyTermsFields
 				entry={entry}
+				invoiceCount={invoiceCount}
 				draft={draft}
 				change={change}
 				partners={pickable(options.partners, entry?.partnerId)}

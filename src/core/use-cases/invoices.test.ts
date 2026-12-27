@@ -83,6 +83,19 @@ describe("createInvoice", () => {
 		expect(await ofEntry(entryId)).toMatchObject([{ id, amountCents: 40_000 }]);
 	});
 
+	it("refuses a second tap that saw what was already invoiced", async () => {
+		const entryId = await seedAppointment(app, context, mine);
+		const tap = () =>
+			createInvoice(app.repos, context, {
+				source: { of: "entry", entryId },
+				...ISSUED,
+				seenMissingCents: 40_000,
+			});
+		await tap();
+		await expect(tap()).rejects.toMatchObject({ code: "conflict" });
+		expect(await ofEntry(entryId)).toHaveLength(1);
+	});
+
 	it("refuses a day ahead, no amount, and what is marked without invoice", async () => {
 		const entryId = await seedAppointment(app, context, mine);
 		const source = { of: "entry", entryId };
@@ -127,6 +140,42 @@ describe("updateInvoice and deleteInvoice", () => {
 		await expect(edit(1)).rejects.toMatchObject({ code: "conflict" });
 	});
 
+	it("takes a rate typed for a month that had another one, and keeps it", async () => {
+		const entryId = await seedAppointment(app, context, mine);
+		const { id } = await createInvoice(app.repos, context, {
+			source: { of: "entry", entryId },
+			...ISSUED,
+			taxRateBps: 900,
+		});
+		const edit = (version: number, fields: Record<string, unknown>) =>
+			updateInvoice(app.repos, context, { id, version, ...ISSUED, ...fields });
+		await edit(1, { number: "7" });
+		expect((await getMonthlySummary(app.repos, context)).taxCents).toBe(3600);
+		await edit(2, { taxRateBps: 450 });
+		expect((await getMonthlySummary(app.repos, context)).taxCents).toBe(1800);
+		await expect(edit(3, { taxRateBps: 10_001 })).rejects.toThrow();
+	});
+
+	it("edits an old invoice dated ahead, as long as the date stays", async () => {
+		const later = { ...context, today: "2027-04-20" };
+		const entryId = await seedAppointment(app, context, mine);
+		const { id } = await createInvoice(app.repos, later, {
+			source: { of: "entry", entryId },
+			issueDate: "2027-04-10",
+			amountCents: 40_000,
+		});
+		const edit = (version: number, issueDate: string) =>
+			updateInvoice(app.repos, context, {
+				id,
+				version,
+				issueDate,
+				amountCents: 40_000,
+				number: "7",
+			});
+		await edit(1, "2027-04-10");
+		await expect(edit(2, "2027-04-11")).rejects.toThrow("depois de hoje");
+	});
+
 	it("gives back to what is still to be invoiced when deleted", async () => {
 		const entryId = await seedAppointment(app, context, mine);
 		const id = await seedInvoice(app, context, entryId);
@@ -161,6 +210,8 @@ describe("listPendingInvoices", () => {
 			{ source: { of: "entry", entryId: partly }, missingCents: 25_000 },
 		]);
 		expect(missingCents).toBe(225_000);
+		const first = await listPendingInvoices(app.repos, context, { limit: 1 });
+		expect(first).toEqual({ items: items.slice(0, 1), count: 2, missingCents });
 	});
 });
 
@@ -254,6 +305,24 @@ describe("other revenue with its invoice", () => {
 		await expect(
 			deleteOtherRevenue(app.repos, context, { id, version: 1 }),
 		).rejects.toThrow("tem nota fiscal");
+	});
+
+	it("says how much of the rest the invoices already cover", async () => {
+		const receive = async (invoicedCents: number) => {
+			const id = await seedRevenue({
+				invoice: { issueDate: TODAY, amountCents: invoicedCents },
+			});
+			return receiveOtherRevenue(app.repos, context, {
+				id,
+				version: 1,
+				date: TODAY,
+				amountCents: 150_000,
+				keepRest: true,
+			});
+		};
+		expect(await receive(100_000)).toEqual({ restInvoicedCents: 0 });
+		expect(await receive(180_000)).toEqual({ restInvoicedCents: 30_000 });
+		expect(await receive(200_000)).toEqual({ restInvoicedCents: 0 });
 	});
 
 	it("is not deleted by a screen that has not seen the money arrive", async () => {

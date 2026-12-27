@@ -173,7 +173,7 @@ function confirmationOf(open: Open) {
 	return {
 		title: revenue?.date === null ? "Excluir valor a receber?" : "Excluir recebimento?",
 		description: revenue
-			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}. A exclusão não pode ser desfeita.`
+			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}. ${revenue.hasInvoice ? "Se já houver nota registrada, exclua a nota antes, em Editar → “Notas fiscais…”. " : ""}A exclusão não pode ser desfeita.`
 			: undefined,
 		confirmLabel: "Excluir",
 		pendingLabel: "Excluindo…",

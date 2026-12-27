@@ -424,3 +424,15 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] "Novo pagador…" poderia levar o foco para "Nome do pagador".
 - [ ] Trocar a origem e fechar com Esc leva o foco ao título, não a "Registrar
       recebimento".
+
+## Notas fiscais (revisão de interface, dez/2026)
+
+- [ ] Celular: os avisos cobrem o rodapé dos diálogos altos e "Registrar nota".
+- [ ] Editar outra receita: dizer no botão se a nota foi emitida ("Notas fiscais (1)").
+- [ ] Atendimentos: distinguir "com NF" de "NF a emitir".
+- [ ] Celular: nota pendente visível no alto da página do atendimento.
+- [ ] "Notas a emitir": dizer "previsto para" na data de um valor a receber.
+- [ ] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro.
+- [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
+- [ ] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde.
+- [ ] O erro do servidor continua na tela depois de corrigir o campo.

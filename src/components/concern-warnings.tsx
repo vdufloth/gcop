@@ -30,8 +30,16 @@ function overpaymentText(
 
 function textOf(concern: Concern, subject: Subject): { title: string; detail: string } {
 	if (concern.kind === "overpayment") return overpaymentText(concern, subject);
+	if (concern.kind === "invoice-excess") {
+		return {
+			title: `A nota passa do valor em ${formatBRL(concern.excessCents)}.`,
+			detail: "Confira o valor da nota.",
+		};
+	}
+	const what = concern.kind === "far-invoice" ? "A data da nota," : "A data";
+	const date = formatDate(concern.date);
 	return {
-		title: `A data ${formatDate(concern.date)} está a mais de um ano de hoje.`,
+		title: `${what} ${concern.kind === "far-invoice" ? `${date},` : date} está a mais de um ano de hoje.`,
 		detail: "Confira o ano.",
 	};
 }

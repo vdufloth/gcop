@@ -176,8 +176,7 @@ atendimento de origem e as observações ficam lá).
   ignorado). Um atendimento novo começa com o último parceiro, forma de pagamento e
   nota fiscal usados naquele aparelho (`lib/device-choices.ts`, por clínica e
   usuário; nada de paciente é guardado). Ligar "Com nota fiscal" mostra uma linha já
-  preenchida ("Emitida hoje · R$ …", o valor acompanha o do atendimento), com "Mudar data,
-  valor ou número" e "Nota já emitida" para desligar; quando o app liga sozinho (última
+  preenchida ("Emitida hoje · R$ …", o valor acompanha o do atendimento), com "Mudar dados da nota" e "Nota já emitida" para desligar; quando o app liga sozinho (última
   escolha), a nota só vem como emitida se da última vez foi. Todo atendimento novo
   tem "Recebido agora": revela valor (o do
   atendimento) e forma de pagamento e grava o recebimento junto. Comissão inválida
@@ -417,7 +416,7 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 ## 7c. Notas fiscais
 `/$clinic/notas-fiscais`. "Notas a emitir" (de qualquer mês, da mais antiga à mais nova,
 com a contagem e o total): quem, o quê, a data e quanto falta; "Emitida hoje" registra com
-um toque (com "Desfazer") e o lápis abre data, valor e número. Depois, o mês
+um toque (com "Desfazer") e o lápis abre data, valor, número e alíquota. Depois, o mês
 (`?month=`, `MonthPicker`): Faturamento e Imposto ("vence no mês seguinte") e as notas
 emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
 (`components/invoice-dialogs.tsx`), também no Início, no atendimento e na outra receita.

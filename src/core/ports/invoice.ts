@@ -20,8 +20,11 @@ export interface InvoiceRecord extends NewInvoice {
 	version: number;
 }
 
-/** What an edit may change; the source and the tax rate stay. */
-export type InvoiceChanges = Pick<NewInvoice, "issueDate" | "amountCents" | "number">;
+/** What an edit may change; the source stays. */
+export type InvoiceChanges = Pick<
+	NewInvoice,
+	"issueDate" | "amountCents" | "number" | "taxRateBps"
+>;
 
 /** Who and what an invoice is for, as lists show it. */
 export interface InvoicedNames {

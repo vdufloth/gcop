@@ -116,6 +116,7 @@ function CommissionField({
 /** Amount, material, partner, commission, invoice and the live preview. */
 export function MoneyTermsFields({
 	entry,
+	invoiceCount,
 	draft,
 	change,
 	partners,
@@ -124,6 +125,7 @@ export function MoneyTermsFields({
 	today,
 }: {
 	entry: EntryView | undefined;
+	invoiceCount: number;
 	draft: EntryDraft;
 	change: Change;
 	partners: SelectOption[];
@@ -190,18 +192,20 @@ export function MoneyTermsFields({
 				/>
 				<Label htmlFor="entry-invoice">Com nota fiscal</Label>
 			</div>
-			{asksForInvoice(draft, entry) ? (
+			{asksForInvoice(draft, entry, invoiceCount) ? (
 				<InvoiceLine
 					draft={draft.invoice}
 					totalCents={draft.amountCents}
 					today={today}
+					entryDate={draft.date}
 					onChange={(invoice) => change({ invoice })}
 				/>
 			) : null}
-			{entry?.hasInvoice && draft.hasInvoice ? (
+			{draft.hasInvoice && !asksForInvoice(draft, entry, invoiceCount) ? (
 				<p className="text-sm text-muted-foreground">
-					Mudar o valor aqui não muda as notas já registradas: elas ficam na página do
-					atendimento.
+					{invoiceCount > 0
+						? "Mudar o valor aqui não muda as notas já registradas: elas ficam na página do atendimento."
+						: "Nota ainda não emitida: registre na página do atendimento."}
 				</p>
 			) : null}
 			<section aria-label="Prévia" className="flex flex-col gap-2">

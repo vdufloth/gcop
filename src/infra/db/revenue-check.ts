@@ -13,6 +13,8 @@ import { createRepositories } from "./repositories/index.ts";
 
 /** One month as both sides give it. Money in cents. */
 interface MonthFigures {
+	/** Received with an invoice before; the invoices after. */
+	invoiced: number;
 	received: number;
 	tax: number;
 	commission: number;
@@ -50,7 +52,15 @@ interface OldEntry {
 const share = (cents: number, bps: number) => Math.floor((cents * bps + 5000) / 10_000);
 
 function emptyMonth(): MonthFigures {
-	return { received: 0, tax: 0, commission: 0, material: 0, profit: 0, transfers: {} };
+	return {
+		invoiced: 0,
+		received: 0,
+		tax: 0,
+		commission: 0,
+		material: 0,
+		profit: 0,
+		transfers: {},
+	};
 }
 
 function monthIn(revenue: OldRevenue, slug: string, date: string): MonthFigures {
@@ -87,6 +97,7 @@ export function readOldRevenue(db: Db): OldRevenue {
 		const figures = monthIn(revenue, receipt.slug, receipt.date);
 		const tax = receipt.invoice ? share(receipt.amount, receipt.taxBps) : 0;
 		const commission = share(receipt.amount, receipt.commissionBps);
+		figures.invoiced += receipt.invoice ? receipt.amount : 0;
 		figures.received += receipt.amount;
 		figures.tax += tax;
 		figures.commission += commission;
@@ -121,6 +132,7 @@ export interface RevenueCheck {
 }
 
 const LABELS: [keyof MonthFigures, string][] = [
+	["invoiced", "notas"],
 	["received", "recebido"],
 	["tax", "imposto"],
 	["commission", "comissões"],
@@ -153,6 +165,7 @@ async function appMonths(
 	for (const year of years) {
 		for (const summary of await getYearlySummary(repos, context, { year })) {
 			const figures: MonthFigures = {
+				invoiced: summary.invoicedCents,
 				received: summary.receivedCents,
 				tax: summary.taxCents,
 				commission: summary.commissionCents,

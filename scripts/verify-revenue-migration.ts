@@ -5,7 +5,8 @@
  *
  *   node scripts/verify-revenue-migration.ts --database <path>
  *
- * The database is only read: it is copied to a temporary folder, the copy is
+ * The database is only read (SQLite may leave its empty -shm and -wal files
+ * beside it): it is copied to a temporary folder, the copy is
  * migrated and compared, and the folder is deleted. Prints each month as
  * "igual" or "diferente", never an amount or a name, and exits with 1 when
  * something differs.
@@ -13,6 +14,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import Database from "better-sqlite3";
 import { todayIn } from "../src/core/domain/dates.ts";
@@ -29,6 +31,7 @@ import { runCommand } from "./run-command.ts";
 
 const { values } = parseArgs({ options: { database: { type: "string" } } });
 const source = values.database;
+const MIGRATIONS = fileURLToPath(new URL("../drizzle", import.meta.url));
 if (!source) {
 	console.error("Usage: node scripts/verify-revenue-migration.ts --database <path>");
 	process.exit(1);
@@ -60,7 +63,7 @@ async function check(path: string): Promise<RevenueCheck[]> {
 			);
 		}
 		const before = readOldRevenue(db);
-		runMigrations(db);
+		runMigrations(db, MIGRATIONS);
 		const repos = createRepositories(db);
 		const slugs = db.$client.prepare("select slug from clinics").all() as {
 			slug: string;
@@ -85,6 +88,13 @@ async function check(path: string): Promise<RevenueCheck[]> {
 
 await runCommand(async () => {
 	const folder = mkdtempSync(join(tmpdir(), "gcop-verify-"));
+	// The copy has patient data: an interrupted run must not leave it behind.
+	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+		process.once(signal, () => {
+			rmSync(folder, { recursive: true, force: true });
+			process.exit(1);
+		});
+	}
 	try {
 		const checks = await check(await copyTo(folder, source));
 		for (const { slug, what, different } of checks) {

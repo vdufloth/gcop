@@ -28,8 +28,9 @@ atendimento específico. Sem parceiro, a comissão é 0.
 
 Na edição (`updateEntry`, `commissionRateToFreeze`):
 
-- a **alíquota de imposto** nunca muda. Ligar ou desligar a nota fiscal usa a alíquota
-  congelada na criação, não a atual da clínica;
+- a **alíquota de imposto** nunca muda. A prévia usa a alíquota
+  congelada na criação, não a atual da clínica; a nota fiscal tem a própria
+  (ver "Notas fiscais");
 - o **% de comissão** continua o congelado enquanto o parceiro for o mesmo. Trocar o
   parceiro congela o % atual do novo parceiro (voltar ao parceiro anterior também traz
   o % de hoje, não o antigo). Tirar o parceiro zera a comissão. Um % digitado para o
@@ -92,7 +93,7 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 - **Editar recebimento:** data, valor, forma de pagamento e observações. Ele não muda
   de atendimento: exclua e registre no atendimento certo.
 - **Excluir recebimento:** sempre permitido; o saldo do atendimento volta a subir.
-- **Excluir atendimento:** só sem recebimentos e sem retornos vinculados; caso
+- **Excluir atendimento:** só sem recebimentos, notas fiscais, retornos ou anotação clínica; caso
   contrário a mensagem pede para excluí-los antes (`deleteEntry`).
 - **Listas:** o mês da lista de atendimentos é o da data do atendimento, e o "recebido"
   dela soma tudo que já entrou desses atendimentos, em qualquer mês (igual ao "em
@@ -128,7 +129,9 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 - **Receber** (`receiveOtherRevenue`): dia, valor e forma de pagamento. Um valor menor
   que o previsto oferece manter o resto a receber (ligado por padrão): cria um segundo
   registro com o mesmo pagador, descrição, previsão e termos. Desligado, o resto some. Se as notas já
-  cobrem o valor todo, o resto nasce sem nota a emitir.
+  cobrem o valor todo, o resto nasce sem nota a emitir. Se passam do recebido sem cobrir
+  tudo, o resto aparece inteiro em "Notas a emitir" e a tela avisa quanto dele já tem nota
+  (`restInvoicedCents`).
 - **Desfazer** (`undoOtherRevenue`) volta para a receber com o valor recebido e a
   previsão original (ou o dia do recebimento, se nunca houve previsão). O resto que
   tenha sido separado continua como está.
@@ -143,12 +146,16 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 ## Notas fiscais — `core/domain/invoice.ts`, `core/use-cases/invoices.ts`
 
 - Uma **nota** (`invoices`) tem data de emissão, valor, número opcional e **uma** origem:
-  um atendimento ou uma outra receita, recebida ou a receber. Guarda a alíquota da
-  clínica no dia do registro; editar a nota ou a clínica não muda a alíquota dela.
+  um atendimento ou uma outra receita, recebida ou a receber. Guarda a própria
+  alíquota: a sugerida é a da clínica no dia do registro, e a tela deixa trocar (nota de um
+  mês que tinha outra). Mudar a da clínica depois não muda as notas existentes.
 - **Faturamento** do mês = soma das notas emitidas nele. **Imposto** = valor × alíquota,
   arredondado em cada nota. Nenhum dos dois depende de quando o dinheiro entrou.
-- A data não pode ser depois de hoje. Pode haver várias notas da mesma origem
-  (parcelas), e a soma pode passar do valor: a tela avisa, nada é recusado.
+- "Emitida hoje" envia o que faltava na tela (`seenMissingCents`): se outra pessoa ou outro
+  toque já registrou, é recusada em vez de duplicar.
+- A data não pode ser depois de hoje (na edição, só é conferida se mudou). Pode haver várias notas da mesma origem
+  (parcelas), e a soma pode passar do valor: a tela avisa, nada é recusado. No formulário,
+  nota acima do valor ou com data a mais de 1 ano pede "Salvar mesmo assim".
 - **"Com nota fiscal"** (`hasInvoice`) no atendimento ou na outra receita quer dizer "deve
   ter nota". **A emitir** (`listPendingInvoices`) é o que está marcado e cujas notas
   somam menos que o valor: atendimentos até hoje e toda outra receita, do mais antigo ao
@@ -160,7 +167,8 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 - **Registros antigos** (migration `0009_invoices`): cada recebimento marcado com nota
   ganhou uma, com a data, o valor e a alíquota dele. O imposto e o lucro dos meses
   passados não mudaram; o Faturamento deles é uma aproximação (a data real de emissão
-  não era guardada).
+  não era guardada). Um atendimento desmarcado depois de receber com nota continua
+  desmarcado, com a nota; marcar de novo não sugere outra.
 
 ## Previsto (por atendimento) — `forecast`
 
