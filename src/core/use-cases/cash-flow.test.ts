@@ -6,6 +6,7 @@ import {
 import {
 	type RevenueFixture,
 	seedAppointment,
+	seedInvoice,
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
@@ -71,7 +72,21 @@ describe("getCashFlow", () => {
 		]);
 		expect(flow.outflows.cells[MARCH]).toBe(flow.transfers.cells[MARCH] + 5000 + 2400);
 		expect(flow.balance.cells[MARCH]).toBe(40_000 - (flow.outflows.cells[MARCH] ?? 0));
-		expect(flow.taxReference.cells[MARCH]).toBe(resumo?.taxCents);
+	});
+
+	it("shows the tax of the invoices in the month after, January reading December", async () => {
+		const entryId = await seedAppointment(app, context, mine);
+		await seedInvoice(app, context, entryId, { issueDate: "2026-12-31" });
+		await seedInvoice(app, context, entryId, {
+			issueDate: "2027-03-01",
+			amountCents: 10_000,
+		});
+		await seedInvoice(app, context, entryId, { issueDate: "2027-12-01" });
+
+		const { taxReference } = await getCashFlow(app.repos, context, { year: 2027 });
+
+		const cells = [2400, 0, 0, 600, 0, 0, 0, 0, 0, 0, 0, 0];
+		expect(taxReference).toMatchObject({ cells, totalCents: 3000 });
 	});
 
 	it("counts the unpaid as still to pay up to now and as forecast after", async () => {

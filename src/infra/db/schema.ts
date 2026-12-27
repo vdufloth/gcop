@@ -595,13 +595,13 @@ export const receipts = sqliteTable(
 		amountCents: integer("amount_cents").notNull(),
 		paymentMethodId: text("payment_method_id"),
 		notes: text("notes"),
+		/** Other revenue only: whether it should have an invoice. An entry says it itself. */
+		hasInvoice: integer("has_invoice", { mode: "boolean" }),
 		/*
-		 * The entry's terms when the receipt was registered. Realized figures
-		 * (lists, summaries, partner report) read these, never the entry, so
-		 * editing the entry does not rewrite past months.
+		 * The entry's partner and commission when the receipt was registered.
+		 * Realized figures (lists, summaries, partner report) read these, never
+		 * the entry, so editing the entry does not rewrite past months.
 		 */
-		hasInvoice: integer("has_invoice", { mode: "boolean" }).notNull(),
-		taxRateBps: integer("tax_rate_bps").notNull(),
 		commissionRateBps: integer("commission_rate_bps").notNull(),
 		partnerId: text("partner_id"),
 		version: version(),
@@ -632,17 +632,59 @@ export const receipts = sqliteTable(
 			foreignColumns: [partners.clinicId, partners.id],
 		}).onDelete("restrict"),
 		notNegative("receipts_amount_check", table.amountCents),
-		rateInRange("receipts_tax_rate_check", table.taxRateBps),
 		rateInRange("receipts_commission_rate_check", table.commissionRateBps),
 		// Of an entry and already received, or from a payer, received or expected.
 		check(
 			"receipts_source_check",
-			sql`(${table.entryId} is not null and ${table.payerId} is null and ${table.date} is not null and ${table.expectedDate} is null and ${table.description} is null) or (${table.entryId} is null and ${table.payerId} is not null and (${table.date} is not null or ${table.expectedDate} is not null))`,
+			sql`(${table.entryId} is not null and ${table.payerId} is null and ${table.date} is not null and ${table.expectedDate} is null and ${table.description} is null and ${table.hasInvoice} is null) or (${table.entryId} is null and ${table.payerId} is not null and ${table.hasInvoice} is not null and (${table.date} is not null or ${table.expectedDate} is not null))`,
 		),
 		index("receipts_clinic_date_idx").on(table.clinicId, table.date),
 		index("receipts_entry_idx").on(table.clinicId, table.entryId),
 		index("receipts_payer_idx").on(table.clinicId, table.payerId),
 		index("receipts_partner_idx").on(table.clinicId, table.partnerId),
+	],
+);
+
+/**
+ * "Notas fiscais" the clinic issued, for an entry (`entry_id`) or for other
+ * revenue (`receipt_id`). Revenue and tax are computed from them, by issue date.
+ */
+export const invoices = sqliteTable(
+	"invoices",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		entryId: text("entry_id"),
+		receiptId: text("receipt_id"),
+		issueDate: text("issue_date").notNull(),
+		amountCents: integer("amount_cents").notNull(),
+		/** The clinic's rate when the invoice was registered. */
+		taxRateBps: integer("tax_rate_bps").notNull(),
+		number: text("number"),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		// RESTRICT: nothing that has an invoice can be deleted under it.
+		foreignKey({
+			name: "invoices_entry_fk",
+			columns: [table.clinicId, table.entryId],
+			foreignColumns: [entries.clinicId, entries.id],
+		}).onDelete("restrict"),
+		foreignKey({
+			name: "invoices_receipt_fk",
+			columns: [table.clinicId, table.receiptId],
+			foreignColumns: [receipts.clinicId, receipts.id],
+		}).onDelete("restrict"),
+		notNegative("invoices_amount_check", table.amountCents),
+		rateInRange("invoices_tax_rate_check", table.taxRateBps),
+		check(
+			"invoices_source_check",
+			sql`(${table.entryId} is null) <> (${table.receiptId} is null)`,
+		),
+		index("invoices_clinic_date_idx").on(table.clinicId, table.issueDate),
+		index("invoices_entry_idx").on(table.clinicId, table.entryId),
+		index("invoices_receipt_idx").on(table.clinicId, table.receiptId),
 	],
 );
 

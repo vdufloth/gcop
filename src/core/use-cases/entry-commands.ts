@@ -3,6 +3,7 @@ import { newId } from "../domain/id.ts";
 import type {
 	EntryChanges,
 	EntryRecord,
+	InvoiceSource,
 	NewEntry,
 	Repositories,
 } from "../ports/index.ts";
@@ -16,6 +17,7 @@ import {
 	updateEntryInput,
 } from "./entry-inputs.ts";
 import { ENTRY_NOT_FOUND } from "./entry-queries.ts";
+import { assertInvoiceMarkStays, assertNoInvoices, issueWith } from "./invoices.ts";
 import { assertPaymentMethod } from "./receipts.ts";
 import {
 	assertRecordDate,
@@ -31,6 +33,7 @@ type WriteRepos = Pick<
 	Repositories,
 	| "entries"
 	| "receipts"
+	| "invoices"
 	| "clinicalNotes"
 	| "partners"
 	| "patients"
@@ -47,6 +50,11 @@ const PATIENT = {
 	missing: "Paciente não encontrado.",
 	inactive: "Esse paciente está inativo. Reative o cadastro ou escolha outro.",
 };
+
+/** An entry as what an invoice is for. */
+function sourceOf(entryId: string): InvoiceSource {
+	return { of: "entry", entryId };
+}
 
 /** Material is passed on out of what was billed, so it cannot be more than that. */
 function assertMaterialFits(input: EntryFields): void {
@@ -124,7 +132,8 @@ async function receiveNow(
 /**
  * Creates a revenue entry, freezing the clinic's tax rate and the partner's
  * commission rate on it. With `receivedNow` it also registers a receipt dated
- * as the entry, in the same transaction: both are saved or neither is.
+ * as the entry, and with `invoice` the invoice issued for it, in the same
+ * transaction: all of them are saved or none is.
  *
  * Idempotent on `id`: a repeat with an id this clinic already has answers that
  * entry and writes nothing (a double tap, a retry after a lost answer). An id
@@ -152,6 +161,8 @@ export async function createEntry(
 		};
 		await tx.entries.insert(clinicId, entry);
 		if (receivedNow) await receiveNow(tx, clinicId, entry, receivedNow);
+		const { hasInvoice } = entry;
+		await issueWith(tx, context, { source: sourceOf(id), hasInvoice }, input.invoice);
 	});
 	return { id };
 }
@@ -180,7 +191,13 @@ export async function updateEntry(
 		assertSameVersion(previous.version, version);
 		const changes = await entryChanges(tx, clinicId, input, previous);
 		await assertNoteStaysWithPatient(tx, context, previous, changes.patientId);
+		await assertInvoiceMarkStays(tx, clinicId, sourceOf(id), {
+			from: previous.hasInvoice,
+			to: changes.hasInvoice,
+		});
 		assertSaved(await tx.entries.update(clinicId, id, changes, version));
+		const { hasInvoice } = changes;
+		await issueWith(tx, context, { source: sourceOf(id), hasInvoice }, input.invoice);
 	});
 }
 
@@ -205,7 +222,7 @@ async function assertNoteStaysWithPatient(
 }
 
 /**
- * Deletes an entry that has no receipts, no follow-ups and no clinical note;
+ * Deletes an entry that has no receipts, no invoices, no follow-ups and no clinical note;
  * with any of them it is refused, so money and history never vanish silently.
  */
 export async function deleteEntry(
@@ -225,7 +242,7 @@ export async function deleteEntry(
 
 /** Receipts and follow-ups must be removed by hand before their entry; a note stays. */
 async function assertNothingLinked(
-	repos: Pick<Repositories, "receipts" | "followUps" | "clinicalNotes">,
+	repos: Pick<Repositories, "receipts" | "invoices" | "followUps" | "clinicalNotes">,
 	{ clinic: { id: clinicId }, today }: ClinicContext,
 	entryId: string,
 ): Promise<void> {
@@ -235,6 +252,7 @@ async function assertNothingLinked(
 			"Este atendimento tem recebimentos. Exclua os recebimentos antes de excluir o atendimento.",
 		);
 	}
+	await assertNoInvoices(repos, clinicId, sourceOf(entryId), "atendimento");
 	if ((await repos.followUps.count(clinicId, { entryId })) > 0) {
 		throw new DomainError(
 			"invalid",

@@ -11,7 +11,7 @@ export interface NewReceipt {
 	paymentMethodId: string | null;
 	notes: string | null;
 	/**
-	 * The entry's invoice flag, tax rate, commission rate and partner at the
+	 * The entry's commission rate and partner at the
 	 * moment the receipt was registered. Written once; no edit changes it.
 	 */
 	terms: ReceiptTerms;
@@ -51,6 +51,7 @@ export type ReceiptSource =
 			description: string | null;
 			/** When it had been expected, if it was registered before it arrived. */
 			expectedDate: IsoDate | null;
+			hasInvoice: boolean;
 	  };
 
 /** Money that arrived, from an entry or from a payer. Never what is still expected. */

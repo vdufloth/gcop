@@ -9,7 +9,7 @@ import {
 	totalsLabel,
 } from "./-columns.ts";
 
-const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 4000 };
+const terms = { commissionRateBps: 4000 };
 const march = monthlySummary({
 	month: "2027-03",
 	entries: [
@@ -31,6 +31,7 @@ const march = monthlySummary({
 	receipts: [
 		{ date: "2027-03-10", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
 	],
+	invoices: [{ issueDate: "2027-03-31", amountCents: 30_000, taxRateBps: 600 }],
 	expensesCents: 3000,
 });
 
@@ -43,17 +44,18 @@ describe("statementColumns", () => {
 		]);
 		expect(columns.map((column) => [column.label, column.value(march)])).toEqual([
 			["Atendimentos", 2],
-			["Faturamento", 50_000],
+			["Valor dos atendimentos", 50_000],
+			["Faturamento", 30_000],
 			["Recebido", 20_000],
-			["Imposto", 1200],
+			["Imposto", 1800],
 			["Comissões", 8000],
 			["Material", 5700],
 			["Repasse Parceira A", 13_000],
 			["Repasse Parceira B", 0],
 			["Repasse sem parceiro", 700],
-			["Lucro antes das despesas", 5100],
+			["Lucro antes das despesas", 4500],
 			["Despesas", 3000],
-			["Lucro líquido", 2100],
+			["Lucro líquido", 1500],
 			["Em aberto", 30_000],
 		]);
 		// The transfer columns add up to commissions plus material.
@@ -86,6 +88,7 @@ describe("isQuietMonth", () => {
 		month: "2027-04",
 		entries: [],
 		receipts: [],
+		invoices: [],
 		expensesCents: 0,
 	});
 
@@ -93,6 +96,7 @@ describe("isQuietMonth", () => {
 		expect(isQuietMonth(empty)).toBe(true);
 		expect(isQuietMonth(march)).toBe(false);
 		expect(isQuietMonth({ ...empty, expensesCents: 1 })).toBe(false);
+		expect(isQuietMonth({ ...empty, invoicedCents: 1 })).toBe(false);
 	});
 });
 
@@ -172,6 +176,7 @@ describe("gridRows", () => {
 		]);
 		expect(details.map((row) => row.label)).toEqual([
 			"Atendimentos",
+			"Valor dos atendimentos",
 			"Imposto",
 			"Comissões",
 			"Material",

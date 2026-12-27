@@ -32,10 +32,9 @@ interface ReceiptRowsProps {
  * Receipts of the month as a table (the wide screens of the monthly list):
  * date, who paid (a link to the entry, which the whole row opens too), the
  * procedure or description with the notes under it (cut at two lines, whole
- * in the tooltip and on the edit dialog), payment method, amount, its tax,
- * commission and profit, and the edit and delete buttons. Ten columns did not
- * fit the content column of a computer with large amounts: the notes share
- * the procedure's.
+ * in the tooltip and on the edit dialog), payment method, amount, its
+ * commission, and the edit and delete buttons. The notes share the
+ * procedure's column.
  *
  * Example: `<ReceiptTable clinic={clinic} receipts={rows.visible} label="Recebimentos"
  * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
@@ -57,9 +56,7 @@ export function ReceiptTable({
 					<RecordHead>Procedimento / descrição</RecordHead>
 					<RecordHead>Forma de pagamento</RecordHead>
 					<RecordHead numeric>Valor</RecordHead>
-					<RecordHead numeric>Imposto</RecordHead>
 					<RecordHead numeric>Comissão</RecordHead>
-					<RecordHead numeric>Lucro</RecordHead>
 					<RecordHead>
 						<span className="sr-only">Ações</span>
 					</RecordHead>
@@ -84,13 +81,7 @@ export function ReceiptTable({
 						{formatBRL(receipt.amountCents)}
 					</TableCell>
 					<TableCell className={NUMERIC_CELL}>
-						{formatBRL(receipt.breakdown.taxCents)}
-					</TableCell>
-					<TableCell className={NUMERIC_CELL}>
-						{formatBRL(receipt.breakdown.commissionCents)}
-					</TableCell>
-					<TableCell className={NUMERIC_CELL}>
-						{formatBRL(receipt.breakdown.profitCents)}
+						{formatBRL(receipt.commissionCents)}
 					</TableCell>
 					<TableCell className="py-0 text-right">
 						<ReceiptButtons receipt={receipt} onEdit={onEdit} onDelete={onDelete} />
@@ -103,9 +94,12 @@ export function ReceiptTable({
 
 /** The procedure or description, and the notes in grey under it. */
 function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
+	const what = receiptWhat(receipt.source) ?? "—";
 	return (
 		<>
-			<span className="block">{receiptWhat(receipt.source) ?? "—"}</span>
+			<span className="line-clamp-2" title={what}>
+				{what}
+			</span>
 			{receipt.notes ? (
 				<span
 					className="line-clamp-2 text-xs text-muted-foreground"
@@ -120,7 +114,7 @@ function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
 
 /**
  * The receipts of the month as cards on phones and tablets (`ReceiptList`
- * with the entry) and as a table from `lg` on (`ReceiptTable`): ten columns
+ * with the entry) and as a table from `lg` on (`ReceiptTable`): its columns
  * need a computer's width.
  *
  * Example: `<ReceiptRows clinic={clinic} receipts={rows.visible} label="Recebimentos"

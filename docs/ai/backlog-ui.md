@@ -414,3 +414,13 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Histórico: agrupar as marcações do dia por dente.
 - [ ] Contorno de foco do dente é largo e passa por cima dos vizinhos.
 - [ ] O aviso de "salvo" ainda cobre por 2 s o que está no canto.
+
+## Outras receitas (revisão de interface, dez/2026)
+
+- [ ] Recebimento salvo fora do mês mostrado: o aviso poderia dizer o mês.
+- [ ] "Outras receitas a receber" no Início sem o total (em Recebimentos tem).
+- [ ] "Com nota fiscal" e "Já recebido" são caixas de seleção; no atendimento são chaves.
+- [ ] Celular: alinhar valor, "Recebi" e lápis à direita na lista "a receber".
+- [ ] "Novo pagador…" poderia levar o foco para "Nome do pagador".
+- [ ] Trocar a origem e fechar com Esc leva o foco ao título, não a "Registrar
+      recebimento".

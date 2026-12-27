@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { CalendarPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { BackLink } from "../../../../components/back-link.tsx";
@@ -13,16 +13,21 @@ import { FollowUpList } from "../../../../components/follow-up-list.tsx";
 import { ForecastSummary } from "../../../../components/forecast-summary.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
 import { HealthAlerts } from "../../../../components/health-alerts.tsx";
+import { useInvoiceDialogs } from "../../../../components/invoice-dialogs.tsx";
+import { InvoiceList } from "../../../../components/invoice-list.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { useReceiptDialogs } from "../../../../components/receipt-dialogs.tsx";
 import { ReceiptList } from "../../../../components/receipt-list.tsx";
 import { receiptTargetOf } from "../../../../components/receipt-target.tsx";
+import { Section } from "../../../../components/section.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { SettlementBadge } from "../../../../components/status-badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { formatDate, monthOf } from "../../../../core/domain/dates.ts";
-import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
+import { invoiceTotals } from "../../../../core/domain/invoice.ts";
+import { type Cents, formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import { counted } from "../../../../core/domain/text.ts";
+import type { InvoiceListItem } from "../../../../core/ports/index.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
 import { getClinicalSideOf } from "../../../../server/clinical-notes.functions.ts";
@@ -45,7 +50,9 @@ export const Route = createFileRoute("/$clinic/atendimentos/$entryId/")({
 });
 
 function EntryDetail() {
-	const { entry, forecast, receipts, followUps, clinical } = Route.useLoaderData();
+	const { entry, forecast, receipts, invoices, missingInvoiceCents, ...rest } =
+		Route.useLoaderData();
+	const { followUps, clinical } = rest;
 	const { clinic } = Route.useParams();
 	const receiptDialogs = useReceiptDialogs(clinic);
 	const followUpDialogs = useFollowUpDialogs(clinic);
@@ -72,6 +79,7 @@ function EntryDetail() {
 					entry={entry}
 					blockers={{
 						receipts: receipts.length,
+						invoices: invoices.length,
 						followUps: followUps.length,
 						note: clinical.note,
 					}}
@@ -116,6 +124,12 @@ function EntryDetail() {
 					onDelete={receiptDialogs.remove}
 				/>
 			)}
+			<EntryInvoices
+				clinic={clinic}
+				entry={entry}
+				invoices={invoices}
+				missingCents={missingInvoiceCents}
+			/>
 			<h2 className="font-medium">Retornos</h2>
 			{followUps.length === 0 ? (
 				<EmptyState title="Nenhum retorno a partir deste atendimento." />
@@ -130,6 +144,68 @@ function EntryDetail() {
 			{receiptDialogs.dialogs}
 			{followUpDialogs.dialogs}
 		</section>
+	);
+}
+
+/**
+ * The entry's invoices and what is still to be issued; nothing at all for an
+ * entry without invoice.
+ */
+function EntryInvoices({
+	clinic,
+	entry,
+	invoices,
+	missingCents,
+}: {
+	clinic: string;
+	entry: EntryView;
+	invoices: InvoiceListItem[];
+	missingCents: Cents;
+}) {
+	const dialogs = useInvoiceDialogs(clinic);
+	if (!entry.hasInvoice && invoices.length === 0) return dialogs.dialogs;
+	const target = {
+		source: { of: "entry" as const, entryId: entry.id },
+		who: entry.patientName,
+		missingCents,
+	};
+	const excess = invoiceTotals(invoices).invoicedCents - entry.amountCents;
+	return (
+		<Section
+			title="Notas fiscais"
+			note={
+				missingCents > 0
+					? `Falta emitir ${formatBRL(missingCents)}.`
+					: excess > 0
+						? `As notas passam em ${formatBRL(excess)} do valor do atendimento.`
+						: undefined
+			}
+		>
+			{invoices.length === 0 ? (
+				<EmptyState title="Nenhuma nota registrada." />
+			) : (
+				<InvoiceList clinic={clinic} invoices={invoices} actions={dialogs} />
+			)}
+			{entry.hasInvoice ? (
+				<div className="flex flex-wrap gap-2">
+					{missingCents > 0 ? (
+						<Button
+							size="sm"
+							disabled={dialogs.issuing}
+							onClick={() => void dialogs.issueToday(target)}
+						>
+							<Check aria-hidden="true" />
+							Emitida hoje
+						</Button>
+					) : null}
+					<Button size="sm" variant="outline" onClick={() => dialogs.add(target)}>
+						<Plus aria-hidden="true" />
+						Registrar nota
+					</Button>
+				</div>
+			) : null}
+			{dialogs.dialogs}
+		</Section>
 	);
 }
 
@@ -150,15 +226,23 @@ function followUpTargetOf(entry: EntryView): FollowUpTarget {
 /** What keeps an entry from being deleted. */
 interface DeleteBlockers {
 	receipts: number;
+	invoices: number;
 	followUps: number;
 	/** A clinical note is part of the patient's record: it stays. */
 	note: { editable: boolean } | null;
 }
 
+/** "a", "a e b", "a, b e c". */
+function joined(items: string[]): string {
+	const last = items[items.length - 1] ?? "";
+	const before = items.slice(0, -1).join(", ");
+	return before ? `${before} e ${last}` : last;
+}
+
 /**
  * Why the entry cannot be deleted, or null when it can.
  *
- * Example: `{ receipts: 2, followUps: 0, note: null }` → "Ele tem 2 recebimentos. Exclua-os
+ * Example: `{ receipts: 2, invoices: 0, followUps: 0, note: null }` → "Ele tem 2 recebimentos. Exclua-os
  * antes, ou edite o atendimento."
  */
 function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
@@ -172,11 +256,16 @@ function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
 		blockers.receipts > 0
 			? counted(blockers.receipts, "recebimento", "recebimentos")
 			: null,
+		blockers.invoices > 0
+			? counted(blockers.invoices, "nota fiscal", "notas fiscais")
+			: null,
 		blockers.followUps > 0 ? counted(blockers.followUps, "retorno", "retornos") : null,
-	].filter(Boolean);
+	].filter((link) => link !== null);
 	if (links.length === 0) return null;
-	const first = blockers.receipts + blockers.followUps === 1 ? "Exclua-o" : "Exclua-os";
-	return `Ele tem ${links.join(" e ")}. ${first} antes, ou edite o atendimento.`;
+	const only = links.length === 1 && blockers.invoices > 0 ? "a" : "o";
+	const total = blockers.receipts + blockers.invoices + blockers.followUps;
+	const first = `Exclua-${only}${total === 1 ? "" : "s"}`;
+	return `Ele tem ${joined(links)}. ${first} antes, ou edite o atendimento.`;
 }
 
 function EntryActions({

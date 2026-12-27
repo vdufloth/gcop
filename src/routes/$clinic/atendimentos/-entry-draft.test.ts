@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { settlement } from "../../../core/domain/entry.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
 import {
+	asksForInvoice,
 	draftConcerns,
 	type EntryDraft,
 	initialDraft,
@@ -102,12 +103,20 @@ describe("readEntryInput", () => {
 				partnerId: partner.id,
 				amountCents: 10_000,
 				hasInvoice: true,
+				invoice: { issueDate: TODAY, amountCents: 10_000, number: "" },
 				materialCents: 1250,
 				commissionRateBps: null,
 				notes: "obs",
 				receivedNow: null,
 			},
 		});
+	});
+
+	it("asks for the invoice only when it was just ticked", () => {
+		expect(asksForInvoice({ hasInvoice: true }, undefined)).toBe(true);
+		expect(asksForInvoice({ hasInvoice: true }, { hasInvoice: false })).toBe(true);
+		expect(asksForInvoice({ hasInvoice: true }, { hasInvoice: true })).toBe(false);
+		expect(asksForInvoice({ hasInvoice: false }, undefined)).toBe(false);
 	});
 
 	it("refuses an invalid amount, material or commission", () => {
@@ -209,13 +218,20 @@ describe("draftConcerns", () => {
 
 describe("rememberedStart", () => {
 	const options = {
+		today: TODAY,
 		partners: [partner, { ...partner, id: "old", active: false }],
 		paymentMethods: [{ id: "pix", name: "Pix", active: true }],
 	};
 
 	it("starts with the choices still offered", () => {
 		const choices = { partnerId: partner.id, paymentMethodId: "pix", hasInvoice: true };
-		expect(rememberedStart(choices, options)).toEqual(choices);
+		// Ticked by the app: without a remembered answer, "not issued yet".
+		expect(rememberedStart(choices, options)).toMatchObject({
+			...choices,
+			invoice: { issued: false },
+		});
+		const issued = rememberedStart({ ...choices, invoiceIssued: true }, options);
+		expect(issued.invoice).toMatchObject({ issued: true, issueDate: TODAY });
 	});
 
 	it("leaves out a partner or payment method that is inactive or gone", () => {

@@ -6,9 +6,11 @@ import {
 } from "../server/other-revenues.functions.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { type FormExit, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import { useInvoiceDialogs } from "./invoice-dialogs.tsx";
 import { OtherRevenueDialog } from "./other-revenue-dialog.tsx";
 import type { OtherRevenueValues } from "./other-revenue-fields.tsx";
 import { ReceiveRevenueDialog } from "./receive-revenue-dialog.tsx";
+import { RevenueInvoicesDialog } from "./revenue-invoices-dialog.tsx";
 import { useClinicOptions, useEntryChoices } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
@@ -19,7 +21,10 @@ export interface OtherRevenueRow extends OtherRevenueValues {
 
 type Open =
 	| { kind: "new"; header?: ReactNode }
-	| { kind: "edit" | "receive" | "undo" | "delete"; revenue: OtherRevenueRow }
+	| {
+			kind: "edit" | "receive" | "invoices" | "undo" | "delete";
+			revenue: OtherRevenueRow;
+	  }
 	| null;
 
 export interface OtherRevenueDialogs {
@@ -29,7 +34,6 @@ export interface OtherRevenueDialogs {
 	/** "Recebi": marks expected money as received. */
 	receive: (revenue: OtherRevenueRow) => void;
 	remove: (revenue: OtherRevenueRow) => void;
-	close: () => void;
 	/** Render this once in the screen. */
 	dialogs: ReactNode;
 }
@@ -48,6 +52,7 @@ export function useOtherRevenueDialogs(
 	const reload = useSaved();
 	const choices = useEntryChoices();
 	const clinicOptions = useClinicOptions();
+	const invoices = useInvoiceDialogs(clinic);
 	const [open, setOpen] = useState<Open>(null);
 	const options = {
 		...clinicOptions,
@@ -64,12 +69,16 @@ export function useOtherRevenueDialogs(
 		await reload(message);
 	}
 
-	async function remove({ id }: OtherRevenueRow): Promise<SubmitOutcome> {
+	async function remove({
+		id,
+		version,
+		date,
+	}: OtherRevenueRow): Promise<SubmitOutcome> {
 		const result = await removeOtherRevenue({
-			data: { clinicSlug: clinic, input: { id } },
+			data: { clinicSlug: clinic, input: { id, version } },
 		});
 		if (!result.ok) return failureOf(result);
-		await saved("Recebimento excluído.");
+		await saved(date === null ? "Valor a receber excluído." : "Recebimento excluído.");
 		return "done";
 	}
 
@@ -84,11 +93,17 @@ export function useOtherRevenueDialogs(
 
 	/** From the edit form to what is not an edit. */
 	function exitsOf(revenue: OtherRevenueRow): FormExit[] {
-		const leave = (kind: "undo" | "delete") => () => setOpen({ kind, revenue });
+		const leave = (kind: "invoices" | "undo" | "delete") => () =>
+			setOpen({ kind, revenue });
 		const removal = { label: "Excluir…", onLeave: leave("delete") };
-		return revenue.date === null
-			? [removal]
-			: [{ label: "Voltar para a receber…", onLeave: leave("undo") }, removal];
+		const invoicing = revenue.hasInvoice
+			? [{ label: "Notas fiscais…", onLeave: leave("invoices") }]
+			: [];
+		const undoing =
+			revenue.date === null
+				? []
+				: [{ label: "Voltar para “A receber”…", onLeave: leave("undo") }];
+		return [...invoicing, ...undoing, removal];
 	}
 
 	const shared = { clinic, options, onClose: close, onSaved: saved };
@@ -111,6 +126,15 @@ export function useOtherRevenueDialogs(
 					payerName={open.revenue.payerName}
 				/>
 			) : null}
+			{open?.kind === "invoices" ? (
+				<RevenueInvoicesDialog
+					clinic={clinic}
+					revenue={open.revenue}
+					actions={invoices}
+					onClose={close}
+				/>
+			) : null}
+			{invoices.dialogs}
 			<ConfirmDialog
 				open={open?.kind === "undo" || open?.kind === "delete"}
 				onOpenChange={(next) => {
@@ -131,7 +155,6 @@ export function useOtherRevenueDialogs(
 		edit: (revenue) => setOpen({ kind: "edit", revenue }),
 		receive: (revenue) => setOpen({ kind: "receive", revenue }),
 		remove: (revenue) => setOpen({ kind: "delete", revenue }),
-		close: () => setOpen(null),
 		dialogs,
 	};
 }
@@ -140,9 +163,9 @@ export function useOtherRevenueDialogs(
 function confirmationOf(open: Open) {
 	if (open?.kind === "undo") {
 		return {
-			title: "Voltar para a receber?",
+			title: "Voltar para “A receber”?",
 			description: `${formatBRL(open.revenue.amountCents)} de ${open.revenue.payerName} deixam de contar como recebidos.`,
-			confirmLabel: "Voltar para a receber",
+			confirmLabel: "Voltar para “A receber”",
 			pendingLabel: "Salvando…",
 		};
 	}

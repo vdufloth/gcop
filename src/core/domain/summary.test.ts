@@ -35,11 +35,15 @@ describe("monthlySummary", () => {
 		{ date: "2027-04-05", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
 	];
 
+	// One invoice for the whole value, issued in April.
+	const invoices = [{ issueDate: "2027-04-01", amountCents: 40_000, taxRateBps: 600 }];
+
 	it("books the entries' value and material by entry date, cash by receipt date", () => {
 		const march = monthlySummary({
 			month: "2027-03",
 			entries,
 			receipts,
+			invoices,
 			expensesCents: 3000,
 		});
 		expect(march).toMatchObject({
@@ -48,12 +52,13 @@ describe("monthlySummary", () => {
 			openCents: 0,
 			materialCents: 5000,
 			receivedCents: 20_000,
-			taxCents: 1200,
+			invoicedCents: 0,
+			taxCents: 0,
 			transferTotalCents: 13_000,
-			// 20000 − 1200 − 8000 − 5000 (material)
-			profitBeforeExpensesCents: 5800,
+			// 20000 − 8000 − 5000 (material)
+			profitBeforeExpensesCents: 7000,
 			expensesCents: 3000,
-			netProfitCents: 2800,
+			netProfitCents: 4000,
 		});
 		expect(march.partners).toEqual([
 			{
@@ -65,11 +70,12 @@ describe("monthlySummary", () => {
 		]);
 	});
 
-	it("carries later installments to the month they were received", () => {
+	it("books invoices and their tax by issue date, later installments when received", () => {
 		const april = monthlySummary({
 			month: "2027-04",
 			entries,
 			receipts,
+			invoices,
 			expensesCents: 0,
 		});
 		expect(april).toMatchObject({
@@ -78,8 +84,9 @@ describe("monthlySummary", () => {
 			entryCount: 1,
 			materialCents: 0,
 			receivedCents: 20_000,
-			taxCents: 1200,
-			profitBeforeExpensesCents: 10_800,
+			invoicedCents: 40_000,
+			taxCents: 2400,
+			profitBeforeExpensesCents: 9600,
 		});
 		expect(april.partners).toEqual([
 			{ partnerId: "p1", commissionCents: 8000, materialCents: 0, transferCents: 8000 },
@@ -91,6 +98,7 @@ describe("monthlySummary", () => {
 			month: "2027-01",
 			entries,
 			receipts,
+			invoices,
 			expensesCents: 0,
 		});
 		expect(empty.billedCents).toBe(0);
@@ -157,6 +165,7 @@ describe("realizedTotals", () => {
 			month,
 			entries: [entry({ date: `${month}-10`, materialCents: 100 })],
 			receipts: [],
+			invoices: [],
 			expensesCents: 1000,
 		}),
 	);

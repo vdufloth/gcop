@@ -40,13 +40,13 @@ Na edição (`updateEntry`, `commissionRateToFreeze`):
 
 ## Termos congelados no recebimento — `receiptTermsOf`
 
-Cada recebimento guarda, no registro, os termos do atendimento **naquele momento**: se
-tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoice`,
-`tax_rate_bps`, `commission_rate_bps`, `partner_id`; no código, `receipt.terms`).
+Cada recebimento guarda, no registro, os termos do atendimento **naquele momento**: o %
+de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no código,
+`receipt.terms`). O imposto não está aqui: vem das notas fiscais.
 
-- Todo número **realizado** (lista de recebimentos, resumo mensal e anual, relatório
+- Toda comissão **realizada** (lista de recebimentos, resumo mensal e anual, relatório
   do parceiro) lê os termos do recebimento, nunca os do atendimento.
-- Editar o atendimento (parceiro, comissão, nota) muda o **previsto** e os
+- Editar o atendimento (parceiro, comissão) muda o **previsto** e os
   **próximos** recebimentos; os já registrados não mudam, nem os meses e relatórios
   fechados com eles. O formulário de edição avisa quando o atendimento já tem
   recebimentos.
@@ -110,7 +110,7 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
   negativo, percentual fora de 0–100%, atendimento sem paciente,
   recebimento sem origem ou com duas (atendimento e pagador), recebimento de atendimento
   sem data, outra receita sem data e sem previsão, vínculo com registro de outra clínica e a
-  exclusão de atendimento que tenha recebimentos ou retornos.
+  exclusão de atendimento que tenha recebimentos, notas fiscais ou retornos.
 
 ## Outras receitas — `core/use-cases/other-revenues.ts`
 
@@ -122,11 +122,13 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
   `listForStatement` só devolvem o que chegou, e o que falta chegar tem consulta e tipo
   próprios (`listExpectedRevenue`: atrasados primeiro, com o total). **Atrasada** é a
   prevista para antes de hoje.
-- **Termos:** alíquota, nota, parceiro e % de comissão são congelados no registro, como
-  em um atendimento. Podem mudar enquanto está a receber; depois de recebida, não.
+- **Termos:** parceiro e % de comissão são congelados no registro, como em um
+  atendimento. Podem mudar enquanto está a receber; depois de recebida, não. "Com nota
+  fiscal" pode mudar sempre, salvo desmarcar com nota já registrada.
 - **Receber** (`receiveOtherRevenue`): dia, valor e forma de pagamento. Um valor menor
   que o previsto oferece manter o resto a receber (ligado por padrão): cria um segundo
-  registro com o mesmo pagador, descrição, previsão e termos. Desligado, o resto some.
+  registro com o mesmo pagador, descrição, previsão e termos. Desligado, o resto some. Se as notas já
+  cobrem o valor todo, o resto nasce sem nota a emitir.
 - **Desfazer** (`undoOtherRevenue`) volta para a receber com o valor recebido e a
   previsão original (ou o dia do recebimento, se nunca houve previsão). O resto que
   tenha sido separado continua como está.
@@ -135,8 +137,30 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
 - **Conversão dos contratos** (migration `0008_other_revenue`): cada recebimento de
   contrato virou uma outra receita com a mesma data, valor e termos; o saldo que
   faltava virou uma a receber, prevista para a data do contrato; as horas foram para a
-  descrição. Contrato com material, retorno ou anotação clínica interrompe a migração,
+  descrição (junto do procedimento, quando havia os dois). Contrato sem valor, com material, retorno ou anotação clínica interrompe a migração,
   só com contagens na mensagem.
+
+## Notas fiscais — `core/domain/invoice.ts`, `core/use-cases/invoices.ts`
+
+- Uma **nota** (`invoices`) tem data de emissão, valor, número opcional e **uma** origem:
+  um atendimento ou uma outra receita, recebida ou a receber. Guarda a alíquota da
+  clínica no dia do registro; editar a nota ou a clínica não muda a alíquota dela.
+- **Faturamento** do mês = soma das notas emitidas nele. **Imposto** = valor × alíquota,
+  arredondado em cada nota. Nenhum dos dois depende de quando o dinheiro entrou.
+- A data não pode ser depois de hoje. Pode haver várias notas da mesma origem
+  (parcelas), e a soma pode passar do valor: a tela avisa, nada é recusado.
+- **"Com nota fiscal"** (`hasInvoice`) no atendimento ou na outra receita quer dizer "deve
+  ter nota". **A emitir** (`listPendingInvoices`) é o que está marcado e cujas notas
+  somam menos que o valor: atendimentos até hoje e toda outra receita, do mais antigo ao
+  mais novo, com o que falta (`missingInvoiceCents`).
+- A nota pode ser gravada junto com a origem (`invoice` na criação ou edição), na mesma
+  transação. Desmarcar "Com nota fiscal" ou excluir a origem é recusado enquanto ela
+  tiver nota. Mudar o valor da origem nunca muda a nota.
+- Excluir aqui não cancela a nota na prefeitura; o app só registra notas, não as emite.
+- **Registros antigos** (migration `0009_invoices`): cada recebimento marcado com nota
+  ganhou uma, com a data, o valor e a alíquota dele. O imposto e o lucro dos meses
+  passados não mudaram; o Faturamento deles é uma aproximação (a data real de emissão
+  não era guardada).
 
 ## Previsto (por atendimento) — `forecast`
 
@@ -156,32 +180,27 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
   não reduz o que os outros devem. As telas mostram "pago a mais R$ X" à parte. O
   saldo com sinal de um atendimento sai de `nettedBalanceCents`.
 
-## Realizado (por recebimento, regime de caixa) — `receiptBreakdown`
+## Realizado (por recebimento, regime de caixa) — `receiptCommissionCents`
 
-| Campo | Regra |
-|---|---|
-| Imposto | recebido × alíquota do recebimento, só se ele foi registrado com nota fiscal |
-| Comissão | recebido × % de comissão do recebimento |
-| Lucro | recebido − imposto − comissão |
-
-O material **não** é descontado aqui. Alíquota, nota e comissão são os termos
-congelados no recebimento (ver acima).
+Comissão = recebido × % de comissão congelado no recebimento, arredondada em cada um.
+O recebimento não tem imposto nem lucro próprios: o imposto é das notas e o lucro, do mês.
 
 ## Resumo mensal — `monthlySummary`
 
 | Coluna | Data de referência | Regra |
 |---|---|---|
-| Faturamento | data do atendimento | soma dos valores |
+| Faturamento (`invoicedCents`) | emissão da nota | soma das notas fiscais |
+| Imposto (`taxCents`) | emissão da nota | soma do imposto das mesmas notas |
+| Valor dos atendimentos (`billedCents`) | data do atendimento | soma dos valores, recebidos ou não |
 | Em aberto | data do atendimento | soma dos saldos positivos (valor − tudo que já foi recebido) |
 | Pago a mais | data do atendimento | soma do que passou do valor (`overpaidCents`) |
 | Nº de atendimentos | data do atendimento | contagem |
 | Material repassado | data do atendimento | soma do material |
 | Recebido | data do recebimento | soma dos recebimentos |
-| Imposto | data do recebimento | soma do imposto dos recebimentos |
 | Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos atendimentos do mês (`partnerTransfers`, ver "Repasse por parceiro") |
 | Repasse sem parceiro | data do atendimento | material de atendimentos sem parceiro: sai do lucro e não vai para ninguém |
 | Repasse total | — | soma dos repasses, inclusive a linha sem parceiro = comissões + material |
-| Lucro antes das despesas | — | soma do lucro dos recebimentos − material do mês |
+| Lucro antes das despesas | — | recebido − imposto − comissões − material |
 | Despesas | vencimento | despesas que **vencem** no mês, pagas ou não, só de grupos "entra no resultado" (`resultExpensesIn`; ver "Despesas") |
 | Lucro líquido | — | lucro antes das despesas − despesas |
 
@@ -199,10 +218,10 @@ Casos de uso (`core/use-cases/summaries.ts`):
   meses (`monthlySummaries`), a linha de totais e as colunas de repasse (as linhas
   de `transferRows` sobre o total do ano, mais "Repasse sem parceiro" quando houver).
   O ano é lido em um número fixo de consultas enxutas (`readPeriodRecords`:
-  atendimentos do ano com o recebido de cada um, recebimentos do ano — sem os nomes
+  atendimentos do ano com o recebido de cada um, recebimentos do ano, notas emitidas no ano — sem os nomes
   de paciente, pagador, procedimento e forma de pagamento —, despesas que vencem no ano,
-  parceiros) e distribuído pelos meses na aplicação: imposto e comissão são
-  arredondados por recebimento, então não dá para somar no banco.
+  parceiros) e distribuído pelos meses na aplicação: a comissão é
+  arredondada por recebimento e o imposto por nota, então não dá para somar no banco.
 - **Previsão e total do ano** (`isForecastMonth`, `realizedTotals`): mês depois do
   mês atual da clínica é **previsão** (`StatementMonth.forecast`) — as despesas que
   vencem nele já contam, o resto ainda vai acontecer. A linha de totais soma **só os meses
@@ -212,7 +231,7 @@ Casos de uso (`core/use-cases/summaries.ts`):
   um mês futuro também vem marcado (`MonthStatement.forecast`).
 - `getMonthStatement`: o detalhe do mês — o mesmo resumo e mais: recebido por
   origem (`receivedBySource`: atendimentos e outras receitas, pela data do
-  pagamento), faturamento por procedimento (`revenueByProcedure`; atendimentos sem
+  pagamento), quantas notas (`invoiceCount`), valor dos atendimentos por procedimento (`billedByProcedure`; atendimentos sem
   procedimento ficam em "Sem procedimento"), recebido por forma de pagamento (`totalsByMethod`), repasse
   por parceiro (`transfers`, as linhas de `transferRows`) e as despesas do mês por
   categoria (`expensesByCategory`: só grupos "entra no resultado", da maior para a menor).
@@ -221,9 +240,9 @@ Casos de uso (`core/use-cases/summaries.ts`):
 Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
 mesmos dados: os números são iguais ao centavo.
 
-Recebimento de um ano para atendimento de outro: o atendimento conta (faturamento, em
-aberto já descontando tudo que foi recebido, material) no ano da sua data; o dinheiro,
-o imposto e a comissão contam no ano do recebimento. `statements.test.ts` fixa o caso
+Recebimento de um ano para atendimento de outro: o atendimento conta (valor, em
+aberto já descontando tudo que foi recebido, material) no ano da sua data; o dinheiro
+e a comissão contam no ano do recebimento; o faturamento e o imposto, no da nota. `statements.test.ts` fixa o caso
 (atendimento de dezembro pago em janeiro).
 
 Meses aceitos em endereços e filtros: de 2000-01 a 2099-12 (`isKnownMonth`,
@@ -299,8 +318,8 @@ pagar.
 Dois níveis: **grupo → categoria**, cadastrados por clínica (desativados, nunca
 excluídos; nomes únicos por clínica ignorando maiúsculas e acentos). O grupo tem um
 **tipo**: "entra no resultado" (`result`, desconta do lucro do Resumo) ou "só no
-caixa" (`cash_only`: guia de imposto paga à mão, que o Resumo já calcula sobre os
-recebimentos; equipamentos; distribuição de lucros). Toda clínica nasce com o plano
+caixa" (`cash_only`: guia de imposto paga à mão, que o Resumo já calcula sobre as
+notas; equipamentos; distribuição de lucros). Toda clínica nasce com o plano
 padrão (`DEFAULT_CHART`, genérico) e pode mudá-lo; categoria pode trocar de grupo.
 
 ### Fluxo de caixa (DFC) — `core/domain/cash-flow.ts`, `core/use-cases/cash-flow.ts`
@@ -316,8 +335,8 @@ O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa 
   vencimento (previsão); a pagar que vence até o mês atual não conta (o dinheiro não
   saiu) e aparece em "Ainda a pagar" (`expenseCells`).
 - **Saldo do mês** = entradas − saídas, e o **acumulado no ano**.
-- **Imposto calculado** sobre os recebimentos: referência, não soma (a guia paga é
-  lançada como despesa do grupo Impostos).
+- **Imposto das notas do mês anterior**: o que vence no mês (janeiro lê dezembro).
+  Referência, não soma (a guia paga é lançada como despesa do grupo Impostos).
 - Mês depois do atual é previsão. `extendUntil` diz se há recorrência que ainda não
   chega ao fim do ano mostrado (a tela oferece "Gerar até").
 
@@ -450,8 +469,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 
 - Dinheiro é sempre inteiro em **centavos**; percentuais são inteiros em **pontos-base**
   (40% = 4000).
-- Imposto e comissão são arredondados ao centavo em cada recebimento. A planilha não
-  arredondava, então somas podem diferir dela em centavos.
+- A comissão é arredondada ao centavo em cada recebimento, e o imposto em cada nota.
 - **Valor digitado** (`parseBRL`): com vírgula, os pontos são separadores de milhar
   (`1.234,56`). Sem vírgula, um ponto seguido de **exatamente três dígitos** também é
   milhar: `1.234` vale R$ 1.234,00 e `12.345.678` vale R$ 12.345.678,00 (é como se

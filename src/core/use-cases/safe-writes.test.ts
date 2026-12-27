@@ -96,7 +96,7 @@ describe("recebido agora", () => {
 				date: "2027-03-10",
 				amountCents: 40_000,
 				paymentMethodName: "Pix",
-				terms: { partnerId: mine.partnerId, hasInvoice: true, commissionRateBps: 4000 },
+				terms: { partnerId: mine.partnerId, commissionRateBps: 4000 },
 			},
 		]);
 	});

@@ -88,8 +88,9 @@ describe("createOtherRevenue", () => {
 					of: "other",
 					payerName: "Prefeitura Exemplo",
 					description: "Horas de março",
+					hasInvoice: true,
 				},
-				breakdown: { taxCents: 12_000, commissionCents: 80_000 },
+				commissionCents: 80_000,
 			},
 		]);
 		expect(list.totals.receivedCents).toBe(200_000);
@@ -192,25 +193,27 @@ describe("updateOtherRevenue", () => {
 		});
 	}
 
-	it("changes invoice, partner and commission while expected", async () => {
+	it("changes partner and commission while expected", async () => {
 		const id = await create();
-		await edit(id, { terms: { hasInvoice: false, partnerId: mine.partnerId } });
+		await edit(id, { hasInvoice: false, terms: { partnerId: mine.partnerId } });
 		expect(await stored(id)).toMatchObject({
 			version: 2,
-			terms: { hasInvoice: false, commissionRateBps: 4000, taxRateBps: 600 },
+			hasInvoice: false,
+			terms: { partnerId: mine.partnerId, commissionRateBps: 4000 },
 		});
 	});
 
 	it("keeps the terms of what arrived, and changes the rest", async () => {
-		const id = await create();
+		const id = await create({ partnerId: mine.partnerId });
 		await receive(id);
-		await expect(
-			edit(id, { terms: { hasInvoice: false, partnerId: null } }),
-		).rejects.toThrow("não mudam depois de recebido");
-		await edit(id, { amountCents: 190_000, notes: "Conferido" });
+		await expect(edit(id, { terms: { partnerId: null } })).rejects.toThrow(
+			"não mudam depois de recebido",
+		);
+		await edit(id, { amountCents: 190_000, hasInvoice: false });
 		expect(await stored(id)).toMatchObject({
 			amountCents: 190_000,
-			terms: { hasInvoice: true },
+			hasInvoice: false,
+			terms: { partnerId: mine.partnerId, commissionRateBps: 4000 },
 		});
 	});
 
@@ -245,7 +248,7 @@ describe("isolation", () => {
 		await expect(undoOtherRevenue(app.repos, other, input)).rejects.toMatchObject(
 			missing,
 		);
-		await expect(deleteOtherRevenue(app.repos, other, { id })).rejects.toMatchObject(
+		await expect(deleteOtherRevenue(app.repos, other, input)).rejects.toMatchObject(
 			missing,
 		);
 		await expect(
@@ -265,9 +268,9 @@ describe("isolation", () => {
 		const paid = (await march()).receipts.find((item) => item.source.of === "entry");
 		expect(paid?.source).toMatchObject({ entryId });
 		await expect(
-			deleteOtherRevenue(app.repos, context, { id: paid?.id }),
+			deleteOtherRevenue(app.repos, context, { id: paid?.id, version: 1 }),
 		).rejects.toMatchObject({ code: "not_found" });
-		await deleteOtherRevenue(app.repos, context, { id });
+		await deleteOtherRevenue(app.repos, context, { id, version: 1 });
 		expect((await march()).receipts).toHaveLength(1);
 	});
 });

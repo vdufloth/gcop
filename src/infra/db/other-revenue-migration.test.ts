@@ -1,105 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import {
+	count,
+	entry,
+	insert,
+	receipt,
+	rows,
+	seedRegistry,
+	stamps,
+} from "../../test-support/old-rows.ts";
 import { databaseAt } from "../../test-support/old-schema.ts";
 import type { Db } from "./client.ts";
 import { runMigrations } from "./migrate.ts";
 
 /* Migration 0008: contracts leave `entries` and become other revenue. */
-
-const NOW = 1;
-
-/** Inserts a row of invented data straight into a table of the old schema. */
-function insert(db: Db, table: string, row: Record<string, unknown>): void {
-	const columns = Object.keys(row);
-	db.$client
-		.prepare(
-			`insert into ${table} (${columns.join(", ")}) values (${columns.map(() => "?").join(", ")})`,
-		)
-		.run(...Object.values(row));
-}
-
-const stamps = { created_at: NOW, updated_at: NOW };
-
-function seedRegistry(db: Db): void {
-	insert(db, "clinics", {
-		id: "c1",
-		slug: "exemplo",
-		name: "Clínica Exemplo",
-		time_zone: "America/Sao_Paulo",
-		tax_rate_bps: 600,
-		follow_up_alert_days: 7,
-		theme: "lavanda",
-		...stamps,
-	});
-	insert(db, "patients", {
-		id: "pat",
-		clinic_id: "c1",
-		name: "Paciente Teste",
-		search_name: "paciente teste",
-		active: 1,
-		version: 1,
-		...stamps,
-	});
-	insert(db, "payers", {
-		id: "pay",
-		clinic_id: "c1",
-		name: "Prefeitura Exemplo",
-		name_key: "prefeitura exemplo",
-		active: 1,
-		...stamps,
-	});
-	insert(db, "partners", {
-		id: "par",
-		clinic_id: "c1",
-		name: "Parceira A",
-		name_key: "parceira a",
-		commission_rate_bps: 4000,
-		active: 1,
-		...stamps,
-	});
-}
-
-function entry(db: Db, id: string, row: Record<string, unknown> = {}): void {
-	insert(db, "entries", {
-		id,
-		clinic_id: "c1",
-		kind: "contract",
-		date: "2027-02-03",
-		payer_id: "pay",
-		amount_cents: 200_000,
-		has_invoice: 1,
-		tax_rate_bps: 600,
-		commission_rate_bps: 0,
-		material_cents: 0,
-		version: 3,
-		...stamps,
-		...row,
-	});
-}
-
-function receipt(db: Db, id: string, entryId: string, row: Record<string, unknown>) {
-	insert(db, "receipts", {
-		id,
-		clinic_id: "c1",
-		entry_id: entryId,
-		date: "2027-02-28",
-		amount_cents: 100_000,
-		has_invoice: 1,
-		tax_rate_bps: 600,
-		commission_rate_bps: 0,
-		version: 1,
-		...stamps,
-		...row,
-	});
-}
-
-function rows(db: Db, id: string): Record<string, unknown> | undefined {
-	return db.$client.prepare("select * from receipts where id = ?").get(id) as
-		| Record<string, unknown>
-		| undefined;
-}
-
-const count = (db: Db, table: string) =>
-	(db.$client.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n;
 
 describe("migration of contracts to other revenue", () => {
 	let db: Db;
@@ -156,7 +69,6 @@ describe("migration of contracts to other revenue", () => {
 			amount_cents: 100_000,
 			partner_id: "par",
 			commission_rate_bps: 4000,
-			tax_rate_bps: 600,
 			has_invoice: 1,
 			notes: "parcela 1\ndo contrato",
 		});
@@ -206,6 +118,7 @@ describe("migration of contracts to other revenue", () => {
 	});
 
 	it.each([
+		["sem valor", (old: Db) => entry(old, "con", { amount_cents: 0 })],
 		["material", (old: Db) => entry(old, "con", { material_cents: 100 })],
 		[
 			"retorno",
@@ -250,14 +163,38 @@ describe("migration of contracts to other revenue", () => {
 		expect(kinds).toEqual([{ kind: "contract" }]);
 	});
 
+	it("keeps the procedure next to the description", () => {
+		insert(db, "procedures", {
+			id: "pro",
+			clinic_id: "c1",
+			name: "Consultoria",
+			name_key: "consultoria",
+			sort_order: 0,
+			active: 1,
+			...stamps,
+		});
+		entry(db, "con", { procedure_id: "pro", description: "Fevereiro" });
+		entry(db, "bare", { procedure_id: "pro" });
+		runMigrations(db);
+		expect(rows(db, "con")?.description).toBe("Fevereiro · Consultoria");
+		expect(rows(db, "bare")?.description).toBe("Consultoria");
+	});
+
+	it("stops with the old schema intact when a row already points to nothing", () => {
+		entry(db, "con");
+		db.$client.pragma("foreign_keys = OFF");
+		receipt(db, "r1", "gone", {});
+		db.$client.pragma("foreign_keys = ON");
+		expect(() => runMigrations(db)).toThrow(/before the migrations: 1 rows/);
+		expect(db.$client.prepare("select kind from entries").all()).toHaveLength(1);
+	});
+
 	it("refuses a receipt of an entry without a date, and one of both or neither", () => {
 		entry(db, "app", { kind: "appointment", patient_id: "pat", payer_id: null });
 		runMigrations(db);
 		const base = {
 			clinic_id: "c1",
 			amount_cents: 1,
-			has_invoice: 0,
-			tax_rate_bps: 0,
 			commission_rate_bps: 0,
 			version: 1,
 			...stamps,
@@ -266,7 +203,8 @@ describe("migration of contracts to other revenue", () => {
 			{ id: "a", entry_id: "app", expected_date: "2027-03-01" },
 			{ id: "b", entry_id: "app", payer_id: "pay", date: "2027-03-01" },
 			{ id: "c", date: "2027-03-01" },
-			{ id: "d", payer_id: "pay" },
+			{ id: "d", payer_id: "pay", has_invoice: 0 },
+			{ id: "e", payer_id: "pay", date: "2027-03-01" },
 		];
 		for (const row of refused) {
 			expect(() => insert(db, "receipts", { ...base, ...row })).toThrow(/CHECK/);

@@ -6,12 +6,13 @@
 
 /**
  * The last choices made in the entry form: partner, payment method and the
- * invoice switch.
+ * invoice switch, with whether the invoice was already issued.
  */
 export interface EntryChoices {
 	partnerId: string;
 	paymentMethodId: string;
 	hasInvoice: boolean;
+	invoiceIssued: boolean;
 }
 
 /** Who the choices belong to. */
@@ -60,12 +61,16 @@ function text(value: unknown): string | undefined {
 /** Keeps only the fields that have the expected type; anything else is dropped. */
 function knownChoices(stored: unknown): Partial<EntryChoices> {
 	if (typeof stored !== "object" || stored === null) return {};
-	const { partnerId, paymentMethodId, hasInvoice } = stored as Record<string, unknown>;
+	const { partnerId, paymentMethodId, hasInvoice, invoiceIssued } = stored as Record<
+		string,
+		unknown
+	>;
 	const known: Partial<EntryChoices> = {};
 	if (text(partnerId) !== undefined) known.partnerId = text(partnerId);
 	if (text(paymentMethodId) !== undefined)
 		known.paymentMethodId = text(paymentMethodId);
 	if (typeof hasInvoice === "boolean") known.hasInvoice = hasInvoice;
+	if (typeof invoiceIssued === "boolean") known.invoiceIssued = invoiceIssued;
 	return known;
 }
 

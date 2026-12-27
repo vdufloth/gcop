@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import {
 	type CreateOtherRevenueInput,
 	createOtherRevenue,
-	type DeleteOtherRevenueInput,
 	deleteOtherRevenue,
 	listExpectedRevenue,
 	type OtherRevenueVersionInput,
@@ -54,7 +53,7 @@ export const markOtherRevenueExpected = createServerFn({ method: "POST" })
 
 export const removeOtherRevenue = createServerFn({ method: "POST" })
 	.middleware([withClinic])
-	.validator(clinicRequest<DeleteOtherRevenueInput>())
+	.validator(clinicRequest<OtherRevenueVersionInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => deleteOtherRevenue(repositories(), context, data.input));
 	});

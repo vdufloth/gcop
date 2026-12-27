@@ -175,26 +175,21 @@ function Receipts() {
 			<StatCards
 				cards={[
 					{ label: "Recebido", valueCents: totals.receivedCents },
-					{ label: "Imposto", valueCents: totals.taxCents },
 					{ label: "Comissão", valueCents: totals.commissionCents },
-					{
-						label: "Lucro dos recebimentos",
-						valueCents: totals.profitCents,
-						note: "antes de material e despesas",
-					},
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
 				{counted(totals.count, "recebimento", "recebimentos")}
-				{narrowed ? " no filtro" : " no mês"}. O “Lucro líquido” do{" "}
+				{narrowed ? " no filtro" : " no mês"}. O lucro, com imposto, material e
+				despesas, está no{" "}
 				<Link
 					to="/$clinic/resumo/$month"
 					params={{ clinic, month: list.month }}
 					className="underline"
 				>
 					Resumo do mês
-				</Link>{" "}
-				ainda desconta material e despesas.
+				</Link>
+				.
 			</p>
 			<MethodTotals rows={byMethod} />
 			{receipts.length === 0 ? (

@@ -5,9 +5,12 @@ import { formatBRL } from "../core/domain/money.ts";
 /** What the save button says while the warnings on screen were already confirmed. */
 export const SAVE_ANYWAY = "Salvar mesmo assim";
 
+/** Whose amount is in question: a receipt's, the entry's own, or expected money's. */
+type Subject = "receipt" | "entry" | "expected";
+
 function overpaymentText(
 	concern: Extract<Concern, { kind: "overpayment" }>,
-	subject: "receipt" | "entry",
+	subject: Subject,
 ): { title: string; detail: string } {
 	const excess = formatBRL(concern.excessCents);
 	if (subject === "entry") {
@@ -17,15 +20,15 @@ function overpaymentText(
 		};
 	}
 	return {
-		title: `O valor passa do saldo do atendimento (${formatBRL(concern.balanceCents)}).`,
+		title:
+			subject === "expected"
+				? `O valor passa do previsto (${formatBRL(concern.balanceCents)}).`
+				: `O valor passa do saldo do atendimento (${formatBRL(concern.balanceCents)}).`,
 		detail: `Serão ${excess} recebidos a mais.`,
 	};
 }
 
-function textOf(
-	concern: Concern,
-	subject: "receipt" | "entry",
-): { title: string; detail: string } {
+function textOf(concern: Concern, subject: Subject): { title: string; detail: string } {
 	if (concern.kind === "overpayment") return overpaymentText(concern, subject);
 	return {
 		title: `A data ${formatDate(concern.date)} está a mais de um ano de hoje.`,
@@ -44,8 +47,7 @@ export function ConcernWarnings({
 	subject,
 }: {
 	concerns: Concern[];
-	/** Whether the amount in question is a receipt's or the entry's own. */
-	subject: "receipt" | "entry";
+	subject: Subject;
 }) {
 	if (concerns.length === 0) return null;
 	return (

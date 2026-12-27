@@ -180,14 +180,13 @@ test.describe("new entry", () => {
 		await expectStatus(page, "Pago");
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 300,00");
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 0,00");
-		// One receipt, dated as the entry: tax 18,00, commission 120,00, profit 162,00.
+		// One receipt, dated as the entry: 40% of commission.
 		await expect(page.getByRole("button", { name: /^Editar recebimento/ })).toHaveCount(
 			1,
 		);
 		await expect(page.getByText("15/03/2027 · Pix")).toBeVisible();
-		await expect(
-			page.getByText("Imposto R$ 18,00 · Comissão R$ 120,00 · Lucro R$ 162,00"),
-		).toBeVisible();
+		// (The forecast says "Comissão (40%)".)
+		await expect(page.getByText("Comissão R$ 120,00", { exact: true })).toBeVisible();
 	});
 
 	test("a date more than a year away is saved only after a second confirmation", async ({
@@ -273,7 +272,7 @@ async function expectListed(page: Page, entries: SeededEntry[], counted: string)
 	const totals = listTotals(entries);
 	await expect(page.getByText(counted)).toBeVisible();
 	await expect(listRows(page)).toHaveCount(entries.length);
-	await expect(figureOf(page, "Faturado")).toHaveText(brl(totals.billed));
+	await expect(figureOf(page, "Valor")).toHaveText(brl(totals.billed));
 	await expect(figureOf(page, "Recebido destes atendimentos")).toHaveText(
 		brl(totals.received),
 	);
@@ -449,7 +448,7 @@ test.describe("a long month", () => {
 		expect(total).toBeGreaterThan(50);
 		const billed = LONG_ENTRIES.reduce((sum, entry) => sum + entry.amount, 0);
 		await expect(page.getByText(`${total} atendimentos no mês`)).toBeVisible();
-		await expect(figureOf(page, "Faturado")).toHaveText(brl(billed));
+		await expect(figureOf(page, "Valor")).toHaveText(brl(billed));
 		await expect(listRows(page)).toHaveCount(50);
 		await expect(
 			page.getByText(`Mostrando 50 de ${total} atendimentos.`),

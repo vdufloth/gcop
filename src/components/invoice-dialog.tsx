@@ -1,0 +1,104 @@
+import { useState } from "react";
+import type { IsoDate } from "../core/domain/dates.ts";
+import { newId } from "../core/domain/id.ts";
+import { type Cents, formatBRL } from "../core/domain/money.ts";
+import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
+import { addInvoice, saveInvoice } from "../server/invoices.functions.ts";
+import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import { InvoiceInputs } from "./invoice-line.tsx";
+
+/** What a new invoice is for, and how much is still to be invoiced of it. */
+export interface InvoiceTarget {
+	source: InvoiceSource;
+	who: string;
+	missingCents: Cents;
+}
+
+/**
+ * Registers an invoice of `target`, filled in with today and what is missing,
+ * or edits `invoice`. Mount it only while it is open.
+ */
+export function InvoiceDialog({
+	clinic,
+	today,
+	target,
+	invoice,
+	onClose,
+	onSaved,
+}: {
+	clinic: string;
+	today: IsoDate;
+	target?: InvoiceTarget;
+	invoice?: InvoiceListItem;
+	onClose: () => void;
+	onSaved: (message: string) => Promise<void>;
+}) {
+	const [newInvoiceId] = useState(() => newId());
+	const [fields, setFields] = useState(() => ({
+		issueDate: invoice?.issueDate ?? today,
+		// An invoice above the value is allowed, but there is nothing to suggest then.
+		amountCents: (invoice?.amountCents ?? (target?.missingCents || null)) as
+			| Cents
+			| null
+			| undefined,
+		number: invoice?.number ?? "",
+	}));
+	const missing = target?.missingCents ?? null;
+	const excess =
+		missing !== null && fields.amountCents ? fields.amountCents - missing : 0;
+
+	async function submit(): Promise<SubmitOutcome> {
+		const { issueDate, number } = fields;
+		const amountCents = fields.amountCents ?? null;
+		if (amountCents === null) {
+			return { error: "Valor inválido. Use um número como 150,00." };
+		}
+		const values = { issueDate, amountCents, number };
+		if (invoice) {
+			const { id, version } = invoice;
+			const result = await saveInvoice({
+				data: { clinicSlug: clinic, input: { ...values, id, version } },
+			});
+			if (!result.ok) return failureOf(result);
+			await onSaved("Nota fiscal salva.");
+			return "done";
+		}
+		if (!target) return "done";
+		const result = await addInvoice({
+			data: {
+				clinicSlug: clinic,
+				input: { ...values, id: newInvoiceId, source: target.source },
+			},
+		});
+		if (!result.ok) return failureOf(result);
+		await onSaved("Nota fiscal registrada.");
+		return "done";
+	}
+
+	return (
+		<FormDialog
+			open
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={invoice ? "Editar nota fiscal" : "Registrar nota fiscal"}
+			description={invoice?.who ?? target?.who}
+			onSubmit={submit}
+		>
+			<InvoiceInputs
+				today={today}
+				issueDate={fields.issueDate}
+				amountCents={fields.amountCents ?? null}
+				number={fields.number}
+				onChange={(changes) => setFields((current) => ({ ...current, ...changes }))}
+			/>
+			{excess > 0 ? (
+				<p role="status" className="text-sm text-muted-foreground">
+					{missing === 0
+						? "As notas já registradas cobrem o valor todo."
+						: `A nota passa em ${formatBRL(excess)} do que falta emitir.`}
+				</p>
+			) : null}
+		</FormDialog>
+	);
+}

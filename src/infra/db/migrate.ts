@@ -16,8 +16,8 @@ function hasTable(db: Db, name: string): boolean {
 
 /**
  * Migration 0008 turns contracts into other revenue, which has no material, no
- * follow-up and no clinical note. Nothing is thrown away silently: a contract
- * with one of them stops the migration before anything is written. The message
+ * follow-up, no clinical note and always an amount. Nothing is thrown away
+ * silently: a contract that would lose something stops the migration before anything is written. The message
  * has counts only, never a record.
  */
 function assertContractsCanLeave(db: Db): void {
@@ -37,17 +37,18 @@ function assertContractsCanLeave(db: Db): void {
 	const material = contractsWith("e.material_cents > 0");
 	const followUps = contractsWith(linkedIn("follow_ups"));
 	const notes = hasNotes ? contractsWith(linkedIn("clinical_notes")) : 0;
-	if (material + followUps + notes === 0) return;
+	const empty = contractsWith(`e.amount_cents = 0 and not ${linkedIn("receipts")}`);
+	if (material + followUps + notes + empty === 0) return;
 	throw new Error(
-		`Migração interrompida, nada foi gravado. Contratos com material: ${material}; com retorno: ${followUps}; com anotação clínica: ${notes}.`,
+		`Migração interrompida, nada foi gravado. Contratos com material: ${material}; com retorno: ${followUps}; com anotação clínica: ${notes}; sem valor: ${empty}.`,
 	);
 }
 
-/** Refuses to go on when a migration left a row pointing to nothing. */
-function assertForeignKeys(db: Db): void {
+/** Refuses to go on when a row points to nothing. */
+function assertForeignKeys(db: Db, when: "before" | "after"): void {
 	const broken = db.$client.pragma("foreign_key_check") as unknown[];
 	if (broken.length === 0) return;
-	throw new Error(`Foreign keys broken after the migrations: ${broken.length} rows.`);
+	throw new Error(`Foreign keys broken ${when} the migrations: ${broken.length} rows.`);
 }
 
 /**
@@ -57,14 +58,16 @@ function assertForeignKeys(db: Db): void {
  *
  * Foreign keys are off while the migrations run, as SQLite asks for when a
  * table is rebuilt (dropping it would otherwise count as deleting its rows),
- * and are checked before anything else happens.
+ * and are checked on both sides of them.
  */
 export function runMigrations(db: Db, migrationsFolder = "./drizzle"): void {
+	// Before too: a row already broken must stop here, with the old schema intact.
+	assertForeignKeys(db, "before");
 	assertContractsCanLeave(db);
 	db.$client.pragma("foreign_keys = OFF");
 	try {
 		migrate(db, { migrationsFolder });
-		assertForeignKeys(db);
+		assertForeignKeys(db, "after");
 	} finally {
 		db.$client.pragma("foreign_keys = ON");
 	}

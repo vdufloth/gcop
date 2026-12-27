@@ -12,8 +12,10 @@ import {
 	EXPENSE_SERIES,
 	FOLLOW_UP_ALERT_DAYS,
 	FOLLOW_UPS,
+	INVOICES,
 	type ModelEntry,
 	type ModelFollowUp,
+	type ModelInvoice,
 	type ModelReceipt,
 	type ModelRevenue,
 	ONE_OFF_EXPENSES,
@@ -100,15 +102,57 @@ export function settlementOf(key: string): Settlement {
 	return settle(entryOf(key));
 }
 
-/** Tax, commission and profit of one receipt, from the terms it froze. */
-export function receiptBreakdown(receipt: ModelReceipt): {
-	tax: number;
-	commission: number;
-	profit: number;
-} {
-	const tax = receipt.terms.invoice ? share(receipt.amount, TAX_RATE_BPS) : 0;
-	const commission = share(receipt.amount, receipt.terms.commissionBps);
-	return { tax, commission, profit: receipt.amount - tax - commission };
+/** Commission of one receipt, from the terms it froze. */
+export function receiptCommission(receipt: ModelReceipt): number {
+	return share(receipt.amount, receipt.terms.commissionBps);
+}
+
+/** The invoices issued in a month, the newest first. */
+export function invoicesOf(month: string): ModelInvoice[] {
+	return INVOICES.filter((invoice) => invoice.issued.startsWith(month)).sort((a, b) =>
+		b.issued.localeCompare(a.issued),
+	);
+}
+
+export function invoiceTax(invoice: ModelInvoice): number {
+	return share(invoice.amount, TAX_RATE_BPS);
+}
+
+export interface PendingInvoice {
+	key: string;
+	date: string;
+	amount: number;
+	missing: number;
+}
+
+/**
+ * What is marked "com nota" and its invoices do not cover: entries up to today
+ * and other revenue, received or not. The oldest first.
+ */
+export function pendingInvoices(): PendingInvoice[] {
+	const sources = [
+		...ENTRIES.filter((entry) => entry.date <= TODAY).map((entry) => ({
+			key: entry.key,
+			date: entry.date,
+			amount: entry.amount,
+			invoice: currentTerms(entry).invoice,
+		})),
+		...OTHER_REVENUES.map((revenue) => ({
+			key: revenue.key,
+			date: revenue.expected ?? revenue.date ?? "",
+			amount: revenue.amount,
+			invoice: revenue.terms.invoice,
+		})),
+	];
+	return sources
+		.filter((source) => source.invoice)
+		.map(({ key, date, amount }) => {
+			const issued = INVOICES.filter((invoice) => invoice.of === key);
+			const missing = amount - sum(issued.map((invoice) => invoice.amount));
+			return { key, date, amount, missing };
+		})
+		.filter((source) => source.missing > 0)
+		.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The other revenue that arrived, as receipts. */
@@ -352,7 +396,10 @@ export function cashFlow(year: number): CashFlowModel {
 		balance,
 		cumulative,
 		unpaid,
-		tax: summaries.map((month) => month.tax),
+		// Due in the month after the invoices: January pays December's.
+		tax: [`${year - 1}-12`, ...months.slice(0, -1)].map(
+			(month) => monthSummary(month).tax,
+		),
 	};
 }
 
@@ -365,6 +412,9 @@ export interface TransferLine {
 export interface MonthSummary {
 	month: string;
 	entries: number;
+	/** "Valor dos atendimentos": received or not. */
+	value: number;
+	/** "Faturamento": the invoices issued in the month. */
 	revenue: number;
 	open: number;
 	overpaid: number;
@@ -391,7 +441,7 @@ function lineOf(summary: MonthSummary, key: TransferKey): TransferLine {
 function addEntry(summary: MonthSummary, entry: ModelEntry): void {
 	const settled = settle(entry);
 	summary.entries += 1;
-	summary.revenue += entry.amount;
+	summary.value += entry.amount;
 	summary.open += settled.open;
 	summary.overpaid += settled.overpaid;
 	summary.material += entry.material;
@@ -403,9 +453,8 @@ function addEntry(summary: MonthSummary, entry: ModelEntry): void {
 }
 
 function addReceipt(summary: MonthSummary, receipt: ModelReceipt): void {
-	const { tax, commission } = receiptBreakdown(receipt);
+	const commission = receiptCommission(receipt);
 	summary.received += receipt.amount;
-	summary.tax += tax;
 	summary.commission += commission;
 	if (receipt.terms.partner === null) return;
 	const line = lineOf(summary, receipt.terms.partner);
@@ -413,11 +462,15 @@ function addReceipt(summary: MonthSummary, receipt: ModelReceipt): void {
 	line.total += commission;
 }
 
-/** The monthly summary: entries by their date, money by the receipt's date. */
+/**
+ * The monthly summary: entries by their date, money by the receipt's date,
+ * revenue and tax by the invoice's.
+ */
 export function monthSummary(month: string): MonthSummary {
 	const summary: MonthSummary = {
 		month,
 		entries: 0,
+		value: 0,
 		revenue: 0,
 		open: 0,
 		overpaid: 0,
@@ -438,6 +491,10 @@ export function monthSummary(month: string): MonthSummary {
 	for (const receipt of allReceipts()) {
 		if (receipt.date.startsWith(month)) addReceipt(summary, receipt);
 	}
+	for (const invoice of invoicesOf(month)) {
+		summary.revenue += invoice.amount;
+		summary.tax += invoiceTax(invoice);
+	}
 	summary.transferTotal = summary.commission + summary.material;
 	summary.profitBeforeExpenses =
 		summary.received - summary.tax - summary.commission - summary.material;
@@ -451,6 +508,7 @@ export type YearTotals = Omit<MonthSummary, "month" | "forecast" | "transfers"> 
 
 const SUMMED: (keyof YearTotals & keyof MonthSummary)[] = [
 	"entries",
+	"value",
 	"revenue",
 	"open",
 	"overpaid",
@@ -467,6 +525,7 @@ const SUMMED: (keyof YearTotals & keyof MonthSummary)[] = [
 function emptyTotals(): YearTotals {
 	return {
 		entries: 0,
+		value: 0,
 		revenue: 0,
 		open: 0,
 		overpaid: 0,
@@ -562,7 +621,7 @@ export function partnerReport(partner: PartnerKey, month: string): PartnerReport
 			receivedOn: receipt.date,
 			amount: receipt.amount,
 			commissionBps: receipt.terms.commissionBps,
-			commission: receiptBreakdown(receipt).commission,
+			commission: receiptCommission(receipt),
 		});
 	}
 	commissions.sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
@@ -674,8 +733,8 @@ export function receivedBySource(month: string): Record<"entry" | "other", Sourc
 	};
 }
 
-/** Revenue of the month's entries per procedure label: `{ Limpeza: { entries, billed } }`. */
-export function revenueByProcedure(
+/** Value of the month's entries per procedure label: `{ Limpeza: { entries, billed } }`. */
+export function valueByProcedure(
 	month: string,
 ): Record<string, { entries: number; billed: number }> {
 	const lines: Record<string, { entries: number; billed: number }> = {};

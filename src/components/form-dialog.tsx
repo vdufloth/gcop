@@ -1,6 +1,13 @@
 import { useRouter } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import {
+	createContext,
+	type FormEvent,
+	type ReactNode,
+	useContext,
+	useRef,
+	useState,
+} from "react";
 import { focusDialogStart, SAFE_ACTION_ATTRIBUTE } from "../lib/dialog-start.ts";
 import { focusFirstInvalid } from "../lib/focus-invalid.ts";
 import { isOpenCombobox } from "../lib/open-combobox.ts";
@@ -40,6 +47,19 @@ export interface FormExit {
 	label: string;
 	/** Runs after the dialog closed. */
 	onLeave: () => void;
+}
+
+const LeaveForm = createContext<(onLeave: () => void) => void>((onLeave) => onLeave());
+
+/**
+ * For something among the fields that swaps the form for another one: leaves
+ * like an exit does, asking "Descartar alterações?" first when something was
+ * typed.
+ *
+ * Example: `const leave = useLeaveForm()`, then `leave(() => openTheOther())`.
+ */
+export function useLeaveForm(): (onLeave: () => void) => void {
+	return useContext(LeaveForm);
 }
 
 interface FormDialogProps {
@@ -118,9 +138,9 @@ export function FormDialog({
 	}
 
 	/** An exit closes the form like Escape does: it asks first when dirty. */
-	function leaveBy(exit: FormExit) {
+	function leaveTo(onLeave: () => void) {
 		if (pending) return;
-		afterClose.current = exit.onLeave;
+		afterClose.current = onLeave;
 		if (dirty) return setAskingDiscard(true);
 		close();
 	}
@@ -204,7 +224,7 @@ export function FormDialog({
 								{description}
 							</DialogDescription>
 						) : null}
-						{children}
+						<LeaveForm value={leaveTo}>{children}</LeaveForm>
 						{exits.length > 0 && !askingDiscard ? (
 							<div className="flex flex-wrap gap-2 border-t pt-4">
 								{exits.map((exit) => (
@@ -214,7 +234,7 @@ export function FormDialog({
 										variant="outline"
 										size="sm"
 										disabled={pending}
-										onClick={() => leaveBy(exit)}
+										onClick={() => leaveTo(exit.onLeave)}
 									>
 										{exit.label}
 									</Button>

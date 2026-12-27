@@ -2,9 +2,10 @@ import { type IsoDate, isInMonth, monthOf, type YearMonth } from "./dates.ts";
 import {
 	type Entry,
 	type ReceiptTerms,
-	receiptBreakdown,
+	receiptCommissionCents,
 	settlement,
 } from "./entry.ts";
+import { type InvoiceFinancials, invoiceTotals } from "./invoice.ts";
 import type { Cents } from "./money.ts";
 import {
 	type PartnerTransfer,
@@ -30,8 +31,17 @@ export interface SummaryReceipt {
 	terms: ReceiptTerms;
 }
 
+/** An invoice as far as a statement needs it. */
+export interface SummaryInvoice extends InvoiceFinancials {
+	issueDate: IsoDate;
+}
+
 export interface MonthlySummary {
 	month: YearMonth;
+	/** "Faturamento": the invoices issued in the month. */
+	invoicedCents: Cents;
+	/** Tax of those same invoices; it falls due in the month after. */
+	taxCents: Cents;
 	/** The value of the entries, by entry date. */
 	billedCents: Cents;
 	/** Sum of the balances still to receive; overpaid entries count as zero. */
@@ -42,7 +52,6 @@ export interface MonthlySummary {
 	materialCents: Cents;
 	/** By receipt date (cash basis). */
 	receivedCents: Cents;
-	taxCents: Cents;
 	/** Commissions of the month's receipts, whoever the partner is. */
 	commissionCents: Cents;
 	/** One line per partner with movement, plus the line without partner (`partnerTransfers`). */
@@ -80,52 +89,48 @@ function billedIn(month: YearMonth, entries: Iterable<SummaryEntry>): Billed {
 	return billed;
 }
 
-interface Cash {
-	receivedCents: Cents;
-	taxCents: Cents;
-	commissionCents: Cents;
-	profitCents: Cents;
-}
+type Cash = Pick<MonthlySummary, "receivedCents" | "commissionCents">;
 
 /** What follows the receipt date, with the terms frozen on each receipt. */
 function cashIn(month: YearMonth, receipts: Iterable<SummaryReceipt>): Cash {
-	const cash: Cash = {
-		receivedCents: 0,
-		taxCents: 0,
-		commissionCents: 0,
-		profitCents: 0,
-	};
+	const cash: Cash = { receivedCents: 0, commissionCents: 0 };
 	for (const receipt of receipts) {
 		if (!isInMonth(receipt.date, month)) continue;
-		const breakdown = receiptBreakdown(receipt.terms, receipt.amountCents);
 		cash.receivedCents += receipt.amountCents;
-		cash.taxCents += breakdown.taxCents;
-		cash.commissionCents += breakdown.commissionCents;
-		cash.profitCents += breakdown.profitCents;
+		cash.commissionCents += receiptCommissionCents(receipt.terms, receipt.amountCents);
 	}
 	return cash;
 }
 
 /**
- * Monthly statement. Revenue, open balance, entry count and material follow
- * the entry date; received, tax, commission and profit follow the receipt
- * date and the terms frozen on each receipt. The inputs may contain other months; they are filtered here.
+ * Monthly statement. Revenue and tax follow the issue date of the invoices;
+ * received and commission follow the receipt date and the terms frozen on each
+ * receipt; the value of the entries, their open balance, count and material
+ * follow the entry date. The inputs may contain other months; they are
+ * filtered here.
  */
 export function monthlySummary(input: {
 	month: YearMonth;
 	entries: Iterable<SummaryEntry>;
 	receipts: Iterable<SummaryReceipt>;
+	invoices: Iterable<SummaryInvoice>;
 	expensesCents: Cents;
 }): MonthlySummary {
 	const { month, expensesCents } = input;
 	const entries = [...input.entries];
 	const receipts = [...input.receipts];
 	const billed = billedIn(month, entries);
-	const { profitCents, ...cash } = cashIn(month, receipts);
+	const cash = cashIn(month, receipts);
+	const { invoicedCents, taxCents } = invoiceTotals(
+		[...input.invoices].filter((invoice) => isInMonth(invoice.issueDate, month)),
+	);
 	const partners = partnerTransfers({ month, entries, receipts });
-	const profitBeforeExpensesCents = profitCents - billed.materialCents;
+	const profitBeforeExpensesCents =
+		cash.receivedCents - taxCents - cash.commissionCents - billed.materialCents;
 	return {
 		month,
+		invoicedCents,
+		taxCents,
 		...billed,
 		...cash,
 		partners,
@@ -136,12 +141,13 @@ export function monthlySummary(input: {
 	};
 }
 
-function groupByMonth<T extends { date: IsoDate }>(
+function groupByMonth<T>(
 	rows: Iterable<T>,
+	dateOf: (row: T) => IsoDate,
 ): Map<YearMonth, T[]> {
 	const byMonth = new Map<YearMonth, T[]>();
 	for (const row of rows) {
-		const month = monthOf(row.date);
+		const month = monthOf(dateOf(row));
 		const bucket = byMonth.get(month);
 		if (bucket) bucket.push(row);
 		else byMonth.set(month, [row]);
@@ -150,25 +156,28 @@ function groupByMonth<T extends { date: IsoDate }>(
 }
 
 /**
- * The statement of each of `months`, reading every entry and receipt once
+ * The statement of each of `months`, reading every entry, receipt and invoice once
  * (they are grouped by month first, not filtered again for each month).
  *
  * Example: `monthlySummaries({ months: monthsOfYear(2027), entries, receipts,
- * expensesOf: (month) => resultExpensesIn(expenses, month, kindOf) })` → twelve summaries.
+ * invoices, expensesOf: (month) => resultExpensesIn(expenses, month, kindOf) })` → twelve summaries.
  */
 export function monthlySummaries(input: {
 	months: readonly YearMonth[];
 	entries: Iterable<SummaryEntry>;
 	receipts: Iterable<SummaryReceipt>;
+	invoices: Iterable<SummaryInvoice>;
 	expensesOf: (month: YearMonth) => Cents;
 }): MonthlySummary[] {
-	const entries = groupByMonth(input.entries);
-	const receipts = groupByMonth(input.receipts);
+	const entries = groupByMonth(input.entries, (entry) => entry.date);
+	const receipts = groupByMonth(input.receipts, (receipt) => receipt.date);
+	const invoices = groupByMonth(input.invoices, (invoice) => invoice.issueDate);
 	return input.months.map((month) =>
 		monthlySummary({
 			month,
 			entries: entries.get(month) ?? [],
 			receipts: receipts.get(month) ?? [],
+			invoices: invoices.get(month) ?? [],
 			expensesCents: input.expensesOf(month),
 		}),
 	);
@@ -178,13 +187,14 @@ export function monthlySummaries(input: {
 export type SummaryTotals = Omit<MonthlySummary, "month">;
 
 const SUMMED_COLUMNS = [
+	"invoicedCents",
+	"taxCents",
 	"billedCents",
 	"openCents",
 	"overpaidCents",
 	"entryCount",
 	"materialCents",
 	"receivedCents",
-	"taxCents",
 	"commissionCents",
 	"transferTotalCents",
 	"profitBeforeExpensesCents",

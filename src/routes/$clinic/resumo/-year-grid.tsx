@@ -107,7 +107,7 @@ function MonthHeader({
 
 function legend(statement: YearlyStatement): string {
 	const basis =
-		"Valores em R$. Faturamento, atendimentos, material e em aberto seguem a data do atendimento; recebido, imposto, comissões e lucro, a data do pagamento. Clique no mês para ver de onde vem cada número.";
+		"Valores em R$. Faturamento e imposto seguem a emissão das notas fiscais; recebido e comissões, a data do pagamento; atendimentos, material e em aberto, a data do atendimento. Clique no mês para ver de onde vem cada número.";
 	if (!statement.months.some((month) => month.forecast)) return basis;
 	const forecast =
 		statement.totals === null

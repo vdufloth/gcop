@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
 import {
-	type ReceiptBreakdown,
-	receiptBreakdown,
+	receiptCommissionCents,
 	receiptTermsOf,
 	type Settlement,
 	settlement,
@@ -74,9 +73,9 @@ export type UpdateReceiptInput = z.input<typeof updateReceiptInput>;
 export type DeleteReceiptInput = z.input<typeof deleteReceiptInput>;
 export type ListReceiptsInput = z.input<typeof listReceiptsInput>;
 
-/** A receipt with its cash-basis tax, commission and profit. */
+/** A receipt with its commission. */
 export interface ReceiptView extends ReceiptListItem {
-	breakdown: ReceiptBreakdown;
+	commissionCents: Cents;
 }
 
 export type { MethodTotal, ReceiptTotals } from "../domain/totals.ts";
@@ -90,11 +89,11 @@ export interface ReceiptMonth {
 	byMethod: MethodTotal[];
 }
 
-/** Adds the cash-basis breakdown, computed with the terms frozen on the receipt. */
+/** Adds the commission, computed with the terms frozen on the receipt. */
 export function receiptView(receipt: ReceiptListItem): ReceiptView {
 	return {
 		...receipt,
-		breakdown: receiptBreakdown(receipt.terms, receipt.amountCents),
+		commissionCents: receiptCommissionCents(receipt.terms, receipt.amountCents),
 	};
 }
 
@@ -158,8 +157,8 @@ export async function listReceipts(
 
 /**
  * Records one payment (or installment) of an entry and returns its new
- * balance. The receipt freezes the entry's invoice flag, tax rate, commission
- * rate and partner of this moment: editing the entry later does not change it.
+ * balance. The receipt freezes the entry's commission rate and partner of
+ * this moment: editing the entry later does not change it.
  *
  * Idempotent on `id`: a repeat with an id this clinic already has answers that
  * receipt and writes nothing. An id that belongs to another clinic is refused.

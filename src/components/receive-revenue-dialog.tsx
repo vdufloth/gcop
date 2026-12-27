@@ -1,8 +1,14 @@
 import { useState } from "react";
+import {
+	concernsKey,
+	mustConfirm,
+	receiptConcerns,
+} from "../core/domain/confirmation.ts";
 import { formatDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
 import { markOtherRevenueReceived } from "../server/other-revenues.functions.ts";
+import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
@@ -35,15 +41,31 @@ export function ReceiveRevenueDialog({
 	const [restId] = useState(() => newId());
 	const [typed, setTyped] = useState<Cents | null>(revenue.amountCents);
 	const [keepRest, setKeepRest] = useState(true);
+	const [date, setDate] = useState(options.today);
+	/** `concernsKey` of what the user already agreed to save. */
+	const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
+	const concerns =
+		typed === null
+			? []
+			: receiptConcerns({
+					balanceCents: revenue.amountCents,
+					amountCents: typed,
+					date,
+					today: options.today,
+				});
 	const restCents = typed === null ? 0 : revenue.amountCents - typed;
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		if (typed === null) return { error: "Valor inválido. Use um número como 150,00." };
+		if (mustConfirm(concerns, confirmedKey)) {
+			setConfirmedKey(concernsKey(concerns));
+			return "stay";
+		}
 		const paymentMethodId = String(form.get("paymentMethodId") ?? "");
 		const input = {
 			id: revenue.id,
 			version: revenue.version,
-			date: String(form.get("date") ?? ""),
+			date,
 			amountCents: typed,
 			paymentMethodId,
 			keepRest: restCents > 0 && keepRest,
@@ -69,7 +91,11 @@ export function ReceiveRevenueDialog({
 					? `${formatBRL(revenue.amountCents)} previstos para ${formatDate(revenue.expectedDate)}.`
 					: undefined
 			}
-			submitLabel="Registrar recebimento"
+			submitLabel={
+				concerns.length > 0 && !mustConfirm(concerns, confirmedKey)
+					? SAVE_ANYWAY
+					: "Registrar recebimento"
+			}
 			pendingLabel="Registrando…"
 			onSubmit={submit}
 		>
@@ -78,7 +104,8 @@ export function ReceiveRevenueDialog({
 					id="receive-date"
 					name="date"
 					type="date"
-					defaultValue={options.today}
+					value={date}
+					onChange={(event) => setDate(event.currentTarget.value)}
 					required
 				/>
 			</FormField>
@@ -91,6 +118,7 @@ export function ReceiveRevenueDialog({
 					required
 				/>
 			</FormField>
+			<ConcernWarnings concerns={concerns} subject="expected" />
 			{restCents > 0 ? (
 				<label className="flex min-h-10 shrink-0 items-start gap-3 text-sm">
 					<input

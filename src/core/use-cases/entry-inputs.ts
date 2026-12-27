@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { issuedNow } from "./invoices.ts";
 import {
 	clientId,
 	isoDate,
@@ -41,6 +42,8 @@ const entryFields = {
 	 */
 	commissionRateBps: rateBps.nullish(),
 	notes: notesText,
+	/** The invoice registered together with it. */
+	invoice: issuedNow,
 };
 
 /**

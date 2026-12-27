@@ -8,6 +8,7 @@ import {
 	appointmentOf,
 	type RevenueFixture,
 	seedAppointment,
+	seedInvoice,
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
@@ -67,11 +68,12 @@ const MARCH = 2;
 const APRIL = 3;
 
 describe("getYearlyStatement", () => {
-	it("books billing by entry date and cash by receipt date", async () => {
+	it("books value by entry date, invoices by issue date and cash by receipt date", async () => {
 		// 400,00 billed in March (invoice 6%, Parceira A 40%): 150 in March, 250 in April.
 		const entryId = await seedAppointment(app, context, mine);
 		await receive(entryId, "2027-03-20", 15_000);
 		await receive(entryId, "2027-04-05", 25_000);
+		await seedInvoice(app, context, entryId, { issueDate: "2027-04-30" });
 
 		const months = await monthsOf();
 
@@ -80,18 +82,20 @@ describe("getYearlyStatement", () => {
 			entryCount: 1,
 			billedCents: 40_000,
 			openCents: 0,
+			invoicedCents: 0,
 			receivedCents: 15_000,
-			taxCents: 900,
+			taxCents: 0,
 			commissionCents: 6000,
-			profitBeforeExpensesCents: 8100,
+			profitBeforeExpensesCents: 9000,
 		});
 		expect(months[APRIL]).toMatchObject({
 			entryCount: 0,
 			billedCents: 0,
+			invoicedCents: 40_000,
 			receivedCents: 25_000,
-			taxCents: 1500,
+			taxCents: 2400,
 			commissionCents: 10_000,
-			profitBeforeExpensesCents: 13_500,
+			profitBeforeExpensesCents: 12_600,
 		});
 	});
 
@@ -102,15 +106,15 @@ describe("getYearlyStatement", () => {
 		await updateEntry(app.repos, context, {
 			id: entryId,
 			version: entry.version,
-			...appointmentOf(mine, { partnerId: mine.otherPartnerId, hasInvoice: false }),
+			...appointmentOf(mine, { partnerId: mine.otherPartnerId }),
 		});
 		await receive(entryId, "2027-04-05", 10_000);
 
 		const statement = await getYearlyStatement(app.repos, context, { year: 2027 });
 		const [march, april] = [statement.months[MARCH], statement.months[APRIL]];
 
-		// March: Parceira A at 40% with invoice, as registered.
-		expect(march).toMatchObject({ taxCents: 600, commissionCents: 4000 });
+		// March: Parceira A at 40%, as registered.
+		expect(march).toMatchObject({ commissionCents: 4000 });
 		expect(march?.partners).toEqual([
 			{
 				partnerId: mine.partnerId,
@@ -119,8 +123,8 @@ describe("getYearlyStatement", () => {
 				transferCents: 4000,
 			},
 		]);
-		// April: Parceira B at 25%, no invoice.
-		expect(april).toMatchObject({ taxCents: 0, commissionCents: 2500 });
+		// April: Parceira B at 25%.
+		expect(april).toMatchObject({ commissionCents: 2500 });
 		expect(april?.partners[0]?.partnerId).toBe(mine.otherPartnerId);
 		// One transfer column per partner owed in the year, by name.
 		expect(statement.partners).toEqual([
@@ -168,6 +172,7 @@ describe("getYearlyStatement", () => {
 			fromMonth: "2027-06",
 		});
 		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
+		await seedInvoice(app, context, entryId);
 		await receive(entryId, "2027-03-10", 40_000);
 
 		const months = await monthsOf();
@@ -219,6 +224,7 @@ describe("getYearlyStatement", () => {
 		expect(months.every((month) => !month.forecast)).toBe(true);
 		for (const column of [
 			"entryCount",
+			"invoicedCents",
 			"billedCents",
 			"receivedCents",
 			"taxCents",
@@ -309,6 +315,7 @@ describe("getYearlyStatement", () => {
 		});
 		const entryId = await seedAppointment(app, context, mine, { partnerId: null });
 		await receive(entryId, "2027-03-10", 40_000);
+		await seedInvoice(app, context, entryId);
 		// Dated ahead: billed in May, a forecast for now.
 		await seedAppointment(app, context, mine, { date: "2027-05-02", partnerId: null });
 
@@ -365,7 +372,7 @@ describe("getYearlyStatement", () => {
 	/*
 	 * An entry of December paid in January: the entry's year shows it paid (the
 	 * balance counts every receipt, whenever it came) but none of that cash;
-	 * the receipt's year gets the cash, the tax and the commission.
+	 * the receipt's year gets the cash and the commission.
 	 */
 	it("books a receipt of the next year in that year, and the entry as paid in its own", async () => {
 		const entryId = await seedAppointment(app, context, mine, { date: "2027-12-20" });
@@ -389,9 +396,9 @@ describe("getYearlyStatement", () => {
 			billedCents: 0,
 			openCents: 0,
 			receivedCents: 40_000,
-			taxCents: 2400,
+			taxCents: 0,
 			commissionCents: 16_000,
-			profitBeforeExpensesCents: 21_600,
+			profitBeforeExpensesCents: 24_000,
 		});
 		expect(receiptYear.months[0]?.partners).toEqual([
 			{
@@ -586,6 +593,7 @@ describe("getMonthStatement", () => {
 	it("is the same month as the yearly table and the home card, to the cent", async () => {
 		const entryId = await seedAppointment(app, context, mine, { materialCents: 1234 });
 		await receive(entryId, "2027-03-10", 33_333);
+		await seedInvoice(app, context, entryId, { amountCents: 33_333 });
 		await seedRecurringExpense(app, context, {
 			amountCents: 100_001,
 			startMonth: "2027-01",

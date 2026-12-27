@@ -5,12 +5,19 @@ import { newId } from "../domain/id.ts";
 import type { Cents } from "../domain/money.ts";
 import type {
 	ExpectedRevenueItem,
+	InvoiceSource,
 	NewOtherRevenue,
 	OtherRevenueItem,
 	Repositories,
 } from "../ports/index.ts";
 import { commissionRateFor } from "./commission-rate.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
+import {
+	assertInvoiceMarkStays,
+	assertNoInvoices,
+	issuedNow,
+	issueWith,
+} from "./invoices.ts";
 import { createPayer } from "./payers.ts";
 import { assertPaymentMethod } from "./receipts.ts";
 import {
@@ -61,12 +68,15 @@ const commonFields = {
 	expectedDate: optionalDate,
 	amountCents,
 	paymentMethodId: optionalId,
+	/** Whether it should have an invoice; it can change at any time. */
+	hasInvoice: z.boolean({ error: "Informe se tem nota fiscal." }),
 	notes: notesText,
+	/** The invoice registered together with it. */
+	invoice: issuedNow,
 };
 
-/** What decides tax and commission; no edit changes it after the money arrives. */
+/** What decides the commission; no edit changes it after the money arrives. */
 const termFields = {
-	hasInvoice: z.boolean({ error: "Informe se tem nota fiscal." }),
 	partnerId: optionalId,
 	/** Absent: the partner's current rate, or the one already frozen. */
 	commissionRateBps: rateBps.nullish(),
@@ -98,13 +108,11 @@ export const otherRevenueVersionInput = z.object({
 	id: recordId,
 	version: recordVersion,
 });
-export const deleteOtherRevenueInput = z.object({ id: recordId });
 
 export type CreateOtherRevenueInput = z.input<typeof createOtherRevenueInput>;
 export type UpdateOtherRevenueInput = z.input<typeof updateOtherRevenueInput>;
 export type ReceiveOtherRevenueInput = z.input<typeof receiveOtherRevenueInput>;
 export type OtherRevenueVersionInput = z.input<typeof otherRevenueVersionInput>;
-export type DeleteOtherRevenueInput = z.input<typeof deleteOtherRevenueInput>;
 
 /** Money still to arrive, and whether its date has passed. */
 export interface ExpectedRevenueView extends ExpectedRevenueItem {
@@ -135,6 +143,11 @@ export async function listExpectedRevenue(
 		})),
 		totalCents: found.reduce((total, item) => total + item.amountCents, 0),
 	};
+}
+
+/** Other revenue as what an invoice is for. */
+function sourceOf(revenueId: string): InvoiceSource {
+	return { of: "other", revenueId };
 }
 
 interface Dates {
@@ -175,13 +188,10 @@ async function termsFor(
 	tx: Tx,
 	clinicId: string,
 	input: TermsInput,
-	taxRateBps: number,
 	previous: OtherRevenueItem | null,
 ): Promise<ReceiptTerms> {
 	return {
 		partnerId: input.partnerId,
-		hasInvoice: input.hasInvoice,
-		taxRateBps,
 		commissionRateBps: await commissionRateFor(
 			tx,
 			clinicId,
@@ -206,7 +216,7 @@ async function findRevenue(
 /** The stored fields of a record, as an update writes them back. */
 function fieldsOf(item: OtherRevenueItem): Omit<NewOtherRevenue, "id"> {
 	const { payerId, description, date, expectedDate, amountCents: cents } = item;
-	const { paymentMethodId, notes, terms } = item;
+	const { paymentMethodId, hasInvoice, notes, terms } = item;
 	return {
 		payerId,
 		description,
@@ -214,6 +224,7 @@ function fieldsOf(item: OtherRevenueItem): Omit<NewOtherRevenue, "id"> {
 		expectedDate,
 		amountCents: cents,
 		paymentMethodId,
+		hasInvoice,
 		notes,
 		terms,
 	};
@@ -221,8 +232,8 @@ function fieldsOf(item: OtherRevenueItem): Omit<NewOtherRevenue, "id"> {
 
 /**
  * Registers other revenue, already received (`date`) or still expected
- * (`expectedDate`), freezing the clinic's tax rate and the partner's
- * commission. Idempotent on `id`, like `registerReceipt`.
+ * (`expectedDate`), freezing the partner's commission, with its invoice when
+ * one was issued already. Idempotent on `id`, like `registerReceipt`.
  *
  * Example: `createOtherRevenue(repos, context, { payerId, description: "Horas de
  * março", expectedDate: "2027-04-05", amountCents: 200_000, hasInvoice: true })`.
@@ -233,8 +244,8 @@ export async function createOtherRevenue(
 	rawInput: unknown,
 ): Promise<{ id: string }> {
 	const input = createOtherRevenueInput.parse(rawInput);
-	const { id: sentId, payerId: chosenId, newPayerName, ...rest } = input;
-	const { hasInvoice, partnerId, commissionRateBps, ...fields } = rest;
+	const { id: sentId, payerId: chosenId, newPayerName, invoice, ...rest } = input;
+	const { partnerId, commissionRateBps, ...fields } = rest;
 	assertDates(fields, context);
 	const clinicId = context.clinic.id;
 	const id = sentId ?? newId();
@@ -247,20 +258,16 @@ export async function createOtherRevenue(
 			null,
 		);
 		await assertPaymentMethod(tx, clinicId, fields.paymentMethodId, null);
-		const terms = await termsFor(
-			tx,
-			clinicId,
-			{ hasInvoice, partnerId, commissionRateBps },
-			context.clinic.taxRateBps,
-			null,
-		);
+		const terms = await termsFor(tx, clinicId, { partnerId, commissionRateBps }, null);
 		await tx.otherRevenues.insert(clinicId, { id, payerId, ...fields, terms });
+		const { hasInvoice } = fields;
+		await issueWith(tx, context, { source: sourceOf(id), hasInvoice }, invoice);
 	});
 	return { id };
 }
 
 /**
- * Edits other revenue. Invoice, partner and commission (`terms`) can change
+ * Edits other revenue. Partner and commission (`terms`) can change
  * only while the money is expected: once it arrived they are what past months
  * were computed with, as in any receipt. Receiving is `receiveOtherRevenue`
  * and going back is `undoOtherRevenue`; an edit does neither.
@@ -271,7 +278,7 @@ export async function updateOtherRevenue(
 	rawInput: unknown,
 ): Promise<void> {
 	const { id, version, terms, ...input } = updateOtherRevenueInput.parse(rawInput);
-	const { payerId: chosenId, newPayerName, ...fields } = input;
+	const { payerId: chosenId, newPayerName, invoice, ...fields } = input;
 	assertDates(fields, context);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
@@ -285,9 +292,13 @@ export async function updateOtherRevenue(
 		if (terms && previous.date !== null) {
 			throw new DomainError(
 				"invalid",
-				"Nota fiscal, parceiro e comissão não mudam depois de recebido. Desfaça o recebimento antes.",
+				"Parceiro e comissão não mudam depois de recebido. Desfaça o recebimento antes.",
 			);
 		}
+		await assertInvoiceMarkStays(tx, clinicId, sourceOf(id), {
+			from: previous.hasInvoice,
+			to: fields.hasInvoice,
+		});
 		const payerId = await payerFor(
 			tx,
 			context,
@@ -300,9 +311,7 @@ export async function updateOtherRevenue(
 			fields.paymentMethodId,
 			previous.paymentMethodId,
 		);
-		const kept = terms
-			? await termsFor(tx, clinicId, terms, previous.terms.taxRateBps, previous)
-			: previous.terms;
+		const kept = terms ? await termsFor(tx, clinicId, terms, previous) : previous.terms;
 		assertSaved(
 			await tx.otherRevenues.update(
 				clinicId,
@@ -311,6 +320,8 @@ export async function updateOtherRevenue(
 				version,
 			),
 		);
+		const { hasInvoice } = fields;
+		await issueWith(tx, context, { source: sourceOf(id), hasInvoice }, invoice);
 	});
 }
 
@@ -318,7 +329,8 @@ export async function updateOtherRevenue(
  * Marks expected money as received, with the amount that arrived. When it is
  * less than expected, `keepRest` leaves the difference as another record still
  * expected, on the same date and with the same terms; without it, the
- * difference is given up.
+ * difference is given up. When the invoices already cover the whole amount,
+ * the rest has none to issue.
  *
  * Example: 2.000,00 expected and 1.500,00 received with `keepRest` → one receipt
  * of 1.500,00 and 500,00 still expected.
@@ -349,10 +361,12 @@ export async function receiveOtherRevenue(
 		);
 		const restCents = previous.amountCents - received.amountCents;
 		if (!keepRest || restCents <= 0) return;
+		const invoiced = await tx.invoices.totalOf(clinicId, sourceOf(id));
 		await tx.otherRevenues.insert(clinicId, {
 			...fields,
 			id: restId ?? newId(),
 			amountCents: restCents,
+			hasInvoice: fields.hasInvoice && invoiced.amountCents < previous.amountCents,
 		});
 	});
 }
@@ -377,16 +391,17 @@ export async function undoOtherRevenue(
 	});
 }
 
+/** Deletes the record the caller saw: `version` refuses one received since. */
 export async function deleteOtherRevenue(
 	repos: WriteRepos,
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<void> {
-	const { id } = deleteOtherRevenueInput.parse(rawInput);
+	const { id, version } = otherRevenueVersionInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
-		const found = await tx.otherRevenues.findById(clinicId, id);
-		if (!found) throw new DomainError("not_found", NOT_FOUND);
+		await findRevenue(tx, clinicId, id, version);
+		await assertNoInvoices(tx, clinicId, sourceOf(id), "recebimento");
 		await tx.otherRevenues.delete(clinicId, id);
 	});
 }

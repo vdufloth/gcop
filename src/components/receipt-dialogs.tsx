@@ -5,7 +5,7 @@ import type { ReceiptSource } from "../core/ports/index.ts";
 import { removeReceipt } from "../server/receipts.functions.ts";
 import { ChoiceChips } from "./choice-chips.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
-import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import { failureOf, type SubmitOutcome, useLeaveForm } from "./form-dialog.tsx";
 import {
 	type OtherRevenueDialogs,
 	type OtherRevenueRow,
@@ -38,8 +38,8 @@ function editTargetOf(receipt: ReceiptRow, source: EntrySource): ReceiptTarget {
 /** A listed receipt of other revenue, as its dialogs take it; null when it pays an entry. */
 function otherRevenueOf({ source, ...receipt }: ReceiptRow): OtherRevenueRow | null {
 	if (source.of === "entry") return null;
-	const { payerId, payerName, description, expectedDate } = source;
-	return { ...receipt, payerId, payerName, description, expectedDate };
+	const { of: _of, ...revenue } = source;
+	return { ...receipt, ...revenue };
 }
 
 type Open =
@@ -47,6 +47,27 @@ type Open =
 	| { kind: "edit"; receipt: ReceiptRow }
 	| { kind: "delete"; receipt: ReceiptRow }
 	| null;
+
+/** "Recebimento de": inside the form it is part of, which it leaves when changed. */
+function SourceChoice({
+	chosen,
+	onSwap,
+}: {
+	chosen: ReceiptSource["of"];
+	onSwap: () => void;
+}) {
+	const leave = useLeaveForm();
+	return (
+		<ChoiceChips
+			legend="Recebimento de"
+			choices={NEW_SOURCES}
+			isOn={(value) => value === chosen}
+			onPick={(value) => {
+				if (value !== chosen) leave(onSwap);
+			}}
+		/>
+	);
+}
 
 export interface ReceiptDialogs {
 	/** Opens "registrar recebimento"; without a target the dialog asks where the money comes from. */
@@ -87,22 +108,11 @@ export function useReceiptDialogs(
 
 	/** Where new money comes from; choosing the other one swaps the form. */
 	function sourceChoice(chosen: ReceiptSource["of"]) {
-		return (
-			<ChoiceChips
-				legend="Recebimento de"
-				choices={NEW_SOURCES}
-				isOn={(value) => value === chosen}
-				onPick={(value) => {
-					if (value === chosen) return;
-					if (value === "other") {
-						setOpen(null);
-						return revenues.add(sourceChoice("other"));
-					}
-					revenues.close();
-					setOpen({ kind: "new", target: undefined });
-				}}
-			/>
-		);
+		const swap = () => {
+			if (chosen === "entry") return revenues.add(sourceChoice("other"));
+			setOpen({ kind: "new", target: undefined });
+		};
+		return <SourceChoice chosen={chosen} onSwap={swap} />;
 	}
 
 	function close() {

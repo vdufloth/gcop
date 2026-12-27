@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { IsoDate } from "../core/domain/dates.ts";
 import type { ReceiptTerms } from "../core/domain/entry.ts";
-import type { BasisPoints, Cents } from "../core/domain/money.ts";
+import { type BasisPoints, type Cents, formatPercent } from "../core/domain/money.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { FormField } from "./form-field.tsx";
 import { LimitedInput, LimitedTextarea } from "./limited-field.tsx";
@@ -22,6 +22,7 @@ export interface OtherRevenueValues {
 	expectedDate: IsoDate | null;
 	amountCents: Cents;
 	paymentMethodId: string | null;
+	hasInvoice: boolean;
 	notes: string | null;
 	terms: ReceiptTerms;
 }
@@ -90,7 +91,14 @@ export function PayerField({
 }
 
 /** Description and amount. */
-export function WhatFields({ revenue }: { revenue: OtherRevenueValues | undefined }) {
+export function WhatFields({
+	revenue,
+	onAmount,
+}: {
+	revenue: OtherRevenueValues | undefined;
+	/** Follows the amount as it is typed. */
+	onAmount: (cents: Cents | null) => void;
+}) {
 	return (
 		<>
 			<FormField label="Descrição" htmlFor="revenue-description">
@@ -107,6 +115,7 @@ export function WhatFields({ revenue }: { revenue: OtherRevenueValues | undefine
 					id="revenue-amount"
 					name="amount"
 					defaultCents={revenue?.amountCents ?? null}
+					onCentsChange={onAmount}
 					required
 				/>
 			</FormField>
@@ -146,9 +155,14 @@ export function PaymentMethodField({
 export function WhenFields({
 	revenue,
 	options,
+	date,
+	onDate,
 }: {
 	revenue: OtherRevenueValues | undefined;
 	options: OtherRevenueOptions;
+	/** When it arrived, or is expected. */
+	date: IsoDate;
+	onDate: (date: IsoDate) => void;
 }) {
 	const [received, setReceived] = useState(revenue ? revenue.date !== null : true);
 	return (
@@ -171,7 +185,8 @@ export function WhenFields({
 							id="revenue-date"
 							name="date"
 							type="date"
-							defaultValue={revenue?.date ?? options.today}
+							value={date}
+							onChange={(event) => onDate(event.currentTarget.value)}
 							required
 						/>
 					</FormField>
@@ -190,7 +205,8 @@ export function WhenFields({
 						id="revenue-expected"
 						name="expectedDate"
 						type="date"
-						defaultValue={revenue?.expectedDate ?? options.today}
+						value={date}
+						onChange={(event) => onDate(event.currentTarget.value)}
 						required
 					/>
 				</FormField>
@@ -199,7 +215,7 @@ export function WhenFields({
 	);
 }
 
-/** Invoice, partner and commission: only while the money has not arrived. */
+/** Partner and commission: only while the money has not arrived. */
 export function TermsFields({
 	terms,
 	partners,
@@ -215,15 +231,6 @@ export function TermsFields({
 			: partner?.commissionRateBps;
 	return (
 		<>
-			<label className="flex min-h-10 shrink-0 items-center gap-3 text-sm">
-				<input
-					type="checkbox"
-					name="hasInvoice"
-					defaultChecked={terms?.hasInvoice ?? false}
-					className="size-5 shrink-0"
-				/>
-				Com nota fiscal
-			</label>
 			<FormField label="Parceiro" htmlFor="revenue-partner">
 				<OptionSelect
 					id="revenue-partner"
@@ -247,6 +254,25 @@ export function TermsFields({
 				</FormField>
 			) : null}
 		</>
+	);
+}
+
+/** The partner and commission of money that already arrived, and how to change them. */
+export function KeptTerms({
+	terms,
+	partners,
+}: {
+	terms: ReceiptTerms;
+	partners: OtherRevenueOptions["partners"];
+}) {
+	const partner = partners.find((item) => item.id === terms.partnerId);
+	const kept = partner
+		? `${partner.name}, comissão de ${formatPercent(terms.commissionRateBps)}`
+		: "Sem parceiro";
+	return (
+		<p className="text-sm break-words text-muted-foreground">
+			{kept}. Para mudar o parceiro ou a comissão, volte para “A receber” antes.
+		</p>
 	);
 }
 

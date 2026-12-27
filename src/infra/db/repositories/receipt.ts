@@ -36,8 +36,6 @@ const columns = {
 	version: receipts.version,
 	terms: {
 		partnerId: receipts.partnerId,
-		hasInvoice: receipts.hasInvoice,
-		taxRateBps: receipts.taxRateBps,
 		commissionRateBps: receipts.commissionRateBps,
 	},
 };
@@ -84,6 +82,7 @@ function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
 			payerName: payers.name,
 			description: receipts.description,
 			expectedDate: receipts.expectedDate,
+			hasInvoice: receipts.hasInvoice,
 		})
 		.from(receipts)
 		.leftJoin(entries, and(eq(entries.id, receipts.entryId), inClinic(entries)))
@@ -132,6 +131,7 @@ function sourceOf(row: ListRow): ReceiptSource {
 		payerName: row.payerName ?? "—",
 		description: row.description,
 		expectedDate: row.expectedDate,
+		hasInvoice: row.hasInvoice ?? false,
 	};
 }
 
@@ -152,7 +152,7 @@ function listItemOf(row: ListRow): ReceiptListItem {
 	};
 }
 
-/** The receipt as the table stores it: the terms are four columns. */
+/** The receipt as the table stores it: the terms are two columns. */
 function rowOf(clinicId: string, { terms, ...receipt }: NewReceipt) {
 	return { ...receipt, ...terms, clinicId, version: 1 };
 }

@@ -1,5 +1,5 @@
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import { type ReceiptTerms, receiptBreakdown } from "./entry.ts";
+import { type ReceiptTerms, receiptCommissionCents } from "./entry.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -43,7 +43,7 @@ export interface PartnerTransfer {
 export function commissionOf(
 	receipt: Pick<TransferReceipt, "amountCents" | "terms">,
 ): Cents {
-	return receiptBreakdown(receipt.terms, receipt.amountCents).commissionCents;
+	return receiptCommissionCents(receipt.terms, receipt.amountCents);
 }
 
 /** Whether an entry has material to pass on. */

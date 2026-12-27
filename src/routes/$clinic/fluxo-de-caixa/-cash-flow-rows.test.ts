@@ -46,7 +46,7 @@ describe("displayRows", () => {
 			["Total de saídas", "total"],
 			["Saldo do mês", "balance"],
 			["Acumulado no ano", "total"],
-			["Imposto calculado nos recebimentos (referência)", "note"],
+			["Imposto das notas do mês anterior (referência)", "note"],
 		]);
 		expect(rows[5]).toMatchObject({ categoryId: "c1", nested: true });
 		expect(rows[4]?.toggle).toEqual({ key: "g1", open: true });

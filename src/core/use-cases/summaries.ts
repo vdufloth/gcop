@@ -39,7 +39,7 @@ import { currentYear, knownYear, optionalYear } from "./year.ts";
 
 type Repos = Pick<
 	Repositories,
-	"entries" | "receipts" | "expenses" | "chartOfAccounts"
+	"entries" | "receipts" | "invoices" | "expenses" | "chartOfAccounts"
 >;
 type StatementRepos = Repos & Pick<Repositories, "partners">;
 type MonthRepos = StatementRepos & Pick<Repositories, "procedures" | "paymentMethods">;
@@ -88,8 +88,8 @@ async function readPeriod(
 
 /**
  * The statement of one month (default: the clinic's current month), reading
- * only that month's entries and receipts. Realized figures come from the terms
- * frozen on each receipt, so editing an entry never changes a past month.
+ * only that month's entries, receipts and invoices. Commissions come from the terms
+ * frozen on each receipt and tax from the rate frozen on each invoice, so editing an entry never changes a past month.
  * Net profit already has the month's expenses taken out (`resultExpensesIn`:
  * due in the month, of a group that counts in the result).
  *
@@ -101,7 +101,7 @@ export async function getMonthlySummary(
 	rawInput?: unknown,
 ): Promise<MonthlySummary> {
 	const month = getMonthlySummaryInput.parse(rawInput).month ?? currentMonth(context);
-	const { entries, receipts, expenses, kindOf } = await readPeriod(
+	const { entries, receipts, invoices, expenses, kindOf } = await readPeriod(
 		repos,
 		context.clinic.id,
 		[month],
@@ -110,6 +110,7 @@ export async function getMonthlySummary(
 		month,
 		entries,
 		receipts,
+		invoices,
 		expensesCents: resultExpensesIn(expenses, month, kindOf),
 	});
 }
@@ -120,7 +121,7 @@ async function summariesOfYear(
 	year: number,
 ): Promise<MonthlySummary[]> {
 	const months = monthsOfYear(year) as [YearMonth, ...YearMonth[]];
-	const { entries, receipts, expenses, kindOf } = await readPeriod(
+	const { entries, receipts, invoices, expenses, kindOf } = await readPeriod(
 		repos,
 		clinicId,
 		months,
@@ -136,6 +137,7 @@ async function summariesOfYear(
 		months,
 		entries,
 		receipts,
+		invoices,
 		expensesOf: (month) => resultExpensesIn(byMonth.get(month) ?? [], month, kindOf),
 	});
 }
@@ -250,6 +252,8 @@ export interface MonthStatement {
 	 * active, then the line without partner. Adds up to `summary.transferTotalCents`.
 	 */
 	transfers: TransferRow[];
+	/** How many invoices `summary.invoicedCents` adds up. */
+	invoiceCount: number;
 	/** Received from entries and from other revenue. */
 	bySource: SourceReceived[];
 	/** The value of the entries per procedure, largest first. */
@@ -317,11 +321,12 @@ export async function getMonthStatement(
 		repos.procedures.list(clinicId),
 		repos.paymentMethods.list(clinicId),
 	]);
-	const { entries, receipts } = period;
+	const { entries, receipts, invoices } = period;
 	const summary = monthlySummary({
 		month,
 		entries,
 		receipts,
+		invoices,
 		expensesCents: resultExpensesIn(period.expenses, month, period.kindOf),
 	});
 	const procedureName = nameById(procedures);
@@ -331,6 +336,7 @@ export async function getMonthStatement(
 		forecast: isForecastMonth(month, today),
 		summary,
 		transfers: transferRows(partners, summary.partners),
+		invoiceCount: invoices.length,
 		bySource: receivedBySource(receipts),
 		byProcedure: billedByProcedure(entries).map((row) => ({
 			...row,

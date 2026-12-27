@@ -108,7 +108,7 @@ function Entries() {
 			<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />
 			<StatCards
 				cards={[
-					{ label: "Faturado", valueCents: totals.billedCents },
+					{ label: "Valor", valueCents: totals.billedCents },
 					{ label: "Recebido destes atendimentos", valueCents: totals.receivedCents },
 					{
 						label: "Em aberto",

@@ -64,6 +64,13 @@
       "when": 1798396188886,
       "tag": "0008_other_revenue",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798399365670,
+      "tag": "0009_invoices",
+      "breakpoints": true
     }
   ]
 }

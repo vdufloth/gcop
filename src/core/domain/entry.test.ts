@@ -4,7 +4,7 @@ import {
 	forecast,
 	nettedBalanceCents,
 	overpaymentCents,
-	receiptBreakdown,
+	receiptCommissionCents,
 	settlement,
 } from "./entry.ts";
 
@@ -68,21 +68,10 @@ describe("settlement", () => {
 	});
 });
 
-describe("receiptBreakdown", () => {
-	it("applies tax and commission to the amount received", () => {
-		expect(receiptBreakdown(base, 40_000)).toEqual({
-			taxCents: 2400,
-			commissionCents: 16_000,
-			profitCents: 21_600,
-		});
-	});
-
-	it("handles installments independently", () => {
-		expect(receiptBreakdown({ ...base, hasInvoice: false }, 29_000)).toEqual({
-			taxCents: 0,
-			commissionCents: 11_600,
-			profitCents: 17_400,
-		});
+describe("receiptCommissionCents", () => {
+	it("applies the frozen rate to the amount received", () => {
+		expect(receiptCommissionCents(base, 40_000)).toBe(16_000);
+		expect(receiptCommissionCents(base, 29_000)).toBe(11_600);
 	});
 });
 

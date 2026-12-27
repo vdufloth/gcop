@@ -1,4 +1,8 @@
-import { expectedRevenues, monthSummary } from "../model/calculator.ts";
+import {
+	expectedRevenues,
+	monthSummary,
+	pendingInvoices,
+} from "../model/calculator.ts";
 import { CLINIC, CURRENT_MONTH, PAYER } from "../model/dataset.ts";
 import { brDate, brl } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
@@ -33,4 +37,23 @@ test("the home lists what payers still have to pay, late first @phone", async ({
 			revenue.overdue ? `Atrasado, previsto para ${when}` : `Previsto para ${when}`,
 		);
 	}
+});
+
+test("the home lists the invoices still to issue and leads to all of them @phone", async ({
+	page,
+}) => {
+	await openScreen(page, `/${CLINIC.slug}`, "Resumo de março de 2027");
+	const rows = page
+		.getByRole("heading", { name: "Notas a emitir" })
+		.locator("xpath=following-sibling::ul[1]")
+		.getByRole("listitem");
+	const expected = pendingInvoices();
+	await expect(rows).toHaveCount(expected.length);
+	for (const [index, { missing }] of expected.entries()) {
+		await expect(rows.nth(index)).toContainText(brl(missing));
+	}
+	await page
+		.getByRole("link", { name: `Ver as ${expected.length} notas a emitir` })
+		.click();
+	await expect(page.getByRole("heading", { name: "Notas fiscais" })).toBeVisible();
 });

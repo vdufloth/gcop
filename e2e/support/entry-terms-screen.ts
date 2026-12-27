@@ -97,11 +97,7 @@ export async function expectForecast(
 	await expect(figureOf(scope, "Lucro previsto")).toHaveText(brl(figures.profit));
 }
 
-/** The line of a receipt's tax, commission and profit, as the lists write it. */
-export function receiptFigures(
-	tax: number,
-	commission: number,
-	profit: number,
-): string {
-	return `Imposto ${brl(tax)} · Comissão ${brl(commission)} · Lucro ${brl(profit)}`;
+/** The line of a receipt's commission, as the lists write it. */
+export function receiptFigures(commission: number): string {
+	return `Comissão ${brl(commission)}`;
 }

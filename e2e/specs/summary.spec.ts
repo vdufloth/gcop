@@ -1,13 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import {
 	expenseLines,
+	invoicesOf,
 	type MonthSummary,
 	monthSummary,
 	receivedByMethod,
 	receivedBySource,
-	revenueByProcedure,
 	type TransferKey,
 	transferKeysOf,
+	valueByProcedure,
 	type YearTotals,
 	yearStatement,
 } from "../model/calculator.ts";
@@ -70,6 +71,7 @@ function figuresOf(
 	overpaid: boolean,
 ): number[] {
 	return [
+		row.value,
 		row.revenue,
 		row.received,
 		row.tax,
@@ -87,6 +89,7 @@ function figuresOf(
 function columnLabels(keys: TransferKey[], overpaid: boolean): string[] {
 	return [
 		"Atendimentos",
+		"Valor dos atendimentos",
 		"Faturamento",
 		"Recebido",
 		"Imposto",
@@ -122,6 +125,7 @@ const HEADLINE_LINES: GridLine[] = [
 function detailLines(keys: TransferKey[], overpaid: boolean): GridLine[] {
 	return [
 		{ label: "Atendimentos", value: (row) => row.entries, count: true },
+		{ label: "Valor dos atendimentos", value: (row) => row.value },
 		{ label: "Imposto", value: (row) => row.tax },
 		{ label: "Comissões", value: (row) => row.commission },
 		{ label: "Material", value: (row) => row.material },
@@ -215,19 +219,16 @@ test.describe("year grid", () => {
 		);
 	});
 
-	test("forecast months carry revenue and expenses but stay out of the totals", () => {
+	test("forecast months carry entries and expenses but stay out of the totals", () => {
 		// Guards the dataset itself: without a forecast month that has figures,
 		// the totals test above could not tell "up to March" from "whole year".
 		const statement = yearStatement(CURRENT_YEAR);
 		const april = statement.months[3];
 		expect(april.forecast).toBe(true);
-		expect(april.revenue).toBeGreaterThan(0);
+		expect(april.value).toBeGreaterThan(0);
 		expect(april.expenses).toBeGreaterThan(0);
-		const wholeYear = statement.months.reduce(
-			(total, month) => total + month.revenue,
-			0,
-		);
-		expect(statement.totals?.revenue).toBe(wholeYear - april.revenue);
+		const wholeYear = statement.months.reduce((total, month) => total + month.value, 0);
+		expect(statement.totals?.value).toBe(wholeYear - april.value);
 	});
 
 	test("a past year adds its twelve months and has no forecast", async ({ page }) => {
@@ -466,12 +467,21 @@ async function expectSources(page: Page, month: string): Promise<void> {
 }
 
 async function expectBreakdowns(page: Page, month: string): Promise<void> {
-	const procedures = Object.entries(revenueByProcedure(month));
-	const byProcedure = sectionOf(page, "Faturamento por procedimento");
+	const procedures = Object.entries(valueByProcedure(month));
+	const byProcedure = sectionOf(page, "Valor dos atendimentos");
 	for (const [label, line] of procedures) {
 		await expect(lineOf(byProcedure, label, brl(line.billed))).toBeVisible();
 	}
-	await expect(byProcedure.getByRole("listitem")).toHaveCount(procedures.length);
+	const value = monthSummary(month).value;
+	await expect(lineOf(byProcedure, "Total", brl(value))).toBeVisible();
+	await expect(byProcedure.getByRole("listitem")).toHaveCount(procedures.length + 1);
+
+	const invoices = invoicesOf(month);
+	const invoiced = sectionOf(page, "Notas fiscais do mês");
+	const total = invoices.reduce((all, invoice) => all + invoice.amount, 0);
+	await expect(lineOf(invoiced, "Faturamento", brl(total))).toContainText(
+		invoices.length === 1 ? "1 nota emitida" : `${invoices.length} notas emitidas`,
+	);
 
 	const methods = Object.entries(receivedByMethod(month));
 	const byMethod = sectionOf(page, "Recebido por forma de pagamento");

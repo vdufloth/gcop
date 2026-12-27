@@ -60,7 +60,7 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
 `clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
-`entries`, `receipts`, `other-revenues`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
+`entries`, `receipts`, `other-revenues`, `invoices`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
 `cash-flow`, `summaries` e `partner-reports`. Casos de uso de atendimento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
@@ -86,8 +86,9 @@ que já existem:
   total do relatório é, por construção, o "Repasse <parceiro>" do Resumo do mesmo mês
   (há teste de caso de uso que compara os dois);
 - `cash-flow.ts`: o fluxo de caixa do ano (`getCashFlow`), sobre `domain/cash-flow.ts`,
-  `readPeriodRecords` e as despesas pagas ou vencendo no ano. Comissões, material e o
-  imposto de referência saem de `monthlySummaries`: os mesmos números do Resumo;
+  `readPeriodRecords` e as despesas pagas ou vencendo no ano. Comissões e material
+  saem de `monthlySummaries`: os mesmos números do Resumo; o imposto de referência, das
+  notas do mês anterior;
 - `year.ts`: o ano das telas anuais (`knownYear`, `optionalYear`, `currentYear`). Os
   limites de mês e ano do app (2000 a 2099) são definidos uma vez, em
   `domain/dates.ts` (`FIRST_YEAR`, `LAST_YEAR`, `FIRST_MONTH`, `LAST_MONTH`,
@@ -126,12 +127,14 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa) |
 | `useClinicOptions`, `useEntryChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
 | `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
-| `NameFilter` + `billedToMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
+| `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
+| `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
+| `useLeaveForm` (`form-dialog.tsx`) | dentro de um diálogo, troca por outro perguntando antes se há algo digitado |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
 | `StatCards` | fileira de totais em dinheiro |
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de atendimento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
-| `EntryList`, `entryWho`, `entryWhat` | atendimentos como lista de links para o detalhe |
+| `EntryList` | atendimentos como lista de links para o detalhe |
 | `EntryRows` / `EntryTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
 | `RecordTable`, `RecordHead`, `LinkedRow` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
 | `WideOrStacked` (`wide-table.tsx`) | tabela em tela larga, cartões no celular; ponto de troca `md`, `lg` ou `xl` (padrão) |

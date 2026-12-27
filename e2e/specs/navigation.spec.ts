@@ -23,6 +23,7 @@ const DESTINATIONS = [
 	"Pacientes",
 	"Resumo mensal",
 	"Fluxo de caixa",
+	"Notas fiscais",
 	"Retornos",
 	"Relatórios",
 	"Configurações",

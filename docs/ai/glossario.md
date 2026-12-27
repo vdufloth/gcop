@@ -28,7 +28,9 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Repasse | `transfer` (`partnerTransfers`, `transferRows`) | comissão + material; o que o parceiro tem a receber no mês |
 | Relatório do parceiro | `partnerReport` / `PartnerReportView` | linhas de comissão (`CommissionLine`), de material (`MaterialLine`) e o total, que é o repasse |
 | Ocultar nomes dos pacientes | `hidePatientNames` / `nameInitials()` | "Paciente Teste" → "P. T." |
-| Nota fiscal | `invoice` (`hasInvoice`) | |
+| Nota fiscal | `invoice` (`invoices`) | emitida: data, valor, número, alíquota; de um atendimento ou outra receita |
+| Com nota fiscal | `hasInvoice` | deve ter nota |
+| Nota a emitir | `PendingInvoice` / `listPendingInvoices` | marcada e ainda não coberta pelas notas |
 | Imposto | `tax` | |
 | Procedimento | `procedure` | |
 | Forma de pagamento | `paymentMethod` | |
@@ -60,7 +62,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Previsto | `forecast` | |
 | Resumo mensal | `monthlySummary` | os números de um mês |
 | Resumo (ano) | `YearlyStatement` / `getYearlyStatement` | doze meses, totais e parceiros com repasse |
-| Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por tipo (`byKind`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e despesas por categoria (`expenses`) |
+| Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por origem (`bySource`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e despesas por categoria (`expenses`) |
 | Lucro antes das despesas | `profitBeforeExpensesCents` | recebido − imposto − comissões − material |
 | Logo da clínica | `clinicLogo` (`clinic_logos`) | PNG, JPEG ou WebP; público por `token` (coluna `version`), novo a cada envio |
 | Tema | `ClinicTheme` (`clinics.theme`) | `lavanda`, `rosa-algodao`, `menta`, `ceu`; `<html data-theme>` |
@@ -73,7 +75,8 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Antecedência do alerta de retorno | `followUpAlertDays` | |
 | Usuários com acesso | `members` (`memberships`) | papéis `owner` (Responsável) e `admin` (Administrador) |
 | Nome para busca | `searchName` / `searchKey()` | minúsculas, sem acentos |
-| Faturamento | `revenue` | |
+| Faturamento | `invoicedCents` | soma das notas emitidas no mês |
+| Valor dos atendimentos | `billedCents` | soma dos atendimentos do mês, recebidos ou não |
 | Lucro líquido | `netProfit` | |
 | Saldo (a receber) | `openCents` / `balanceCents` | valor − recebido; negativo se pagaram a mais |
 | Recebido a mais | `overpaymentCents()` | permitido, com aviso na tela |

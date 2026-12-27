@@ -1,5 +1,6 @@
 import type { ClinicContext } from "../core/use-cases/context.ts";
 import { type CreateEntryInput, createEntry } from "../core/use-cases/entries.ts";
+import { type CreateInvoiceInput, createInvoice } from "../core/use-cases/invoices.ts";
 import { createPartner } from "../core/use-cases/partners.ts";
 import { createPatient } from "../core/use-cases/patients.ts";
 import { createPayer } from "../core/use-cases/payers.ts";
@@ -67,6 +68,26 @@ export function appointmentOf(
 		hasInvoice: true,
 		...overrides,
 	};
+}
+
+/**
+ * Registers an invoice of the entry, of 400,00 on 10/03/2027 unless overridden.
+ * It is written as of the end of 2028, so a test may date it in any month.
+ */
+export async function seedInvoice(
+	app: TestApp,
+	clinic: ClinicContext,
+	entryId: string,
+	overrides: Partial<CreateInvoiceInput> = {},
+): Promise<string> {
+	const later = { ...clinic, today: "2028-12-31" };
+	const { id } = await createInvoice(app.repos, later, {
+		source: { of: "entry", entryId },
+		issueDate: "2027-03-10",
+		amountCents: 40_000,
+		...overrides,
+	});
+	return id;
 }
 
 /** Creates `appointmentOf(fixture, overrides)` and returns its id. */

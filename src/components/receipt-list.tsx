@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { formatDate } from "../core/domain/dates.ts";
-import type { ReceiptBreakdown, ReceiptTerms } from "../core/domain/entry.ts";
-import { formatBRL } from "../core/domain/money.ts";
+import type { ReceiptTerms } from "../core/domain/entry.ts";
+import { type Cents, formatBRL } from "../core/domain/money.ts";
 import type { ReceiptSource } from "../core/ports/index.ts";
 import type { ReceiptFormValues } from "./receipt-dialog.tsx";
 import { receiptWhat, receiptWho } from "./receipt-source.ts";
@@ -14,15 +14,14 @@ import { Button } from "./ui/button.tsx";
  * round trip.
  */
 export interface ReceiptRow extends ReceiptFormValues {
-	breakdown: ReceiptBreakdown;
+	commissionCents: Cents;
 	terms: ReceiptTerms;
 	/** The entry it pays or, for other revenue, the payer. */
 	source: ReceiptSource;
 }
 
 /**
- * Receipts with their cash-basis tax, commission and profit, and the edit and
- * delete buttons. `showEntry` adds who paid and a link to the entry (the
+ * Receipts with their commission, and the edit and delete buttons. `showEntry` adds who paid and a link to the entry (the
  * monthly list on phones; wide screens get `ReceiptTable`); the entry's own
  * page leaves it out.
  *
@@ -96,7 +95,7 @@ function ReceiptHeadline({
 	return (
 		<>
 			<ReceiptWho clinic={clinic} source={receipt.source} />
-			<span className="text-sm break-words text-muted-foreground">
+			<span className="line-clamp-3 text-sm break-words text-muted-foreground">
 				{details.filter(Boolean).join(" · ")}
 			</span>
 			{/* On its own line: the payment method is never cut on a phone. */}
@@ -135,11 +134,9 @@ export function ReceiptWho({
 }
 
 function ReceiptFigures({ receipt }: { receipt: ReceiptRow }) {
-	const { taxCents, commissionCents, profitCents } = receipt.breakdown;
 	return (
 		<span className="text-sm text-muted-foreground tabular-nums">
-			Imposto {formatBRL(taxCents)} · Comissão {formatBRL(commissionCents)} · Lucro{" "}
-			{formatBRL(profitCents)}
+			Comissão {formatBRL(receipt.commissionCents)}
 		</span>
 	);
 }

@@ -5,10 +5,11 @@ import {
 	type Settlement,
 	settlement,
 } from "../domain/entry.ts";
+import { invoiceTotals, missingInvoiceCents } from "../domain/invoice.ts";
 import type { Cents } from "../domain/money.ts";
 import { searchKey } from "../domain/text.ts";
 import { type EntryTotals, entryTotals } from "../domain/totals.ts";
-import type { EntryListItem, Repositories } from "../ports/index.ts";
+import type { EntryListItem, InvoiceListItem, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
 	entryIdInput,
@@ -22,7 +23,7 @@ import { currentMonth } from "./shared.ts";
 
 /* Reading entries. Writing them is in `entry-commands.ts`. */
 
-type ReadRepos = Pick<Repositories, "entries" | "receipts" | "followUps">;
+type ReadRepos = Pick<Repositories, "entries" | "receipts" | "invoices" | "followUps">;
 
 export const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
 
@@ -48,6 +49,10 @@ export interface EntryDetail {
 	forecast: Forecast;
 	/** Oldest first. */
 	receipts: ReceiptView[];
+	/** Oldest first. */
+	invoices: InvoiceListItem[];
+	/** Marked as having an invoice and not invoiced yet; 0 when nothing is missing. */
+	missingInvoiceCents: Cents;
 	/** Follow-ups that came from the entry, newest first; with receipts, they block deleting it. */
 	followUps: FollowUpView[];
 }
@@ -155,7 +160,7 @@ export async function listOpenEntries(
 	};
 }
 
-/** One entry with its forecast, settlement, receipts and follow-ups, in three reads. */
+/** One entry with its forecast, settlement, receipts, invoices and follow-ups, in four reads. */
 export async function getEntry(
 	repos: ReadRepos,
 	context: ClinicContext,
@@ -165,14 +170,20 @@ export async function getEntry(
 	const clinicId = context.clinic.id;
 	const entry = await repos.entries.findListItem(clinicId, id);
 	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
-	const [receipts, followUps] = await Promise.all([
+	const [receipts, invoices, followUps] = await Promise.all([
 		repos.receipts.list(clinicId, { entryId: id }),
+		repos.invoices.list(clinicId, { of: "entry", entryId: id }),
 		repos.followUps.list(clinicId, { entryId: id, order: "created" }),
 	]);
 	return {
 		entry: entryView(entry),
 		forecast: forecast(entry),
 		receipts: receipts.map(receiptView),
+		invoices,
+		missingInvoiceCents: missingInvoiceCents(
+			entry,
+			invoiceTotals(invoices).invoicedCents,
+		),
 		followUps: followUps.map(followUpViewer(context)),
 	};
 }

@@ -56,6 +56,8 @@ export interface EntryFields {
 	/** As typed; "" empties the field (the partner's standard rate). */
 	commission?: string;
 	invoice?: boolean;
+	/** False: ticked, but "ainda não emitida". */
+	issued?: boolean;
 	notes?: string;
 }
 
@@ -86,6 +88,9 @@ export async function fillEntry(page: Page, fields: EntryFields): Promise<void> 
 		await page
 			.getByRole("switch", { name: "Com nota fiscal" })
 			.setChecked(fields.invoice);
+	}
+	if (fields.issued !== undefined) {
+		await page.getByLabel("Nota já emitida").setChecked(fields.issued);
 	}
 	await fillText(page, "Observações", fields.notes);
 }

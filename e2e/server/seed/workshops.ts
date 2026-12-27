@@ -11,6 +11,7 @@ import { seedEntriesEditWorkshop } from "./workshop-entries-edit.ts";
 import { seedExpensesWorkshop } from "./workshop-expenses.ts";
 import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
 import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
+import { seedInvoicesWorkshop } from "./workshop-invoices.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
 import { seedOtherRevenueWorkshop } from "./workshop-other-revenue.ts";
 import { seedPatientsWorkshop } from "./workshop-patients.ts";
@@ -33,6 +34,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	entriesEdit: seedEntriesEditWorkshop,
 	receipts: seedReceiptsWorkshop,
 	otherRevenue: seedOtherRevenueWorkshop,
+	invoices: seedInvoicesWorkshop,
 	followUps: seedFollowUpsWorkshop,
 	expenses: seedExpensesWorkshop,
 	logo: seedLogoWorkshop,

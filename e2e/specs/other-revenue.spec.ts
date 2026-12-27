@@ -79,10 +79,8 @@ test("what already arrived goes straight to the receipts, with a payer registere
 	const cells = table.getByRole("row").nth(1).getByRole("cell");
 	await expect(cells.nth(0)).toHaveText("15/03/2027");
 	await expect(cells.nth(2)).toContainText("Horas de março");
-	// 2.000,00: tax 6% = 120,00; commission 40% = 800,00; profit 1.080,00.
-	await expect(cells.nth(5)).toHaveText("R$ 120,00");
-	await expect(cells.nth(6)).toHaveText("R$ 800,00");
-	await expect(cells.nth(7)).toHaveText("R$ 1.080,00");
+	// 2.000,00: commission 40% = 800,00.
+	await expect(cells.nth(5)).toHaveText("R$ 800,00");
 	await expect(expectedRow(page, payer)).toHaveCount(0);
 });
 
@@ -132,15 +130,51 @@ test("giving up the rest leaves nothing expected; undoing brings the amount back
 		.getByRole("button", { name: /^Editar/ })
 		.click();
 	const edit = page.getByRole("dialog", { name: "Editar recebimento" });
-	// What was received keeps its terms: they are not on the form.
+	// What was received keeps its terms: they are shown, not offered.
 	await expect(edit.getByLabel("Parceiro")).toHaveCount(0);
-	await edit.getByRole("button", { name: "Voltar para a receber…" }).click();
-	const undo = page.getByRole("dialog", { name: "Voltar para a receber?" });
-	await undo.getByRole("button", { name: "Voltar para a receber" }).click();
+	await expect(edit).toContainText("Sem parceiro. Para mudar o parceiro");
+	await edit.getByRole("button", { name: "Voltar para “A receber”…" }).click();
+	const undo = page.getByRole("dialog", { name: "Voltar para “A receber”?" });
+	await undo.getByRole("button", { name: "Voltar para “A receber”" }).click();
 	await expect(undo).toBeHidden();
 	await expect(waiting).toContainText("R$ 480,00");
 	await expect(waiting).toContainText("Previsto para 20/03/2027");
 	await expect(page.getByText("Nenhum recebimento com esses filtros.")).toBeVisible();
+});
+
+test("a mistyped year and an amount above the expected ask before saving", async ({
+	page,
+}, testInfo) => {
+	const payer = payerOf(testInfo);
+	await register(page, payer, { amount: "150", expected: "2027-03-20" });
+	const waiting = expectedRow(page, payer);
+	await waiting.getByRole("button", { name: /^Recebi / }).click();
+	const dialog = page.getByRole("dialog", { name: `Recebido de ${payer}` });
+	await dialog.getByLabel("Valor recebido").fill("5000");
+	await dialog.getByLabel("Recebido em").fill("2028-12-01");
+	await dialog.getByRole("button", { name: "Registrar recebimento" }).click();
+	await expect(dialog).toContainText("O valor passa do previsto (R$ 150,00).");
+	await expect(dialog).toContainText("está a mais de um ano de hoje");
+	await dialog.getByLabel("Recebido em").fill("2027-03-14");
+	await dialog.getByRole("button", { name: "Registrar recebimento" }).click();
+	await dialog.getByRole("button", { name: "Salvar mesmo assim" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(waiting).toHaveCount(0);
+});
+
+test("changing where the money comes from asks before throwing away what was typed", async ({
+	page,
+}) => {
+	await openReceipts(page);
+	const dialog = await openRevenueForm(page);
+	await dialog.getByLabel("Valor", { exact: true }).fill("150");
+	await dialog.getByRole("button", { name: "Atendimento", exact: true }).click();
+	const question = page.getByRole("alertdialog", { name: "Descartar alterações?" });
+	await question.getByRole("button", { name: "Continuar editando" }).click();
+	await expect(dialog.getByLabel("Valor", { exact: true })).toHaveValue("150,00");
+	await dialog.getByRole("button", { name: "Atendimento", exact: true }).click();
+	await question.getByRole("button", { name: "Descartar" }).click();
+	await expect(receiptDialog(page).getByLabel("Atendimento")).toBeVisible();
 });
 
 test("expected money is edited and deleted", async ({ page }, testInfo) => {

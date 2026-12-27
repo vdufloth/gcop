@@ -55,7 +55,7 @@ function closedRows(flow: CashFlowModel): string[][] {
 	if (flow.unpaid.some((cents) => cents !== 0)) {
 		rows.push(row("Ainda a pagar (não entra no saldo)", flow.unpaid));
 	}
-	rows.push(row("Imposto calculado nos recebimentos (referência)", flow.tax));
+	rows.push(row("Imposto das notas do mês anterior (referência)", flow.tax));
 	return rows;
 }
 

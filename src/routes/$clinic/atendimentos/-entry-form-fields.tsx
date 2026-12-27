@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ForecastSummary } from "../../../components/forecast-summary.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { InvoiceLine } from "../../../components/invoice-line.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
 import { OptionSelect, type SelectOption } from "../../../components/option-select.tsx";
 import {
@@ -11,9 +12,12 @@ import { PercentInput } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
+import { useFollowKey } from "../../../components/use-follow-key.ts";
+import type { IsoDate } from "../../../core/domain/dates.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
 import {
+	asksForInvoice,
 	type EntryDraft,
 	materialWithoutPartner,
 	type PreviewTerms,
@@ -117,6 +121,7 @@ export function MoneyTermsFields({
 	partners,
 	hasPartner,
 	terms,
+	today,
 }: {
 	entry: EntryView | undefined;
 	draft: EntryDraft;
@@ -124,6 +129,7 @@ export function MoneyTermsFields({
 	partners: SelectOption[];
 	hasPartner: boolean;
 	terms: PreviewTerms;
+	today: IsoDate;
 }) {
 	return (
 		<>
@@ -184,6 +190,20 @@ export function MoneyTermsFields({
 				/>
 				<Label htmlFor="entry-invoice">Com nota fiscal</Label>
 			</div>
+			{asksForInvoice(draft, entry) ? (
+				<InvoiceLine
+					draft={draft.invoice}
+					totalCents={draft.amountCents}
+					today={today}
+					onChange={(invoice) => change({ invoice })}
+				/>
+			) : null}
+			{entry?.hasInvoice && draft.hasInvoice ? (
+				<p className="text-sm text-muted-foreground">
+					Mudar o valor aqui não muda as notas já registradas: elas ficam na página do
+					atendimento.
+				</p>
+			) : null}
 			<section aria-label="Prévia" className="flex flex-col gap-2">
 				<h2 className="text-sm font-medium">Prévia</h2>
 				<ForecastSummary
@@ -212,6 +232,7 @@ export function ReceivedNowFields({
 	change: Change;
 	paymentMethods: SelectOption[];
 }) {
+	const follow = useFollowKey(draft.amountCents);
 	return (
 		<section
 			aria-label="Recebido agora"
@@ -236,18 +257,17 @@ export function ReceivedNowFields({
 					>
 						<MoneyInput
 							// Untouched, it follows the entry's amount.
-							key={
-								draft.receivedCents === undefined
-									? `follows-${draft.amountCents}`
-									: "typed"
-							}
+							key={follow.key}
 							id="entry-received-amount"
 							defaultCents={
 								draft.receivedCents === undefined
 									? draft.amountCents
 									: draft.receivedCents
 							}
-							onCentsChange={(receivedCents) => change({ receivedCents })}
+							onCentsChange={(receivedCents) => {
+								follow.stop();
+								change({ receivedCents });
+							}}
 						/>
 					</FormField>
 					<FormField label="Forma de pagamento" htmlFor="entry-received-method">

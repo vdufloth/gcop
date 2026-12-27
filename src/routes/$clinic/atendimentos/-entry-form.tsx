@@ -119,6 +119,7 @@ export function EntryForm({
 		choices.remember({
 			partnerId: draft.partnerId,
 			hasInvoice: draft.hasInvoice,
+			...(draft.hasInvoice ? { invoiceIssued: draft.invoice.issued } : {}),
 			...(draft.receivedNow ? { paymentMethodId: draft.paymentMethodId } : {}),
 		});
 	}
@@ -146,7 +147,7 @@ export function EntryForm({
 		event.preventDefault();
 		if (submitting.current) return;
 		const form = event.currentTarget;
-		const read = readEntryInput(new FormData(form), draft, partner);
+		const read = readEntryInput(new FormData(form), draft, partner, entry);
 		if ("error" in read) return setFailure({ error: read.error, conflict: false });
 		if (mustConfirm(concerns, confirmedKey)) {
 			setFailure(null);
@@ -207,6 +208,7 @@ export function EntryForm({
 				partners={pickable(options.partners, entry?.partnerId)}
 				hasPartner={partner !== null}
 				terms={terms}
+				today={options.today}
 			/>
 			{isNew ? (
 				<ReceivedNowFields
@@ -252,7 +254,7 @@ function ReceiptsNotice({ count }: { count: number }) {
 			: `os ${count} já registrados mantêm`;
 	return (
 		<p role="note" className="rounded-md border bg-muted/40 p-3 text-sm">
-			As mudanças valem para os próximos recebimentos; {kept} imposto e comissão.
+			As mudanças valem para os próximos recebimentos; {kept} a comissão.
 		</p>
 	);
 }

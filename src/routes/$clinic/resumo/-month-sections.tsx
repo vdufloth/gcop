@@ -69,7 +69,7 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 				/>
 				<Line
 					label="(−) Imposto"
-					note="dos recebimentos com nota fiscal"
+					note="das notas emitidas no mês; vence no mês seguinte"
 					cents={summary.taxCents}
 				/>
 				<Line
@@ -98,6 +98,45 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 	);
 }
 
+/** The invoices issued in the month: what "Faturamento" adds up, and its tax. */
+export function InvoiceLines({
+	clinic,
+	month,
+	count,
+	summary,
+}: {
+	clinic: string;
+	month: YearMonth;
+	count: number;
+	summary: MonthlySummary;
+}) {
+	return (
+		<Section title="Notas fiscais do mês">
+			<Lines>
+				<Line
+					label={
+						<Link
+							to="/$clinic/notas-fiscais"
+							params={{ clinic }}
+							search={{ month }}
+							className={linkStyle}
+						>
+							Faturamento
+						</Link>
+					}
+					note={
+						count === 0
+							? "nenhuma nota emitida"
+							: counted(count, "nota emitida", "notas emitidas")
+					}
+					cents={summary.invoicedCents}
+				/>
+				<Line label="Imposto das notas" cents={summary.taxCents} />
+			</Lines>
+		</Section>
+	);
+}
+
 /** What came in from entries against other revenue, each a link to its receipts. */
 export function SourceLines({
 	clinic,
@@ -113,7 +152,7 @@ export function SourceLines({
 	return (
 		<Section
 			title="Recebido por origem"
-			note="Pagamentos que entraram no mês, de atendimentos de qualquer mês."
+			note="Tudo que entrou no mês, de atendimentos de qualquer mês e de outras receitas."
 		>
 			<Lines>
 				{rows.map((row) => (
@@ -149,10 +188,20 @@ export function SourceLines({
 	);
 }
 
-export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }) {
+/** The value of the month's entries, received or not, by procedure. */
+export function ProcedureLines({
+	rows,
+	totalCents,
+}: {
+	rows: MonthStatement["byProcedure"];
+	totalCents: Cents;
+}) {
 	if (rows.length === 0) return null;
 	return (
-		<Section title="Faturamento por procedimento">
+		<Section
+			title="Valor dos atendimentos"
+			note="Por procedimento, pela data do atendimento, recebido ou não."
+		>
 			<Lines>
 				{rows.map((row) => (
 					<Line
@@ -162,6 +211,7 @@ export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }
 						cents={row.billedCents}
 					/>
 				))}
+				<Line label="Total" cents={totalCents} strong />
 			</Lines>
 		</Section>
 	);

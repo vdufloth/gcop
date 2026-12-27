@@ -1,0 +1,173 @@
+import { Link } from "@tanstack/react-router";
+import { Check, Pencil, Trash2 } from "lucide-react";
+import { formatDate } from "../core/domain/dates.ts";
+import { invoiceTaxCents } from "../core/domain/invoice.ts";
+import { formatBRL } from "../core/domain/money.ts";
+import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
+import type { PendingInvoiceView } from "../core/use-cases/invoices.ts";
+import type { InvoiceDialogs } from "./invoice-dialogs.tsx";
+import { Button } from "./ui/button.tsx";
+
+const ROW = "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3";
+
+/** Who it is for: a link to the appointment, or the payer, which has no page. */
+function Who({
+	clinic,
+	source,
+	who,
+}: {
+	clinic: string;
+	source: InvoiceSource;
+	who: string;
+}) {
+	if (source.of === "other")
+		return <span className="font-medium break-words">{who}</span>;
+	return (
+		<Link
+			to="/$clinic/atendimentos/$entryId"
+			params={{ clinic, entryId: source.entryId }}
+			preload={false}
+			className="font-medium break-words underline-offset-4 hover:underline"
+		>
+			{who}
+		</Link>
+	);
+}
+
+/**
+ * Invoices issued, with their tax and the edit and delete buttons. `showWho`
+ * adds who and what each is for (left out on the appointment's own page).
+ *
+ * Example: `<InvoiceList clinic={clinic} invoices={invoices} actions={dialogs} />`.
+ */
+export function InvoiceList({
+	clinic,
+	invoices,
+	actions,
+	showWho = false,
+}: {
+	clinic: string;
+	invoices: InvoiceListItem[];
+	actions: Pick<InvoiceDialogs, "edit" | "remove">;
+	showWho?: boolean;
+}) {
+	return (
+		<ul className="divide-y rounded-lg border">
+			{invoices.map((invoice) => {
+				const label = `nota de ${formatBRL(invoice.amountCents)} de ${formatDate(invoice.issueDate)}`;
+				const issued = [
+					`Emitida em ${formatDate(invoice.issueDate)}`,
+					invoice.number ? `nº ${invoice.number}` : null,
+					showWho ? invoice.what : null,
+				];
+				return (
+					<li key={invoice.id} className={ROW}>
+						<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+							{showWho ? (
+								<Who clinic={clinic} source={invoice.source} who={invoice.who} />
+							) : null}
+							<span
+								className={
+									showWho
+										? "line-clamp-3 text-sm break-words text-muted-foreground"
+										: "font-medium break-words"
+								}
+							>
+								{issued.filter(Boolean).join(" · ")}
+							</span>
+							<span className="text-sm text-muted-foreground tabular-nums">
+								Imposto {formatBRL(invoiceTaxCents(invoice))}
+							</span>
+						</div>
+						<div className="flex shrink-0 items-center gap-1">
+							<span className="font-medium tabular-nums">
+								{formatBRL(invoice.amountCents)}
+							</span>
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label={`Editar ${label}`}
+								onClick={() => actions.edit(invoice)}
+							>
+								<Pencil aria-hidden="true" />
+							</Button>
+							<Button
+								variant="ghost"
+								size="icon"
+								aria-label={`Excluir ${label}`}
+								onClick={() => actions.remove(invoice)}
+							>
+								<Trash2 aria-hidden="true" />
+							</Button>
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+/**
+ * "Notas a emitir": who, what and how much is missing, with the one tap
+ * "Emitida hoje" and the form for another date or amount.
+ *
+ * Example: `<PendingInvoiceList clinic={clinic} items={pending.items} actions={dialogs} />`.
+ */
+export function PendingInvoiceList({
+	clinic,
+	items,
+	actions,
+}: {
+	clinic: string;
+	items: PendingInvoiceView[];
+	actions: Pick<InvoiceDialogs, "add" | "issueToday" | "issuing">;
+}) {
+	return (
+		<ul className="divide-y rounded-lg border">
+			{items.map((item) => {
+				const { source, who, what, missingCents, amountCents } = item;
+				const missing = formatBRL(missingCents);
+				const target = { source, who, missingCents };
+				return (
+					<li
+						key={source.of === "entry" ? source.entryId : source.revenueId}
+						className={ROW}
+					>
+						<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+							<Who clinic={clinic} source={source} who={who} />
+							<span className="line-clamp-3 text-sm break-words text-muted-foreground">
+								{[formatDate(item.date), what].filter(Boolean).join(" · ")}
+							</span>
+							{missingCents < amountCents ? (
+								<span className="text-sm text-muted-foreground tabular-nums">
+									falta emitir de {formatBRL(amountCents)}
+								</span>
+							) : null}
+						</div>
+						<div className="flex shrink-0 items-center gap-1">
+							<span className="mr-1 font-medium tabular-nums">{missing}</span>
+							<Button
+								size="sm"
+								variant="outline"
+								disabled={actions.issuing}
+								onClick={() => void actions.issueToday(target)}
+								aria-label={`Emitida hoje: nota de ${missing} para ${who}`}
+							>
+								<Check aria-hidden="true" />
+								Emitida hoje
+							</Button>
+							<Button
+								size="icon"
+								variant="ghost"
+								onClick={() => actions.add(target)}
+								aria-label={`Registrar nota de ${missing} para ${who} com outra data ou valor`}
+							>
+								<Pencil aria-hidden="true" />
+							</Button>
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}

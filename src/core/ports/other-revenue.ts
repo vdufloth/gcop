@@ -18,7 +18,9 @@ export interface NewOtherRevenue {
 	amountCents: Cents;
 	paymentMethodId: string | null;
 	notes: string | null;
-	/** Invoice flag, tax rate, commission rate and partner; fixed once received. */
+	/** Whether it should have an invoice (the invoices themselves are in `invoice.ts`). */
+	hasInvoice: boolean;
+	/** Commission rate and partner; fixed once received. */
 	terms: ReceiptTerms;
 }
 

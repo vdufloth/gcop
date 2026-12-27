@@ -47,7 +47,12 @@ export function statementColumns(
 			count: true,
 			value: (row) => row.entryCount,
 		},
-		{ key: "revenue", label: "Faturamento", value: (row) => row.billedCents },
+		{
+			key: "value",
+			label: "Valor dos atendimentos",
+			value: (row) => row.billedCents,
+		},
+		{ key: "revenue", label: "Faturamento", value: (row) => row.invoicedCents },
 		{ key: "received", label: "Recebido", value: (row) => row.receivedCents },
 		{ key: "tax", label: "Imposto", value: (row) => row.taxCents },
 		{ key: "commission", label: "Comissões", value: (row) => row.commissionCents },
@@ -81,13 +86,14 @@ export function hasOverpayment(statement: Pick<YearlyStatement, "months">): bool
 }
 
 /**
- * Whether a month has nothing at all: no entries, receipts or expenses.
+ * Whether a month has nothing at all: no entries, invoices, receipts or expenses.
  *
  * Example: `isQuietMonth(summaryOfAnEmptyMonth)` → `true`.
  */
 export function isQuietMonth(row: SummaryTotals): boolean {
 	return (
 		row.entryCount === 0 &&
+		row.invoicedCents === 0 &&
 		row.receivedCents === 0 &&
 		row.expensesCents === 0 &&
 		row.materialCents === 0

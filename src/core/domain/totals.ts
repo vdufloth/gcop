@@ -1,4 +1,4 @@
-import type { ReceiptBreakdown, Settlement } from "./entry.ts";
+import type { Settlement } from "./entry.ts";
 import type { Cents } from "./money.ts";
 import { searchKey } from "./text.ts";
 
@@ -46,31 +46,25 @@ export function entryTotals(
 export interface ReceiptTotals {
 	count: number;
 	receivedCents: Cents;
-	taxCents: Cents;
 	commissionCents: Cents;
-	profitCents: Cents;
 }
 
 interface TotalledReceipt {
 	amountCents: Cents;
-	breakdown: ReceiptBreakdown;
+	commissionCents: Cents;
 }
 
-/** Sums receipts one by one: tax and commission were rounded on each of them. */
+/** Sums receipts one by one: the commission was rounded on each of them. */
 export function receiptTotals(receipts: Iterable<TotalledReceipt>): ReceiptTotals {
 	const totals: ReceiptTotals = {
 		count: 0,
 		receivedCents: 0,
-		taxCents: 0,
 		commissionCents: 0,
-		profitCents: 0,
 	};
 	for (const receipt of receipts) {
 		totals.count += 1;
 		totals.receivedCents += receipt.amountCents;
-		totals.taxCents += receipt.breakdown.taxCents;
-		totals.commissionCents += receipt.breakdown.commissionCents;
-		totals.profitCents += receipt.breakdown.profitCents;
+		totals.commissionCents += receipt.commissionCents;
 	}
 	return totals;
 }

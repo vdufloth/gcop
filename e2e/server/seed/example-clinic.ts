@@ -14,6 +14,7 @@ import {
 	createFollowUp,
 	updateFollowUp,
 } from "../../../src/core/use-cases/follow-ups.ts";
+import { createInvoice } from "../../../src/core/use-cases/invoices.ts";
 import {
 	createOtherRevenue,
 	receiveOtherRevenue,
@@ -32,6 +33,7 @@ import {
 	ENTRIES,
 	EXPENSE_SERIES,
 	FOLLOW_UPS,
+	INVOICES,
 	type ModelEntry,
 	type ModelFollowUp,
 	type ModelRevenue,
@@ -151,6 +153,7 @@ async function seedRevenue(
 		partnerId: partner ? idOf(ids, `partner:${partner}`) : null,
 		hasInvoice: revenue.terms.invoice,
 	});
+	ids.set(`revenue:${revenue.key}`, id);
 	if (revenue.expected === null || revenue.date === null) return;
 	await receiveOtherRevenue(repos, context, {
 		id,
@@ -159,6 +162,26 @@ async function seedRevenue(
 		amountCents: revenue.amount,
 		paymentMethodId,
 	});
+}
+
+/** The invoices, each for the entry or the other revenue its key names. */
+async function seedInvoices(
+	repos: Repos,
+	context: ClinicContext,
+	ids: Ids,
+): Promise<void> {
+	for (const invoice of INVOICES) {
+		const entryId = ids.get(`entry:${invoice.of}`);
+		const source = entryId
+			? { of: "entry", entryId }
+			: { of: "other", revenueId: idOf(ids, `revenue:${invoice.of}`) };
+		await createInvoice(repos, context, {
+			source,
+			issueDate: invoice.issued,
+			amountCents: invoice.amount,
+			number: invoice.number,
+		});
+	}
 }
 
 async function categoryIds(repos: Repos, context: ClinicContext): Promise<Ids> {
@@ -297,6 +320,7 @@ export async function seedExampleClinics(kit: SeedKit): Promise<void> {
 	for (const revenue of OTHER_REVENUES) {
 		await seedRevenue(kit.repos, context, ids, revenue);
 	}
+	await seedInvoices(kit.repos, context, ids);
 	await seedExpenses(kit.repos, context);
 	for (const followUp of FOLLOW_UPS)
 		await seedFollowUp(kit.repos, context, ids, followUp);

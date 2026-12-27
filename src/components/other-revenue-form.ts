@@ -15,7 +15,6 @@ export interface OtherRevenueFields {
 }
 
 export interface TermsInput {
-	hasInvoice: boolean;
 	partnerId: string;
 	commissionRateBps: BasisPoints | null;
 }
@@ -50,16 +49,15 @@ export function readRevenueFields(
 	};
 }
 
-/** Invoice, partner and commission of the form. */
+/** Partner and commission of the form. */
 export function readTerms(form: FormData): { terms: TermsInput } | { error: string } {
 	const partnerId = String(form.get("partnerId") ?? "");
-	const hasInvoice = form.get("hasInvoice") !== null;
 	if (partnerId === "") {
-		return { terms: { hasInvoice, partnerId, commissionRateBps: null } };
+		return { terms: { partnerId, commissionRateBps: null } };
 	}
 	const commissionRateBps = readPercent(form.get("commission"));
 	if (commissionRateBps === null) {
 		return { error: "Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5." };
 	}
-	return { terms: { hasInvoice, partnerId, commissionRateBps } };
+	return { terms: { partnerId, commissionRateBps } };
 }

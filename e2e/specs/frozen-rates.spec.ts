@@ -42,7 +42,7 @@ function receiptRow(page: Page, amount: number) {
 	return page.getByRole("listitem").filter({ hasText: brl(amount) });
 }
 
-test("an entry and its receipt keep the tax rate they were created with", async ({
+test("an entry keeps the tax rate it was created with, and its receipt the commission", async ({
 	page,
 }) => {
 	await setClinicTaxRate(page, SLUG, "10");
@@ -62,15 +62,10 @@ test("an entry and its receipt keep the tax rate they were created with", async 
 		profit: FROZEN_ENTRY.amount - tax - transfer,
 	});
 
-	// The receipt of R$ 400,09: 24,0054 → 24,01 of tax, 160,036 → 160,04 of commission.
-	const receiptTax = share(FROZEN_ENTRY.received, TAX_AT_SEED_BPS);
+	// The receipt of R$ 400,09: 160,036 → 160,04 of commission.
 	const receiptCommission = share(FROZEN_ENTRY.received, PARTNER_A_BPS);
-	expect([receiptTax, receiptCommission]).toEqual([2401, 16004]);
-	const figures = receiptFigures(
-		receiptTax,
-		receiptCommission,
-		FROZEN_ENTRY.received - receiptTax - receiptCommission,
-	);
+	expect(receiptCommission).toBe(16004);
+	const figures = receiptFigures(receiptCommission);
 	await expect(receiptRow(page, FROZEN_ENTRY.received)).toContainText(figures);
 
 	// The monthly list of receipts reads the same frozen terms.
@@ -79,13 +74,9 @@ test("an entry and its receipt keep the tax rate they were created with", async 
 		clinicPath(SLUG, `/recebimentos?month=${SEED_MONTH}`),
 		"Recebimentos",
 	);
-	// From `lg` on the month list is a table: tax, commission and profit in columns.
+	// From `lg` on the month list is a table, with the commission in a column.
 	const cells = tableRows(page).filter({ hasText: FROZEN_PATIENT }).getByRole("cell");
-	await expect(cells.nth(5)).toHaveText(brl(receiptTax));
-	await expect(cells.nth(6)).toHaveText(brl(receiptCommission));
-	await expect(cells.nth(7)).toHaveText(
-		brl(FROZEN_ENTRY.received - receiptTax - receiptCommission),
-	);
+	await expect(cells.nth(5)).toHaveText(brl(receiptCommission));
 });
 
 test("a new entry uses the clinic's current tax rate", async ({ page }) => {
@@ -162,7 +153,7 @@ test("an entry and its receipts keep the commission of when it was created", asy
 	};
 	await expectForecast(page, created);
 	// R$ 111,11 at 40% = 44,444 → 44,44.
-	const firstReceipt = receiptFigures(0, 4444, 11111 - 4444);
+	const firstReceipt = receiptFigures(4444);
 	await expect(receiptRow(page, 11111)).toContainText(firstReceipt);
 
 	await openSettings(page, SLUG, "Parceiros");
@@ -179,7 +170,7 @@ test("an entry and its receipts keep the commission of when it was created", asy
 	const dialog = page.getByRole("dialog");
 	await dialog.getByLabel("Valor", { exact: true }).fill("100,00");
 	await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-	await expect(receiptRow(page, 10000)).toContainText(receiptFigures(0, 4000, 6000));
+	await expect(receiptRow(page, 10000)).toContainText(receiptFigures(4000));
 
 	// A new entry with the same partner takes today's 12,5%: R$ 200,00 → 25,00.
 	await fillAppointment(page, SLUG, {

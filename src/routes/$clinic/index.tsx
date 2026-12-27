@@ -5,6 +5,8 @@ import { EmptyState } from "../../components/empty-state.tsx";
 import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
 import { ExpectedRevenueList } from "../../components/expected-revenue-list.tsx";
 import { FollowUpList } from "../../components/follow-up-list.tsx";
+import { useInvoiceDialogs } from "../../components/invoice-dialogs.tsx";
+import { PendingInvoiceList } from "../../components/invoice-list.tsx";
 import { useOtherRevenueDialogs } from "../../components/other-revenue-dialogs.tsx";
 import { StatCards } from "../../components/stat-cards.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -15,30 +17,34 @@ import { clinicHead } from "../../lib/page-title.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
 import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
+import { getPendingInvoices } from "../../server/invoices.functions.ts";
 import { getExpectedRevenue } from "../../server/other-revenues.functions.ts";
 
 /** How many open entries the home screen lists. */
 const OPEN_ENTRIES_SHOWN = 10;
+/** How many invoices to issue it lists. */
+const PENDING_INVOICES_SHOWN = 5;
 
 export const Route = createFileRoute("/$clinic/")({
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
-		const [summary, open, expected, followUps] = await Promise.all([
+		const [summary, open, expected, invoices, followUps] = await Promise.all([
 			getCurrentMonthSummary({ data: { clinicSlug } }),
 			findOpenEntries({
 				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
 			}),
 			getExpectedRevenue({ data: { clinicSlug } }),
+			getPendingInvoices({ data: { clinicSlug } }),
 			getFollowUpAlerts({ data: { clinicSlug } }),
 		]);
-		return { summary, open, expected, followUps };
+		return { summary, open, expected, invoices, followUps };
 	},
 	head: ({ match }) => clinicHead("Início", match),
 	component: Dashboard,
 });
 
 function Dashboard() {
-	const { summary, open, expected, followUps } = Route.useLoaderData();
+	const { summary, open, expected, invoices, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 
 	return (
@@ -57,7 +63,7 @@ function Dashboard() {
 				/>
 				<StatCards
 					cards={[
-						{ label: "Faturamento", valueCents: summary.billedCents },
+						{ label: "Faturamento", valueCents: summary.invoicedCents },
 						{ label: "Recebido", valueCents: summary.receivedCents },
 						{
 							label: "Em aberto",
@@ -73,9 +79,9 @@ function Dashboard() {
 				/>
 			</div>
 			<p className="text-sm text-muted-foreground">
-				{counted(summary.entryCount, "atendimento", "atendimentos")} no mês. Recebido e
-				Lucro líquido seguem a data do pagamento; Faturamento e Em aberto, a data do
-				atendimento.{" "}
+				{counted(summary.entryCount, "atendimento", "atendimentos")} no mês. Faturamento
+				são as notas fiscais emitidas; Recebido segue a data do pagamento e Em aberto, a
+				data do atendimento.{" "}
 				<Link
 					to="/$clinic/resumo/$month"
 					params={{ clinic, month: summary.month }}
@@ -121,6 +127,7 @@ function Dashboard() {
 			) : null}
 
 			<ExpectedRevenue clinic={clinic} expected={expected} />
+			<InvoicesToIssue clinic={clinic} pending={invoices} />
 			<FollowUpAlerts clinic={clinic} alerts={followUps} />
 		</section>
 	);
@@ -144,6 +151,41 @@ function ExpectedRevenue({
 				</>
 			) : null}
 			{revenues.dialogs}
+		</>
+	);
+}
+
+/** The oldest invoices still to issue; nothing at all when there is none. */
+function InvoicesToIssue({
+	clinic,
+	pending,
+}: {
+	clinic: string;
+	pending: Awaited<ReturnType<typeof getPendingInvoices>>;
+}) {
+	const dialogs = useInvoiceDialogs(clinic);
+	const { items, missingCents } = pending;
+	const first = items.slice(0, PENDING_INVOICES_SHOWN);
+	return (
+		<>
+			{items.length > 0 ? (
+				<>
+					<h2 className="mt-2 font-medium">Notas a emitir</h2>
+					<PendingInvoiceList clinic={clinic} items={first} actions={dialogs} />
+					<p className="text-sm text-muted-foreground">
+						{items.length > first.length
+							? `Mostrando as ${first.length} mais antigas. `
+							: null}
+						<Link to="/$clinic/notas-fiscais" params={{ clinic }} className="underline">
+							{items.length === 1
+								? "Ver a nota a emitir"
+								: `Ver as ${items.length} notas a emitir`}
+						</Link>{" "}
+						({formatBRL(missingCents)}).
+					</p>
+				</>
+			) : null}
+			{dialogs.dialogs}
 		</>
 	);
 }

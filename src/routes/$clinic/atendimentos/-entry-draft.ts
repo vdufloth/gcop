@@ -2,6 +2,11 @@
  * What the entry form keeps while it is filled and how it becomes the input of
  * the use cases. No React here: the form component only wires these.
  */
+import {
+	type InvoiceDraft,
+	newInvoiceDraft,
+	readInvoiceDraft,
+} from "../../../components/invoice-form.ts";
 import type { SelectOption } from "../../../components/option-select.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
 import { type Concern, entryConcerns } from "../../../core/domain/confirmation.ts";
@@ -52,6 +57,8 @@ export interface EntryDraft {
 	amountCents: Cents | null;
 	materialCents: Cents | null;
 	hasInvoice: boolean;
+	/** The invoice to register together, while `hasInvoice` is on and it had none before. */
+	invoice: InvoiceDraft;
 	/** What was typed in the commission field; null while untouched. */
 	commissionText: string | null;
 	/** "Recebido agora": register a receipt together with the new entry. */
@@ -99,6 +106,7 @@ export function initialDraft(
 		amountCents: entry?.amountCents ?? null,
 		materialCents: entry?.materialCents ?? null,
 		hasInvoice: entry?.hasInvoice ?? false,
+		invoice: newInvoiceDraft(today),
 		commissionText: null,
 		receivedNow: false,
 		receivedCents: undefined,
@@ -115,14 +123,20 @@ export function initialDraft(
  */
 export function rememberedStart(
 	choices: Partial<EntryChoices>,
-	options: Pick<EntryFormOptions, "partners" | "paymentMethods">,
-): Partial<Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice">> {
+	options: Pick<EntryFormOptions, "today" | "partners" | "paymentMethods">,
+): Partial<
+	Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice" | "invoice">
+> {
 	const offered = (items: Named[], id: string | undefined) =>
 		items.some((item) => item.active && item.id === id) ? id : undefined;
 	const start = {
 		partnerId: offered(options.partners, choices.partnerId),
 		paymentMethodId: offered(options.paymentMethods, choices.paymentMethodId),
 		hasInvoice: choices.hasInvoice,
+		// Ticked by the app, not by hand: "issued today" only if that was the last answer.
+		invoice: choices.hasInvoice
+			? newInvoiceDraft(options.today, choices.invoiceIssued ?? false)
+			: undefined,
 	};
 	return Object.fromEntries(
 		Object.entries(start).filter(([, value]) => value !== undefined),
@@ -180,11 +194,23 @@ function receivedNowOf(draft: EntryDraft): ReadResult<EntryInputFields["received
 	return { value: { amountCents, paymentMethodId: draft.paymentMethodId } };
 }
 
+/**
+ * Whether the form asks for the invoice: "Com nota fiscal" was just ticked. An
+ * entry that already had it keeps its invoices on its own page.
+ */
+export function asksForInvoice(
+	draft: Pick<EntryDraft, "hasInvoice">,
+	entry: Pick<EntryView, "hasInvoice"> | undefined,
+): boolean {
+	return draft.hasInvoice && !entry?.hasInvoice;
+}
+
 /** Turns the form into what the use case takes; field rules stay in the use case. */
 export function readEntryInput(
 	form: FormData,
 	draft: EntryDraft,
 	partner: PartnerOption | null,
+	entry?: Pick<EntryView, "hasInvoice">,
 ): ReadResult<EntryInputFields> {
 	if (draft.amountCents === null) {
 		return { error: "Valor inválido. Use um número como 250,00." };
@@ -195,6 +221,11 @@ export function readEntryInput(
 	if ("error" in commission) return commission;
 	const received = receivedNowOf(draft);
 	if ("error" in received) return received;
+	const invoice = readInvoiceDraft(
+		asksForInvoice(draft, entry) ? draft.invoice : null,
+		draft.amountCents,
+	);
+	if ("error" in invoice) return invoice;
 	const text = (name: string) => String(form.get(name) ?? "");
 	return {
 		value: {
@@ -204,6 +235,7 @@ export function readEntryInput(
 			partnerId: draft.partnerId,
 			amountCents: draft.amountCents,
 			hasInvoice: draft.hasInvoice,
+			invoice: invoice.value,
 			materialCents: material.value,
 			commissionRateBps: commission.value,
 			notes: text("notes"),

@@ -28,7 +28,10 @@ export function ExpectedRevenueList({
 					<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
 						<span className="font-medium break-words">{item.payerName}</span>
 						{item.description ? (
-							<span className="text-sm break-words text-muted-foreground">
+							<span
+								className="line-clamp-2 text-sm break-words text-muted-foreground"
+								title={item.description}
+							>
 								{item.description}
 							</span>
 						) : null}

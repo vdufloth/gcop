@@ -105,8 +105,10 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
 - **Datas:** texto ISO `YYYY-MM-DD` e mês `YYYY-MM`; "hoje" via `todayIn(fuso da
   clínica)`. Não use `Date` para datas de calendário.
 - **Percentuais congelados:** o atendimento guarda alíquota e % de comissão do momento
-  da criação, e cada recebimento guarda os termos do atendimento no momento do
-  registro (`receipt.terms`). Todo número realizado lê os termos do recebimento.
+  da criação (a alíquota só para a prévia); cada recebimento guarda parceiro e % de
+  comissão do registro (`receipt.terms`), e cada nota fiscal, a alíquota dela. Toda
+  comissão realizada lê o recebimento; Faturamento e imposto leem as notas (`invoices`),
+  pela data de emissão.
 - **Escrita segura:** criação com id gerado no formulário (repetir não duplica);
   edição de atendimento, recebimento e paciente envia `version` (conflito vira
   `DomainError("conflict")`). Busca que leva nome digitado é `POST`, e nome nunca vai

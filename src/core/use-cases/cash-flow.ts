@@ -2,15 +2,17 @@ import { z } from "zod";
 import { addCells, expenseCells, runningTotal } from "../domain/cash-flow.ts";
 import type { ExpenseGroupKind } from "../domain/chart-of-accounts.ts";
 import {
+	addMonths,
 	firstDayOf,
 	isInMonth,
 	lastDayOf,
 	monthsOfYear,
 	type YearMonth,
 } from "../domain/dates.ts";
+import { invoiceTotals } from "../domain/invoice.ts";
 import type { Cents } from "../domain/money.ts";
 import { isForecastMonth, monthlySummaries } from "../domain/summary.ts";
-import type { Expense, Repositories } from "../ports/index.ts";
+import type { Expense, Repositories, StatementInvoice } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
 import { latestExtendMonth, seriesToExtend } from "./expense-series.ts";
 import { readPeriodRecords } from "./period-records.ts";
@@ -22,6 +24,7 @@ type Repos = Pick<
 	Repositories,
 	| "entries"
 	| "receipts"
+	| "invoices"
 	| "expenses"
 	| "expenseSeries"
 	| "chartOfAccounts"
@@ -64,7 +67,10 @@ export interface CashFlowYear {
 	cumulative: Cents[];
 	/** Unpaid expenses due in each month up to the current one (no money left yet). */
 	unpaid: CashFlowLine;
-	/** The tax the Resumo calculates on the receipts: a reference, not added. */
+	/**
+	 * The tax falling due in each month: that of the invoices issued in the month
+	 * before (January reads December). A reference, not added.
+	 */
 	taxReference: CashFlowLine;
 	/**
 	 * The month "Gerar até" would reach for this year (its December), when
@@ -79,6 +85,13 @@ function line(id: string, label: string, cells: Cents[]): CashFlowLine {
 
 function hasMovement(cells: readonly Cents[]): boolean {
 	return cells.some((cell) => cell !== 0);
+}
+
+/** The tax of the invoices issued in the month before, when it falls due. */
+function taxDueIn(month: YearMonth, invoices: StatementInvoice[]): Cents {
+	const issuedIn = addMonths(month, -1);
+	return invoiceTotals(invoices.filter((each) => isInMonth(each.issueDate, issuedIn)))
+		.taxCents;
 }
 
 /** Expenses the cash flow of `months` may show: paid in them, or due in them. */
@@ -117,14 +130,19 @@ export async function getCashFlow(
 	const months = monthsOfYear(year);
 	const today = currentMonth(context);
 	const clinicId = context.clinic.id;
-	const [records, expenses, groups, categories, methods, series] = await Promise.all([
-		readPeriodRecords(repos, clinicId, months as [YearMonth, ...YearMonth[]]),
-		expensesOfYear(repos, clinicId, months),
-		repos.chartOfAccounts.listGroups(clinicId),
-		repos.chartOfAccounts.listCategories(clinicId),
-		repos.paymentMethods.list(clinicId),
-		repos.expenseSeries.list(clinicId),
-	]);
+	const [records, issued, expenses, groups, categories, methods, series] =
+		await Promise.all([
+			readPeriodRecords(repos, clinicId, months as [YearMonth, ...YearMonth[]]),
+			repos.invoices.listForStatement(clinicId, {
+				from: firstDayOf(addMonths(months[0] as YearMonth, -1)),
+				to: lastDayOf(months[months.length - 1] as YearMonth),
+			}),
+			expensesOfYear(repos, clinicId, months),
+			repos.chartOfAccounts.listGroups(clinicId),
+			repos.chartOfAccounts.listCategories(clinicId),
+			repos.paymentMethods.list(clinicId),
+			repos.expenseSeries.list(clinicId),
+		]);
 	const summaries = monthlySummaries({ months, ...records, expensesOf: () => 0 });
 	const size = months.length;
 
@@ -224,8 +242,8 @@ export async function getCashFlow(
 		unpaid: line("unpaid", "Ainda a pagar", cells.unpaid),
 		taxReference: line(
 			"tax",
-			"Imposto calculado",
-			summaries.map((each) => each.taxCents),
+			"Imposto das notas do mês anterior",
+			months.map((month) => taxDueIn(month, issued)),
 		),
 		extendUntil:
 			reachable && seriesToExtend(series, december).length > 0 ? december : null,

@@ -3,7 +3,7 @@ import {
 	currentTerms,
 	forecastOf,
 	openEntries,
-	receiptBreakdown,
+	receiptCommission,
 	type Settlement,
 	settlementOf,
 } from "../model/calculator.ts";
@@ -132,7 +132,7 @@ for (const month of MONTHS) {
 		const sum = (pick: (each: Settlement) => number) =>
 			settled.reduce((total, each) => total + pick(each), 0);
 		const billed = ofMonth.reduce((total, entry) => total + entry.amount, 0);
-		await expect(figureOf(page, "Faturado")).toHaveText(brl(billed));
+		await expect(figureOf(page, "Valor")).toHaveText(brl(billed));
 		await expect(figureOf(page, "Recebido destes atendimentos")).toHaveText(
 			brl(sum((each) => each.received)),
 		);
@@ -163,16 +163,14 @@ async function expectSettlement(page: Page, entry: ModelEntry): Promise<void> {
 
 async function expectReceipts(page: Page, entry: ModelEntry): Promise<void> {
 	for (const receipt of entry.receipts) {
-		const { tax, commission, profit } = receiptBreakdown(receipt);
+		const commission = receiptCommission(receipt);
 		// A follow-up of the entry may carry the same date: the receipt is the row with figures.
 		const row = listRows(page)
 			.filter({ hasText: `${brDate(receipt.date)} ·` })
-			.filter({ hasText: "Imposto R$" });
+			.filter({ hasText: "Comissão R$" });
 		await expect(row).toContainText(receipt.method ?? "Forma não informada");
 		await expect(row).toContainText(brl(receipt.amount));
-		await expect(row).toContainText(
-			`Imposto ${brl(tax)} · Comissão ${brl(commission)} · Lucro ${brl(profit)}`,
-		);
+		await expect(row).toContainText(`Comissão ${brl(commission)}`);
 	}
 }
 

@@ -16,15 +16,18 @@ export type Concern =
 /**
  * A date outside what is accepted at all is not a question to confirm: the
  * save refuses it with its own message, so asking first would only add a step.
+ *
+ * Example: `farDateConcern("2031-01-01", "2027-03-15")` → one "far-date".
  */
-function farDateConcern(date: IsoDate, today: IsoDate): Concern[] {
+export function farDateConcern(date: IsoDate, today: IsoDate): Concern[] {
 	const askable = isRecordDate(date, today) && isFarFromToday(date, today);
 	return askable ? [{ kind: "far-date", date }] : [];
 }
 
 /**
  * What to warn about before saving a receipt of `amountCents` on an entry with
- * `balanceCents` still to receive (the receipt being edited not counted).
+ * `balanceCents` still to receive (the receipt being edited not counted), or on
+ * other revenue of which `balanceCents` was expected.
  *
  * Example: `receiptConcerns({ balanceCents: 10_000, amountCents: 12_000,
  * date: "2027-03-10", today: "2027-03-15" })` → one "overpayment" of 2000.

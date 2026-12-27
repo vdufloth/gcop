@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { receiptBreakdown, settlement } from "./entry.ts";
+import { settlement } from "./entry.ts";
 import { entryTotals, nameMatches, receiptTotals, totalsByMethod } from "./totals.ts";
 
 describe("entryTotals", () => {
@@ -24,18 +24,15 @@ describe("entryTotals", () => {
 });
 
 describe("receiptTotals", () => {
-	it("adds the breakdowns already rounded on each receipt", () => {
-		const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 0 };
+	it("adds the commissions already rounded on each receipt", () => {
 		const receipts = [3333, 3333, 3333].map((amountCents) => ({
 			amountCents,
-			breakdown: receiptBreakdown(terms, amountCents),
+			commissionCents: 1111,
 		}));
 		expect(receiptTotals(receipts)).toEqual({
 			count: 3,
 			receivedCents: 9999,
-			taxCents: 600,
-			commissionCents: 0,
-			profitCents: 9399,
+			commissionCents: 3333,
 		});
 	});
 });

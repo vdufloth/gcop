@@ -41,55 +41,41 @@ import { WORKSHOPS } from "../support/workshops.ts";
  */
 
 const SLUG = WORKSHOPS.receipts.slug;
-const TAX_BPS = 600;
 const RATE_BPS = { A: 4000, B: 2500 };
 
 interface Figures {
 	amount: number;
-	tax: number;
 	commission: number;
-	profit: number;
 }
 
-/** Tax, commission and profit of a seeded receipt, from the terms of its source. */
+/** Amount and commission of a seeded receipt, from the terms of its source. */
 function figuresOf(
-	entry: Pick<SeededEntry, "invoice" | "partner">,
+	entry: Pick<SeededEntry, "partner">,
 	receipt: SeededReceipt,
 ): Figures {
-	const tax = entry.invoice ? share(receipt.amount, TAX_BPS) : 0;
 	const rate = entry.partner ? RATE_BPS[entry.partner] : 0;
-	const commission = share(receipt.amount, rate);
-	const { amount } = receipt;
-	return { amount, tax, commission, profit: amount - tax - commission };
-}
-
-function figuresLine({ tax, commission, profit }: Figures): string {
-	return `Imposto ${brl(tax)} · Comissão ${brl(commission)} · Lucro ${brl(profit)}`;
+	return { amount: receipt.amount, commission: share(receipt.amount, rate) };
 }
 
 /**
- * Checks a row's tax, commission and profit: one line on a phone's card, one
- * column each in the table of wider screens.
+ * Checks a row's commission: a line on a phone's card, a column in the table of
+ * wider screens.
  */
 async function expectFigures(row: Locator, figures: Figures, isPhone: boolean) {
 	if (isPhone) {
-		await expect(row).toContainText(figuresLine(figures));
+		await expect(row).toContainText(`Comissão ${brl(figures.commission)}`);
 		return;
 	}
 	const cells = row.getByRole("cell");
 	await expect(cells.nth(4)).toHaveText(brl(figures.amount));
-	await expect(cells.nth(5)).toHaveText(brl(figures.tax));
-	await expect(cells.nth(6)).toHaveText(brl(figures.commission));
-	await expect(cells.nth(7)).toHaveText(brl(figures.profit));
+	await expect(cells.nth(5)).toHaveText(brl(figures.commission));
 }
 
 function totalOf(figures: Figures[]): Figures {
-	const total = { amount: 0, tax: 0, commission: 0, profit: 0 };
+	const total = { amount: 0, commission: 0 };
 	for (const each of figures) {
 		total.amount += each.amount;
-		total.tax += each.tax;
 		total.commission += each.commission;
-		total.profit += each.profit;
 	}
 	return total;
 }
@@ -100,7 +86,7 @@ function totalOf(figures: Figures[]): Figures {
  */
 function receiptRows(page: Page): Locator {
 	const cards = page.getByRole("main").getByRole("listitem");
-	return cards.filter({ hasText: "Imposto R$" }).or(tableRows(page));
+	return cards.filter({ hasText: "Comissão R$" }).or(tableRows(page));
 }
 
 async function expectTotals(
@@ -110,9 +96,7 @@ async function expectTotals(
 ): Promise<void> {
 	await expect(page.getByText(counted)).toBeVisible();
 	await expect(figureOf(page, "Recebido")).toHaveText(brl(total.amount));
-	await expect(figureOf(page, "Imposto")).toHaveText(brl(total.tax));
 	await expect(figureOf(page, "Comissão")).toHaveText(brl(total.commission));
-	await expect(figureOf(page, "Lucro dos recebimentos")).toHaveText(brl(total.profit));
 }
 
 test.describe("month list", () => {
@@ -137,17 +121,15 @@ test.describe("month list", () => {
 		await openReady(page, `/${SLUG}/recebimentos?month=${CASH_MONTH}`, "Recebimentos");
 	});
 
-	test("lists each receipt with its tax, commission and profit, and the totals @phone", async ({
+	test("lists each receipt with its commission, and the totals @phone", async ({
 		page,
 		isPhone,
 	}) => {
-		// 200,05 → tax 12,00, commission 80,02; 299,95 → 18,00 and 119,98;
-		// 100,00 → 0 and 25,00; 333,33 → 20,00 and 0. Rounded receipt by receipt.
+		// 200,05 → 80,02; 299,95 → 119,98; 100,00 → 25,00; 333,33 → 0. Rounded
+		// receipt by receipt.
 		expect(totalOf(all)).toEqual({
 			amount: 93333,
-			tax: 5000,
 			commission: 22500,
-			profit: 65833,
 		});
 		await expectTotals(page, totalOf(all), "4 recebimentos no mês");
 		await expect(receiptRows(page)).toHaveCount(4);
@@ -212,9 +194,7 @@ test.describe("month list", () => {
 			"Procedimento / descrição",
 			"Forma de pagamento",
 			"Valor",
-			"Imposto",
 			"Comissão",
-			"Lucro",
 			"Ações",
 		]);
 		const row = receiptRows(page).filter({ hasText: "15/06/2026" });
@@ -273,12 +253,10 @@ test.describe("registering", () => {
 		await expect(page).not.toHaveURL(/new=/);
 
 		await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
-		// 150,00 with invoice under Parceira A: tax 9,00, commission 60,00, profit 81,00.
+		// 150,00 under Parceira A: 60,00 of commission.
 		const expected: Figures = {
 			amount: 15000,
-			tax: 900,
 			commission: 6000,
-			profit: 8100,
 		};
 		await expectTotals(page, expected, "1 recebimento no filtro");
 		await expectFigures(receiptRows(page), expected, false);
@@ -370,18 +348,15 @@ test.describe("changing", () => {
 		await createAppointment(page, SLUG, patient, {
 			amount: "400",
 			partner: "Parceira A",
-			invoice: true,
 		});
 		await receiveOnEntryPage(page, { amount: "100", method: "Pix" });
-		await expect(
-			page.getByText("Imposto R$ 6,00 · Comissão R$ 40,00 · Lucro R$ 54,00"),
-		).toBeVisible();
+		await expect(page.getByText("Comissão R$ 40,00", { exact: true })).toBeVisible();
 
-		// The entry moves to Parceira B, without invoice.
+		// The entry moves to Parceira B.
 		await page.getByRole("link", { name: "Editar" }).click();
 		const save = page.getByRole("button", { name: "Salvar", exact: true });
 		await interactive(save);
-		await fillEntry(page, { partner: "Parceira B", invoice: false });
+		await fillEntry(page, { partner: "Parceira B" });
 		await saveEntryForm(page, patient);
 
 		await page
@@ -395,11 +370,9 @@ test.describe("changing", () => {
 		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(page.getByText("Recebimento salvo.")).toBeVisible();
 
-		// Still 6% and 40%: tax 12,00, commission 80,00, profit 108,00.
+		// Still 40%.
 		await expect(page.getByText("15/03/2027 · Dinheiro")).toBeVisible();
-		await expect(
-			page.getByText("Imposto R$ 12,00 · Comissão R$ 80,00 · Lucro R$ 108,00"),
-		).toBeVisible();
+		await expect(page.getByText("Comissão R$ 80,00", { exact: true })).toBeVisible();
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 200,00");
 	});
 

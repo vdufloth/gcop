@@ -19,6 +19,7 @@ export const WORKSHOPS = {
 	entriesEdit: { slug: "oficina-edicao", name: "Oficina Edição" },
 	receipts: { slug: "oficina-recebimentos", name: "Oficina Recebimentos" },
 	otherRevenue: { slug: "oficina-receitas", name: "Oficina Receitas" },
+	invoices: { slug: "oficina-notas", name: "Oficina Notas" },
 	followUps: { slug: "oficina-retornos", name: "Oficina Retornos" },
 	expenses: { slug: "oficina-despesas", name: "Oficina Despesas" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },

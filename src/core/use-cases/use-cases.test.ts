@@ -155,16 +155,15 @@ describe("registerReceipt and getYearlySummary", () => {
 			billedCents: 40_000,
 			openCents: 0,
 			receivedCents: 20_000,
-			taxCents: 1200,
 			materialCents: 5000,
 			transferTotalCents: 13_000,
-			profitBeforeExpensesCents: 5800,
+			profitBeforeExpensesCents: 7000,
 		});
 		expect(year[3]).toMatchObject({
 			month: "2027-04",
 			billedCents: 0,
 			receivedCents: 20_000,
-			profitBeforeExpensesCents: 10_800,
+			profitBeforeExpensesCents: 12_000,
 		});
 
 		// One month alone gives the same statement as that month of the year;

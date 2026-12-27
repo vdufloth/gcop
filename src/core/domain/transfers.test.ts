@@ -106,7 +106,13 @@ describe("partnerTransfers", () => {
 	});
 
 	it("adds up to the month's commissions plus material, unassigned line included", () => {
-		const summary = monthlySummary({ month, entries, receipts, expensesCents: 0 });
+		const summary = monthlySummary({
+			month,
+			entries,
+			receipts,
+			invoices: [],
+			expensesCents: 0,
+		});
 		expect(transferTotal(transfers)).toBe(13_111 + 4000);
 		expect(transferTotal(transfers)).toBe(
 			summary.commissionCents + summary.materialCents,

@@ -38,7 +38,7 @@ async function receive(date: string, amountCents: number): Promise<string> {
 
 /**
  * What March realized: the cash-basis figures of the summary and each receipt's
- * terms and breakdown. (The entry's open balance is not here: it rightly moves
+ * terms and commission. (The entry's open balance is not here: it rightly moves
  * when a later receipt comes in.)
  */
 async function marchSnapshot() {
@@ -57,13 +57,13 @@ async function marchSnapshot() {
 		},
 		totals,
 		receipts: receipts.map(
-			({ id, date, amountCents, terms, partnerName, breakdown }) => ({
+			({ id, date, amountCents, terms, partnerName, commissionCents }) => ({
 				id,
 				date,
 				amountCents,
 				terms,
 				partnerName,
-				breakdown,
+				commissionCents,
 			}),
 		),
 	};
@@ -74,23 +74,21 @@ beforeEach(async () => {
 	context = await app.seedClinic("exemplo", "user-1");
 	mine = await seedRevenueFixture(app, context);
 	entryId = await seedAppointment(app, context, mine);
-	// March: 100,00 received with invoice (6%) and Parceira A (40%).
+	// March: 100,00 received with Parceira A (40%).
 	await receive("2027-03-10", 10_000);
 });
 
 describe("receipts keep the terms of when they were registered", () => {
-	it("freezes the entry's invoice, rates and partner on the receipt", async () => {
+	it("freezes the entry's commission and partner on the receipt", async () => {
 		const { receipts } = await marchSnapshot();
 		expect(receipts).toMatchObject([
 			{
 				terms: {
 					partnerId: mine.partnerId,
-					hasInvoice: true,
-					taxRateBps: 600,
 					commissionRateBps: 4000,
 				},
 				partnerName: "Parceira A",
-				breakdown: { taxCents: 600, commissionCents: 4000, profitCents: 5400 },
+				commissionCents: 4000,
 			},
 		]);
 	});
@@ -128,22 +126,7 @@ describe("receipts keep the terms of when they were registered", () => {
 		expect(await marchSnapshot()).toEqual(before);
 		const { receipts } = await getEntry(app.repos, context, { id: entryId });
 		const later = receipts.find((receipt) => receipt.id === laterId);
-		expect(later?.breakdown).toEqual({
-			taxCents: 600,
-			commissionCents: 1000,
-			profitCents: 8400,
-		});
-	});
-
-	it("does not rewrite it when the invoice is turned off", async () => {
-		const before = await marchSnapshot();
-		await editEntry({ hasInvoice: false });
-		await receive("2027-04-05", 10_000);
-
-		expect(await marchSnapshot()).toEqual(before);
-		expect(before.march.taxCents).toBe(600);
-		const april = await getMonthlySummary(app.repos, context, { month: "2027-04" });
-		expect(april.taxCents).toBe(0);
+		expect(later?.commissionCents).toBe(1000);
 	});
 
 	it("uses the new terms in the forecast of the entry", async () => {
@@ -167,8 +150,8 @@ describe("receipts keep the terms of when they were registered", () => {
 		expect(after.receipts).toMatchObject([
 			{
 				date: "2027-03-12",
-				terms: { partnerId: mine.partnerId, hasInvoice: true, commissionRateBps: 4000 },
-				breakdown: { taxCents: 1200, commissionCents: 8000, profitCents: 10_800 },
+				terms: { partnerId: mine.partnerId, commissionRateBps: 4000 },
+				commissionCents: 8000,
 			},
 		]);
 	});

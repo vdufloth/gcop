@@ -3,6 +3,7 @@ import {
 	appointmentOf,
 	type RevenueFixture,
 	seedAppointment,
+	seedInvoice,
 	seedPatient,
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
@@ -162,25 +163,17 @@ describe("amounts against what was received", () => {
 		});
 	});
 
-	it("rounds tax on each receipt, not on the total (3 × 33,33 at 6%)", async () => {
-		const entryId = await seedAppointment(app, context, mine, {
-			amountCents: 9999,
-			partnerId: null,
-		});
-		for (const day of ["01", "02", "03"])
-			await receive(entryId, 3333, `2027-03-${day}`);
-		const march = await listReceipts(app.repos, context, { month: "2027-03" });
-		// 33,33 × 6% = 1,9998 → 2,00 each; 99,99 × 6% would be 6,00 as well, but
-		// the per-receipt profit is 31,33 × 3 = 93,99.
-		expect(march.totals).toEqual({
-			count: 3,
-			receivedCents: 9999,
-			taxCents: 600,
-			commissionCents: 0,
-			profitCents: 9399,
-		});
+	it("rounds tax on each invoice, not on the total (3 × 8,25 at 6%)", async () => {
+		const entryId = await seedAppointment(app, context, mine, { amountCents: 2475 });
+		for (const day of ["01", "02", "03"]) {
+			await seedInvoice(app, context, entryId, {
+				issueDate: `2027-03-${day}`,
+				amountCents: 825,
+			});
+		}
+		// 8,25 × 6% = 0,495 → 0,50 each; 24,75 × 6% = 1,485 would be 1,49.
 		const summary = await getMonthlySummary(app.repos, context, { month: "2027-03" });
-		expect(summary.taxCents).toBe(600);
+		expect(summary.taxCents).toBe(150);
 	});
 
 	it("totals the month per payment method, largest first", async () => {

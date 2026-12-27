@@ -38,7 +38,7 @@ commit.
 | 13a | Remoção do importador da planilha de 2026 e da conferência de paridade | feito |
 | 13b | Contratos viram outras receitas: recebimento de um pagador, sem lançamento, que pode ficar "a receber"; pagadores em Configurações; `/contratos` redireciona | feito |
 | 13c | Telas e endereços de Lançamentos passam a Atendimentos; `/lancamentos/...` redireciona | feito |
-| 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir" | pendente |
+| 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir"; imposto no mês seguinte no fluxo de caixa; `scripts/verify-revenue-migration.ts` confere os meses antes do deploy | feito |
 | 13e | Código e banco: `entry` → `appointment` | pendente |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada

@@ -121,51 +121,33 @@ export function overpaymentCents(openCents: Cents, amountCents: Cents): Cents {
 }
 
 /**
- * The financial terms a receipt is computed with. They are copied from the
+ * The terms a receipt's commission is computed with. They are copied from the
  * entry when the receipt is registered and never change afterwards, so editing
- * the entry later does not rewrite what was already realized.
+ * the entry later does not rewrite what was already realized. (The tax is not
+ * here: it comes from the invoices, see `invoice.ts`.)
  */
 export interface ReceiptTerms {
 	partnerId: string | null;
-	hasInvoice: boolean;
-	taxRateBps: BasisPoints;
 	commissionRateBps: BasisPoints;
 }
 
 /**
  * The terms a receipt registered now would freeze: the entry's current ones.
  *
- * Example: `receiptTermsOf(entry)` → `{ partnerId, hasInvoice, taxRateBps, commissionRateBps }`.
+ * Example: `receiptTermsOf(entry)` → `{ partnerId, commissionRateBps }`.
  */
 export function receiptTermsOf(entry: ReceiptTerms): ReceiptTerms {
-	return {
-		partnerId: entry.partnerId,
-		hasInvoice: entry.hasInvoice,
-		taxRateBps: entry.taxRateBps,
-		commissionRateBps: entry.commissionRateBps,
-	};
-}
-
-export interface ReceiptBreakdown {
-	taxCents: Cents;
-	commissionCents: Cents;
-	profitCents: Cents;
+	return { partnerId: entry.partnerId, commissionRateBps: entry.commissionRateBps };
 }
 
 /**
- * Cash-basis result of one receipt, from the terms frozen on it. Tax and
- * commission apply to the amount actually received; material is not deducted
- * here (it belongs to the month of the entry, see the monthly summary).
+ * Commission of one receipt, on the amount actually received.
+ *
+ * Example: `receiptCommissionCents({ commissionRateBps: 4000 }, 10_000)` → `4000`.
  */
-export function receiptBreakdown(
-	terms: Pick<ReceiptTerms, "hasInvoice" | "taxRateBps" | "commissionRateBps">,
+export function receiptCommissionCents(
+	terms: Pick<ReceiptTerms, "commissionRateBps">,
 	receivedCents: Cents,
-): ReceiptBreakdown {
-	const taxCents = terms.hasInvoice ? applyRate(receivedCents, terms.taxRateBps) : 0;
-	const commissionCents = applyRate(receivedCents, terms.commissionRateBps);
-	return {
-		taxCents,
-		commissionCents,
-		profitCents: receivedCents - taxCents - commissionCents,
-	};
+): Cents {
+	return applyRate(receivedCents, terms.commissionRateBps);
 }

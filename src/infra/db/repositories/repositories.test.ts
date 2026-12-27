@@ -33,11 +33,9 @@ async function seedPatient(clinicId: string): Promise<string> {
 	return id;
 }
 
-/** Terms of a receipt for an entry without invoice or partner. */
+/** Terms of a receipt for an entry without partner. */
 const NO_TERMS = {
 	partnerId: null,
-	hasInvoice: false,
-	taxRateBps: 600,
 	commissionRateBps: 0,
 };
 
@@ -160,13 +158,14 @@ describe("check constraints", () => {
 		const refused = [
 			{ date },
 			{ date, entryId: entry.id, payerId: payer.id },
+			{ date, payerId: payer.id },
 			{ entryId: entry.id },
-			{ payerId: payer.id },
+			{ payerId: payer.id, hasInvoice: false },
 		];
 		for (const columns of refused) {
 			await expect(insert(columns)).rejects.toThrow(/receipts_source_check/);
 		}
-		await insert({ payerId: payer.id, expectedDate: date });
+		await insert({ payerId: payer.id, expectedDate: date, hasInvoice: false });
 	});
 
 	it("refuses negative money and rates out of range", async () => {

@@ -414,7 +414,7 @@ describe("listing", () => {
 			profitCents: 28_200,
 		});
 		expect(detail.receipts).toMatchObject([
-			{ amountCents: 10_000, breakdown: { taxCents: 600, profitCents: 9400 } },
+			{ amountCents: 10_000, commissionCents: 0 },
 		]);
 	});
 });

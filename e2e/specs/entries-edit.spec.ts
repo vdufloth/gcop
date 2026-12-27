@@ -47,15 +47,16 @@ test.describe("editing", () => {
 			amount: "400",
 			partner: "Parceira A",
 			invoice: true,
+			issued: false,
 		});
-		// First receipt under Parceira A with invoice: tax 6,00, commission 40,00.
+		// First receipt under Parceira A at 40%.
 		await receiveOnEntryPage(page, { amount: "100", method: "Pix" });
-		const firstReceipt = "Imposto R$ 6,00 · Comissão R$ 40,00 · Lucro R$ 54,00";
-		await expect(page.getByText(firstReceipt)).toBeVisible();
+		const firstReceipt = page.getByText("Comissão R$ 40,00", { exact: true });
+		await expect(firstReceipt).toBeVisible();
 
 		await openEdit(page);
 		await expect(page.getByRole("note")).toHaveText(
-			"As mudanças valem para os próximos recebimentos; o recebimento já registrado mantém imposto e comissão.",
+			"As mudanças valem para os próximos recebimentos; o recebimento já registrado mantém a comissão.",
 		);
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("40");
 		await fillEntry(page, { partner: "Parceira B", invoice: false });
@@ -73,14 +74,12 @@ test.describe("editing", () => {
 			profit: "R$ 300,00",
 		});
 		await expect(figureOf(page, "Parceiro")).toHaveText("Parceira B");
-		await expect(page.getByText(firstReceipt)).toBeVisible();
+		await expect(firstReceipt).toBeVisible();
 
-		// The next receipt freezes the new terms: no tax, 25% of 300,00.
+		// The next receipt freezes the new terms: 25% of 300,00.
 		await receiveOnEntryPage(page, { method: "Dinheiro" });
-		await expect(
-			page.getByText("Imposto R$ 0,00 · Comissão R$ 75,00 · Lucro R$ 225,00"),
-		).toBeVisible();
-		await expect(page.getByText(firstReceipt)).toBeVisible();
+		await expect(page.getByText("Comissão R$ 75,00", { exact: true })).toBeVisible();
+		await expect(firstReceipt).toBeVisible();
 		await expectStatus(page, "Pago");
 	});
 

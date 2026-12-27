@@ -30,7 +30,7 @@ import { type ClinicContext, DomainError } from "./context.ts";
 import { readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth, recordId } from "./shared.ts";
 
-type Repos = Pick<Repositories, "partners" | "entries" | "receipts">;
+type Repos = Pick<Repositories, "partners" | "entries" | "receipts" | "invoices">;
 
 const PARTNER_NOT_FOUND = "Parceiro não encontrado.";
 

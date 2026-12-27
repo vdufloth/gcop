@@ -113,7 +113,7 @@ export function displayRows(
 	}
 	rows.push(
 		lineRow(flow.taxReference, "note", {
-			label: "Imposto calculado nos recebimentos (referência)",
+			label: "Imposto das notas do mês anterior (referência)",
 		}),
 	);
 	return rows;

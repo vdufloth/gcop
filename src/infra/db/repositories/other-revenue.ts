@@ -24,11 +24,10 @@ function selectItems(db: Db) {
 			amountCents: receipts.amountCents,
 			paymentMethodId: receipts.paymentMethodId,
 			notes: receipts.notes,
+			hasInvoice: receipts.hasInvoice,
 			version: receipts.version,
 			terms: {
 				partnerId: receipts.partnerId,
-				hasInvoice: receipts.hasInvoice,
-				taxRateBps: receipts.taxRateBps,
 				commissionRateBps: receipts.commissionRateBps,
 			},
 		})
@@ -46,11 +45,18 @@ function selectItems(db: Db) {
 		);
 }
 
+type ItemRow = Awaited<ReturnType<typeof selectItems>>[number];
+
+/** The table asks for the invoice mark on every row with a payer. */
+function itemOf(row: ItemRow): OtherRevenueItem {
+	return { ...row, hasInvoice: row.hasInvoice ?? false };
+}
+
 function isExpected(item: OtherRevenueItem): item is ExpectedRevenueItem {
 	return item.date === null && item.expectedDate !== null;
 }
 
-/** The record as the table stores it: the terms are four columns. */
+/** The record as the table stores it: the terms are two columns. */
 function columnsOf({ terms, ...revenue }: Omit<NewOtherRevenue, "id">) {
 	return { ...revenue, ...terms };
 }
@@ -79,13 +85,13 @@ export function createOtherRevenueRepository(db: Db): OtherRevenueRepository {
 		},
 		async findById(clinicId, revenueId) {
 			const [row] = await selectItems(db).where(byId(clinicId, revenueId));
-			return row ?? null;
+			return row ? itemOf(row) : null;
 		},
 		async listExpected(clinicId) {
-			const rows: OtherRevenueItem[] = await selectItems(db)
+			const rows = await selectItems(db)
 				.where(and(eq(receipts.clinicId, clinicId), isNull(receipts.date)))
 				.orderBy(asc(receipts.expectedDate), asc(receipts.id));
-			return rows.filter(isExpected);
+			return rows.map(itemOf).filter(isExpected);
 		},
 		async update(clinicId, revenueId, changes, expectedVersion) {
 			const saved = await db
@@ -96,7 +102,11 @@ export function createOtherRevenueRepository(db: Db): OtherRevenueRepository {
 			return saved.length > 0;
 		},
 		async delete(clinicId, revenueId) {
-			await db.delete(receipts).where(byId(clinicId, revenueId));
+			await rejecting(
+				"foreignKey",
+				"Este recebimento tem nota fiscal e não pode ser excluído.",
+				() => db.delete(receipts).where(byId(clinicId, revenueId)),
+			);
 		},
 	};
 }

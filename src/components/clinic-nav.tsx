@@ -6,6 +6,7 @@ import {
 	ChevronDown,
 	CircleMinus,
 	CirclePlus,
+	FileCheck,
 	FileText,
 	Home,
 	type LucideIcon,
@@ -46,6 +47,7 @@ interface NavItem {
 		| "/$clinic/relatorios/parceiro"
 		| "/$clinic/despesas"
 		| "/$clinic/fluxo-de-caixa"
+		| "/$clinic/notas-fiscais"
 		| "/$clinic/resumo"
 		| "/$clinic/configuracoes"
 		| "/$clinic/conta";
@@ -103,6 +105,12 @@ const NAV: NavItem[] = [
 		to: "/$clinic/fluxo-de-caixa",
 		label: "Fluxo de caixa",
 		icon: ArrowLeftRight,
+		primary: false,
+	},
+	{
+		to: "/$clinic/notas-fiscais",
+		label: "Notas fiscais",
+		icon: FileCheck,
 		primary: false,
 	},
 	{

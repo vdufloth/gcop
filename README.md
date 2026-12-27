@@ -16,18 +16,21 @@ Disponível hoje:
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
-  líquido, que levam ao resumo do mês), os atendimentos em aberto, os retornos
+  líquido, que levam ao resumo do mês), os atendimentos em aberto, as notas a emitir, os retornos
   atrasados e próximos e atalhos para registrar atendimentos e recebimentos.
 - Atendimentos: lista por mês com filtros
   por situação, parceiro e nome (tabela no computador, cartões no celular,
   50 por vez com rolagem infinita), visão "Em aberto" de todos os meses,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
-- Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um
+- Recebimentos parcelados: lista por mês com a comissão de cada um
   (tabela no computador, cartões no celular, 50 por vez com rolagem infinita),
   totais por forma de pagamento, inclusão rápida a partir dos atendimentos em aberto,
-  edição e exclusão. Cada recebimento guarda imposto, comissão e parceiro do momento
+  edição e exclusão. Cada recebimento guarda comissão e parceiro do momento
   em que foi registrado: editar o atendimento depois não reescreve meses fechados.
+- Notas fiscais: registradas com um toque junto do atendimento ou da receita ("emitida
+  hoje, valor total"), com a lista das que faltam emitir. Faturamento e imposto do mês
+  saem delas, pela data de emissão. O app registra as notas, não as emite.
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
 - Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;

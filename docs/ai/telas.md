@@ -15,6 +15,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | 6 | Outras receitas | em `/$clinic/recebimentos` (`/contratos` redireciona para Configurações → Pagadores) | (linha avulsa) | feito |
 | 7 | Despesas | `/$clinic/despesas` | Custos Fixos | feito |
 | 7b | Fluxo de caixa | `/$clinic/fluxo-de-caixa` (`/custos-fixos` redireciona para cá) | — | feito |
+| 7c | Notas fiscais | `/$clinic/notas-fiscais` | — | feito |
 | 8 | Resumo mensal | `/$clinic/resumo`, `/$clinic/resumo/$month` | Resumo Mensal | feito |
 | 9 | Relatório do parceiro | `/$clinic/relatorios/parceiro` | Relatório Parceiro | feito |
 | 10 | Configurações | `/$clinic/configuracoes` | Parâmetros | feito |
@@ -106,8 +107,8 @@ sessão, vai direto à página pedida.
 ## Navegação
 
 Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Atendimentos,
-Recebimentos, Despesas, Pacientes, Resumo mensal, Fluxo de caixa, Retornos,
-Relatórios (o relatório do parceiro), Configurações, Minha conta.
+Recebimentos, Despesas, Pacientes, Resumo mensal, Fluxo de caixa,
+Notas fiscais, Retornos, Relatórios (o relatório do parceiro), Configurações, Minha conta.
 Recebimentos tem o ícone de mais em verde e Despesas o de menos em vermelho
 (tokens `text-status-paid-foreground` e `text-urgency-overdue`, `MONEY_IN` /
 `MONEY_OUT`), em todo menu, ativos ou não. Abaixo de `lg` (1024 px), celular e tablet em
@@ -133,11 +134,12 @@ responder "não encontrado". Clínica inexistente ou sem acesso cai na página d
 Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais" à parte
 — e lucro líquido, "após material e despesas"): os quatro cartões são um link para
 o Resumo daquele mês (`/$clinic/resumo/$month`), que mostra os mesmos números ao
-centavo, e a nota abaixo deles (Recebido e Lucro seguem a data do pagamento) repete o
+centavo, e a nota abaixo deles (Faturamento são as notas emitidas; Recebido, a data do pagamento) repete o
 link como "Ver o resumo do mês"; atalhos "Novo atendimento" e "Registrar recebimento" (abre
 Recebimentos com o diálogo aberto); os 10 atendimentos mais antigos com saldo a
 receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total; "Outras receitas a receber",
-só quando há alguma (atrasadas primeiro, com "Recebi"). Depois,
+só quando há alguma (atrasadas primeiro, com "Recebi"); "Notas a emitir", as 5 mais antigas
+com "Emitida hoje" e o link para todas, também só quando há. Depois,
 "Retornos atrasados" e "Próximos retornos": os 5 primeiros de cada (mais atrasado e
 mais próximo primeiro), em duas linhas cada (paciente e situação; data prevista com
 quanto falta ou o atraso, sem "Previsto para", e o WhatsApp como ícone), com a contagem e o link para a tela de Retornos (as ações, o
@@ -160,7 +162,7 @@ atendimento de origem e as observações ficam lá).
   linhas por vez: as seguintes aparecem ao chegar ao fim (rolagem infinita) ou em
   "Mostrar mais", com "Mostrando 50 de N atendimentos."; trocar mês ou filtro volta
   às primeiras 50 (`useProgressiveRows`, `LoadMore`). Totais do que está listado:
-  faturado, "recebido destes atendimentos" (tudo que já entrou deles, em qualquer
+  valor, "recebido destes atendimentos" (tudo que já entrou deles, em qualquer
   mês) e em aberto.
 - Em aberto (`/em-aberto`): atendimentos de qualquer mês com saldo (em aberto e
   parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
@@ -173,17 +175,21 @@ atendimento de origem e as observações ficam lá).
   `?patient=` para os atalhos das outras telas (paciente inexistente ou inativo é
   ignorado). Um atendimento novo começa com o último parceiro, forma de pagamento e
   nota fiscal usados naquele aparelho (`lib/device-choices.ts`, por clínica e
-  usuário; nada de paciente é guardado). Todo atendimento novo
+  usuário; nada de paciente é guardado). Ligar "Com nota fiscal" mostra uma linha já
+  preenchida ("Emitida hoje · R$ …", o valor acompanha o do atendimento), com "Mudar data,
+  valor ou número" e "Nota já emitida" para desligar; quando o app liga sozinho (última
+  escolha), a nota só vem como emitida se da última vez foi. Todo atendimento novo
   tem "Recebido agora": revela valor (o do
   atendimento) e forma de pagamento e grava o recebimento junto. Comissão inválida
   mostra o erro na hora e a prévia fica sem números; campo vazio = padrão do parceiro.
   Valor abaixo do já recebido e data a mais de 1 ano pedem "Salvar mesmo assim". Na
-  edição, um aviso lembra que os recebimentos já registrados mantêm imposto e
+  edição, um aviso lembra que os recebimentos já registrados mantêm a
   comissão; a rota não guarda cache (`gcTime: 0`) e o formulário é refeito a cada
   versão do atendimento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
 - Detalhe (`/$entryId`): dados, previsto, situação (valor, recebido, em aberto),
-  recebimentos com imposto, comissão e lucro de cada um; ações "Registrar
-  recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos ou
+  recebimentos com a comissão de cada um, "Notas fiscais" (quando deve ter nota ou tem: a
+  lista, quanto falta ou passa, "Emitida hoje" e "Registrar nota"); ações "Registrar
+  recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos, notas ou
   retornos, um aviso diz de saída que não pode e por quê: "Ele tem 2 recebimentos e
   1 retorno. Exclua-os antes…") e
   "Agendar retorno" (abre o diálogo de retorno com o paciente e o atendimento de
@@ -198,13 +204,12 @@ atendimento de origem e as observações ficam lá).
 Lista por mês: a partir de `lg` (1024 px) uma tabela (`ReceiptTable`: Data,
 Paciente / pagador com link para o atendimento, Procedimento / descrição (as
 observações em cinza embaixo do procedimento, cortadas em duas linhas, com o texto
-todo na dica), Forma de pagamento, Valor, Imposto, Comissão, Lucro e os botões
+todo na dica), Forma de pagamento, Valor, Comissão e os botões
 editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o atendimento); no celular e no tablet, cartões (`ReceiptList`: paciente
-ou pagador, data e procedimento, forma de pagamento em linha própria, imposto,
-comissão e lucro, observações). Como em Atendimentos, o mês vem inteiro e a lista
-mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês ("Lucro dos
-recebimentos", antes de material e despesas, com o link "Resumo do mês" para onde
-está o lucro líquido) e o total por forma de pagamento;
+ou pagador, data e procedimento, forma de pagamento em linha própria,
+comissão, observações). Como em Atendimentos, o mês vem inteiro e a lista
+mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês (recebido e
+comissão, com o link "Resumo do mês" para onde está o lucro) e o total por forma de pagamento;
 filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=entry|other`). "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
 `useReceiptDialogs`, também no detalhe do atendimento): escolhe um atendimento com
@@ -345,7 +350,10 @@ observações. "Outras receitas a receber" fica no alto da tela enquanto houver 
 qualquer mês, com o total e as atrasadas primeiro: "Recebi" abre dia, valor e forma, e
 um valor menor oferece "Manter R$ … a receber"; o lápis edita ou exclui. O que já foi
 recebido aparece na lista do mês, sem página própria (a linha não abre nada), e o
-editar traz "Voltar para a receber…" e "Excluir…". Os diálogos são de
+editar traz "Voltar para “A receber”…", "Notas fiscais…" (a lista das notas dela) e
+"Excluir…", e diz o parceiro e a comissão que ficaram. "Com nota fiscal" abre a mesma
+linha do atendimento. Data a mais de 1 ano e valor acima do previsto pedem "Salvar mesmo
+assim"; trocar a origem com algo digitado pergunta antes. Os diálogos são de
 `useReceiptDialogs`, também no Início.
 
 ## 7. Despesas
@@ -388,8 +396,8 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   pagamento); **Saídas** — "Repasses a parceiros" (abre em comissões e material) e
   cada grupo do plano com movimento no ano (abre nas categorias); "Total de saídas",
   "Saldo do mês", "Acumulado no ano"; "Ainda a pagar (não entra no saldo)" quando há
-  despesa vencendo até o mês atual sem pagamento; "Imposto calculado nos recebimentos
-  (referência)".
+  despesa vencendo até o mês atual sem pagamento; "Imposto das notas do mês
+  anterior (referência)".
 - **"Por grupo | Geral"**: grupos fechados (cada um abre com um toque, `aria-expanded`)
   ou todos abertos. Fechar um grupo no Geral volta a "Por grupo" com os outros
   abertos.
@@ -406,6 +414,14 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 - Quando alguma recorrência ainda não foi gerada até o fim do ano mostrado, um aviso
   oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar).
 
+## 7c. Notas fiscais
+`/$clinic/notas-fiscais`. "Notas a emitir" (de qualquer mês, da mais antiga à mais nova,
+com a contagem e o total): quem, o quê, a data e quanto falta; "Emitida hoje" registra com
+um toque (com "Desfazer") e o lápis abre data, valor e número. Depois, o mês
+(`?month=`, `MonthPicker`): Faturamento e Imposto ("vence no mês seguinte") e as notas
+emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
+(`components/invoice-dialogs.tsx`), também no Início, no atendimento e na outra receita.
+
 ## 8. Resumo mensal
 - **Ano** (`/$clinic/resumo`, `?year=`; painel largo, `staticData.widePanel`): os
   números dos cartões do Início em cada mês do ano. A partir de `xl`, uma grade
@@ -414,7 +430,7 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   começou); as linhas são Faturamento, Recebido, Em aberto e Lucro líquido, na
   ordem dos cartões (`gridRows` em `-columns.ts`), e "Detalhes" abre as outras
   figuras do demonstrativo, na ordem da aba Resumo Mensal da planilha: atendimentos,
-  imposto, comissões, material, uma linha "Repasse <parceiro>" para cada parceiro
+  valor dos atendimentos, imposto, comissões, material, uma linha "Repasse <parceiro>" para cada parceiro
   ativo ou com movimento no ano, "Repasse sem parceiro" quando há material sem
   parceiro, lucro antes das despesas, despesas e, só num ano em que algum atendimento
   recebeu mais que o valor, "Pago a mais" (`hasOverpayment`). Valores sem "R$", zero
@@ -435,7 +451,8 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   do parceiro é o link para o relatório dele naquele mês, cujo total é o mesmo valor;
   "Sem parceiro" para material de atendimentos sem parceiro, sem link; e "Total" =
   comissões + material); "Recebido por origem" (atendimentos e outras receitas, com
-  link para os Recebimentos do mês filtrados, e o total); faturamento por procedimento; recebido por forma de
+  link para os Recebimentos do mês filtrados, e o total); "Notas fiscais do mês" (quantas, total e
+  imposto, com link para a tela delas); valor dos atendimentos por procedimento; recebido por forma de
   pagamento; "Despesas do mês" por categoria (grupo e quantas; só grupos "entra no
   resultado"; vencendo no mês, pagas ou não), cada uma com link para Despesas daquele
   mês e categoria, e "Ver ou alterar as despesas do mês". `MonthPicker` troca de mês. Mês futuro

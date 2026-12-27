@@ -187,7 +187,7 @@ describe("updateReceipt and deleteReceipt", () => {
 });
 
 describe("listReceipts", () => {
-	it("lists a month newest first with the cash-basis breakdown and totals", async () => {
+	it("lists a month newest first with the commission and totals", async () => {
 		await registerReceipt(app.repos, context, {
 			entryId,
 			date: "2027-03-10",
@@ -214,15 +214,13 @@ describe("listReceipts", () => {
 				paymentMethodName: "Pix",
 				partnerName: "Parceira A",
 				source: { entry: { patientName: "Paciente Teste", receivedCents: 40_000 } },
-				breakdown: { taxCents: 900, commissionCents: 6000, profitCents: 8100 },
+				commissionCents: 6000,
 			},
 		]);
 		expect(march.totals).toEqual({
 			count: 2,
 			receivedCents: 20_000,
-			taxCents: 1200,
 			commissionCents: 8000,
-			profitCents: 10_800,
 		});
 		// Without a month: the one of the context's today (15/03/2027).
 		expect(await listReceipts(app.repos, context)).toEqual(march);

@@ -310,6 +310,28 @@ export const OTHER_REVENUES: ModelRevenue[] = [
 	},
 ];
 
+/** An invoice ("nota fiscal") issued for an entry or for other revenue. */
+export interface ModelInvoice {
+	/** The key of the entry or of the other revenue. */
+	of: string;
+	issued: string;
+	amount: number;
+	number: string | null;
+}
+
+export const INVOICES: ModelInvoice[] = [
+	// Issued in December, before the money (January): its tax falls due in January.
+	{ of: "lastYear", issued: "2026-12-30", amount: 20000, number: null },
+	// Only part of the R$ 400,09: R$ 100,00 are still to be invoiced.
+	{ of: "twoMonths", issued: "2027-01-12", amount: 30009, number: "101" },
+	// Received in February, invoiced in March; and the other way around.
+	{ of: "hoursFebruary", issued: "2027-03-01", amount: 100000, number: "103" },
+	{ of: "hoursLate", issued: "2027-02-20", amount: 50000, number: "102" },
+	// Two invoices for the same revenue, not covering it.
+	{ of: "hoursMarch", issued: "2027-03-09", amount: 60033, number: null },
+	{ of: "hoursMarch", issued: "2027-03-12", amount: 40000, number: null },
+];
+
 /**
  * The groups of the default chart of accounts the dataset uses, with their
  * kind: "result" counts in the Resumo's profit, "cash_only" only in the cash

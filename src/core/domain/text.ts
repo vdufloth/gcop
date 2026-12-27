@@ -13,6 +13,7 @@ export const TEXT_LIMITS = {
 	identityDocument: 30,
 	answer: 500,
 	clinicalNote: 5000,
+	invoiceNumber: 30,
 } as const;
 
 /**

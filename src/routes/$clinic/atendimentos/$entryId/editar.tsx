@@ -40,7 +40,7 @@ function EditEntry() {
 			</BackLink>
 			<PageHeader
 				title="Editar atendimento"
-				description="A alíquota de imposto continua a da criação do atendimento."
+				description="A prévia usa a alíquota de imposto da criação do atendimento."
 			/>
 			{/*
 			 * The form keeps its own state: another entry, or a newer version of
