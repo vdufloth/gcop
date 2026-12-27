@@ -154,7 +154,7 @@ function HistoryRow({
 							{note.entry.procedureName ?? "Atendimento"}
 						</EntryLink>
 					) : (
-						"Visita sem lançamento"
+						"Sem atendimento registrado"
 					)
 				}
 			>
@@ -291,7 +291,7 @@ function EntryLink({
 }) {
 	return (
 		<Link
-			to="/$clinic/lancamentos/$entryId"
+			to="/$clinic/atendimentos/$entryId"
 			params={{ clinic, entryId }}
 			preload={false}
 			className="underline underline-offset-4"

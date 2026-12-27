@@ -48,7 +48,7 @@ async function expectAccessible(
 
 /** The addresses of one entry with receipts and of one patient, read from the lists. */
 async function detailPaths(page: Page): Promise<{ entry: string; patient: string }> {
-	await page.goto(`${HOME}/lancamentos?month=${CURRENT_MONTH}`);
+	await page.goto(`${HOME}/atendimentos?month=${CURRENT_MONTH}`);
 	const entryLink = recordRows(page)
 		.filter({ hasText: /Pago|Parcial/ })
 		.getByRole("link")
@@ -58,7 +58,7 @@ async function detailPaths(page: Page): Promise<{ entry: string; patient: string
 	const patient =
 		(await page.getByRole("link", { name: "Ágata Exemplo" }).getAttribute("href")) ??
 		"";
-	expect(entry).toMatch(/\/lancamentos\/./);
+	expect(entry).toMatch(/\/atendimentos\/./);
 	expect(patient).toMatch(/\/pacientes\/./);
 	return { entry: new URL(entry, page.url()).pathname, patient };
 }
@@ -76,9 +76,9 @@ test.describe("axe", () => {
 				.getAttribute("href")) ?? "";
 		for (const path of [
 			HOME,
-			`${HOME}/lancamentos`,
-			`${HOME}/lancamentos/em-aberto`,
-			`${HOME}/lancamentos/novo`,
+			`${HOME}/atendimentos`,
+			`${HOME}/atendimentos/em-aberto`,
+			`${HOME}/atendimentos/novo`,
 			entry,
 			`${entry}/editar`,
 			`${HOME}/recebimentos`,
@@ -193,8 +193,8 @@ test.describe("axe in every theme", () => {
 			const { entry, patient } = await detailPaths(page);
 			for (const path of [
 				HOME,
-				`${HOME}/lancamentos`,
-				`${HOME}/lancamentos/novo`,
+				`${HOME}/atendimentos`,
+				`${HOME}/atendimentos/novo`,
 				entry,
 				patient,
 				`${HOME}/retornos`,
@@ -216,7 +216,7 @@ test.describe("landmarks and skip link", () => {
 	test("one main area, a named menu and a skip link to the content @phone", async ({
 		page,
 	}) => {
-		await page.goto(`${HOME}/lancamentos`);
+		await page.goto(`${HOME}/atendimentos`);
 		await expect(page.getByRole("main")).toHaveCount(1);
 		await expect(mainMenu(page)).toBeVisible();
 
@@ -323,7 +323,7 @@ test.describe("where focus starts", () => {
 		page,
 		isPhone,
 	}) => {
-		await page.goto(`${HOME}/lancamentos`);
+		await page.goto(`${HOME}/atendimentos`);
 		await screenReady(page);
 		if (isPhone) {
 			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
@@ -346,7 +346,7 @@ test.describe("where focus starts", () => {
 			).toBeFocused();
 		}
 
-		await page.goto(`${HOME}/lancamentos`);
+		await page.goto(`${HOME}/atendimentos`);
 		await screenReady(page);
 		const previous = page.getByRole("button", { name: "Mês anterior" });
 		await previous.click();
@@ -392,7 +392,7 @@ test.describe("patient picker", () => {
 	test("arrows move through the patients, Enter chooses and 'Trocar' comes back", async ({
 		page,
 	}) => {
-		await page.goto(`${HOME}/lancamentos/novo`);
+		await page.goto(`${HOME}/atendimentos/novo`);
 		const search = page.getByRole("combobox", { name: "Paciente" });
 		await search.fill("paciente teste");
 		const options = page
@@ -419,7 +419,7 @@ test.describe("patient picker", () => {
 		await expect(change).toBeFocused();
 		await expect(page.getByRole("main")).toContainText(chosen);
 		// Still on the form: Enter chose, it did not submit.
-		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo atendimento" })).toBeVisible();
 
 		await change.press("Enter");
 		await expect(page.getByRole("combobox", { name: "Paciente" })).toBeFocused();
@@ -454,7 +454,7 @@ test.describe("patient picker", () => {
 });
 
 test("the entry preview is read out once the typing stops", async ({ page }) => {
-	await page.goto(`${HOME}/lancamentos/novo`);
+	await page.goto(`${HOME}/atendimentos/novo`);
 	const preview = page.getByRole("region", { name: "Prévia" });
 	const spoken = preview.getByRole("status");
 	await expect(spoken).toHaveText("");

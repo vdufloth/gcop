@@ -42,7 +42,7 @@ describe("statementColumns", () => {
 			{ partnerId: null, name: null },
 		]);
 		expect(columns.map((column) => [column.label, column.value(march)])).toEqual([
-			["Lançamentos", 2],
+			["Atendimentos", 2],
 			["Faturamento", 50_000],
 			["Recebido", 20_000],
 			["Imposto", 1200],
@@ -171,7 +171,7 @@ describe("gridRows", () => {
 			"Lucro líquido",
 		]);
 		expect(details.map((row) => row.label)).toEqual([
-			"Lançamentos",
+			"Atendimentos",
 			"Imposto",
 			"Comissões",
 			"Material",

@@ -37,7 +37,7 @@ commit.
 | 12d | Odontograma: arcadas, dentes decíduos e permanentes, condições por face e evolução (`tooth_records`) | feito |
 | 13a | Remoção do importador da planilha de 2026 e da conferência de paridade | feito |
 | 13b | Contratos viram outras receitas: recebimento de um pagador, sem lançamento, que pode ficar "a receber"; pagadores em Configurações; `/contratos` redireciona | feito |
-| 13c | Telas e endereços de Lançamentos passam a Atendimentos | pendente |
+| 13c | Telas e endereços de Lançamentos passam a Atendimentos; `/lancamentos/...` redireciona | feito |
 | 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir" | pendente |
 | 13e | Código e banco: `entry` → `appointment` | pendente |
 

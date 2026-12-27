@@ -6,7 +6,7 @@ um núcleo sem framework; telas, API e scripts são adaptadores.
 ```
 src/
   core/                 regras puras: sem React, sem banco, sem framework
-    domain/             cálculos e tipos (dinheiro, datas, texto, lançamento, resumo, ...)
+    domain/             cálculos e tipos (dinheiro, datas, texto, atendimento, resumo, ...)
     ports/              interfaces de repositório: um arquivo por agregado + index.ts
     use-cases/          um arquivo por caso de uso ou por agregado; entrada validada
                         com Zod; shared.ts (validações comuns e locale pt do Zod)
@@ -61,16 +61,16 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 `clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
 `entries`, `receipts`, `other-revenues`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
-`cash-flow`, `summaries` e `partner-reports`. Casos de uso de lançamento:
+`cash-flow`, `summaries` e `partner-reports`. Casos de uso de atendimento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
-recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário) e os
+recebimento em `receipts.ts` (atendimentos importam de `receipts`, nunca o contrário) e os
 de outra receita em `other-revenues.ts` (mesma tabela, porta `otherRevenues` à parte).
 O repasse por parceiro tem uma implementação só, em `core/domain/transfers.ts`, usada
 pelo resumo (`summary.ts`) e pelo relatório do parceiro (`partner-report.ts`); os dois
 leem o período com `use-cases/period-records.ts` (`readPeriodRecords`, consultas
 enxutas `listForStatement`). Totais das listas em `core/domain/totals.ts`; a confirmação em dois passos em
-`core/domain/confirmation.ts`. No banco, os joins de lançamento/recebimento e a soma
+`core/domain/confirmation.ts`. No banco, os joins de atendimento/recebimento e a soma
 do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comuns em
 `src/test-support/revenue-fixtures.ts`; imagens inventadas para os testes do logo em
 `src/test-support/images.ts`. Clínicas e acesso em `clinic-access.ts`.
@@ -129,9 +129,9 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `NameFilter` + `billedToMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
 | `StatCards` | fileira de totais em dinheiro |
-| `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de lançamento em aberto) |
+| `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de atendimento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
-| `EntryList`, `entryWho`, `entryWhat` | lançamentos como lista de links para o detalhe |
+| `EntryList`, `entryWho`, `entryWhat` | atendimentos como lista de links para o detalhe |
 | `EntryRows` / `EntryTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
 | `RecordTable`, `RecordHead`, `LinkedRow` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
 | `WideOrStacked` (`wide-table.tsx`) | tabela em tela larga, cartões no celular; ponto de troca `md`, `lg` ou `xl` (padrão) |
@@ -157,14 +157,14 @@ Desde as fases 5 a 7:
 | `StepSwitcher` (`step-switcher.tsx`) | "anterior · rótulo · próximo"; base do `MonthPicker`, do `YearPicker` e da troca de mês dos custos fixos |
 | `FormDialog` com `exits` | ações que saem do formulário para outro diálogo ("Encerrar…", "Excluir…") passam pela mesma pergunta "Descartar alterações?" do fechar |
 | `formatAmount` (`core/domain/money.ts`) | dinheiro sem "R$" para células de tabela; `moneyInputValue` usa a mesma função |
-| `pageTitle`, `clinicHead` (`lib/page-title.ts`) | título do documento por tela ("Lançamentos · Clínica Exemplo · GCOP"); nunca leva nome de paciente |
+| `pageTitle`, `clinicHead` (`lib/page-title.ts`) | título do documento por tela ("Atendimentos · Clínica Exemplo · GCOP"); nunca leva nome de paciente |
 | `shareOrCopy` (`lib/share-text.ts`) | compartilha um texto pela folha do aparelho ou, sem ela, copia |
-| `useReportChoices` (`use-clinic.ts`, `lib/device-choices.ts`) | escolhas do relatório lembradas por aparelho, clínica e usuário, como as do lançamento |
+| `useReportChoices` (`use-clinic.ts`, `lib/device-choices.ts`) | escolhas do relatório lembradas por aparelho, clínica e usuário, como as do atendimento |
 | `YearPicker` + `yearFromSearch` | troca de ano das telas anuais; o ano fica em `?year=` |
 | `monthName`, `shortMonth`, `shortMonthYear` (`month-labels.ts`) | nomes de mês para títulos, cabeçalhos de tabela e períodos |
 | `ClinicLogo` | o logo da clínica como `<img>` (o `src` é o endereço público que o servidor manda, `publicLogoPath`), com o que mostrar quando não há logo ou a imagem falha |
 | `printPage`, `imagesSettled` (`lib/print-page.ts`) | abre a impressão depois que as imagens da página carregaram |
-| `counted` (`core/domain/text.ts`) | número com o substantivo no singular ou plural ("1 lançamento", "2 lançamentos"); nunca escreva "(s)" |
+| `counted` (`core/domain/text.ts`) | número com o substantivo no singular ou plural ("1 atendimento", "2 atendimentos"); nunca escreva "(s)" |
 
 Desde a fase 9.2a (ver "Comportamento comum das telas"):
 
@@ -229,7 +229,7 @@ Padrões de tela que as próximas fases devem repetir:
 - **Título do documento:** toda rota de clínica define `head` com
   `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
   (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
-  de um lançamento usam um título genérico.
+  de um atendimento usam um título genérico.
 - **Tela que se imprime** (relatório do parceiro e ficha de saúde): não há rota de impressão; o que se
   vê é o que vai para o papel. O cabeçalho do app e as duas navegações têm
   `print:hidden` no layout da clínica, em todas as telas; a tela marca com
@@ -256,7 +256,7 @@ sem ida extra ao servidor. Dado novo desse tipo entra na casca, não em um hook 
 `fetch`.
 
 Um formulário de página que contém um diálogo com formulário próprio (o
-`PatientDialog` dentro do formulário de lançamento) deve ignorar eventos de envio cujo
+`PatientDialog` dentro do formulário de atendimento) deve ignorar eventos de envio cujo
 alvo não seja ele mesmo: o React propaga o envio do diálogo pelo portal.
 
 ## Regras de dependência
@@ -422,7 +422,7 @@ lança. Regras:
   dentro de `repos.transaction(async (tx) => { ... })` e usa **só** `tx` lá dentro.
   Usar os repositórios de fora dentro da transação lança erro na hora (não trava);
 - transação aninhada entra na que já está aberta;
-- hoje são transacionais: criar/editar/excluir lançamento, registrar/editar/excluir
+- hoje são transacionais: criar/editar/excluir atendimento, registrar/editar/excluir
   recebimento, criar/editar/ativar cadastros, criar/editar/excluir retorno,
   criar/editar/pagar/excluir despesa, criar/editar/encerrar/estender recorrência (com
   as despesas dela), o plano de contas, a conversão dos custos fixos, trocar o logo da
@@ -443,7 +443,7 @@ de `infra/db` muda.
 - Tabelas `clinics` (slug único) e `memberships` (usuário, clínica, papel).
 - Toda tabela de negócio tem `clinic_id`.
 - Todo método de repositório recebe `clinicId` como primeiro parâmetro e filtra por ele.
-- Ao receber um id vindo do cliente (parceiro, paciente, lançamento), o caso de uso
+- Ao receber um id vindo do cliente (parceiro, paciente, atendimento), o caso de uso
   busca o registro **com o `clinicId`** antes de usar; vínculos a cadastros passam por
   `linkable` (`use-cases/shared.ts`), que também recusa registro inativo em vínculo
   novo.
@@ -651,7 +651,7 @@ roda com o relógio uma hora antes, para nada gravado por ele ser mais novo que 
 servidor, e passa `now` a `resolveClinicContext`.
 
 **Dados.** `model/dataset.ts` descreve a clínica `exemplo` (parceiras com percentuais
-diferentes, lançamentos com e sem nota e parceiro, parcial, pago, em aberto, pago a
+diferentes, atendimentos com e sem nota e parceiro, parcial, pago, em aberto, pago a
 mais, recebimento em outro mês e em outro ano, troca de parceiro depois do primeiro
 recebimento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber, custos
 fixos com valor do mês, sucessor e item encerrado, retornos em todos os grupos,
@@ -767,7 +767,7 @@ saídas) rola e o rodapé (erro, Cancelar/Salvar ou a pergunta "Descartar
 alterações?") fica fixo embaixo. O `LimitedTextarea` cresce com o texto até
 `max-h-48` e então rola por dentro. Se salvar falhar, o foco vai ao primeiro campo
 `aria-invalid` (`focusFirstInvalid`, `lib/focus-invalid.ts`; o formulário de
-lançamento também).
+atendimento também).
 
 **Escolha de mês.** `<input type="month">` mostra o rótulo na língua do navegador
 ("December 2026") e é texto livre no Firefox e no Safari de computador. O app usa o
@@ -795,7 +795,7 @@ inclusive). Em linhas flex, o item que leva o nome precisa de `min-w-0` (e
 `wrap-anywhere` quando o nome está ao lado de um selo), e uma célula de tabela com
 nome usa `whitespace-normal`.
 
-**Listas longas e tabelas.** As listas de registros (Lançamentos, Recebimentos,
+**Listas longas e tabelas.** As listas de registros (Atendimentos, Recebimentos,
 Pacientes) são tabela de verdade em tela larga e cartões no celular, sem rolagem
 lateral (`WideOrStacked` com `breakpoint`: `lg` para as de dinheiro, que têm nove ou
 dez colunas, `md` para pacientes; as grades de doze meses continuam em `xl`). As
@@ -813,7 +813,7 @@ acessibilidade.
   clique a esse link, a não ser que o clique seja num link ou botão da linha, venha
   com tecla modificadora (aba nova é com o próprio link) ou termine uma seleção de
   texto.
-- **Rolagem infinita dentro do mês.** Lançamentos e Recebimentos continuam com o
+- **Rolagem infinita dentro do mês.** Atendimentos e Recebimentos continuam com o
   seletor de mês e o mês vem inteiro do servidor (totais, total por forma e filtros
   no navegador valem para ele todo). Só o desenho é progressivo: `useProgressiveRows`
   mostra 50 linhas e mais 50 a cada passo, e volta às primeiras 50 quando muda a
@@ -841,7 +841,7 @@ acessibilidade.
   idade; data do retorno e "atrasado há…"), só valores e datas não quebram, e as
   observações do recebimento dividem a coluna do procedimento.
   `expectTableFits` (`e2e/support/screen.ts`) confere com dados inventados longos
-  em 768/1024/1280 px (pacientes) e 1024/1280 px (lançamentos e recebimentos).
+  em 768/1024/1280 px (pacientes) e 1024/1280 px (atendimentos e recebimentos).
 
 **Título.** Toda tela usa `clinicHead(tela, match)`; com o `match` ele sabe quando a
 tela não pôde ser mostrada (`status` "notFound"/"error") e diz "Página não
@@ -933,7 +933,7 @@ Enter (escolhe, nunca envia o formulário) e Esc (fecha a lista). O `FormDialog`
 o Esc que vem de um combobox aberto (`isOpenCombobox`, `lib/open-combobox.ts`; depende de o Radix ouvir o Esc no documento, na fase de captura). Nos testes, os resultados são
 `getByRole("option")`.
 
-**Prévia do lançamento.** `ForecastSummary` com `announce`: uma região `role="status"`
+**Prévia do atendimento.** `ForecastSummary` com `announce`: uma região `role="status"`
 só para leitor de tela que repete a prévia em texto 1,2 s depois de os números pararem
 de mudar; nada é dito ao abrir o formulário.
 
@@ -985,7 +985,7 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   (`--theme-font-text`, `--theme-font-heading`, viram `font-sans` e `font-heading`) e o
   papel de parede (`--wallpaper`, SVG em data URI). `:root` é também Lavanda. Cores que
   não mudam com o tema ficam em `:root` à parte: `--destructive`, a situação do
-  lançamento (`--status-open|partial|paid` e `-foreground`), o retorno agendado
+  atendimento (`--status-open|partial|paid` e `-foreground`), o retorno agendado
   (`--status-scheduled`, pêssego), o registro inativo (`--status-inactive`, cinza sem
   matiz) e a urgência do retorno (`--urgency-overdue|upcoming|done`; "sem data" usa
   `--muted-foreground`). Telas usam essas classes (`bg-status-paid

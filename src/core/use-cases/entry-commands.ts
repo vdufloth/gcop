@@ -53,7 +53,7 @@ function assertMaterialFits(input: EntryFields): void {
 	if (input.materialCents <= input.amountCents) return;
 	throw new DomainError(
 		"invalid",
-		"O material a repassar não pode ser maior que o valor do lançamento.",
+		"O material a repassar não pode ser maior que o valor do atendimento.",
 	);
 }
 
@@ -232,13 +232,13 @@ async function assertNothingLinked(
 	if ((await repos.receipts.countFor(clinicId, entryId)) > 0) {
 		throw new DomainError(
 			"invalid",
-			"Este lançamento tem recebimentos. Exclua os recebimentos antes de excluir o lançamento.",
+			"Este atendimento tem recebimentos. Exclua os recebimentos antes de excluir o atendimento.",
 		);
 	}
 	if ((await repos.followUps.count(clinicId, { entryId })) > 0) {
 		throw new DomainError(
 			"invalid",
-			"Este lançamento tem retornos vinculados. Exclua os retornos antes de excluir o lançamento.",
+			"Este atendimento tem retornos vinculados. Exclua os retornos antes de excluir o atendimento.",
 		);
 	}
 	const note = await repos.clinicalNotes.findByEntry(clinicId, entryId);
@@ -246,8 +246,8 @@ async function assertNothingLinked(
 		throw new DomainError(
 			"invalid",
 			note.writtenOn === today
-				? "Este lançamento tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o lançamento."
-				: "Este lançamento tem anotação clínica e não pode ser excluído.",
+				? "Este atendimento tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o atendimento."
+				: "Este atendimento tem anotação clínica e não pode ser excluído.",
 		);
 	}
 }

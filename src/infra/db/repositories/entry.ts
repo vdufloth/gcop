@@ -140,7 +140,7 @@ export function createEntryRepository(db: Db): EntryRepository {
 		async insert(clinicId, entry) {
 			await rejecting(
 				"unique",
-				"Este lançamento já foi gravado. Recarregue a página para conferir.",
+				"Este atendimento já foi gravado. Recarregue a página para conferir.",
 				() => db.insert(entries).values({ ...entry, clinicId, version: 1 }),
 			);
 		},
@@ -232,7 +232,7 @@ export function createEntryRepository(db: Db): EntryRepository {
 		async delete(clinicId, entryId) {
 			await rejecting(
 				"foreignKey",
-				"Este lançamento tem recebimentos, retornos ou anotação clínica e não pode ser excluído.",
+				"Este atendimento tem recebimentos, retornos ou anotação clínica e não pode ser excluído.",
 				() => db.delete(entries).where(byId(clinicId, entryId)),
 			);
 		},

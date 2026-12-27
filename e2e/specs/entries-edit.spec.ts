@@ -34,7 +34,7 @@ const saveButton = (page: Page) =>
 /** From the entry's page to its edit form, ready for typing. */
 async function openEdit(page: Page): Promise<void> {
 	await page.getByRole("link", { name: "Editar" }).click();
-	await expect(page.getByRole("heading", { name: "Editar lançamento" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Editar atendimento" })).toBeVisible();
 	await interactive(saveButton(page));
 }
 
@@ -61,7 +61,7 @@ test.describe("editing", () => {
 		await fillEntry(page, { partner: "Parceira B", invoice: false });
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("25");
 		await saveEntryForm(page, patient);
-		await expect(page.getByText("Lançamento salvo.")).toBeVisible();
+		await expect(page.getByText("Atendimento salvo.")).toBeVisible();
 
 		// Forecast with the new terms: no tax, 25% of 400,00.
 		await expectForecast(page, {
@@ -96,12 +96,12 @@ test.describe("editing", () => {
 			page.getByText("O valor fica menor do que o já recebido."),
 		).toBeVisible();
 		await expect(
-			page.getByText("O lançamento ficará com R$ 40,00 pagos a mais."),
+			page.getByText("O atendimento ficará com R$ 40,00 pagos a mais."),
 		).toBeVisible();
 
 		await saveButton(page).click();
 		await expect(
-			page.getByRole("heading", { name: "Editar lançamento" }),
+			page.getByRole("heading", { name: "Editar atendimento" }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Salvar mesmo assim" }).click();
 		await expectEntryPage(page, patient);
@@ -142,7 +142,7 @@ test.describe("editing", () => {
 		await openEdit(page);
 
 		const otherTab = await context.newPage();
-		await openReady(otherTab, `${entryUrl}/editar`, "Editar lançamento");
+		await openReady(otherTab, `${entryUrl}/editar`, "Editar atendimento");
 		await amountField(otherTab).fill("150");
 		await saveEntryForm(otherTab, patient);
 		await otherTab.close();
@@ -152,7 +152,7 @@ test.describe("editing", () => {
 		const refusal = page.getByRole("alert").filter({ hasText: CONFLICT });
 		await expect(refusal).toBeVisible();
 		await expect(
-			page.getByRole("heading", { name: "Editar lançamento" }),
+			page.getByRole("heading", { name: "Editar atendimento" }),
 		).toBeVisible();
 
 		// "Recarregar" starts the form over on the other tab's version.
@@ -170,9 +170,9 @@ test.describe("editing", () => {
 
 /** How many entries the current month lists for a patient. */
 async function expectListedOnce(page: Page, patient: string): Promise<void> {
-	await openReady(page, `/${SLUG}/lancamentos`, "Lançamentos");
+	await openReady(page, `/${SLUG}/atendimentos`, "Atendimentos");
 	await page.getByLabel("Filtrar por paciente").fill(patient);
-	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
+	await expect(page.getByText("1 atendimento no filtro")).toBeVisible();
 	await expect(listRows(page)).toHaveCount(1);
 }
 
@@ -229,8 +229,8 @@ test.describe("leaving the form", () => {
 			questions.push(dialog.message());
 			await (answer ? dialog.accept() : dialog.dismiss());
 		});
-		const backLink = page.getByRole("main").getByRole("link", { name: "Lançamentos" });
-		const list = page.getByRole("heading", { name: "Lançamentos", level: 1 });
+		const backLink = page.getByRole("main").getByRole("link", { name: "Atendimentos" });
+		const list = page.getByRole("heading", { name: "Atendimentos", level: 1 });
 
 		await openNewEntry(page, SLUG);
 		await amountField(page).fill("55");
@@ -240,7 +240,7 @@ test.describe("leaving the form", () => {
 			.toEqual(["Descartar as alterações deste formulário?"]);
 		// Refused: still on the form, with what was typed (the field wrote it out in full).
 		await expect(amountField(page)).toHaveValue("55,00");
-		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo atendimento" })).toBeVisible();
 
 		answer = true;
 		await backLink.click();
@@ -256,7 +256,7 @@ test.describe("leaving the form", () => {
 
 test.describe("deleting", () => {
 	const blocked = (page: Page) =>
-		page.getByRole("dialog", { name: "Este lançamento não pode ser excluído" });
+		page.getByRole("dialog", { name: "Este atendimento não pode ser excluído" });
 
 	test("an entry with a receipt and a follow-up says why it cannot be deleted", async ({
 		page,
@@ -267,7 +267,7 @@ test.describe("deleting", () => {
 
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
 		await expect(blocked(page)).toContainText(
-			"Ele tem 1 recebimento. Exclua-o antes, ou edite o lançamento.",
+			"Ele tem 1 recebimento. Exclua-o antes, ou edite o atendimento.",
 		);
 		// Nothing to confirm: only a way out.
 		await expect(blocked(page).getByRole("button", { name: "Excluir" })).toHaveCount(0);
@@ -284,7 +284,7 @@ test.describe("deleting", () => {
 
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
 		await expect(blocked(page)).toContainText(
-			"Ele tem 1 recebimento e 1 retorno. Exclua-os antes, ou edite o lançamento.",
+			"Ele tem 1 recebimento e 1 retorno. Exclua-os antes, ou edite o atendimento.",
 		);
 	});
 
@@ -294,15 +294,15 @@ test.describe("deleting", () => {
 		const patient = uniqueName(testInfo, "Paciente Apagado");
 		await createAppointment(page, SLUG, patient, { amount: "100" });
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
-		const confirmation = page.getByRole("dialog", { name: "Excluir lançamento?" });
+		const confirmation = page.getByRole("dialog", { name: "Excluir atendimento?" });
 		await expect(confirmation).toContainText("A exclusão não pode ser desfeita.");
 		await confirmation.getByRole("button", { name: "Excluir" }).click();
 
-		await expect(page.getByText("Lançamento excluído.")).toBeVisible();
+		await expect(page.getByText("Atendimento excluído.")).toBeVisible();
 		await expect(
-			page.getByRole("heading", { name: "Lançamentos", level: 1 }),
+			page.getByRole("heading", { name: "Atendimentos", level: 1 }),
 		).toBeVisible();
 		await page.getByLabel("Filtrar por paciente").fill(patient);
-		await expect(page.getByText("Nenhum lançamento com esses filtros.")).toBeVisible();
+		await expect(page.getByText("Nenhum atendimento com esses filtros.")).toBeVisible();
 	});
 });

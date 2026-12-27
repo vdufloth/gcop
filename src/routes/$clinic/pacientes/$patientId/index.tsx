@@ -148,7 +148,7 @@ function Summary() {
 				followUps={next ? [next] : []}
 			/>
 			<Entries
-				title="Últimos lançamentos"
+				title="Últimos atendimentos"
 				entries={entries.slice(0, LATEST_ENTRIES)}
 				hidden={entries.length - LATEST_ENTRIES}
 			/>
@@ -162,7 +162,7 @@ function Financial() {
 	const { entries, followUps } = Route.useLoaderData();
 	return (
 		<div className="flex flex-col gap-6">
-			<Entries title="Lançamentos" entries={entries} />
+			<Entries title="Atendimentos" entries={entries} />
 			<FollowUps
 				title="Retornos"
 				empty="Nenhum retorno para este paciente."
@@ -202,18 +202,18 @@ function Entries({
 				{patient.active ? (
 					<Button size="sm" variant="outline" asChild>
 						<Link
-							to="/$clinic/lancamentos/novo"
+							to="/$clinic/atendimentos/novo"
 							params={{ clinic }}
 							search={{ patient: patient.id }}
 						>
 							<Plus aria-hidden="true" />
-							Novo lançamento
+							Novo atendimento
 						</Link>
 					</Button>
 				) : null}
 			</ListHeading>
 			{entries.length === 0 ? (
-				<EmptyState title="Nenhum lançamento para este paciente." />
+				<EmptyState title="Nenhum atendimento para este paciente." />
 			) : (
 				<EntryList clinic={clinic} entries={entries} hideWho />
 			)}
@@ -224,7 +224,7 @@ function Entries({
 					search={{ tab: "financeiro" }}
 					className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline"
 				>
-					Ver todos os lançamentos
+					Ver todos os atendimentos
 				</Link>
 			) : null}
 		</section>

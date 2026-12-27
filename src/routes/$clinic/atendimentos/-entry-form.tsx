@@ -134,10 +134,10 @@ export function EntryForm({
 		// Fresh data first: the detail must not open on what was cached.
 		await router.invalidate();
 		await navigate({
-			to: "/$clinic/lancamentos/$entryId",
+			to: "/$clinic/atendimentos/$entryId",
 			params: { clinic, entryId: saved.id },
 		});
-		toast.success(entry ? "Lançamento salvo." : "Lançamento criado.");
+		toast.success(entry ? "Atendimento salvo." : "Atendimento criado.");
 	}
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {

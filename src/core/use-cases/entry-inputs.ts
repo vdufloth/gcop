@@ -29,7 +29,7 @@ const entryFields = {
 	partnerId: optionalId,
 	/** Positive: an entry of zero would stay "em aberto" forever. */
 	amountCents: moneyCents("Informe o valor.").positive(
-		"O valor do lançamento deve ser maior que zero.",
+		"O valor do atendimento deve ser maior que zero.",
 	),
 	hasInvoice: z.boolean({ error: "Informe se tem nota fiscal." }),
 	materialCents: moneyCents("Informe o material a repassar.")

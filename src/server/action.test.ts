@@ -118,7 +118,7 @@ describe("orNotFound", () => {
 
 	it("turns a missing record and a malformed id into 'not found'", async () => {
 		const missing = await caught(async () => {
-			throw new DomainError("not_found", "Lançamento não encontrado.");
+			throw new DomainError("not_found", "Atendimento não encontrado.");
 		});
 		const malformed = await caught(async () => z.string().max(3).parse("abcdef"));
 		expect(isNotFound(missing)).toBe(true);

@@ -146,7 +146,7 @@ export function ReceiptDialog({
 	}
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
-		if (!target) return { error: "Escolha o lançamento." };
+		if (!target) return { error: "Escolha o atendimento." };
 		if (amountCents === null) {
 			return { error: "Valor inválido. Use um número como 150,00." };
 		}
@@ -180,7 +180,7 @@ export function ReceiptDialog({
 			{entry ? (
 				<TargetSummary target={entry} />
 			) : (
-				<FormField label="Lançamento" htmlFor="receipt-entry">
+				<FormField label="Atendimento" htmlFor="receipt-entry">
 					<OpenEntryPicker clinic={clinic} selected={target} onSelect={pick} />
 				</FormField>
 			)}

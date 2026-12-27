@@ -39,7 +39,7 @@ type LinkRepos = Pick<Repositories, "patients" | "entries">;
 
 const NOT_FOUND = "Retorno não encontrado.";
 const PATIENT_NOT_FOUND = "Paciente não encontrado.";
-const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
+const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
 const PATIENT = {
 	missing: PATIENT_NOT_FOUND,
 	inactive: "Este paciente está inativo. Reative o cadastro para agendar um retorno.",
@@ -313,7 +313,7 @@ async function patientIdFor(
 	const entry = await repos.entries.findById(clinicId, input.entryId);
 	if (!entry) throw new DomainError("invalid", ENTRY_NOT_FOUND);
 	if (input.patientId !== null && input.patientId !== entry.patientId) {
-		throw new DomainError("invalid", "O lançamento é de outro paciente.");
+		throw new DomainError("invalid", "O atendimento é de outro paciente.");
 	}
 	return entry.patientId;
 }

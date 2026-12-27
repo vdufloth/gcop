@@ -135,8 +135,8 @@ function UnassignedItem({ row }: { row: TransferRow }) {
 				<span className="font-medium">Sem parceiro</span>
 				<Amounts row={row} />
 				<span className="text-sm text-muted-foreground">
-					Material de lançamentos sem parceiro: sai do lucro, mas não entra no relatório
-					de nenhum parceiro.
+					Material de atendimentos sem parceiro: sai do lucro, mas não entra no
+					relatório de nenhum parceiro.
 				</span>
 			</span>
 			<Total row={row} />

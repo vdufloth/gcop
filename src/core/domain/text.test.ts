@@ -27,8 +27,8 @@ describe("compareNames", () => {
 
 describe("counted", () => {
 	it("uses the singular only for one", () => {
-		expect(counted(1, "lançamento", "lançamentos")).toBe("1 lançamento");
-		expect(counted(0, "lançamento", "lançamentos")).toBe("0 lançamentos");
+		expect(counted(1, "atendimento", "atendimentos")).toBe("1 atendimento");
+		expect(counted(0, "atendimento", "atendimentos")).toBe("0 atendimentos");
 		expect(counted(2, "retorno", "retornos")).toBe("2 retornos");
 	});
 });

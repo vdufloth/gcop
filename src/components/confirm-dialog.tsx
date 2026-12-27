@@ -46,7 +46,7 @@ export function ConfirmDialog({
  * Says why something cannot be done, with nothing to confirm: only "Fechar".
  *
  * Example: `<NoticeDialog open={blocked} onOpenChange={setBlocked} title="Este
- * lançamento não pode ser excluído" description="Ele tem 2 recebimentos." />`.
+ * atendimento não pode ser excluído" description="Ele tem 2 recebimentos." />`.
  */
 export function NoticeDialog({
 	open,

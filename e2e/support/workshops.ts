@@ -15,7 +15,7 @@ export const WORKSHOPS = {
 	settings: { slug: "oficina-cadastros", name: "Oficina Cadastros" },
 	frozenRates: { slug: "oficina-percentuais", name: "Oficina Percentuais" },
 	patients: { slug: "oficina-pacientes", name: "Oficina Pacientes" },
-	entries: { slug: "oficina-lancamentos", name: "Oficina Lançamentos" },
+	entries: { slug: "oficina-atendimentos", name: "Oficina Atendimentos" },
 	entriesEdit: { slug: "oficina-edicao", name: "Oficina Edição" },
 	receipts: { slug: "oficina-recebimentos", name: "Oficina Recebimentos" },
 	otherRevenue: { slug: "oficina-receitas", name: "Oficina Receitas" },

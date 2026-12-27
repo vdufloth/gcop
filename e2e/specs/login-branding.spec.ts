@@ -59,7 +59,7 @@ test.describe("login branding", () => {
 		page,
 	}) => {
 		const clinic = brandClinic("menta");
-		const path = `/login?redirect=${encodeURIComponent(`/${clinic.slug}/lancamentos`)}`;
+		const path = `/login?redirect=${encodeURIComponent(`/${clinic.slug}/atendimentos`)}`;
 		await openLogin(page, path);
 		await expect(loginHeading(page)).toHaveText(clinic.name);
 		await expect(page).toHaveTitle(`Entrar · ${clinic.name} · GCOP`);
@@ -99,7 +99,7 @@ test.describe("login branding", () => {
 		page,
 		context,
 	}) => {
-		for (const redirect of ["/nao-existe/lancamentos", "//evil.com/x", "/api/logos"]) {
+		for (const redirect of ["/nao-existe/atendimentos", "//evil.com/x", "/api/logos"]) {
 			await openLogin(page, `/login?redirect=${encodeURIComponent(redirect)}`);
 			await expectNeutral(page);
 		}

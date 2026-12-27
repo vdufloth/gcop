@@ -11,7 +11,7 @@ import type { SeedKit, WorkshopRegistry } from "./seed-kit.ts";
 import { seedEntries } from "./seeded-entries.ts";
 
 /**
- * What the workshop "oficina-lancamentos" needs beyond the common registrations.
+ * What the workshop "oficina-atendimentos" needs beyond the common registrations.
  *
  * Example: `await seedEntriesWorkshop(kit, context, registry)`.
  */

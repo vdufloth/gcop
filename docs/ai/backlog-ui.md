@@ -31,7 +31,7 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 - [x] Tipografia e escala de tamanhos: a fonte de texto e a de títulos de cada tema;
       16 px de texto, `text-sm` para linhas secundárias, `text-xs` para selos e
       dicas, `text-xl`/`text-2xl` para o título da tela.
-- [x] Cores de estado: situação do lançamento (em aberto amarelo, parcial azul, pago
+- [x] Cores de estado: situação do atendimento (em aberto amarelo, parcial azul, pago
       verde), retorno agendado (pêssego), inativo (cinza) e urgência do retorno
       (atrasado vermelho, próximo âmbar, sem data cinza, concluído verde), iguais em
       todos os temas (`--status-*`, `--urgency-*`) e nunca a tinta do tema (na
@@ -50,7 +50,7 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 ## Posicionamento e navegação
 - [ ] Navegação: barra inferior no celular, lateral no desktop; quais itens ficam na
       barra e quais em "Mais".
-- [ ] Botão de ação principal (novo lançamento) sempre ao alcance do polegar.
+- [ ] Botão de ação principal (novo atendimento) sempre ao alcance do polegar.
 - [ ] Tabelas largas (resumo anual, custos fixos) no celular: cartões por mês ou
       rolagem horizontal com primeira coluna fixa.
 - [ ] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
@@ -156,7 +156,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Rótulos da barra inferior encostando um no outro em 360 px.
 - [x] Abas de Configurações cortadas no celular, sem indicação de rolagem: rolam de
       lado com esmaecido e seta (`ScrollTabsList`, 9.2a).
-- [ ] Os três filtros de Lançamentos empilhados (~130 px): virar uma linha "Filtros"
+- [ ] Os três filtros de Atendimentos empilhados (~130 px): virar uma linha "Filtros"
       ou chips.
 - [x] Selects com 14 px no celular (o iOS dá zoom): 16 px em campos e selects (9.2a).
 - [x] Texto longo sem espaços estourando listas, ficha e Contratos: `overflow-wrap`
@@ -171,7 +171,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ### Computador
 - [ ] Cartões de totais ocupando 3 de 4 colunas.
-- [ ] Formulário de lançamento estreito e alinhado à esquerda.
+- [ ] Formulário de atendimento estreito e alinhado à esquerda.
 
 ### Avisos e fluxo
 - [x] Toasts no topo cobrindo o cabeçalho: embaixo, acima da barra inferior; no
@@ -195,7 +195,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       (`SearchPicker`, 9.2b).
 - [x] Sem link "pular para o conteúdo" (9.2b).
 - [x] `aria-describedby` vazio nos diálogos: sem descrição, sem o atributo (9.2b).
-- [x] Prévia do lançamento sem `aria-live`: região `status` lida depois de os
+- [x] Prévia do atendimento sem `aria-live`: região `status` lida depois de os
       números pararem de mudar (9.2b).
 
 ## Achados da integração das fases 5 a 7
@@ -207,7 +207,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       Relatórios, Custos fixos, Contratos) ou a navegação lateral.
 - [ ] Avaliar promover Retornos à barra inferior do celular (hoje fica em "Mais",
       com o selo).
-- [ ] Rótulos da barra inferior encostando um no outro em 360 px ("Lançamentos" e
+- [ ] Rótulos da barra inferior encostando um no outro em 360 px ("Atendimentos" e
       "Recebimentos").
 - [x] Toasts no topo cobrem o cabeçalho e parte da navegação por alguns segundos (9.2a).
 
@@ -278,15 +278,15 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Listas em tabela e rolagem infinita (pedido do dono, dez/2026)
 
-- [x] Lançamentos, Recebimentos e Pacientes pareciam cartões empilhados em qualquer
+- [x] Atendimentos, Recebimentos e Pacientes pareciam cartões empilhados em qualquer
       largura: viraram tabela (cabeçalho preso, valores à direita, linha inteira
       clicável) no computador, com cartões no celular; pacientes ganharam
       responsável, WhatsApp, idade, último atendimento e próximo retorno, e a busca
       também acha pelo nome do responsável.
 - [x] "Busque pelo nome para encontrar os demais" (pacientes cortados em 50): virou
-      paginação no servidor com rolagem infinita; Lançamentos e Recebimentos mostram
+      paginação no servidor com rolagem infinita; Atendimentos e Recebimentos mostram
       o mês 50 linhas por vez, com rolagem infinita e "Mostrar mais".
-- [ ] Entre 768 e 1023 px (tablet em pé) Lançamentos e Recebimentos ficam em
+- [ ] Entre 768 e 1023 px (tablet em pé) Atendimentos e Recebimentos ficam em
       cartões: nove ou dez colunas não cabem sem rolar de lado. Avaliar uma tabela
       reduzida (procedimento e observações em segunda linha) para essa faixa.
 - [ ] Voltar ("back") depois da rolagem infinita restaura as linhas, mas a página
@@ -399,7 +399,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       "Anotação" fica estranho.
 - [ ] Celular com alertas: o campo da anotação começa abaixo da faixa e de duas linhas de
       botões.
-- [ ] "Editar lançamento" recusado (troca de paciente): o foco cai na página, não na
+- [ ] "Editar atendimento" recusado (troca de paciente): o foco cai na página, não na
       mensagem.
 - [ ] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura.
 

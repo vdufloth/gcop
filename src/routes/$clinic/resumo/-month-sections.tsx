@@ -79,7 +79,7 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 				/>
 				<Line
 					label="(−) Material repassado"
-					note="dos lançamentos do mês"
+					note="dos atendimentos do mês"
 					cents={summary.materialCents}
 				/>
 				<Line
@@ -137,12 +137,12 @@ export function SourceLines({
 			</Lines>
 			<p className="text-sm">
 				<Link
-					to="/$clinic/lancamentos"
+					to="/$clinic/atendimentos"
 					params={{ clinic }}
 					search={{ month }}
 					className={linkStyle}
 				>
-					Lançamentos do mês
+					Atendimentos do mês
 				</Link>
 			</p>
 		</Section>
@@ -158,7 +158,7 @@ export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }
 					<Line
 						key={row.procedureId ?? ""}
 						label={row.procedureName ?? "Sem procedimento"}
-						note={counted(row.entryCount, "lançamento", "lançamentos")}
+						note={counted(row.entryCount, "atendimento", "atendimentos")}
 						cents={row.billedCents}
 					/>
 				))}
@@ -264,7 +264,7 @@ export function TransferLines({
 						<Line
 							key="unassigned"
 							label="Sem parceiro"
-							note="material de lançamentos sem parceiro"
+							note="material de atendimentos sem parceiro"
 							cents={row.transferCents}
 						/>
 					),

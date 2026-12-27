@@ -40,11 +40,11 @@ async function preselectedPatient(
 	}
 }
 
-export const Route = createFileRoute("/$clinic/lancamentos/novo")({
+export const Route = createFileRoute("/$clinic/atendimentos/novo")({
 	validateSearch,
 	loaderDeps: ({ search }) => ({ patient: search.patient }),
 	loader: ({ params, deps }) => preselectedPatient(params.clinic, deps.patient),
-	head: ({ match }) => clinicHead("Novo lançamento", match),
+	head: ({ match }) => clinicHead("Novo atendimento", match),
 	component: NewEntry,
 });
 
@@ -54,10 +54,10 @@ function NewEntry() {
 	const options = useClinicOptions();
 	return (
 		<section>
-			<BackLink to="/$clinic/lancamentos" params={{ clinic }}>
-				Lançamentos
+			<BackLink to="/$clinic/atendimentos" params={{ clinic }}>
+				Atendimentos
 			</BackLink>
-			<PageHeader title="Novo lançamento" />
+			<PageHeader title="Novo atendimento" />
 			<EntryForm
 				clinic={clinic}
 				options={options}

@@ -503,7 +503,7 @@ export async function deletePatient(
 		if (!(await isDeletable(tx, clinicId, id))) {
 			throw new DomainError(
 				"invalid",
-				"Este paciente tem lançamentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
+				"Este paciente tem atendimentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
 			);
 		}
 		await tx.patients.delete(clinicId, id);

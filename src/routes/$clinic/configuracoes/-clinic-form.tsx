@@ -77,7 +77,7 @@ export function ClinicForm({
 			<FormField
 				label="Alíquota de nota fiscal"
 				htmlFor="clinic-tax-rate"
-				hint="Vale para os próximos lançamentos; os já criados mantêm a alíquota da época."
+				hint="Vale para os próximos atendimentos; os já criados mantêm a alíquota da época."
 			>
 				<PercentInput
 					id="clinic-tax-rate"

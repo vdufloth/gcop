@@ -20,7 +20,7 @@ test.use({ serviceWorkers: "allow" });
 const HOME = clinicPath(CLINIC.slug);
 /** Home shows the summary of the current month. */
 const HOME_HEADING = /^Resumo de/;
-const ENTRIES = clinicPath(CLINIC.slug, "/lancamentos");
+const ENTRIES = clinicPath(CLINIC.slug, "/atendimentos");
 const ACCOUNT = clinicPath(CLINIC.slug, "/conta");
 const IPHONE_SAFARI =
 	"Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -134,7 +134,7 @@ test("the service worker registers and caches only versioned static files", asyn
 	expect(await waitForServiceWorker(page)).toMatch(/\/sw\.js$/);
 
 	// Screens that load data through server functions, now under the worker.
-	await openScreen(page, ENTRIES, "Lançamentos");
+	await openScreen(page, ENTRIES, "Atendimentos");
 	await openScreen(page, ACCOUNT, "Minha conta");
 
 	const caches = await cachedPaths(page);
@@ -162,7 +162,7 @@ test("without connection a page shows the offline notice, and it retries @phone"
 	expectProblem,
 }) => {
 	// The worker's own attempt to reach the server, answered by the offline page.
-	expectProblem(/request failed: GET .*\/lancamentos net::ERR_INTERNET_DISCONNECTED/);
+	expectProblem(/request failed: GET .*\/atendimentos net::ERR_INTERNET_DISCONNECTED/);
 	await openScreen(page, HOME, HOME_HEADING);
 	await waitForServiceWorker(page);
 
@@ -175,7 +175,7 @@ test("without connection a page shows the offline notice, and it retries @phone"
 	await context.setOffline(false);
 	await retry.click();
 	await expect(
-		page.getByRole("heading", { name: "Lançamentos" }).first(),
+		page.getByRole("heading", { name: "Atendimentos" }).first(),
 	).toBeVisible();
 });
 
@@ -190,7 +190,7 @@ test("moving between screens without connection keeps the menu and retries when 
 		/request failed: (GET|POST) .*\/_serverFn\/.* net::ERR_INTERNET_DISCONNECTED/,
 	);
 	expectProblem(/console error: TypeError: Failed to fetch/);
-	await openScreen(page, ENTRIES, "Lançamentos");
+	await openScreen(page, ENTRIES, "Atendimentos");
 	// The screens' code comes from the worker's cache.
 	await waitForServiceWorker(page);
 	const menu = page.getByRole("navigation", { name: "Navegação principal" });
@@ -198,7 +198,7 @@ test("moving between screens without connection keeps the menu and retries when 
 	await context.setOffline(true);
 	await menu.getByRole("link", { name: "Despesas" }).click();
 	await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
-	await expect(menu.getByRole("link", { name: "Lançamentos" })).toBeVisible();
+	await expect(menu.getByRole("link", { name: "Atendimentos" })).toBeVisible();
 	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
 
 	// Back online, the screen loads by itself.
@@ -215,10 +215,10 @@ test("pages, server functions and the API are never stored", async ({ page }) =>
 	// A move inside the app: the screen's data comes from a server function.
 	await page
 		.getByRole("navigation", { name: "Navegação principal" })
-		.getByRole("link", { name: "Lançamentos" })
+		.getByRole("link", { name: "Atendimentos" })
 		.click();
 	await expect(
-		page.getByRole("heading", { name: "Lançamentos" }).first(),
+		page.getByRole("heading", { name: "Atendimentos" }).first(),
 	).toBeVisible();
 	expect((await serverCall).headers()["cache-control"]).toBe("no-store");
 
@@ -235,7 +235,7 @@ test("after 'Sair', the cache is emptied and 'back' shows no clinic screen @phon
 	const page = await openBrowser({ storageState: SIGNED_OUT });
 	await signIn(page, MAIN_USER);
 	await waitForServiceWorker(page);
-	await openScreen(page, ENTRIES, "Lançamentos");
+	await openScreen(page, ENTRIES, "Atendimentos");
 
 	const signedOut = page.waitForResponse((response) =>
 		response.url().endsWith("/api/auth/sign-out"),
@@ -247,7 +247,7 @@ test("after 'Sair', the cache is emptied and 'back' shows no clinic screen @phon
 
 	await page.goBack();
 	await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
-	await expect(page.getByRole("heading", { name: "Lançamentos" })).toHaveCount(0);
+	await expect(page.getByRole("heading", { name: "Atendimentos" })).toHaveCount(0);
 	await expect(
 		page.getByRole("navigation", { name: "Navegação principal" }),
 	).toHaveCount(0);
@@ -320,7 +320,7 @@ test.describe("invitation to install", () => {
 				isMobile: true,
 				hasTouch: true,
 			});
-			await openScreen(iphone, ENTRIES, "Lançamentos");
+			await openScreen(iphone, ENTRIES, "Atendimentos");
 			await iphone
 				.getByRole("navigation", { name: "Navegação principal" })
 				.getByRole("button", { name: /^Mais/ })

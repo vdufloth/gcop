@@ -37,7 +37,7 @@ type Repos = Pick<Repositories, "entries" | "receipts" | "paymentMethods">;
 type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Recebimento não encontrado.";
-const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
+const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
 const PAYMENT_METHOD = {
 	missing: "Forma de pagamento não encontrada.",
 	inactive: "Essa forma de pagamento está inativa. Escolha outra.",

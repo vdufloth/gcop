@@ -16,18 +16,18 @@ Disponível hoje:
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
-  líquido, que levam ao resumo do mês), os lançamentos em aberto, os retornos
-  atrasados e próximos e atalhos para lançar e receber.
-- Lançamentos (os atendimentos): lista por mês com filtros
+  líquido, que levam ao resumo do mês), os atendimentos em aberto, os retornos
+  atrasados e próximos e atalhos para registrar atendimentos e recebimentos.
+- Atendimentos: lista por mês com filtros
   por situação, parceiro e nome (tabela no computador, cartões no celular,
   50 por vez com rolagem infinita), visão "Em aberto" de todos os meses,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
 - Recebimentos parcelados: lista por mês com imposto, comissão e lucro de cada um
   (tabela no computador, cartões no celular, 50 por vez com rolagem infinita),
-  totais por forma de pagamento, inclusão rápida a partir dos lançamentos em aberto,
+  totais por forma de pagamento, inclusão rápida a partir dos atendimentos em aberto,
   edição e exclusão. Cada recebimento guarda imposto, comissão e parceiro do momento
-  em que foi registrado: editar o lançamento depois não reescreve meses fechados.
+  em que foi registrado: editar o atendimento depois não reescreve meses fechados.
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
 - Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;
@@ -67,7 +67,7 @@ Disponível hoje:
   acentos), lista em páginas de 50 com rolagem infinita, com responsável, WhatsApp,
   idade, último atendimento e próximo retorno, cadastro rápido, cadastro completo (CPF,
   endereço, mãe, pai e outros responsáveis, com um deles como contato), ficha
-  com o histórico de lançamentos e de retornos, aviso de nome repetido, desativar e
+  com o histórico de atendimentos e de retornos, aviso de nome repetido, desativar e
   excluir.
 - Ficha de saúde do paciente: o questionário da clínica preenchido no sistema, uma ficha
   por data (concluída, não muda mais), rascunho salvo sozinho, atualização com as
@@ -89,7 +89,7 @@ Disponível hoje:
   e contador nos campos com limite de caracteres. Enquanto a tela termina de
   carregar, os controles esperam: nada digitado se perde nem é enviado pela metade.
 - Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
-  ao botão que abriu um diálogo, busca de paciente com setas, prévia do lançamento
+  ao botão que abriu um diálogo, busca de paciente com setas, prévia do atendimento
   lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma
   página depois de entrar. Verificado automaticamente (axe, contraste incluído) em
   todas as telas e em cada tema.

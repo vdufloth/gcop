@@ -77,7 +77,7 @@ test.describe("new entry", () => {
 		await expectForecast(preview(page), expected);
 		await saveEntryForm(page, patient);
 
-		await expect(page.getByText("Lançamento criado.")).toBeVisible();
+		await expect(page.getByText("Atendimento criado.")).toBeVisible();
 		await expectStatus(page, "Em aberto");
 		await expect(figureOf(page, "Valor")).toHaveText("R$ 333,33");
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 0,00");
@@ -203,7 +203,7 @@ test.describe("new entry", () => {
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
 		const anyway = page.getByRole("button", { name: "Salvar mesmo assim" });
 		await expect(anyway).toBeVisible();
-		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo atendimento" })).toBeVisible();
 
 		// A normal date takes the warning and the confirmation away.
 		await fillEntry(page, { date: "2027-03-10" });
@@ -229,7 +229,7 @@ test.describe("new entry", () => {
 		await expect(
 			page.getByText("A data deve ficar entre 01/01/2000 e 15/03/2032."),
 		).toBeVisible();
-		await expect(page.getByRole("heading", { name: "Novo lançamento" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Novo atendimento" })).toBeVisible();
 	});
 
 	test("saving without a patient or with an invalid amount says what is missing", async ({
@@ -246,7 +246,7 @@ test.describe("new entry", () => {
 		await expect(page.getByText("Escolha o paciente.")).toBeVisible();
 		await pickNewPatient(page, uniqueName(testInfo, "Paciente Faltava"));
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
-		await expect(page.getByText("Lançamento criado.")).toBeVisible();
+		await expect(page.getByText("Atendimento criado.")).toBeVisible();
 	});
 });
 
@@ -274,7 +274,7 @@ async function expectListed(page: Page, entries: SeededEntry[], counted: string)
 	await expect(page.getByText(counted)).toBeVisible();
 	await expect(listRows(page)).toHaveCount(entries.length);
 	await expect(figureOf(page, "Faturado")).toHaveText(brl(totals.billed));
-	await expect(figureOf(page, "Recebido destes lançamentos")).toHaveText(
+	await expect(figureOf(page, "Recebido destes atendimentos")).toHaveText(
 		brl(totals.received),
 	);
 	await expect(figureOf(page, "Em aberto")).toHaveText(brl(totals.open));
@@ -284,7 +284,11 @@ test.describe("month list", () => {
 	const [paid, partial, open, overpaid] = FILTER_ENTRIES;
 
 	test.beforeEach(async ({ page }) => {
-		await openReady(page, `/${SLUG}/lancamentos?month=${FILTER_MONTH}`, "Lançamentos");
+		await openReady(
+			page,
+			`/${SLUG}/atendimentos?month=${FILTER_MONTH}`,
+			"Atendimentos",
+		);
 	});
 
 	test("lists the month with each entry's status and the totals @phone", async ({
@@ -298,7 +302,7 @@ test.describe("month list", () => {
 			open: 112000,
 			overpaid: 3000,
 		});
-		await expectListed(page, FILTER_ENTRIES, "4 lançamentos no mês");
+		await expectListed(page, FILTER_ENTRIES, "4 atendimentos no mês");
 		await expect(page.getByText("pago a mais R$ 30,00", { exact: true })).toBeVisible();
 
 		const rows = listRows(page);
@@ -321,7 +325,7 @@ test.describe("month list", () => {
 		}
 		// From `md` on, a table: one figure per column.
 		await expect(
-			page.getByRole("table", { name: "Lançamentos" }).getByRole("columnheader"),
+			page.getByRole("table", { name: "Atendimentos" }).getByRole("columnheader"),
 		).toHaveText([
 			"Data",
 			"Paciente",
@@ -362,28 +366,28 @@ test.describe("month list", () => {
 		page,
 	}) => {
 		await page.getByLabel("Situação").selectOption({ label: "Pago" });
-		await expectListed(page, [paid, overpaid], "2 lançamentos no filtro");
+		await expectListed(page, [paid, overpaid], "2 atendimentos no filtro");
 		await expect(page).toHaveURL(/status=paid/);
 
 		await page.getByLabel("Situação").selectOption({ label: "Todas as situações" });
 		await page.getByLabel("Parceiro").selectOption({ label: "Parceira B" });
-		await expectListed(page, [partial], "1 lançamento no filtro");
+		await expectListed(page, [partial], "1 atendimento no filtro");
 		await expect(page).toHaveURL(/partner=/);
 
 		await page.getByLabel("Situação").selectOption({ label: "Pago" });
-		await expect(page.getByText("Nenhum lançamento com esses filtros.")).toBeVisible();
+		await expect(page.getByText("Nenhum atendimento com esses filtros.")).toBeVisible();
 	});
 
 	test("the name filter narrows the list without going to the address", async ({
 		page,
 	}) => {
 		await page.getByLabel("Filtrar por paciente").fill("filtro dois");
-		await expectListed(page, [partial], "1 lançamento no filtro");
+		await expectListed(page, [partial], "1 atendimento no filtro");
 		expect(page.url()).not.toMatch(/filtro|dois/i);
 
 		// Accents and case do not matter.
 		await page.getByLabel("Filtrar por paciente").fill("JOAO");
-		await expectListed(page, [open], "1 lançamento no filtro");
+		await expectListed(page, [open], "1 atendimento no filtro");
 		expect(page.url()).not.toMatch(/joao/i);
 	});
 
@@ -392,8 +396,8 @@ test.describe("month list", () => {
 	}) => {
 		await openReady(
 			page,
-			`/${SLUG}/lancamentos?month=1999-01&partner=nao-existe`,
-			"Lançamentos",
+			`/${SLUG}/atendimentos?month=1999-01&partner=nao-existe`,
+			"Atendimentos",
 		);
 		await expect(
 			page.getByText(
@@ -409,7 +413,7 @@ test.describe("month list", () => {
 		await next.click();
 		await next.click();
 		await expectMonth(page, "Ir para o mês", "2026-07");
-		await expect(page.getByText("Nenhum lançamento no mês.")).toBeVisible();
+		await expect(page.getByText("Nenhum atendimento no mês.")).toBeVisible();
 		await expect(page).toHaveURL(/month=2026-07/);
 	});
 });
@@ -419,12 +423,12 @@ test("a new appointment is listed in its month and found by name", async ({
 }, testInfo) => {
 	const patient = uniqueName(testInfo, "Paciente Listado");
 	await createAppointment(page, SLUG, patient, { amount: "120", procedure: "Limpeza" });
-	await page.getByRole("link", { name: "Lançamentos" }).first().click();
+	await page.getByRole("link", { name: "Atendimentos" }).first().click();
 	await expect(
-		page.getByRole("heading", { name: "Lançamentos", level: 1 }),
+		page.getByRole("heading", { name: "Atendimentos", level: 1 }),
 	).toBeVisible();
 	await page.getByLabel("Filtrar por paciente").fill(patient);
-	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
+	await expect(page.getByText("1 atendimento no filtro")).toBeVisible();
 	const row = listRows(page);
 	await expect(row).toContainText("15/03/2027");
 	await expect(row).toContainText("Limpeza");
@@ -436,7 +440,7 @@ test.describe("a long month", () => {
 	const total = LONG_ENTRIES.length;
 
 	test.beforeEach(async ({ page }) => {
-		await openReady(page, `/${SLUG}/lancamentos?month=${LONG_MONTH}`, "Lançamentos");
+		await openReady(page, `/${SLUG}/atendimentos?month=${LONG_MONTH}`, "Atendimentos");
 	});
 
 	test("shows the first 50 and the rest on “Mostrar mais”, with the month's totals @phone", async ({
@@ -444,10 +448,12 @@ test.describe("a long month", () => {
 	}) => {
 		expect(total).toBeGreaterThan(50);
 		const billed = LONG_ENTRIES.reduce((sum, entry) => sum + entry.amount, 0);
-		await expect(page.getByText(`${total} lançamentos no mês`)).toBeVisible();
+		await expect(page.getByText(`${total} atendimentos no mês`)).toBeVisible();
 		await expect(figureOf(page, "Faturado")).toHaveText(brl(billed));
 		await expect(listRows(page)).toHaveCount(50);
-		await expect(page.getByText(`Mostrando 50 de ${total} lançamentos.`)).toBeVisible();
+		await expect(
+			page.getByText(`Mostrando 50 de ${total} atendimentos.`),
+		).toBeVisible();
 		await showMore(page);
 		await expect(listRows(page)).toHaveCount(total);
 		await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
@@ -458,7 +464,7 @@ test.describe("a long month", () => {
 	}) => {
 		await expect(listRows(page)).toHaveCount(50);
 		await page
-			.getByText(`Mostrando 50 de ${total} lançamentos.`)
+			.getByText(`Mostrando 50 de ${total} atendimentos.`)
 			.scrollIntoViewIfNeeded();
 		await expect(listRows(page)).toHaveCount(total);
 	});
@@ -472,7 +478,7 @@ test.describe("a long month", () => {
 		await showMore(page);
 		await expect(listRows(page)).toHaveCount(total);
 		await page.getByLabel("Filtrar por paciente").fill("lista longa");
-		await expect(page.getByText(`${total} lançamentos no filtro`)).toBeVisible();
+		await expect(page.getByText(`${total} atendimentos no filtro`)).toBeVisible();
 		await expect(listRows(page)).toHaveCount(50);
 	});
 });
@@ -480,9 +486,9 @@ test.describe("a long month", () => {
 test("the table holds its widest rows whole at 1024 and 1280 px", async ({ page }) => {
 	for (const width of [1024, 1280]) {
 		await page.setViewportSize({ width, height: 900 });
-		await openReady(page, `/${SLUG}/lancamentos?month=${WIDE_MONTH}`, "Lançamentos");
+		await openReady(page, `/${SLUG}/atendimentos?month=${WIDE_MONTH}`, "Atendimentos");
 		await expect(listRows(page).filter({ hasText: WIDE_PATIENT })).toHaveCount(2);
-		await expectTableFits(page.getByRole("table", { name: "Lançamentos" }));
+		await expectTableFits(page.getByRole("table", { name: "Atendimentos" }));
 		const overpaid = listRows(page).filter({ hasText: "05/10/2026" });
 		const status = overpaid.getByText("Pago", { exact: true });
 		await expect(status).toBeInViewport({ ratio: 1 });

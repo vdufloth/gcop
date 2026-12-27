@@ -73,9 +73,9 @@ function Dashboard() {
 				/>
 			</div>
 			<p className="text-sm text-muted-foreground">
-				{counted(summary.entryCount, "lançamento", "lançamentos")} no mês. Recebido e
+				{counted(summary.entryCount, "atendimento", "atendimentos")} no mês. Recebido e
 				Lucro líquido seguem a data do pagamento; Faturamento e Em aberto, a data do
-				lançamento.{" "}
+				atendimento.{" "}
 				<Link
 					to="/$clinic/resumo/$month"
 					params={{ clinic, month: summary.month }}
@@ -86,9 +86,9 @@ function Dashboard() {
 			</p>
 			<div className="flex flex-wrap gap-2">
 				<Button asChild>
-					<Link to="/$clinic/lancamentos/novo" params={{ clinic }}>
+					<Link to="/$clinic/atendimentos/novo" params={{ clinic }}>
 						<Plus aria-hidden="true" />
-						Novo lançamento
+						Novo atendimento
 					</Link>
 				</Button>
 				<Button variant="outline" asChild>
@@ -99,9 +99,9 @@ function Dashboard() {
 				</Button>
 			</div>
 
-			<h2 className="mt-2 font-medium">Lançamentos em aberto</h2>
+			<h2 className="mt-2 font-medium">Atendimentos em aberto</h2>
 			{open.entries.length === 0 ? (
-				<EmptyState title="Nenhum lançamento em aberto." />
+				<EmptyState title="Nenhum atendimento em aberto." />
 			) : (
 				<EntryList clinic={clinic} entries={open.entries} />
 			)}
@@ -109,12 +109,12 @@ function Dashboard() {
 				<p className="text-sm text-muted-foreground">
 					{open.hasMore ? `Mostrando os ${open.entries.length} mais antigos. ` : null}
 					<Link
-						to="/$clinic/lancamentos/em-aberto"
+						to="/$clinic/atendimentos/em-aberto"
 						params={{ clinic }}
 						className="underline"
 					>
-						{seeAll(open.total.count, ["lançamento", "lançamentos"])} em aberto de todos
-						os meses
+						{seeAll(open.total.count, ["atendimento", "atendimentos"])} em aberto de
+						todos os meses
 					</Link>{" "}
 					({formatBRL(open.total.openCents)} a receber).
 				</p>

@@ -157,7 +157,7 @@ export function useReceiptDialogs(
 				title="Excluir recebimento?"
 				description={
 					deleting
-						? `${formatBRL(deleting.amountCents)} em ${formatDate(deleting.date)}. O saldo do lançamento volta a subir nesse valor.`
+						? `${formatBRL(deleting.amountCents)} em ${formatDate(deleting.date)}. O saldo do atendimento volta a subir nesse valor.`
 						: undefined
 				}
 				confirmLabel="Excluir"

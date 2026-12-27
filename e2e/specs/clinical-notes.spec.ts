@@ -64,7 +64,7 @@ test("writes, corrects and deletes the note of an appointment on its day @phone"
 	// The entry stays while it has a note.
 	await page.getByRole("button", { name: "Excluir", exact: true }).click();
 	const blocked = page.getByRole("dialog", {
-		name: "Este lançamento não pode ser excluído",
+		name: "Este atendimento não pode ser excluído",
 	});
 	await expect(blocked).toContainText("Exclua a anotação antes");
 	await blocked.getByRole("button", { name: "Fechar" }).click();
@@ -121,12 +121,12 @@ test("the history joins notes, forms and appointments, and filters them @phone",
 	const titles = history(page).getByRole("heading");
 	await expect(titles).toHaveText([
 		"Ficha de saúde concluída",
-		"Visita sem lançamento",
+		"Sem atendimento registrado",
 		"Atendimento",
 	]);
 	const filters = page.getByRole("group", { name: "Mostrar no histórico" });
 	await filters.getByRole("button", { name: "Anotações" }).click();
-	await expect(titles).toHaveText(["Visita sem lançamento"]);
+	await expect(titles).toHaveText(["Sem atendimento registrado"]);
 	await filters.getByRole("button", { name: "Retornos" }).click();
 	await expect(page.getByText("Nada deste tipo.")).toBeVisible();
 	await filters.getByRole("button", { name: "Tudo" }).click();

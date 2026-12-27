@@ -18,7 +18,7 @@ const STUCK_HEAD =
 	"sticky top-0 z-10 bg-card align-bottom whitespace-normal shadow-[inset_0_-1px_0_var(--border)]";
 
 /**
- * Example: `<RecordTable label="Lançamentos do mês" head={<>…<RecordHead>Data</RecordHead>…</>}>
+ * Example: `<RecordTable label="Atendimentos do mês" head={<>…<RecordHead>Data</RecordHead>…</>}>
  * {rows}</RecordTable>`.
  */
 export function RecordTable({

@@ -61,7 +61,7 @@ export function AppointmentFields({
 
 function commissionHint(hasPartner: boolean): string {
 	if (!hasPartner) return "Sem parceiro não há comissão.";
-	return "Percentual deste lançamento. Vazio = padrão do parceiro.";
+	return "Percentual deste atendimento. Vazio = padrão do parceiro.";
 }
 
 function CommissionField({
@@ -232,7 +232,7 @@ export function ReceivedNowFields({
 					<FormField
 						label="Valor recebido"
 						htmlFor="entry-received-amount"
-						hint="O recebimento fica com a data do lançamento."
+						hint="O recebimento fica com a data do atendimento."
 					>
 						<MoneyInput
 							// Untouched, it follows the entry's amount.
@@ -299,13 +299,13 @@ export function FormFooter({
 				<Button variant="outline" disabled={pending} asChild>
 					{entry ? (
 						<Link
-							to="/$clinic/lancamentos/$entryId"
+							to="/$clinic/atendimentos/$entryId"
 							params={{ clinic, entryId: entry.id }}
 						>
 							Cancelar
 						</Link>
 					) : (
-						<Link to="/$clinic/lancamentos" params={{ clinic }}>
+						<Link to="/$clinic/atendimentos" params={{ clinic }}>
 							Cancelar
 						</Link>
 					)}

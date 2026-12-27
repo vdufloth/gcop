@@ -11,12 +11,12 @@ const MINE = ["exemplo", "outra-clinica"];
 describe("returnPath", () => {
 	it("keeps a screen of a clinic the user belongs to", () => {
 		expect(returnPath("/exemplo", MINE)).toBe("/exemplo");
-		expect(returnPath("/exemplo/lancamentos", MINE)).toBe("/exemplo/lancamentos");
+		expect(returnPath("/exemplo/atendimentos", MINE)).toBe("/exemplo/atendimentos");
 		expect(returnPath("/outra-clinica/resumo/2027-03", MINE)).toBe(
 			"/outra-clinica/resumo/2027-03",
 		);
-		expect(returnPath("/exemplo/lancamentos/0190a1b2-c3d4/editar", MINE)).toBe(
-			"/exemplo/lancamentos/0190a1b2-c3d4/editar",
+		expect(returnPath("/exemplo/atendimentos/0190a1b2-c3d4/editar", MINE)).toBe(
+			"/exemplo/atendimentos/0190a1b2-c3d4/editar",
 		);
 	});
 
@@ -60,20 +60,20 @@ describe("returnPath", () => {
 	});
 
 	it("keeps only the known query parameters with plain values", () => {
-		expect(returnPath("/exemplo/lancamentos?month=2027-03&status=open", MINE)).toBe(
-			"/exemplo/lancamentos?month=2027-03&status=open",
+		expect(returnPath("/exemplo/atendimentos?month=2027-03&status=open", MINE)).toBe(
+			"/exemplo/atendimentos?month=2027-03&status=open",
 		);
-		expect(returnPath("/exemplo/lancamentos?month=2027-03&q=Maria", MINE)).toBe(
-			"/exemplo/lancamentos?month=2027-03",
+		expect(returnPath("/exemplo/atendimentos?month=2027-03&q=Maria", MINE)).toBe(
+			"/exemplo/atendimentos?month=2027-03",
 		);
 		expect(returnPath("/exemplo/resumo?year=2027#top", MINE)).toBe(
 			"/exemplo/resumo?year=2027",
 		);
-		expect(returnPath("/exemplo/lancamentos?partner=a%20b", MINE)).toBe(
-			"/exemplo/lancamentos",
+		expect(returnPath("/exemplo/atendimentos?partner=a%20b", MINE)).toBe(
+			"/exemplo/atendimentos",
 		);
-		expect(returnPath("/exemplo/lancamentos?month=2027-03&month=2027-04", MINE)).toBe(
-			"/exemplo/lancamentos?month=2027-03",
+		expect(returnPath("/exemplo/atendimentos?month=2027-03&month=2027-04", MINE)).toBe(
+			"/exemplo/atendimentos?month=2027-03",
 		);
 		expect(returnPath("/exemplo/resumo?redirect=%2F%2Fevil.com", MINE)).toBe(
 			"/exemplo/resumo",
@@ -82,9 +82,9 @@ describe("returnPath", () => {
 
 	it("keeps every parameter the screens' links and shortcuts use", () => {
 		for (const address of [
-			"/exemplo/lancamentos?month=2027-03&status=open&partner=0190a1b2-c3d4",
-			"/exemplo/lancamentos/novo?patient=0190a1b2-c3d4",
-			"/exemplo/lancamentos/em-aberto?show=40",
+			"/exemplo/atendimentos?month=2027-03&status=open&partner=0190a1b2-c3d4",
+			"/exemplo/atendimentos/novo?patient=0190a1b2-c3d4",
+			"/exemplo/atendimentos/em-aberto?show=40",
 			"/exemplo/recebimentos?month=2027-03&source=other&new=true",
 			"/exemplo/configuracoes?tab=payment-methods",
 			"/exemplo/retornos?tab=overdue",

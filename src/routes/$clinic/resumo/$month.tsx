@@ -60,7 +60,7 @@ function MonthDetail() {
 				</BackLink>
 				<PageHeader
 					title={`Resumo de ${formatMonth(month)}`}
-					description={`${counted(summary.entryCount, "lançamento", "lançamentos")} no mês.`}
+					description={`${counted(summary.entryCount, "atendimento", "atendimentos")} no mês.`}
 				/>
 				<MonthPicker
 					month={shown.month}
@@ -71,8 +71,8 @@ function MonthDetail() {
 			{statement.forecast ? (
 				<p role="note" className="rounded-lg border border-dashed p-3 text-sm">
 					<span className="font-medium">Previsão.</span> Este mês ainda não chegou: as
-					despesas já lançadas contam, o resto aparece conforme os lançamentos. Ele fica
-					fora do total do ano.
+					despesas já registradas contam, o resto aparece conforme os atendimentos. Ele
+					fica fora do total do ano.
 				</p>
 			) : null}
 			<StatCards

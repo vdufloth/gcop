@@ -11,7 +11,7 @@ import { clinicHead } from "../../../lib/page-title.ts";
 import { findOpenEntries } from "../../../server/entries.functions.ts";
 import { OPEN_PAGE, shownCount } from "./-open-page.ts";
 
-export const Route = createFileRoute("/$clinic/lancamentos/em-aberto")({
+export const Route = createFileRoute("/$clinic/atendimentos/em-aberto")({
 	validateSearch: (search: Record<string, unknown>): { show?: number } => {
 		const show = shownCount(search);
 		return show === OPEN_PAGE ? {} : { show };
@@ -33,28 +33,28 @@ function OpenEntries() {
 	return (
 		<section className="flex flex-col gap-4">
 			<div>
-				<BackLink to="/$clinic/lancamentos" params={{ clinic }}>
-					Lançamentos
+				<BackLink to="/$clinic/atendimentos" params={{ clinic }}>
+					Atendimentos
 				</BackLink>
 				<PageHeader
 					title="Em aberto"
-					description="Lançamentos de qualquer mês com saldo a receber (em aberto ou parciais), do mais antigo ao mais novo."
+					description="Atendimentos de qualquer mês com saldo a receber (em aberto ou parciais), do mais antigo ao mais novo."
 				/>
 			</div>
 			<StatCards cards={[{ label: "A receber", valueCents: open.total.openCents }]} />
 			<p className="text-sm text-muted-foreground">
-				{counted(open.total.count, "lançamento", "lançamentos")} com saldo
+				{counted(open.total.count, "atendimento", "atendimentos")} com saldo
 				{open.hasMore ? `; mostrando os ${open.entries.length} mais antigos` : ""}.
 			</p>
 			{open.entries.length === 0 ? (
-				<EmptyState title="Nenhum lançamento em aberto." />
+				<EmptyState title="Nenhum atendimento em aberto." />
 			) : (
 				<EntryList clinic={clinic} entries={open.entries} />
 			)}
 			{canShowMore ? (
 				<Button variant="outline" className="self-center" asChild>
 					<Link
-						to="/$clinic/lancamentos/em-aberto"
+						to="/$clinic/atendimentos/em-aberto"
 						params={{ clinic }}
 						search={{ show: show + OPEN_PAGE }}
 						replace

@@ -14,7 +14,7 @@ const AHEAD = "0px 0px 600px 0px";
  * Render it only while there is more. Each new `shownText` watches again, so
  * the list keeps growing while its end stays in view.
  *
- * Example: `{rows.hasMore ? <LoadMore shownText="Mostrando 50 de 120 lançamentos."
+ * Example: `{rows.hasMore ? <LoadMore shownText="Mostrando 50 de 120 atendimentos."
  * onLoadMore={rows.showMore} /> : null}`.
  */
 export function LoadMore({

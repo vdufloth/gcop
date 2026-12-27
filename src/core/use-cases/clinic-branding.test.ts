@@ -40,9 +40,9 @@ describe("loginBranding", () => {
 	it("prefers the page asked for to the last clinic, and falls back to it", async () => {
 		await app.seedClinic("exemplo", "user-1");
 		await app.seedClinic("outra", "user-2");
-		const both = { redirect: "/outra/lancamentos", lastClinic: "exemplo" };
+		const both = { redirect: "/outra/atendimentos", lastClinic: "exemplo" };
 		expect((await loginBranding(app.repos, both))?.name).toBe("Clínica outra");
-		const unknownPage = { redirect: "/nao-existe/lancamentos", lastClinic: "exemplo" };
+		const unknownPage = { redirect: "/nao-existe/atendimentos", lastClinic: "exemplo" };
 		expect((await loginBranding(app.repos, unknownPage))?.name).toBe("Clínica exemplo");
 	});
 

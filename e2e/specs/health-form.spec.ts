@@ -307,7 +307,7 @@ test("the paper has the clinic, every answer in full and the signature, on A4", 
 	]) {
 		expect(printed, `the paper says "${text}"`).toContain(dense(text));
 	}
-	for (const text of ["Imprimir", "arquivada", "Lançamentos", "Sair"]) {
+	for (const text of ["Imprimir", "arquivada", "Atendimentos", "Sair"]) {
 		expect(printed).not.toContain(text);
 	}
 	// The title names the saved file: never the patient.

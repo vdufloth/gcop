@@ -179,7 +179,7 @@ test("a follow-up planned from an appointment links to it", async ({ page }) => 
 	});
 	await expect(link).toHaveAttribute(
 		"href",
-		new RegExp(`^/${SLUG}/lancamentos/[0-9a-f-]+$`),
+		new RegExp(`^/${SLUG}/atendimentos/[0-9a-f-]+$`),
 	);
 	await expect(row).toContainText(`· ${origin?.procedure}`);
 	// Closed follow-ups keep the date and lose the day count and the one-tap buttons.

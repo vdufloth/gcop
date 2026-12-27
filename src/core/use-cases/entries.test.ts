@@ -125,7 +125,7 @@ describe("createEntry", () => {
 	it("requires a positive amount", async () => {
 		const attempt = (amountCents: number) =>
 			createEntry(app.repos, context, appointment({ amountCents }));
-		const message = "O valor do lançamento deve ser maior que zero.";
+		const message = "O valor do atendimento deve ser maior que zero.";
 		await expect(attempt(0)).rejects.toThrow(message);
 		await expect(attempt(-1)).rejects.toThrow(message);
 		await expect(attempt(10.5)).rejects.toThrow("Valor inválido.");
@@ -135,7 +135,7 @@ describe("createEntry", () => {
 		const attempt = (materialCents: number) =>
 			createEntry(app.repos, context, appointment({ materialCents }));
 		await expect(attempt(40_001)).rejects.toThrow(
-			"O material a repassar não pode ser maior que o valor do lançamento.",
+			"O material a repassar não pode ser maior que o valor do atendimento.",
 		);
 		await expect(attempt(-1)).rejects.toThrow(
 			"O material a repassar não pode ser negativo.",
@@ -278,10 +278,10 @@ describe("updateEntry: frozen rates", () => {
 
 	it("applies the same amount rules as a new entry", async () => {
 		await expect(edit({ amountCents: 0 })).rejects.toThrow(
-			"O valor do lançamento deve ser maior que zero.",
+			"O valor do atendimento deve ser maior que zero.",
 		);
 		await expect(edit({ materialCents: 40_001 })).rejects.toThrow(
-			"O material a repassar não pode ser maior que o valor do lançamento.",
+			"O material a repassar não pode ser maior que o valor do atendimento.",
 		);
 	});
 });
@@ -436,7 +436,7 @@ describe("deleteEntry", () => {
 			amountCents: 100,
 		});
 		await expect(deleteEntry(app.repos, context, { id })).rejects.toThrow(
-			"Este lançamento tem recebimentos.",
+			"Este atendimento tem recebimentos.",
 		);
 		await deleteReceipt(app.repos, context, { id: receipt.id });
 		await deleteEntry(app.repos, context, { id });
@@ -449,7 +449,7 @@ describe("deleteEntry", () => {
 			entryId: id,
 		});
 		await expect(deleteEntry(app.repos, context, { id })).rejects.toThrow(
-			"Este lançamento tem retornos vinculados.",
+			"Este atendimento tem retornos vinculados.",
 		);
 		expect(await stored(id)).toBeTruthy();
 	});

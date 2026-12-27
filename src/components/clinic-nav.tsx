@@ -39,7 +39,7 @@ import { focusScreenTitle } from "./use-screen-focus.ts";
 interface NavItem {
 	to:
 		| "/$clinic"
-		| "/$clinic/lancamentos"
+		| "/$clinic/atendimentos"
 		| "/$clinic/recebimentos"
 		| "/$clinic/pacientes"
 		| "/$clinic/retornos"
@@ -73,8 +73,8 @@ export const MONEY_OUT = "text-urgency-overdue";
 const NAV: NavItem[] = [
 	{ to: "/$clinic", label: "Início", icon: Home, primary: true, exact: true },
 	{
-		to: "/$clinic/lancamentos",
-		label: "Lançamentos",
+		to: "/$clinic/atendimentos",
+		label: "Atendimentos",
 		icon: ReceiptText,
 		primary: true,
 	},

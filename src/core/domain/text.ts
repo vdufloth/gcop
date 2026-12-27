@@ -45,7 +45,7 @@ export function compareNames(a: string, b: string): number {
 
 /**
  * A count with its noun in the right number, as Portuguese writes it: only 1
- * is singular ("0 lançamentos", "1 lançamento", "2 lançamentos").
+ * is singular ("0 atendimentos", "1 atendimento", "2 atendimentos").
  *
  * Example: `counted(2, "recebimento", "recebimentos")` → `"2 recebimentos"`.
  */

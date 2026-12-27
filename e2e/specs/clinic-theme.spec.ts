@@ -47,7 +47,7 @@ test.describe("clinic theme", () => {
 			expect(htmlTheme(html), theme.id).toBe(theme.id);
 			colors.add(themeColor(html) ?? "");
 			// Another screen of the clinic, from the server too.
-			expect(htmlTheme(await serverHtml(page, `${home}/lancamentos`))).toBe(theme.id);
+			expect(htmlTheme(await serverHtml(page, `${home}/atendimentos`))).toBe(theme.id);
 
 			await page.reload();
 			await expect(

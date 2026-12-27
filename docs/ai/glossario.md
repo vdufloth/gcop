@@ -5,7 +5,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Português (interface) | Código | Observação |
 |---|---|---|
 | Clínica | `clinic` | o slug aparece na URL |
-| Lançamento | `entry` | o atendimento de um paciente, com valor, procedimento e saldo |
+| Atendimento | `entry` | a visita de um paciente, com valor, procedimento e saldo; até a fase 13 a tela dizia "Lançamento" |
 | Outra receita | `otherRevenue` | recebimento de um pagador, sem atendimento; guardado em `receipts` com `payer_id` |
 | A receber (outra receita) | `expectedDate`, `listExpectedRevenue` | combinada e ainda não paga: sem `date`, fora de todos os números |
 | Origem (do recebimento) | `source` (`entry` / `other`) | de um atendimento ou outra receita |
@@ -13,7 +13,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Paciente | `patient` | |
 | Responsável | `guardian` (`GuardianDetails`) | mãe, pai e outros; o parentesco é `relationship` |
 | Ficha de saúde | `healthForm` (`health_forms`) | questionário por data; "ficha" sozinha, no código antigo, é a página do paciente |
-| Anotação clínica | `clinicalNote` (`clinical_notes`) | o que foi feito na visita; não é a observação (`notes`) do lançamento |
+| Anotação clínica | `clinicalNote` (`clinical_notes`) | o que foi feito na visita; não é a observação (`notes`) do atendimento |
 | Odontograma, marcação | `toothRecord`, `ToothMark` (`tooth_records`) | o que foi visto, planejado ou feito num dente |
 | Face (oclusal, mesial…) | `surface` | `biting` é incisal ou oclusal; `lingual` é palatina em cima |
 | Posição | `place` | lugar da arcada, com o decíduo, o permanente, os dois ou nenhum |
@@ -24,7 +24,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Pagador | `payer` | ex.: prefeitura |
 | Parceiro | `partner` | recebe comissão |
 | Comissão | `commission` | % do parceiro sobre cada recebimento, com o percentual guardado no recebimento |
-| Material a repassar | `material` | adiantado pelo parceiro; conta no mês do lançamento |
+| Material a repassar | `material` | adiantado pelo parceiro; conta no mês do atendimento |
 | Repasse | `transfer` (`partnerTransfers`, `transferRows`) | comissão + material; o que o parceiro tem a receber no mês |
 | Relatório do parceiro | `partnerReport` / `PartnerReportView` | linhas de comissão (`CommissionLine`), de material (`MaterialLine`) e o total, que é o repasse |
 | Ocultar nomes dos pacientes | `hidePatientNames` / `nameInitials()` | "Paciente Teste" → "P. T." |
@@ -51,8 +51,8 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Fluxo de caixa (DFC) | `getCashFlow` / `CashFlowYear` | entradas, saídas e saldo por mês, pelo dinheiro (pago em), com previsão depois do mês atual |
 | Ainda a pagar | `unpaid` (`expenseCells`) | despesas vencendo até o mês atual sem pagamento: fora do saldo |
 | Custo fixo (até a fase 11) | `fixedCost` (`fixed_costs`) | o modelo antigo, convertido em despesas (`convertFixedCosts`, `migrateClinicToExpenses`); sai na 11c |
-| Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | as despesas que vencem nele já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do lançamento |
-| Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de lançamento sem parceiro: sai do lucro e não vai para o relatório de ninguém |
+| Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | as despesas que vencem nele já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do atendimento |
+| Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de atendimento sem parceiro: sai do lucro e não vai para o relatório de ninguém |
 | Desfazer (retorno) | `useQuickStatus` | grava de volta a situação anterior depois de uma mudança com um toque |
 | Endereço reservado | `RESERVED_CLINIC_SLUGS` | nomes que não podem ser slug de clínica (`api`, `login`…) |
 | Categoria | `categoryId` | da despesa, no plano de contas |

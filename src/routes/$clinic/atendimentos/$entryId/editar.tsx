@@ -7,7 +7,7 @@ import { clinicHead } from "../../../../lib/page-title.ts";
 import { getEntryDetail } from "../../../../server/entries.functions.ts";
 import { EntryForm } from "../-entry-form.tsx";
 
-export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
+export const Route = createFileRoute("/$clinic/atendimentos/$entryId/editar")({
 	loader: {
 		staleReloadMode: "blocking",
 		handler: async ({ params }) => {
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/$entryId/editar")({
 	gcTime: 0,
 	preloadGcTime: 0,
 	preload: false,
-	head: ({ match }) => clinicHead("Editar lançamento", match),
+	head: ({ match }) => clinicHead("Editar atendimento", match),
 	component: EditEntry,
 	notFoundComponent: ClinicNotFound,
 });
@@ -35,12 +35,12 @@ function EditEntry() {
 	const options = useClinicOptions();
 	return (
 		<section>
-			<BackLink to="/$clinic/lancamentos/$entryId" params={{ clinic, entryId }}>
-				Lançamento
+			<BackLink to="/$clinic/atendimentos/$entryId" params={{ clinic, entryId }}>
+				Atendimento
 			</BackLink>
 			<PageHeader
-				title="Editar lançamento"
-				description="A alíquota de imposto continua a da criação do lançamento."
+				title="Editar atendimento"
+				description="A alíquota de imposto continua a da criação do atendimento."
 			/>
 			{/*
 			 * The form keeps its own state: another entry, or a newer version of

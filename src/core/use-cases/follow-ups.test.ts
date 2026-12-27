@@ -83,7 +83,7 @@ describe("createFollowUp", () => {
 		const someoneElse = await seedPatient(app, context, "Paciente Dois");
 		await expect(
 			createFollowUp(app.repos, context, { entryId, patientId: someoneElse }),
-		).rejects.toThrow("O lançamento é de outro paciente.");
+		).rejects.toThrow("O atendimento é de outro paciente.");
 	});
 
 	it("needs a patient or an entry", async () => {
@@ -220,7 +220,7 @@ describe("deleteFollowUp", () => {
 		const entryId = await seedAppointment(app, context, mine, { patientId });
 		const { id } = await createFollowUp(app.repos, context, { entryId });
 		await expect(deleteEntry(app.repos, context, { id: entryId })).rejects.toThrow(
-			"Este lançamento tem retornos vinculados.",
+			"Este atendimento tem retornos vinculados.",
 		);
 		const detail = await getEntry(app.repos, context, { id: entryId });
 		expect(detail.followUps.map((followUp) => followUp.id)).toEqual([id]);
@@ -458,7 +458,7 @@ describe("tenant isolation", () => {
 			createFollowUp(app.repos, other, { patientId: mine.patientId }),
 		).rejects.toThrow("Paciente não encontrado.");
 		await expect(createFollowUp(app.repos, other, { entryId })).rejects.toThrow(
-			"Lançamento não encontrado.",
+			"Atendimento não encontrado.",
 		);
 		expect(await app.repos.followUps.count(other.clinic.id, {})).toBe(0);
 	});

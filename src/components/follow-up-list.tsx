@@ -233,7 +233,7 @@ function FollowUpOriginLine({
 	return (
 		<span className="text-sm break-words text-muted-foreground">
 			<Link
-				to="/$clinic/lancamentos/$entryId"
+				to="/$clinic/atendimentos/$entryId"
 				params={{ clinic, entryId }}
 				preload={false}
 				className="underline underline-offset-4"

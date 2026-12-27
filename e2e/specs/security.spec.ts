@@ -106,7 +106,7 @@ test("full page loads break no rule of the CSP, not even silently", async ({
 	context,
 }) => {
 	await recordViolations(context);
-	for (const path of [`/${CLINIC.slug}`, `/${CLINIC.slug}/lancamentos`]) {
+	for (const path of [`/${CLINIC.slug}`, `/${CLINIC.slug}/atendimentos`]) {
 		await page.goto(path);
 		await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 		expect(await violationsOf(page), path).toEqual([]);

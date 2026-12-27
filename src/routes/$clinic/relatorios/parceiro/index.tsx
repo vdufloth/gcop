@@ -94,7 +94,7 @@ function PartnerReportPage() {
 			<div className="print:hidden">
 				<PageHeader
 					title="Relatório do parceiro"
-					description="Comissões dos recebimentos do mês e material dos lançamentos do mês."
+					description="Comissões dos recebimentos do mês e material dos atendimentos do mês."
 				>
 					{report ? <ReportActions report={report} /> : null}
 				</PageHeader>

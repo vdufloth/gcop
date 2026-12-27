@@ -2,7 +2,7 @@ import type { IsoDate } from "./dates.ts";
 import { applyRate, type BasisPoints, type Cents } from "./money.ts";
 
 /**
- * What an entry ("lançamento", a patient's appointment) charges. Rates are
+ * What an entry ("atendimento", a patient's appointment) charges. Rates are
  * frozen on it when it is created, so later changes to clinic settings never
  * rewrite history.
  */

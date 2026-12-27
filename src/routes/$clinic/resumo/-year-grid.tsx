@@ -107,12 +107,12 @@ function MonthHeader({
 
 function legend(statement: YearlyStatement): string {
 	const basis =
-		"Valores em R$. Faturamento, lançamentos, material e em aberto seguem a data do lançamento; recebido, imposto, comissões e lucro, a data do pagamento. Clique no mês para ver de onde vem cada número.";
+		"Valores em R$. Faturamento, atendimentos, material e em aberto seguem a data do atendimento; recebido, imposto, comissões e lucro, a data do pagamento. Clique no mês para ver de onde vem cada número.";
 	if (!statement.months.some((month) => month.forecast)) return basis;
 	const forecast =
 		statement.totals === null
 			? " O ano ainda não começou: todos os meses são previsão e não há total realizado."
-			: " Os meses em cinza ainda não chegaram: são previsão (as despesas já lançadas contam) e ficam fora do total.";
+			: " Os meses em cinza ainda não chegaram: são previsão (as despesas já registradas contam) e ficam fora do total.";
 	return basis + forecast;
 }
 

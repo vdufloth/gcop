@@ -6,8 +6,8 @@ const APP_NAME = "GCOP";
  * The text of the browser tab: the screen, the clinic and the app. Never put a
  * patient's name in it — titles end up in the browser's history.
  *
- * Example: `pageTitle("Lançamentos", "Clínica Exemplo")` →
- * `"Lançamentos · Clínica Exemplo · GCOP"`.
+ * Example: `pageTitle("Atendimentos", "Clínica Exemplo")` →
+ * `"Atendimentos · Clínica Exemplo · GCOP"`.
  */
 export function pageTitle(...parts: string[]): string {
 	return [...parts.filter((part) => part !== ""), APP_NAME].join(" · ");
@@ -42,7 +42,7 @@ export function failedScreen(match: TitleMatch): string | null {
 /**
  * The `head` of a clinic screen: its title, or what went wrong with it.
  *
- * Example: `head: ({ match }) => clinicHead("Lançamentos", match)`.
+ * Example: `head: ({ match }) => clinicHead("Atendimentos", match)`.
  */
 export function clinicHead(
 	screen: string,

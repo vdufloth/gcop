@@ -46,8 +46,8 @@ const SAFE_QUERY_VALUE = /^[A-Za-z0-9_-]{1,64}$/;
  * `raw` is not such a path (another site, `//host`, a scheme, `..`, a reserved
  * first segment, too long).
  *
- * Example: `returnPathShape("/exemplo/lancamentos?month=2027-03&q=x#top")` →
- * `"/exemplo/lancamentos?month=2027-03"`; `returnPathShape("//evil.com")` → `null`.
+ * Example: `returnPathShape("/exemplo/atendimentos?month=2027-03&q=x#top")` →
+ * `"/exemplo/atendimentos?month=2027-03"`; `returnPathShape("//evil.com")` → `null`.
  */
 export function returnPathShape(raw: unknown): string | null {
 	if (typeof raw !== "string" || raw.length > MAX_RETURN_LENGTH) return null;

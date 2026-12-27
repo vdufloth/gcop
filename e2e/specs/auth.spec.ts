@@ -77,7 +77,7 @@ test.describe("signed out", () => {
 		for (const path of [
 			"/",
 			`/${CLINIC.slug}`,
-			`/${CLINIC.slug}/lancamentos?month=2027-02`,
+			`/${CLINIC.slug}/atendimentos?month=2027-02`,
 		]) {
 			await page.goto(path);
 			await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
@@ -87,14 +87,14 @@ test.describe("signed out", () => {
 	});
 
 	test("after signing in, the page asked for opens @phone", async ({ page }) => {
-		const asked = `/${CLINIC.slug}/lancamentos?month=2027-02`;
+		const asked = `/${CLINIC.slug}/atendimentos?month=2027-02`;
 		await page.goto(asked);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 		await page.getByLabel("E-mail").fill(MAIN_USER.email);
 		await page.getByLabel("Senha").fill(SUITE_PASSWORD);
 		await page.getByRole("button", { name: "Entrar" }).click();
 		await expect(
-			page.getByRole("heading", { name: "Lançamentos", level: 1 }),
+			page.getByRole("heading", { name: "Atendimentos", level: 1 }),
 		).toBeVisible();
 		const landed = new URL(page.url());
 		expect(`${landed.pathname}${landed.search}`).toBe(asked);

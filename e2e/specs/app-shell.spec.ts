@@ -77,7 +77,7 @@ test("before the app starts, taps, keys and Enter do nothing and nothing reaches
 test("before the app starts, the arrow keys do not change the month on screen", async ({
 	page,
 }) => {
-	const release = await openHeld(page, clinicPath(CLINIC.slug, "/lancamentos"));
+	const release = await openHeld(page, clinicPath(CLINIC.slug, "/atendimentos"));
 	const month = monthField(page, "Ir para o mês").getByRole("combobox", {
 		name: "Mês",
 	});
@@ -91,7 +91,7 @@ test("before the app starts, the arrow keys do not change the month on screen", 
 	await expect(body(page)).not.toHaveAttribute("aria-busy", "true");
 	// The field and the data agree: still March.
 	await expectMonth(page, "Ir para o mês", "2027-03");
-	await expect(page.getByRole("heading", { name: "Lançamentos" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Atendimentos" })).toBeVisible();
 	expect(page.url()).not.toContain("2027-02");
 });
 
@@ -154,7 +154,7 @@ test("on a phone fields are 16 px (no zoom on iOS) and controls are 44 px tall @
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 	}
 
-	await openScreen(page, clinicPath(CLINIC.slug, "/lancamentos"), "Lançamentos");
+	await openScreen(page, clinicPath(CLINIC.slug, "/atendimentos"), "Atendimentos");
 	const partner = page.getByLabel("Parceiro");
 	expect(await partner.evaluate((field) => getComputedStyle(field).fontSize)).toBe(
 		"16px",
@@ -170,7 +170,7 @@ test("on a phone fields are 16 px (no zoom on iOS) and controls are 44 px tall @
 test("the month switcher names the months in Portuguese and moves by month and year", async ({
 	page,
 }) => {
-	await openScreen(page, clinicPath(CLINIC.slug, "/lancamentos"), "Lançamentos");
+	await openScreen(page, clinicPath(CLINIC.slug, "/atendimentos"), "Atendimentos");
 	const field = page.getByRole("group", { name: "Ir para o mês" });
 	const months = field.getByRole("combobox", { name: "Mês" });
 	const years = field.getByRole("combobox", { name: "Ano" });

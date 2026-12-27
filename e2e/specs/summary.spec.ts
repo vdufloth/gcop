@@ -86,7 +86,7 @@ function figuresOf(
 
 function columnLabels(keys: TransferKey[], overpaid: boolean): string[] {
 	return [
-		"Lançamentos",
+		"Atendimentos",
 		"Faturamento",
 		"Recebido",
 		"Imposto",
@@ -121,7 +121,7 @@ const HEADLINE_LINES: GridLine[] = [
 /** Every other figure of the statement, in its order, under "Detalhes". */
 function detailLines(keys: TransferKey[], overpaid: boolean): GridLine[] {
 	return [
-		{ label: "Lançamentos", value: (row) => row.entries, count: true },
+		{ label: "Atendimentos", value: (row) => row.entries, count: true },
 		{ label: "Imposto", value: (row) => row.tax },
 		{ label: "Comissões", value: (row) => row.commission },
 		{ label: "Material", value: (row) => row.material },
@@ -279,7 +279,7 @@ test.describe("year on a phone", () => {
 		const totals = sectionOf(page, "Total de 2027 até março");
 		const labels = columnLabels(keys, statement.overpaid).slice(1);
 		const figures = figuresOf(statement.totals, keys, statement.overpaid);
-		await expect(figureOf(totals, "Lançamentos")).toHaveText(
+		await expect(figureOf(totals, "Atendimentos")).toHaveText(
 			String(statement.totals.entries),
 		);
 		for (const [index, label] of labels.entries()) {

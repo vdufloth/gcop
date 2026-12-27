@@ -258,7 +258,7 @@ test.describe("registering", () => {
 		await openReady(page, `/${SLUG}`, /^Resumo de/);
 		await page.getByRole("link", { name: "Registrar recebimento" }).click();
 		const dialog = receiptDialog(page);
-		await dialog.getByLabel("Lançamento").fill(patient);
+		await dialog.getByLabel("Atendimento").fill(patient);
 		const option = dialog.getByRole("option", { name: patient });
 		await expect(option).toContainText("15/03/2027 · saldo R$ 400,00");
 		await option.click();
@@ -289,7 +289,7 @@ test.describe("registering", () => {
 		await expect(receiptDialog(page).getByLabel("Forma de pagamento")).toHaveValue(
 			/.+/,
 		);
-		await dialog.getByLabel("Lançamento").fill(patient);
+		await dialog.getByLabel("Atendimento").fill(patient);
 		await expect(dialog.getByRole("option", { name: patient })).toContainText(
 			"saldo R$ 250,00",
 		);
@@ -331,7 +331,7 @@ test.describe("registering", () => {
 		const dialog = receiptDialog(page);
 		await fillReceipt(dialog, { amount: "130" });
 		await expect(dialog.getByRole("alert")).toContainText(
-			"O valor passa do saldo do lançamento (R$ 100,00). Serão R$ 30,00 recebidos a mais.",
+			"O valor passa do saldo do atendimento (R$ 100,00). Serão R$ 30,00 recebidos a mais.",
 		);
 		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
 		// The first save only asks.
@@ -416,7 +416,7 @@ test.describe("changing", () => {
 			.click();
 		const confirmation = page.getByRole("dialog", { name: "Excluir recebimento?" });
 		await expect(confirmation).toContainText(
-			"R$ 120,00 em 15/03/2027. O saldo do lançamento volta a subir nesse valor.",
+			"R$ 120,00 em 15/03/2027. O saldo do atendimento volta a subir nesse valor.",
 		);
 		await confirmation.getByRole("button", { name: "Excluir" }).click();
 		await expect(page.getByText("Recebimento excluído.")).toBeVisible();

@@ -21,7 +21,7 @@ import { WideOrStacked } from "./wide-table.tsx";
  * (or paid beyond), invoice and status. The whole row opens the entry; its
  * link is the name (or, with `hideWho`, what it was about).
  *
- * Example: `<EntryTable clinic="exemplo" entries={rows.visible} label="Lançamentos do mês" />`.
+ * Example: `<EntryTable clinic="exemplo" entries={rows.visible} label="Atendimentos do mês" />`.
  */
 export function EntryTable({
 	clinic,
@@ -72,7 +72,7 @@ function EntryTableRow({
 	const link = (text: string) => (
 		<Link
 			{...rowLinkProps}
-			to="/$clinic/lancamentos/$entryId"
+			to="/$clinic/atendimentos/$entryId"
 			params={{ clinic, entryId: entry.id }}
 			preload={false}
 			className="font-medium underline-offset-4 hover:underline"
@@ -87,7 +87,7 @@ function EntryTableRow({
 				<TableCell className={NAME_CELL}>{link(entry.patientName)}</TableCell>
 			)}
 			<TableCell className={TEXT_CELL}>
-				{hideWho ? link(what ?? "Lançamento") : (what ?? "—")}
+				{hideWho ? link(what ?? "Atendimento") : (what ?? "—")}
 			</TableCell>
 			<TableCell className={TEXT_CELL}>{entry.partnerName ?? "—"}</TableCell>
 			<TableCell className={NUMERIC_CELL}>{formatBRL(entry.amountCents)}</TableCell>
@@ -123,7 +123,7 @@ function MissingAmount({ entry }: { entry: EntryRow }) {
  * Entries as cards on phones and tablets (`EntryList`) and as a table from
  * `lg` on (`EntryTable`): nine columns need a computer's width.
  *
- * Example: `<EntryRows clinic={clinic} entries={rows.visible} label="Lançamentos do mês" />`.
+ * Example: `<EntryRows clinic={clinic} entries={rows.visible} label="Atendimentos do mês" />`.
  */
 export function EntryRows(props: {
 	clinic: string;

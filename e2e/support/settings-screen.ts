@@ -98,7 +98,7 @@ export async function setClinicTaxRate(
 
 /** Opens the new-entry form of a clinic. */
 export async function openNewEntry(page: Page, slug: string): Promise<void> {
-	await openScreen(page, clinicPath(slug, "/lancamentos/novo"), "Novo lançamento");
+	await openScreen(page, clinicPath(slug, "/atendimentos/novo"), "Novo atendimento");
 }
 
 /** The texts of a select's options, as the person reads them. */

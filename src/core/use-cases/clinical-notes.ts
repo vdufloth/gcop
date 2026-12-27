@@ -163,7 +163,7 @@ export async function getAppointmentRecord(
 ): Promise<AppointmentRecord> {
 	const { entryId } = entryNoteInput.parse(rawInput);
 	const entry = await repos.entries.findById(context.clinic.id, entryId);
-	if (!entry) throw new DomainError("not_found", "Lançamento não encontrado.");
+	if (!entry) throw new DomainError("not_found", "Atendimento não encontrado.");
 	const [notes, warnings] = await Promise.all([
 		notesOf(repos, context, entry.patientId),
 		healthWarningsOf(repos, context, entry.patientId),

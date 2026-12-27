@@ -124,7 +124,7 @@ export function ReceiptWho({
 	return (
 		<Link
 			{...link}
-			to="/$clinic/lancamentos/$entryId"
+			to="/$clinic/atendimentos/$entryId"
 			params={{ clinic, entryId: source.entryId }}
 			preload={false}
 			className="font-medium break-words underline-offset-4 hover:underline"

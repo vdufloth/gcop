@@ -60,8 +60,8 @@ export async function openEntryOf(
 ): Promise<void> {
 	await openScreen(
 		page,
-		clinicPath(slug, `/lancamentos?month=${month}`),
-		"Lançamentos",
+		clinicPath(slug, `/atendimentos?month=${month}`),
+		"Atendimentos",
 	);
 	await page.getByRole("link", { name: new RegExp(patient) }).click();
 	await expect(page.getByRole("heading", { name: "Previsto" })).toBeVisible();

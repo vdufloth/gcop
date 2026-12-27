@@ -17,7 +17,7 @@ const HOME = `/${CLINIC.slug}`;
  */
 const DESTINATIONS = [
 	"Início",
-	"Lançamentos",
+	"Atendimentos",
 	"Recebimentos",
 	"Despesas",
 	"Pacientes",
@@ -184,18 +184,18 @@ test.describe("document titles", () => {
 	test("screens outside the menu name themselves without naming anyone @phone", async ({
 		page,
 	}) => {
-		await page.goto(`${HOME}/lancamentos/novo`);
-		await expect(page).toHaveTitle(titleOf("Novo lançamento"));
-		await page.goto(`${HOME}/lancamentos/em-aberto`);
+		await page.goto(`${HOME}/atendimentos/novo`);
+		await expect(page).toHaveTitle(titleOf("Novo atendimento"));
+		await page.goto(`${HOME}/atendimentos/em-aberto`);
 		await expect(page).toHaveTitle(titleOf("Em aberto"));
 		await page.goto(`${HOME}/resumo/${CURRENT_MONTH}`);
 		await expect(page).toHaveTitle(titleOf("Resumo de março de 2027"));
 
-		await page.goto(`${HOME}/lancamentos`);
+		await page.goto(`${HOME}/atendimentos`);
 		await recordRows(page).getByRole("link").first().click();
-		await expect(page).toHaveTitle(titleOf("Lançamento"));
+		await expect(page).toHaveTitle(titleOf("Atendimento"));
 		await page.goto(`${new URL(page.url()).pathname}/editar`);
-		await expect(page).toHaveTitle(titleOf("Editar lançamento"));
+		await expect(page).toHaveTitle(titleOf("Editar atendimento"));
 
 		// A patient's name never reaches the title: titles end up in the history.
 		await page.goto(`${HOME}/pacientes`);
@@ -221,6 +221,29 @@ test.describe("addresses", () => {
 		await page.goto("/");
 		await expect(page).toHaveTitle(titleOf("Início"));
 		expect(new URL(page.url()).pathname).toBe(HOME);
+	});
+
+	test("the old Lançamentos addresses open the same screen, filters kept", async ({
+		page,
+	}) => {
+		const home = `/${CLINIC.slug}`;
+		for (const rest of [
+			"",
+			"?month=2027-02&status=open",
+			"/em-aberto?show=100",
+			"/novo",
+		]) {
+			await page.goto(`${home}/lancamentos${rest}`);
+			await expect(page).toHaveURL(new RegExp(`${home}/atendimentos`));
+			const { pathname, search } = new URL(page.url());
+			expect(pathname + search).toBe(`${home}/atendimentos${rest}`);
+		}
+		await page.goto(`${home}/lancamentos?month=2027-02`);
+		await page.getByRole("table").getByRole("link").first().click();
+		await expect(page).toHaveURL(/atendimentos\/[\w-]+/);
+		const detail = new URL(page.url()).pathname;
+		await page.goto(detail.replace("/atendimentos/", "/lancamentos/"));
+		await expect(page).toHaveURL(new RegExp(`${detail}`));
 	});
 
 	test("an address without a screen keeps the header and the menu @phone", async ({

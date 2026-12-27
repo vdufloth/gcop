@@ -90,7 +90,7 @@ export function OpenEntryPicker({
 			search={search}
 			itemKey={(entry) => entry.id}
 			renderItem={(entry) => <OpenEntryLine entry={entry} />}
-			emptyText="Nenhum lançamento em aberto encontrado."
+			emptyText="Nenhum atendimento em aberto encontrado."
 		/>
 	);
 }

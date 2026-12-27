@@ -60,7 +60,7 @@ const HEADLINES: { label: string; value: (month: MonthlySummary) => number }[] =
 function cardNote(month: StatementMonth): string {
 	if (isQuietMonth(month))
 		return month.forecast ? "previsão · sem movimento" : "sem movimento";
-	const entries = counted(month.entryCount, "lançamento", "lançamentos");
+	const entries = counted(month.entryCount, "atendimento", "atendimentos");
 	return month.forecast ? `previsão · ${entries}` : entries;
 }
 
@@ -191,7 +191,7 @@ export function MonthCards({
 			<MonthGroup title="Mês a mês" clinic={clinic} months={groups.realized} />
 			<MonthGroup
 				title="Previsão"
-				note="Meses que ainda não chegaram: as despesas já lançadas contam, o resto aparece conforme os lançamentos. Ficam fora do total."
+				note="Meses que ainda não chegaram: as despesas já registradas contam, o resto aparece conforme os atendimentos. Ficam fora do total."
 				clinic={clinic}
 				months={groups.forecast}
 			/>

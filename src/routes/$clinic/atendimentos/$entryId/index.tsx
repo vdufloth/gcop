@@ -29,7 +29,7 @@ import { getClinicalSideOf } from "../../../../server/clinical-notes.functions.t
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
 import { EntryNote } from "./-clinical-note.tsx";
 
-export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
+export const Route = createFileRoute("/$clinic/atendimentos/$entryId/")({
 	// The entry with its receipts and follow-ups, and its clinical side.
 	loader: async ({ params }) => {
 		const { clinic: clinicSlug, entryId } = params;
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
 		]);
 		return { ...detail, clinical };
 	},
-	head: ({ match }) => clinicHead("Lançamento", match),
+	head: ({ match }) => clinicHead("Atendimento", match),
 	component: EntryDetail,
 	notFoundComponent: ClinicNotFound,
 });
@@ -54,11 +54,11 @@ function EntryDetail() {
 		<section className="flex flex-col gap-4">
 			<div>
 				<BackLink
-					to="/$clinic/lancamentos"
+					to="/$clinic/atendimentos"
 					params={{ clinic }}
 					search={listSearchOf(entry)}
 				>
-					Lançamentos
+					Atendimentos
 				</BackLink>
 				<PageHeader
 					title={entry.patientName}
@@ -159,14 +159,14 @@ interface DeleteBlockers {
  * Why the entry cannot be deleted, or null when it can.
  *
  * Example: `{ receipts: 2, followUps: 0, note: null }` → "Ele tem 2 recebimentos. Exclua-os
- * antes, ou edite o lançamento."
+ * antes, ou edite o atendimento."
  */
 function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
 	if (blockers.note?.editable) {
-		return "Ele tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o lançamento.";
+		return "Ele tem uma anotação clínica escrita hoje. Exclua a anotação antes de excluir o atendimento.";
 	}
 	if (blockers.note) {
-		return "Ele tem uma anotação clínica, que faz parte do histórico do paciente. Edite o lançamento.";
+		return "Ele tem uma anotação clínica, que faz parte do histórico do paciente. Edite o atendimento.";
 	}
 	const links = [
 		blockers.receipts > 0
@@ -176,7 +176,7 @@ function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
 	].filter(Boolean);
 	if (links.length === 0) return null;
 	const first = blockers.receipts + blockers.followUps === 1 ? "Exclua-o" : "Exclua-os";
-	return `Ele tem ${links.join(" e ")}. ${first} antes, ou edite o lançamento.`;
+	return `Ele tem ${links.join(" e ")}. ${first} antes, ou edite o atendimento.`;
 }
 
 function EntryActions({
@@ -200,7 +200,7 @@ function EntryActions({
 			</Button>
 			<Button size="sm" variant="outline" asChild>
 				<Link
-					to="/$clinic/lancamentos/$entryId/editar"
+					to="/$clinic/atendimentos/$entryId/editar"
 					params={{ clinic, entryId: entry.id }}
 					preload={false}
 				>
@@ -238,7 +238,7 @@ function DeleteEntryButton({
 		});
 		if (!result.ok) return failureOf(result);
 		await navigate({
-			to: "/$clinic/lancamentos",
+			to: "/$clinic/atendimentos",
 			params: { clinic },
 			search: listSearchOf(entry),
 			// A note typed and not saved went with the entry: nothing left to ask.
@@ -246,7 +246,7 @@ function DeleteEntryButton({
 		});
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();
-		toast.success("Lançamento excluído.");
+		toast.success("Atendimento excluído.");
 		return "done";
 	}
 
@@ -260,14 +260,14 @@ function DeleteEntryButton({
 				<NoticeDialog
 					open={open}
 					onOpenChange={setOpen}
-					title="Este lançamento não pode ser excluído"
+					title="Este atendimento não pode ser excluído"
 					description={blocked}
 				/>
 			) : (
 				<ConfirmDialog
 					open={open}
 					onOpenChange={setOpen}
-					title="Excluir lançamento?"
+					title="Excluir atendimento?"
 					description="A exclusão não pode ser desfeita."
 					confirmLabel="Excluir"
 					pendingLabel="Excluindo…"

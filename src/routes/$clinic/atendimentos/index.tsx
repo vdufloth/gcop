@@ -40,7 +40,7 @@ function validateSearch(search: Record<string, unknown>): EntriesSearch {
 	};
 }
 
-export const Route = createFileRoute("/$clinic/lancamentos/")({
+export const Route = createFileRoute("/$clinic/atendimentos/")({
 	validateSearch,
 	loaderDeps: ({ search }) => search,
 	loader: ({ params, deps }) => {
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/$clinic/lancamentos/")({
 			data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
 		});
 	},
-	head: ({ match }) => clinicHead("Lançamentos", match),
+	head: ({ match }) => clinicHead("Atendimentos", match),
 	component: Entries,
 });
 
@@ -69,7 +69,7 @@ function Entries() {
 	};
 	const { shown, show } = useSearchFilters(applied, (next) =>
 		navigate({
-			to: "/$clinic/lancamentos",
+			to: "/$clinic/atendimentos",
 			params: { clinic },
 			search: next,
 			replace: true,
@@ -86,11 +86,11 @@ function Entries() {
 
 	return (
 		<section className="flex flex-col gap-4">
-			<PageHeader title="Lançamentos">
+			<PageHeader title="Atendimentos">
 				<Button size="sm" asChild>
-					<Link to="/$clinic/lancamentos/novo" params={{ clinic }}>
+					<Link to="/$clinic/atendimentos/novo" params={{ clinic }}>
 						<Plus aria-hidden="true" />
-						Novo lançamento
+						Novo atendimento
 					</Link>
 				</Button>
 			</PageHeader>
@@ -109,7 +109,7 @@ function Entries() {
 			<StatCards
 				cards={[
 					{ label: "Faturado", valueCents: totals.billedCents },
-					{ label: "Recebido destes lançamentos", valueCents: totals.receivedCents },
+					{ label: "Recebido destes atendimentos", valueCents: totals.receivedCents },
 					{
 						label: "Em aberto",
 						valueCents: totals.openCents,
@@ -118,11 +118,11 @@ function Entries() {
 				]}
 			/>
 			<p className="text-sm text-muted-foreground">
-				{counted(totals.count, "lançamento", "lançamentos")}
-				{filtered ? " no filtro" : " no mês"}. “Recebido destes lançamentos” soma o que
+				{counted(totals.count, "atendimento", "atendimentos")}
+				{filtered ? " no filtro" : " no mês"}. “Recebido destes atendimentos” soma o que
 				já entrou deles, em qualquer mês.{" "}
 				<Link
-					to="/$clinic/lancamentos/em-aberto"
+					to="/$clinic/atendimentos/em-aberto"
 					params={{ clinic }}
 					className="underline"
 				>
@@ -134,16 +134,16 @@ function Entries() {
 				<EmptyState
 					title={
 						filtered
-							? "Nenhum lançamento com esses filtros."
-							: "Nenhum lançamento no mês."
+							? "Nenhum atendimento com esses filtros."
+							: "Nenhum atendimento no mês."
 					}
 				/>
 			) : (
-				<EntryRows clinic={clinic} entries={rows.visible} label="Lançamentos" />
+				<EntryRows clinic={clinic} entries={rows.visible} label="Atendimentos" />
 			)}
 			{rows.hasMore ? (
 				<LoadMore
-					shownText={`Mostrando ${rows.shown} de ${counted(rows.total, "lançamento", "lançamentos")}.`}
+					shownText={`Mostrando ${rows.shown} de ${counted(rows.total, "atendimento", "atendimentos")}.`}
 					onLoadMore={rows.showMore}
 				/>
 			) : null}

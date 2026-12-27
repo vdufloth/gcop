@@ -79,9 +79,9 @@ test("the open-entries view lists every entry with a balance, oldest first @phon
 	// The old partial one, the one without receipts
 	// in March and the one dated next month.
 	expect(open.map((entry) => entry.key)).toEqual(["oldOpen", "noPartner", "nextMonth"]);
-	await openScreen(page, `/${SLUG}/lancamentos/em-aberto`, "Em aberto");
+	await openScreen(page, `/${SLUG}/atendimentos/em-aberto`, "Em aberto");
 	await expect(figureOf(page, "A receber")).toHaveText(brl(openTotal));
-	await expect(page.getByText(`${open.length} lançamentos com saldo.`)).toBeVisible();
+	await expect(page.getByText(`${open.length} atendimentos com saldo.`)).toBeVisible();
 	const rows = listRows(page);
 	await expect(rows).toHaveCount(open.length);
 	for (const [index, { key }] of open.entries()) {
@@ -97,7 +97,7 @@ test("the home lists the same open entries and links to the view with the same t
 	await openScreen(page, `/${SLUG}`, /^Resumo de/);
 	// The list right under its heading: the home has follow-up lists too.
 	const rows = page
-		.getByRole("heading", { name: "Lançamentos em aberto" })
+		.getByRole("heading", { name: "Atendimentos em aberto" })
 		.locator("xpath=following-sibling::ul[1]")
 		.getByRole("listitem");
 	await expect(rows).toHaveCount(open.length);
@@ -105,7 +105,7 @@ test("the home lists the same open entries and links to the view with the same t
 		await expectRow(rows.nth(index), entryOf(key));
 	}
 	const link = page.getByRole("link", {
-		name: `Ver ${open.length === 1 ? "o" : "os"} ${open.length} ${open.length === 1 ? "lançamento" : "lançamentos"} em aberto de todos os meses`,
+		name: `Ver ${open.length === 1 ? "o" : "os"} ${open.length} ${open.length === 1 ? "atendimento" : "atendimentos"} em aberto de todos os meses`,
 	});
 	await expect(link).toBeVisible();
 	await expect(page.getByText(`(${brl(openTotal)} a receber)`)).toBeVisible();
@@ -121,7 +121,7 @@ for (const month of MONTHS) {
 	test(`the list of ${month} shows each entry's status and the month's totals`, async ({
 		page,
 	}) => {
-		await openScreen(page, `/${SLUG}/lancamentos?month=${month}`, "Lançamentos");
+		await openScreen(page, `/${SLUG}/atendimentos?month=${month}`, "Atendimentos");
 		const rows = listRows(page);
 		await expect(rows).toHaveCount(ofMonth.length);
 		for (const entry of ofMonth) {
@@ -133,7 +133,7 @@ for (const month of MONTHS) {
 			settled.reduce((total, each) => total + pick(each), 0);
 		const billed = ofMonth.reduce((total, entry) => total + entry.amount, 0);
 		await expect(figureOf(page, "Faturado")).toHaveText(brl(billed));
-		await expect(figureOf(page, "Recebido destes lançamentos")).toHaveText(
+		await expect(figureOf(page, "Recebido destes atendimentos")).toHaveText(
 			brl(sum((each) => each.received)),
 		);
 		await expect(figureOf(page, "Em aberto")).toHaveText(brl(sum((each) => each.open)));
@@ -143,7 +143,7 @@ for (const month of MONTHS) {
 /** From the month list to the page of a seeded entry. */
 async function openEntryPage(page: Page, entry: ModelEntry): Promise<void> {
 	const month = entry.date.slice(0, 7);
-	await openScreen(page, `/${SLUG}/lancamentos?month=${month}`, "Lançamentos");
+	await openScreen(page, `/${SLUG}/atendimentos?month=${month}`, "Atendimentos");
 	await listRows(page)
 		.filter({ hasText: brDate(entry.date) })
 		.getByRole("link")

@@ -1,6 +1,6 @@
 # GCOP
 
-Gestão de clínica odontopediátrica: lançamentos, recebimentos, comissões de parceiros,
+Gestão de clínica odontopediátrica: atendimentos, recebimentos, comissões de parceiros,
 retornos, custos fixos e resumo mensal. Substitui uma planilha. Código em inglês,
 interface em pt-BR.
 
@@ -104,11 +104,11 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   (`rateBps`, 40% = 4000). Nunca `float` para dinheiro. Formatação com `formatBRL`.
 - **Datas:** texto ISO `YYYY-MM-DD` e mês `YYYY-MM`; "hoje" via `todayIn(fuso da
   clínica)`. Não use `Date` para datas de calendário.
-- **Percentuais congelados:** o lançamento guarda alíquota e % de comissão do momento
-  da criação, e cada recebimento guarda os termos do lançamento no momento do
+- **Percentuais congelados:** o atendimento guarda alíquota e % de comissão do momento
+  da criação, e cada recebimento guarda os termos do atendimento no momento do
   registro (`receipt.terms`). Todo número realizado lê os termos do recebimento.
 - **Escrita segura:** criação com id gerado no formulário (repetir não duplica);
-  edição de lançamento, recebimento e paciente envia `version` (conflito vira
+  edição de atendimento, recebimento e paciente envia `version` (conflito vira
   `DomainError("conflict")`). Busca que leva nome digitado é `POST`, e nome nunca vai
   para a URL.
 - **Arquivos enviados** (hoje só o logo da clínica): server function com
@@ -140,7 +140,7 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   (`bg-primary`, `text-status-paid-foreground`, `text-urgency-overdue`), nunca de
   paleta crua (`text-red-600`); tema novo passa no teste de contraste
   (`src/lib/theme-contrast.test.ts`) e no axe de cada tema.
-- **Texto com contagem:** `counted(n, "lançamento", "lançamentos")`; nunca "(s)".
+- **Texto com contagem:** `counted(n, "atendimento", "atendimentos")`; nunca "(s)".
 - **Meses e anos:** de 2000 a 2099, definidos só em `core/domain/dates.ts`.
 - **Banco portável:** nada específico de SQLite no schema ou nas consultas (regras em
   `docs/ai/arquitetura.md`). Mudou o schema, gere a migration; não edite migration

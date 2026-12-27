@@ -116,7 +116,7 @@ test("turning the invoice on in an edit applies the rate frozen at creation", as
 	await setClinicTaxRate(page, SLUG, "10");
 	await openEntryOf(page, SLUG, SEED_MONTH, UNINVOICED_PATIENT);
 	await page.getByRole("link", { name: "Editar" }).click();
-	await expect(page.getByRole("heading", { name: "Editar lançamento" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Editar atendimento" })).toBeVisible();
 
 	const preview = page.getByRole("region", { name: "Prévia" });
 	await expect(preview.getByRole("term").first()).toHaveText("Imposto (sem nota)");

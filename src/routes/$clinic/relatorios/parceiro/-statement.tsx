@@ -194,7 +194,7 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 						Procedimento / descrição
 					</th>
 					<th scope="col" className={HEAD}>
-						Lançado em
+						Atendido em
 					</th>
 					<th scope="col" className={`${HEAD} text-right`}>
 						Recebido
@@ -245,7 +245,7 @@ function MaterialSection({ report }: { report: PartnerReportView }) {
 		<Section
 			level={3}
 			title="Material a repassar"
-			note="Material dos lançamentos com data no mês."
+			note="Material dos atendimentos com data no mês."
 		>
 			{report.materials.length === 0 ? (
 				<EmptyState title="Nenhum material deste parceiro no mês." />
@@ -289,7 +289,7 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 			<thead>
 				<tr>
 					<th scope="col" className={HEAD}>
-						Lançado em
+						Atendido em
 					</th>
 					<th scope="col" className={HEAD}>
 						Paciente

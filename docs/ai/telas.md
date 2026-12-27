@@ -8,7 +8,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
 | 1 | Início | `/$clinic` | — | feito |
-| 2 | Lançamentos | `/$clinic/lancamentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` | Atendimentos | feito |
+| 2 | Atendimentos | `/$clinic/atendimentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` (`/lancamentos/...` redireciona, com os filtros) | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar`, `/fichas/$formId`, `/fichas/$formId/preencher` | (nome digitado); ficha de saúde em papel | feito |
@@ -25,7 +25,7 @@ tem o seu spec de navegador em `e2e/specs/` (roadmap 8.1).
 
 Toda tela define o título do documento (aba do navegador, histórico, nome do PDF):
 "<Tela> · <Clínica> · GCOP" (`clinicHead`). A ficha do paciente e o detalhe do
-lançamento usam "Paciente" e "Lançamento", sem nomes; o detalhe do mês, "Resumo de
+atendimento usam "Paciente" e "Atendimento", sem nomes; o detalhe do mês, "Resumo de
 <mês>"; o relatório de um parceiro, "Repasse – <parceiro> – <AAAA-MM>" (é o nome
 sugerido para o PDF). Uma tela que não pôde ser mostrada diz por quê no lugar do nome
 dela: "Página não encontrada", "Sem conexão" ou "Algo deu errado" (`failedScreen` em
@@ -69,10 +69,10 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
   setas de mês e filtros não mexem no foco.
 - **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
   foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela.
-- **Busca de paciente e de lançamento** (`SearchPicker`): setas percorrem os
+- **Busca de paciente e de atendimento** (`SearchPicker`): setas percorrem os
   resultados, Enter escolhe, Esc fecha a lista (e só o segundo Esc fecha o diálogo);
   escolher leva o foco a "Trocar", e "Trocar" de volta à busca.
-- **Prévia do lançamento** é lida pelo leitor de tela quando os números param de
+- **Prévia do atendimento** é lida pelo leitor de tela quando os números param de
   mudar (1,2 s), não a cada tecla.
 - **Aviso com "Fechar":** um só controle com esse nome (o X fica só para o toque e o
   mouse).
@@ -105,13 +105,13 @@ sessão, vai direto à página pedida.
 
 ## Navegação
 
-Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Lançamentos,
+Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Atendimentos,
 Recebimentos, Despesas, Pacientes, Resumo mensal, Fluxo de caixa, Retornos,
 Relatórios (o relatório do parceiro), Configurações, Minha conta.
 Recebimentos tem o ícone de mais em verde e Despesas o de menos em vermelho
 (tokens `text-status-paid-foreground` e `text-urgency-overdue`, `MONEY_IN` /
 `MONEY_OUT`), em todo menu, ativos ou não. Abaixo de `lg` (1024 px), celular e tablet em
-pé: barra inferior com os quatro primeiros (Início, Lançamentos, Recebimentos,
+pé: barra inferior com os quatro primeiros (Início, Atendimentos, Recebimentos,
 Despesas) e o botão "Mais", que abre uma folha com
 os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
 conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar (Esc devolve o
@@ -134,8 +134,8 @@ Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais
 — e lucro líquido, "após material e despesas"): os quatro cartões são um link para
 o Resumo daquele mês (`/$clinic/resumo/$month`), que mostra os mesmos números ao
 centavo, e a nota abaixo deles (Recebido e Lucro seguem a data do pagamento) repete o
-link como "Ver o resumo do mês"; atalhos "Novo lançamento" e "Registrar recebimento" (abre
-Recebimentos com o diálogo aberto); os 10 lançamentos mais antigos com saldo a
+link como "Ver o resumo do mês"; atalhos "Novo atendimento" e "Registrar recebimento" (abre
+Recebimentos com o diálogo aberto); os 10 atendimentos mais antigos com saldo a
 receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total; "Outras receitas a receber",
 só quando há alguma (atrasadas primeiro, com "Recebi"). Depois,
 "Retornos atrasados" e "Próximos retornos": os 5 primeiros de cada (mais atrasado e
@@ -143,7 +143,7 @@ mais próximo primeiro), em duas linhas cada (paciente e situação; data previs
 quanto falta ou o atraso, sem "Previsto para", e o WhatsApp como ícone), com a contagem e o link para a tela de Retornos (as ações, o
 atendimento de origem e as observações ficam lá).
 
-## 2. Lançamentos
+## 2. Atendimentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
   com mês anterior/próximo, as listas de mês e ano para ir a qualquer mês e "Mês atual"
   (`MonthPicker`). Filtros por situação (`status`) e parceiro
@@ -153,34 +153,34 @@ atendimento de origem e as observações ficam lá).
   estreita o mês carregado sem ir para a URL. A partir de `lg` (1024 px) a lista é
   uma tabela (`EntryTable`): Data, Paciente, Procedimento,
   Parceiro, Valor, Recebido, Falta (ou "pago a mais"), NF e Situação; o cabeçalho
-  fica preso no alto ao rolar e a linha inteira abre o lançamento (o link é o nome).
+  fica preso no alto ao rolar e a linha inteira abre o atendimento (o link é o nome).
   No celular e no tablet, cartões (`EntryList`): paciente; data,
   procedimento, parceiro e "com NF"; recebido e falta; valor e selo. O mês vem
   inteiro do servidor (totais e filtros valem para ele todo) e a lista mostra 50
   linhas por vez: as seguintes aparecem ao chegar ao fim (rolagem infinita) ou em
-  "Mostrar mais", com "Mostrando 50 de N lançamentos."; trocar mês ou filtro volta
+  "Mostrar mais", com "Mostrando 50 de N atendimentos."; trocar mês ou filtro volta
   às primeiras 50 (`useProgressiveRows`, `LoadMore`). Totais do que está listado:
-  faturado, "recebido destes lançamentos" (tudo que já entrou deles, em qualquer
+  faturado, "recebido destes atendimentos" (tudo que já entrou deles, em qualquer
   mês) e em aberto.
-- Em aberto (`/em-aberto`): lançamentos de qualquer mês com saldo (em aberto e
+- Em aberto (`/em-aberto`): atendimentos de qualquer mês com saldo (em aberto e
   parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
   mais" (`?show=`), até 500. Ligada do Início e da lista.
 - Formulário (`/novo` e `/$entryId/editar`, `-entry-form.tsx`): data, paciente (busca enquanto digita, com "Cadastrar novo
   paciente" abrindo o `PatientDialog`), procedimento, valor, material a
-  repassar, parceiro, comissão (% deste lançamento), nota fiscal, observações. A prévia de imposto, comissão, repasse e lucro usa
+  repassar, parceiro, comissão (% deste atendimento), nota fiscal, observações. A prévia de imposto, comissão, repasse e lucro usa
   `forecast` e `commissionRateToFreeze` do domínio. Só registros ativos aparecem para
-  escolher (mais o que o lançamento já usa). `/novo` aceita
+  escolher (mais o que o atendimento já usa). `/novo` aceita
   `?patient=` para os atalhos das outras telas (paciente inexistente ou inativo é
   ignorado). Um atendimento novo começa com o último parceiro, forma de pagamento e
   nota fiscal usados naquele aparelho (`lib/device-choices.ts`, por clínica e
-  usuário; nada de paciente é guardado). Todo lançamento novo
+  usuário; nada de paciente é guardado). Todo atendimento novo
   tem "Recebido agora": revela valor (o do
-  lançamento) e forma de pagamento e grava o recebimento junto. Comissão inválida
+  atendimento) e forma de pagamento e grava o recebimento junto. Comissão inválida
   mostra o erro na hora e a prévia fica sem números; campo vazio = padrão do parceiro.
   Valor abaixo do já recebido e data a mais de 1 ano pedem "Salvar mesmo assim". Na
   edição, um aviso lembra que os recebimentos já registrados mantêm imposto e
   comissão; a rota não guarda cache (`gcTime: 0`) e o formulário é refeito a cada
-  versão do lançamento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
+  versão do atendimento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
 - Detalhe (`/$entryId`): dados, previsto, situação (valor, recebido, em aberto),
   recebimentos com imposto, comissão e lucro de cada um; ações "Registrar
   recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos ou
@@ -191,23 +191,23 @@ atendimento de origem e as observações ficam lá).
   clínica" (`-clinical-note.tsx`) vêm antes dos valores: campo na própria tela enquanto
   não há anotação; depois, o texto com "Editar"/"Excluir" (no dia) ou "Complementar".
   "Marcar dentes" abre o odontograma do paciente com a data do atendimento.
-  Com anotação, o lançamento não pode ser excluído. A seção "Retornos" lista os retornos criados a partir
+  Com anotação, o atendimento não pode ser excluído. A seção "Retornos" lista os retornos criados a partir
   dele, com as mesmas ações da tela de Retornos.
 
 ## 3. Recebimentos
 Lista por mês: a partir de `lg` (1024 px) uma tabela (`ReceiptTable`: Data,
-Paciente / pagador com link para o lançamento, Procedimento / descrição (as
+Paciente / pagador com link para o atendimento, Procedimento / descrição (as
 observações em cinza embaixo do procedimento, cortadas em duas linhas, com o texto
 todo na dica), Forma de pagamento, Valor, Imposto, Comissão, Lucro e os botões
-editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o lançamento); no celular e no tablet, cartões (`ReceiptList`: paciente
+editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o atendimento); no celular e no tablet, cartões (`ReceiptList`: paciente
 ou pagador, data e procedimento, forma de pagamento em linha própria, imposto,
-comissão e lucro, observações). Como em Lançamentos, o mês vem inteiro e a lista
+comissão e lucro, observações). Como em Atendimentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês ("Lucro dos
 recebimentos", antes de material e despesas, com o link "Resumo do mês" para onde
 está o lucro líquido) e o total por forma de pagamento;
 filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=entry|other`). "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
-`useReceiptDialogs`, também no detalhe do lançamento): escolhe um lançamento com
+`useReceiptDialogs`, também no detalhe do atendimento): escolhe um atendimento com
 saldo, de qualquer mês, buscando por paciente; o valor sugerido é o saldo,
 a data é hoje, a forma de pagamento é a última usada no aparelho. Valor acima do saldo
 ou data a mais de 1 ano mostram um aviso e exigem "Salvar mesmo assim". Cada
@@ -227,7 +227,7 @@ de origem (link, procedimento e observações dele), as observações do retorno
 (cortadas em três linhas, com "Ver tudo") e o selo de situação.
 
 Ações de cada item (`useFollowUpDialogs`, em `components/follow-up-dialogs.tsx`, usado
-também no detalhe do lançamento e na ficha do paciente):
+também no detalhe do atendimento e na ficha do paciente):
 
 - um toque para "Agendado" (só em "Não agendado"), "Compareceu" e "Desistiu" (botões
   de 40 px de altura). "Agendado" em retorno sem data abre o diálogo pedindo a data.
@@ -249,8 +249,8 @@ também no detalhe do lançamento e na ficha do paciente):
 `PatientPicker` (só ativos; dá para cadastrar na hora), data prevista opcional,
 situação (Não agendado / Agendado) e observações. "Agendado" exige a data (é o dia da
 consulta marcada): o campo Situação avisa, e salvar sem data responde "Informe a data
-para marcar o retorno como agendado.". A partir do lançamento ou da ficha, o
-paciente já vem fixo; a partir do lançamento os atalhos de meses contam da data do
+para marcar o retorno como agendado.". A partir do atendimento ou da ficha, o
+paciente já vem fixo; a partir do atendimento os atalhos de meses contam da data do
 atendimento ("a partir do atendimento"), nos outros casos de hoje.
 
 O menu mostra a quantidade de retornos atrasados ao lado de "Retornos" (e em "Mais",
@@ -271,12 +271,12 @@ abaixo de `lg`); ver "Navegação".
   aberto); a linha inteira abre a ficha. No celular, cartões: nome, responsável ·
   WhatsApp · "Nasc. 17/05/2020 (6 anos)" (`patientListDetails`, o que separa
   homônimos) e "Último atendimento … · Próximo retorno …". Ao escolher paciente
-  (`PatientPicker`, no lançamento e no retorno), a busca também acha pelo nome do
+  (`PatientPicker`, no atendimento e no retorno), a busca também acha pelo nome do
   responsável, mostra o responsável na segunda linha e usa uma consulta leve
   (`searchPatientChoices`: 8 ativos, sem atendimentos nem retornos). "Novo paciente" cadastra e fica na lista, com um toast que leva à
   ficha.
 - Cadastro rápido em diálogo (`components/patient-dialog.tsx`, reutilizável no
-  formulário de lançamento): nome, nascimento, responsável, WhatsApp, observações. O
+  formulário de atendimento): nome, nascimento, responsável, WhatsApp, observações. O
   resto se completa em "Editar cadastro". Nome repetido (no cadastro ou ao renomear)
   gera um aviso com link para os homônimos (`components/homonym-warning.tsx`), o
   responsável ou o nascimento de cada um, e a opção "Cadastrar/Salvar mesmo assim".
@@ -300,7 +300,7 @@ abaixo de `lg`); ver "Navegação".
   `?tab=financeiro`):
   - **Resumo:** o cadastro (nascimento com a idade, responsável e observações sempre; os
     demais campos só quando preenchidos), a situação da ficha de saúde com o próximo
-    passo, o próximo retorno em aberto (`nextOpen`), os 3 últimos lançamentos e
+    passo, o próximo retorno em aberto (`nextOpen`), os 3 últimos atendimentos e
     desativar/excluir;
   - **Ficha de saúde:** todas as fichas, da mais nova à mais antiga (`-health-forms.tsx`):
     rascunho (Continuar, Descartar) ou concluída (o que mudou desde a anterior, "Marcar
@@ -312,14 +312,14 @@ abaixo de `lg`); ver "Navegação".
     dia e enquanto nada mudou depois; "Ver a evolução do N" abre o dente que já saiu da
     boca. `?dia=` é a data inicial das marcações, vinda do atendimento;
   - **Histórico** (`-history.tsx`): linha do tempo com anotações, fichas, atendimentos e
-    retornos encerrados, filtro por tipo e "Nova anotação" (visita sem lançamento);
-  - **Financeiro:** todos os lançamentos e todos os retornos.
+    retornos encerrados, filtro por tipo e "Nova anotação" (visita sem atendimento);
+  - **Financeiro:** todos os atendimentos e todos os retornos.
   "Desativar"/"Reativar"
   (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
   confirmação, diz quantos são e oferece marcá-los como "Desistiu" — desmarcado por
   padrão, eles continuam abertos);
-  "Excluir" só quando não há lançamentos, retornos, fichas de saúde, anotações nem odontograma. Com o paciente
-  ativo, os atalhos "Novo lançamento" e "Novo retorno".
+  "Excluir" só quando não há atendimentos, retornos, fichas de saúde, anotações nem odontograma. Com o paciente
+  ativo, os atalhos "Novo atendimento" e "Novo retorno".
 - Preencher ficha (`/fichas/$formId/preencher`, `-editor.tsx`): uma seção por vez, na
   ordem do papel, com a lista de seções ao lado (no celular, um seletor). Cada pergunta
   tem botões de opção ou texto; o "Qual?" só aparece com a opção que o pede. Numa
@@ -413,10 +413,10 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   atual>" no ano corrente, "<ano>" em ano passado, vazia em ano que ainda não
   começou); as linhas são Faturamento, Recebido, Em aberto e Lucro líquido, na
   ordem dos cartões (`gridRows` em `-columns.ts`), e "Detalhes" abre as outras
-  figuras do demonstrativo, na ordem da aba Resumo Mensal da planilha: lançamentos,
+  figuras do demonstrativo, na ordem da aba Resumo Mensal da planilha: atendimentos,
   imposto, comissões, material, uma linha "Repasse <parceiro>" para cada parceiro
   ativo ou com movimento no ano, "Repasse sem parceiro" quando há material sem
-  parceiro, lucro antes das despesas, despesas e, só num ano em que algum lançamento
+  parceiro, lucro antes das despesas, despesas e, só num ano em que algum atendimento
   recebeu mais que o valor, "Pago a mais" (`hasOverpayment`). Valores sem "R$", zero
   como "—", negativos em vermelho, mês atual destacado; o nome do mês abre o
   detalhe. **Meses que ainda não chegaram** aparecem em cinza e itálico, com
@@ -433,7 +433,7 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
   rótulo); logo depois, "Repasse por parceiro" (comissão + material; a linha inteira
   do parceiro é o link para o relatório dele naquele mês, cujo total é o mesmo valor;
-  "Sem parceiro" para material de lançamentos sem parceiro, sem link; e "Total" =
+  "Sem parceiro" para material de atendimentos sem parceiro, sem link; e "Total" =
   comissões + material); "Recebido por origem" (atendimentos e outras receitas, com
   link para os Recebimentos do mês filtrados, e o total); faturamento por procedimento; recebido por forma de
   pagamento; "Despesas do mês" por categoria (grupo e quantas; só grupos "entra no
@@ -456,12 +456,12 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
   repassar no mês, iguais aos do Resumo) e uma linha por parceiro (comissões,
   material, total) que abre o relatório dele no mesmo mês. Aparecem os parceiros
   ativos e os inativos que têm algo no mês — as mesmas linhas do "Repasse por
-  parceiro" do Resumo — e, quando há material de lançamento sem parceiro, a linha
+  parceiro" do Resumo — e, quando há material de atendimento sem parceiro, a linha
   "Sem parceiro" (sem link, com a explicação), para o total fechar. Sem parceiros:
   atalho para Configurações.
 - **Um parceiro:** cabeçalho (parceiro, mês, "Gerado em" = hoje no fuso da clínica),
   cartões Comissões / Material / Total a receber, a lista de comissões (uma linha por
-  recebimento: recebido em, paciente ou pagador, procedimento ou descrição, "lançado
+  recebimento: recebido em, paciente ou pagador, procedimento ou descrição, "atendido
   em", valor recebido, % e comissão; nas linhas empilhadas, "Atendimento de …" ou
   "Outra receita"), a lista de material e o quadro de totais. No celular as listas são linhas empilhadas; em tela larga e no papel, tabelas
   (`-statement.tsx` renderiza as duas e mostra uma). Parceiro inativo continua na

@@ -13,11 +13,11 @@ function overpaymentText(
 	if (subject === "entry") {
 		return {
 			title: "O valor fica menor do que o já recebido.",
-			detail: `O lançamento ficará com ${excess} pagos a mais.`,
+			detail: `O atendimento ficará com ${excess} pagos a mais.`,
 		};
 	}
 	return {
-		title: `O valor passa do saldo do lançamento (${formatBRL(concern.balanceCents)}).`,
+		title: `O valor passa do saldo do atendimento (${formatBRL(concern.balanceCents)}).`,
 		detail: `Serão ${excess} recebidos a mais.`,
 	};
 }

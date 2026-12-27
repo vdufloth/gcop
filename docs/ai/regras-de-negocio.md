@@ -5,26 +5,26 @@ o código correspondente fica em `src/core/domain/` e cada regra tem teste.
 
 ## Conceitos
 
-- **Lançamento** (`entry`): o atendimento de um paciente (criança ou adulto), com valor
-  e, opcionalmente, um procedimento.
+- **Atendimento** (`entry` no código): a visita de um paciente (criança ou adulto), com
+  valor e, opcionalmente, um procedimento.
 - **Recebimento** (`receipt`): dinheiro que entrou. É um pagamento ou parcela de um
-  lançamento **ou** uma outra receita, nunca os dois.
+  atendimento **ou** uma outra receita, nunca os dois.
 - **Outra receita** (`otherRevenue`): recebimento de um **pagador** (ex.: prefeitura que
-  contrata horas), com descrição, sem lançamento. Pode ser registrada antes de o
+  contrata horas), com descrição, sem atendimento. Pode ser registrada antes de o
   dinheiro entrar ("a receber").
-- **Parceiro** (`partner`): profissional que recebe comissão sobre o lançamento.
+- **Parceiro** (`partner`): profissional que recebe comissão sobre o atendimento.
 - **Material a repassar**: valor de material que o parceiro adiantou.
 - **Retorno** (`follow-up`): retorno previsto de um paciente.
 - **Despesa** (`expense`): uma saída da clínica (aluguel, salário, conta, guia de imposto),
   com vencimento, valor, categoria e, quando paga, a data do pagamento. As que se repetem
   vêm de uma **recorrência** (`expense series`).
 
-## Valores congelados no lançamento
+## Valores congelados no atendimento
 
-Ao criar um lançamento, ele guarda a alíquota de imposto da clínica e o % de comissão
+Ao criar um atendimento, ele guarda a alíquota de imposto da clínica e o % de comissão
 do parceiro vigentes naquele momento. Mudar a configuração depois **não** altera
-lançamentos existentes. O % de comissão pode ser informado manualmente em um
-lançamento específico. Sem parceiro, a comissão é 0.
+atendimentos existentes. O % de comissão pode ser informado manualmente em um
+atendimento específico. Sem parceiro, a comissão é 0.
 
 Na edição (`updateEntry`, `commissionRateToFreeze`):
 
@@ -33,84 +33,84 @@ Na edição (`updateEntry`, `commissionRateToFreeze`):
 - o **% de comissão** continua o congelado enquanto o parceiro for o mesmo. Trocar o
   parceiro congela o % atual do novo parceiro (voltar ao parceiro anterior também traz
   o % de hoje, não o antigo). Tirar o parceiro zera a comissão. Um % digitado para o
-  lançamento vale sobre tudo isso; informar % sem parceiro é erro;
+  atendimento vale sobre tudo isso; informar % sem parceiro é erro;
 - o campo de comissão **esvaziado** na tela significa "padrão do parceiro": a tela
   envia o % atual do parceiro (`typedCommission` em `-entry-draft.ts`); sem tocar no
   campo, vale o congelado.
 
 ## Termos congelados no recebimento — `receiptTermsOf`
 
-Cada recebimento guarda, no registro, os termos do lançamento **naquele momento**: se
+Cada recebimento guarda, no registro, os termos do atendimento **naquele momento**: se
 tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoice`,
 `tax_rate_bps`, `commission_rate_bps`, `partner_id`; no código, `receipt.terms`).
 
 - Todo número **realizado** (lista de recebimentos, resumo mensal e anual, relatório
-  do parceiro) lê os termos do recebimento, nunca os do lançamento.
-- Editar o lançamento (parceiro, comissão, nota) muda o **previsto** e os
+  do parceiro) lê os termos do recebimento, nunca os do atendimento.
+- Editar o atendimento (parceiro, comissão, nota) muda o **previsto** e os
   **próximos** recebimentos; os já registrados não mudam, nem os meses e relatórios
-  fechados com eles. O formulário de edição avisa quando o lançamento já tem
+  fechados com eles. O formulário de edição avisa quando o atendimento já tem
   recebimentos.
 - Editar um recebimento (valor, data, forma, observações) **mantém** os termos dele.
   Para refazer com os termos novos: excluir e registrar de novo.
-- O **material** continua inteiro no mês do lançamento e é atribuído ao parceiro
-  atual do lançamento.
+- O **material** continua inteiro no mês do atendimento e é atribuído ao parceiro
+  atual do atendimento.
 
-## Lançamentos e recebimentos — `core/use-cases/{entries,receipts}.ts`
+## Atendimentos e recebimentos — `core/use-cases/{entries,receipts}.ts`
 
-- **Valores:** o valor do lançamento e o do recebimento são maiores que zero (um
-  lançamento de valor zero ficaria "em aberto" para sempre). O material a repassar vai
-  de zero até o valor do lançamento. Nenhum valor passa de R$ 10.000.000,00
+- **Valores:** o valor do atendimento e o do recebimento são maiores que zero (um
+  atendimento de valor zero ficaria "em aberto" para sempre). O material a repassar vai
+  de zero até o valor do atendimento. Nenhum valor passa de R$ 10.000.000,00
   (`MAX_MONEY_CENTS`, `moneyCents`).
 - **Vínculos:** paciente, pagador, procedimento, parceiro e forma de pagamento são
   sempre buscados dentro da clínica; id de outra clínica é recusado. Parceiro,
   procedimento, pagador, forma de pagamento e **paciente** **inativos** são recusados
-  em registros novos e ao trocar o vínculo, mas um lançamento ou recebimento que já apontava para
+  em registros novos e ao trocar o vínculo, mas um atendimento ou recebimento que já apontava para
   um deles continua editável (`linkable`).
 - **Pagar a mais é permitido**, como na planilha ("Pago" quando o saldo é ≤ 0): o caso
   de uso aceita recebimento maior que o saldo, e também reduzir o valor de um
-  lançamento para menos do que já foi recebido. Nos dois casos a tela avisa e só
+  atendimento para menos do que já foi recebido. Nos dois casos a tela avisa e só
   grava depois de "Salvar mesmo assim".
 - **Confirmação em dois passos** (`core/domain/confirmation.ts`): `receiptConcerns` e
   `entryConcerns` dizem o que merece aviso (pago a mais; data a mais de 1 ano de
   hoje) e `mustConfirm` decide se a tela para e pergunta. Confirmar uma coisa não
   confirma outra: mudou o valor ou a data, a pergunta volta.
-- **Datas:** não há restrição entre a data do recebimento e a do lançamento (sinal
-  adiantado é comum). A data de lançamento e de recebimento fica entre 01/01/2000 e
+- **Datas:** não há restrição entre a data do recebimento e a do atendimento (sinal
+  adiantado é comum). A data de atendimento e de recebimento fica entre 01/01/2000 e
   hoje + 5 anos (`assertRecordDate`); a mais de 1 ano de hoje, a tela pede
   confirmação.
 - **Recebido agora:** `createEntry` aceita `receivedNow` (valor e forma de pagamento)
-  e grava o lançamento e o recebimento, com a data do lançamento, na mesma transação.
+  e grava o atendimento e o recebimento, com a data do atendimento, na mesma transação.
 - **Criação idempotente:** o formulário gera o id (UUID v7) ao abrir e o envia.
   Repetir a criação com o mesmo id na mesma clínica devolve o registro já gravado,
-  sem duplicar; um id que já existe em outra clínica é recusado. Vale para lançamento
+  sem duplicar; um id que já existe em outra clínica é recusado. Vale para atendimento
   e recebimento (inclusive o do "recebido agora").
-- **Edição concorrente:** lançamentos, recebimentos e pacientes têm `version`. A
+- **Edição concorrente:** atendimentos, recebimentos e pacientes têm `version`. A
   edição envia a versão que a tela carregou e o `UPDATE` só acontece `WHERE version =
   ?`; se outra tela gravou antes, o caso de uso responde `DomainError("conflict")`:
   "Este registro foi alterado em outra tela. Recarregue para ver a versão atual."
   (`assertSameVersion`, `assertSaved`).
 - **Editar recebimento:** data, valor, forma de pagamento e observações. Ele não muda
-  de lançamento: exclua e registre no lançamento certo.
-- **Excluir recebimento:** sempre permitido; o saldo do lançamento volta a subir.
-- **Excluir lançamento:** só sem recebimentos e sem retornos vinculados; caso
+  de atendimento: exclua e registre no atendimento certo.
+- **Excluir recebimento:** sempre permitido; o saldo do atendimento volta a subir.
+- **Excluir atendimento:** só sem recebimentos e sem retornos vinculados; caso
   contrário a mensagem pede para excluí-los antes (`deleteEntry`).
-- **Listas:** o mês da lista de lançamentos é o da data do lançamento, e o "recebido"
-  dela soma tudo que já entrou desses lançamentos, em qualquer mês (igual ao "em
+- **Listas:** o mês da lista de atendimentos é o da data do atendimento, e o "recebido"
+  dela soma tudo que já entrou desses atendimentos, em qualquer mês (igual ao "em
   aberto" do resumo). O mês da lista de recebimentos é o da data do recebimento
-  (igual ao "recebido" do resumo). "Lançamentos em aberto" são os que têm valor maior
+  (igual ao "recebido" do resumo). "Atendimentos em aberto" são os que têm valor maior
   que o recebido, de qualquer mês, do mais antigo ao mais novo (`listOpenEntries`: o
   banco filtra e corta; `total` cobre todos). Os totais das listas saem de
   `core/domain/totals.ts`, somando recebimento a recebimento (o arredondamento é por
   recebimento), e a lista de recebimentos traz o total por forma de pagamento.
 - **Hoje:** vem de `context.today` (fuso da clínica), lido uma vez por requisição.
-- **Tudo ou nada:** criar, editar e excluir lançamento e registrar, editar e excluir
+- **Tudo ou nada:** criar, editar e excluir atendimento e registrar, editar e excluir
   recebimento rodam em uma transação (`repos.transaction`). Se algo falhar no meio,
   nada fica gravado, e o saldo devolvido é sempre o do que foi gravado.
 - **No banco também:** além das conferências dos casos de uso, o banco recusa valor
-  negativo, percentual fora de 0–100%, lançamento sem paciente,
-  recebimento sem origem ou com duas (lançamento e pagador), recebimento de lançamento
+  negativo, percentual fora de 0–100%, atendimento sem paciente,
+  recebimento sem origem ou com duas (atendimento e pagador), recebimento de atendimento
   sem data, outra receita sem data e sem previsão, vínculo com registro de outra clínica e a
-  exclusão de lançamento que tenha recebimentos ou retornos.
+  exclusão de atendimento que tenha recebimentos ou retornos.
 
 ## Outras receitas — `core/use-cases/other-revenues.ts`
 
@@ -123,7 +123,7 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
   próprios (`listExpectedRevenue`: atrasados primeiro, com o total). **Atrasada** é a
   prevista para antes de hoje.
 - **Termos:** alíquota, nota, parceiro e % de comissão são congelados no registro, como
-  em um lançamento. Podem mudar enquanto está a receber; depois de recebida, não.
+  em um atendimento. Podem mudar enquanto está a receber; depois de recebida, não.
 - **Receber** (`receiveOtherRevenue`): dia, valor e forma de pagamento. Um valor menor
   que o previsto oferece manter o resto a receber (ligado por padrão): cria um segundo
   registro com o mesmo pagador, descrição, previsão e termos. Desligado, o resto some.
@@ -138,7 +138,7 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
   descrição. Contrato com material, retorno ou anotação clínica interrompe a migração,
   só com contagens na mensagem.
 
-## Previsto (por lançamento) — `forecast`
+## Previsto (por atendimento) — `forecast`
 
 | Campo | Regra |
 |---|---|
@@ -147,14 +147,14 @@ tem nota fiscal, a alíquota, o % de comissão e o parceiro (`receipts.has_invoi
 | Repasse | comissão + material |
 | Lucro previsto | valor − imposto − repasse |
 
-## Situação do lançamento — `settlement`
+## Situação do atendimento — `settlement`
 
 - recebido = soma dos recebimentos; **em aberto** = valor − recebido, nunca negativo;
   **pago a mais** = recebido − valor, quando passa (`openCents`, `overpaidCents`);
 - **Em aberto**: recebido ≤ 0; **Pago**: nada em aberto; **Parcial**: o restante;
-- "Em aberto" de qualquer total soma só saldos positivos: um lançamento pago a mais
+- "Em aberto" de qualquer total soma só saldos positivos: um atendimento pago a mais
   não reduz o que os outros devem. As telas mostram "pago a mais R$ X" à parte. O
-  saldo com sinal de um lançamento sai de `nettedBalanceCents`.
+  saldo com sinal de um atendimento sai de `nettedBalanceCents`.
 
 ## Realizado (por recebimento, regime de caixa) — `receiptBreakdown`
 
@@ -171,21 +171,21 @@ congelados no recebimento (ver acima).
 
 | Coluna | Data de referência | Regra |
 |---|---|---|
-| Faturamento | data do lançamento | soma dos valores |
-| Em aberto | data do lançamento | soma dos saldos positivos (valor − tudo que já foi recebido) |
-| Pago a mais | data do lançamento | soma do que passou do valor (`overpaidCents`) |
-| Nº de lançamentos | data do lançamento | contagem |
-| Material repassado | data do lançamento | soma do material |
+| Faturamento | data do atendimento | soma dos valores |
+| Em aberto | data do atendimento | soma dos saldos positivos (valor − tudo que já foi recebido) |
+| Pago a mais | data do atendimento | soma do que passou do valor (`overpaidCents`) |
+| Nº de atendimentos | data do atendimento | contagem |
+| Material repassado | data do atendimento | soma do material |
 | Recebido | data do recebimento | soma dos recebimentos |
 | Imposto | data do recebimento | soma do imposto dos recebimentos |
-| Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos lançamentos do mês (`partnerTransfers`, ver "Repasse por parceiro") |
-| Repasse sem parceiro | data do lançamento | material de lançamentos sem parceiro: sai do lucro e não vai para ninguém |
+| Repasse por parceiro | mista | comissões dos recebimentos do mês (parceiro e % do recebimento) + material dos atendimentos do mês (`partnerTransfers`, ver "Repasse por parceiro") |
+| Repasse sem parceiro | data do atendimento | material de atendimentos sem parceiro: sai do lucro e não vai para ninguém |
 | Repasse total | — | soma dos repasses, inclusive a linha sem parceiro = comissões + material |
 | Lucro antes das despesas | — | soma do lucro dos recebimentos − material do mês |
 | Despesas | vencimento | despesas que **vencem** no mês, pagas ou não, só de grupos "entra no resultado" (`resultExpensesIn`; ver "Despesas") |
 | Lucro líquido | — | lucro antes das despesas − despesas |
 
-O material entra inteiro no mês do lançamento, sem parcelamento.
+O material entra inteiro no mês do atendimento, sem parcelamento.
 
 A coluna **Comissões** (`commissionCents`) soma a comissão de todos os recebimentos do
 mês. Vale sempre: lucro líquido = recebido − imposto − comissões − material −
@@ -199,7 +199,7 @@ Casos de uso (`core/use-cases/summaries.ts`):
   meses (`monthlySummaries`), a linha de totais e as colunas de repasse (as linhas
   de `transferRows` sobre o total do ano, mais "Repasse sem parceiro" quando houver).
   O ano é lido em um número fixo de consultas enxutas (`readPeriodRecords`:
-  lançamentos do ano com o recebido de cada um, recebimentos do ano — sem os nomes
+  atendimentos do ano com o recebido de cada um, recebimentos do ano — sem os nomes
   de paciente, pagador, procedimento e forma de pagamento —, despesas que vencem no ano,
   parceiros) e distribuído pelos meses na aplicação: imposto e comissão são
   arredondados por recebimento, então não dá para somar no banco.
@@ -212,7 +212,7 @@ Casos de uso (`core/use-cases/summaries.ts`):
   um mês futuro também vem marcado (`MonthStatement.forecast`).
 - `getMonthStatement`: o detalhe do mês — o mesmo resumo e mais: recebido por
   origem (`receivedBySource`: atendimentos e outras receitas, pela data do
-  pagamento), faturamento por procedimento (`revenueByProcedure`; lançamentos sem
+  pagamento), faturamento por procedimento (`revenueByProcedure`; atendimentos sem
   procedimento ficam em "Sem procedimento"), recebido por forma de pagamento (`totalsByMethod`), repasse
   por parceiro (`transfers`, as linhas de `transferRows`) e as despesas do mês por
   categoria (`expensesByCategory`: só grupos "entra no resultado", da maior para a menor).
@@ -221,10 +221,10 @@ Casos de uso (`core/use-cases/summaries.ts`):
 Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
 mesmos dados: os números são iguais ao centavo.
 
-Recebimento de um ano para lançamento de outro: o lançamento conta (faturamento, em
+Recebimento de um ano para atendimento de outro: o atendimento conta (faturamento, em
 aberto já descontando tudo que foi recebido, material) no ano da sua data; o dinheiro,
 o imposto e a comissão contam no ano do recebimento. `statements.test.ts` fixa o caso
-(lançamento de dezembro pago em janeiro).
+(atendimento de dezembro pago em janeiro).
 
 Meses aceitos em endereços e filtros: de 2000-01 a 2099-12 (`isKnownMonth`,
 `FIRST_MONTH`/`LAST_MONTH` em `core/domain/dates.ts`; `knownMonth` nos casos de uso).
@@ -238,13 +238,13 @@ Uma única implementação para o Resumo (mês e ano) e para o Relatório do par
 - **Comissão**: de cada recebimento do mês, para o parceiro **congelado no
   recebimento**, valor × % do recebimento (`commissionOf`, arredondado por
   recebimento). Recebimento a 0% também abre a linha do parceiro.
-- **Material**: de cada lançamento do mês com material, para o parceiro **atual** do
-  lançamento.
-- **Sem parceiro** (`partnerId: null`): material de lançamento sem parceiro. É
+- **Material**: de cada atendimento do mês com material, para o parceiro **atual** do
+  atendimento.
+- **Sem parceiro** (`partnerId: null`): material de atendimento sem parceiro. É
   permitido (a planilha de 2026 pode ter linhas assim), sai do lucro e não entra no
   relatório de ninguém; por isso aparece como linha própria no detalhe do mês, na
   tabela do ano e na visão geral do relatório, só quando tem valor. O formulário de
-  lançamento avisa quando há material e nenhum parceiro (`materialWithoutPartner`).
+  atendimento avisa quando há material e nenhum parceiro (`materialWithoutPartner`).
 - Vale sempre: soma das linhas (`transferTotal`) = comissões + material do mês.
 - **Quem aparece** (`transferRows`, a mesma regra nas duas telas): o parceiro que
   tem linha no mês (qualquer comissão ou material, mesmo somando zero) **ou** está
@@ -310,7 +310,7 @@ O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa 
 
 - **Entradas:** recebimentos pela data, abertos por forma de pagamento.
 - **Saídas:** "Repasses a parceiros" (comissões pela data do recebimento + material
-  pela data do lançamento, iguais ao Resumo, centavo a centavo; **sem controle de
+  pela data do atendimento, iguais ao Resumo, centavo a centavo; **sem controle de
   repasse pago**) e as despesas por grupo e categoria. Despesa paga conta no mês do
   **pagamento**; despesa a pagar que vence **depois** do mês atual conta no mês do
   vencimento (previsão); a pagar que vence até o mês atual não conta (o dinheiro não
@@ -371,7 +371,7 @@ marcada com o responsável.
 
 Criar (`createFollowUp`):
 
-- a partir de um atendimento (`entryId`: o paciente é o do lançamento) ou direto para um paciente (`patientId`); paciente e lançamento são
+- a partir de um atendimento (`entryId`: o paciente é o dele) ou direto para um paciente (`patientId`); paciente e atendimento são
   buscados com a clínica;
 - **paciente inativo é recusado** em retorno novo (os retornos que ele já tem
   continuam podendo ser editados, concluídos e excluídos);
@@ -383,12 +383,12 @@ Criar (`createFollowUp`):
   outra clínica é recusado.
 
 Editar (`updateFollowUp`) muda data prevista, status e observações, com a `version`
-lida (conflito → "Este registro foi alterado em outra tela"); paciente e lançamento de
+lida (conflito → "Este registro foi alterado em outra tela"); paciente e atendimento de
 origem não mudam. Excluir (`deleteFollowUp`) é sempre permitido e libera a exclusão do
-lançamento e do paciente. Criar, editar e excluir rodam em transação.
+atendimento e do paciente. Criar, editar e excluir rodam em transação.
 
 - **Próximo retorno:** ao marcar "Compareceu" a tela oferece um novo retorno para o
-  mesmo paciente, sem lançamento de origem, com data em hoje + 6 meses
+  mesmo paciente, sem atendimento de origem, com data em hoje + 6 meses
   (`DEFAULT_NEXT_VISIT_MONTHS`) e atalhos de 3, 4 e 6 meses (`NEXT_VISIT_MONTHS`,
   `dueDateAfter`: mesmo dia N meses depois, ou o último dia do mês quando ele não
   existe). Nada é criado sem a pessoa confirmar. **Paciente inativo não recebe a
@@ -418,11 +418,11 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 1. **Comissões:** uma linha por recebimento **do mês** (data do recebimento) cujo
    parceiro **congelado no recebimento** é este. A comissão é o valor recebido × o %
    do recebimento, arredondada ao centavo em cada linha. Consequências:
-   - trocar o parceiro do lançamento depois não tira o recebimento antigo do relatório
+   - trocar o parceiro do atendimento depois não tira o recebimento antigo do relatório
      do parceiro antigo; só os próximos recebimentos vão para o novo;
-   - recebimento de lançamento de outro mês entra no mês em que o dinheiro entrou;
+   - recebimento de atendimento de outro mês entra no mês em que o dinheiro entrou;
    - pago a mais também gera comissão: ela é sobre o que foi recebido.
-2. **Material:** uma linha por lançamento **do mês** (data do lançamento) com material
+2. **Material:** uma linha por atendimento **do mês** (data do atendimento) com material
    maior que zero cujo parceiro **atual** é este. Entra inteiro, pago ou não.
 3. **Total a receber** = soma das comissões + soma do material. É o mesmo número do
    "repasse" daquele parceiro no resumo mensal: os dois saem de `partnerTransfers`
@@ -438,7 +438,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   sem parceiro) e os totais de comissão, material e repasse, iguais aos do Resumo.
 - **Nomes dos pacientes**: nomes completos por padrão; a escolha "ocultar nomes" é
   lembrada por aparelho, clínica e usuário (`readReportChoices`), como as escolhas do
-  lançamento. O endereço só leva `names=initials` junto com um parceiro: na visão
+  atendimento. O endereço só leva `names=initials` junto com um parceiro: na visão
   geral ele some.
 - **Compartilhar** envia um resumo sem nenhum paciente (`reportShareText`: parceiro,
   mês, comissões, material e total) pela folha de compartilhamento do aparelho ou,
@@ -460,12 +460,12 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 
 ## Diferenças intencionais em relação à planilha
 
-- Não existem IDs visíveis; recebimentos e retornos são criados a partir do lançamento
+- Não existem IDs visíveis; recebimentos e retornos são criados a partir do atendimento
   ou do paciente.
 - Paciente é um cadastro (dados pessoais, endereço, responsáveis, observações).
-- Percentuais congelados no lançamento e, para o realizado, em cada recebimento (a
+- Percentuais congelados no atendimento e, para o realizado, em cada recebimento (a
   planilha recalculava o histórico).
-- "Em aberto" não desconta o que foi pago a mais em outros lançamentos (a planilha
+- "Em aberto" não desconta o que foi pago a mais em outros atendimentos (a planilha
   somava saldos negativos).
 - O que um pagador paga fora de atendimento é um recebimento próprio (outra receita).
 
@@ -473,7 +473,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 
 - **Sem exclusão.** Parceiro, procedimento, forma de pagamento e pagador são
   desativados (`active = false`): somem das listas de escolha (`activeOnly`) e
-  continuam nos lançamentos, relatórios e na tela de cadastro, com o selo "Inativo".
+  continuam nos atendimentos, relatórios e na tela de cadastro, com o selo "Inativo".
 - **Nome único por clínica** para parceiro, procedimento, forma de pagamento e pagador,
   ignorando maiúsculas, acentos e pontuação (`searchKey`). Clínicas diferentes podem
   repetir nomes. Quem garante é o banco: a forma normalizada fica na coluna `name_key`,
@@ -486,7 +486,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   (`core/use-cases/named-items.ts`).
 - **Percentuais** (alíquota de nota fiscal e comissão): de 0% a 100%, até duas casas
   decimais, guardados em pontos-base (`rateBps`). Mudar a alíquota ou a comissão não
-  altera lançamentos existentes (ver "Valores congelados no lançamento").
+  altera atendimentos existentes (ver "Valores congelados no atendimento").
 - **Antecedência do alerta de retorno:** inteiro de 0 a 365 dias.
 - **Paciente:** só o nome é obrigatório. Nascimento não pode ser data futura (no fuso da
   clínica) nem anterior a 1900. O WhatsApp do responsável aceita qualquer pontuação e é guardado só com
@@ -511,11 +511,11 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   repetindo com `allowDuplicate` gravam. Onde se escolhe ou compara paciente, uma
   segunda linha distingue homônimos: responsável ou, na falta, nascimento
   (`patientHint`).
-- **Excluir ou desativar paciente:** sem lançamentos, retornos, fichas de saúde (rascunho
+- **Excluir ou desativar paciente:** sem atendimentos, retornos, fichas de saúde (rascunho
   conta), anotações clínicas nem odontograma, pode ser
   excluído (`deletePatient`; `getPatient` informa `deletable`). Com vínculos, só
   desativado (`setPatientActive`): some das buscas de escolha e da lista padrão
-  (`includeInactive` traz de volta), mantém o histórico e não recebe lançamento novo.
+  (`includeInactive` traz de volta), mantém o histórico e não recebe atendimento novo.
 - **Ficha de saúde** (`health_forms`, `core/use-cases/health-forms.ts`): uma por data.
   - As perguntas vêm de um catálogo com versão (`core/domain/health-form/`). A ficha guarda
     os ids das respostas e a versão, nunca os rótulos; versão em uso não muda: texto ou
@@ -537,10 +537,10 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
     de outras pessoas, e os cuidados são os mesmos para todos.
   - Só a equipe preenche; a origem já é gravada (`source = staff`).
 - **Anotação clínica** (`clinical_notes`, `core/use-cases/clinical-notes.ts`): o que foi
-  feito numa visita, separado das observações (financeiras) do lançamento.
-  - De um atendimento (uma por atendimento; paciente e data são os do lançamento, mesmo
+  feito numa visita, separado das observações (financeiras) do atendimento.
+  - De um atendimento (uma por atendimento; paciente e data são os dele, mesmo
     que a data seja corrigida depois; antes do dia dele não há anotação) ou de uma visita
-    sem lançamento, com data até hoje. Paciente inativo não recebe anotação avulsa.
+    sem atendimento, com data até hoje. Paciente inativo não recebe anotação avulsa.
   - Pode ser alterada ou excluída só no dia em que foi escrita (`written_on`, no fuso da
     clínica). Depois trava (`DomainError("locked")`) e só recebe **complementos**, cada um
     com a mesma regra do dia; complemento é sempre da anotação original.
@@ -548,7 +548,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
     (`updated_by`).
   - Reenvio com o mesmo id (resposta perdida) grava o texto mais novo; se a anotação já
     mudou desde então, é recusado (`conflict`).
-  - Lançamento com anotação não é excluído nem troca de paciente.
+  - Atendimento com anotação não é excluído nem troca de paciente.
 - **Odontograma** (`tooth_records`, `core/domain/odontogram/`, `core/use-cases/tooth-records.ts`):
   dentes pela numeração FDI (11 a 48 permanentes, 51 a 85 decíduos).
   - Marcação = dente, faces, condição, tipo (encontrado, planejado, feito) e data até hoje.
@@ -585,7 +585,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   clínica é recusado.
 - **Lista de pacientes** (`searchPatients`): a idade sai do nascimento e de "hoje" no
   fuso da clínica, em anos completos, ou em meses antes do primeiro aniversário
-  (`ageText`). "Último atendimento" é a data do lançamento mais
+  (`ageText`). "Último atendimento" é a data do atendimento mais
   recente até hoje; "Próximo retorno" é a data prevista mais cedo entre os retornos
   em aberto (não agendado ou agendado), com a urgência da tela de Retornos
   (`openUrgency`); sem data em nenhum deles, "Sem data".

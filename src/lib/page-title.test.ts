@@ -3,8 +3,8 @@ import { clinicHead, failedScreen, pageTitle, rootTitle } from "./page-title.ts"
 
 describe("pageTitle", () => {
 	it("joins the screen, the clinic and the app", () => {
-		expect(pageTitle("Lançamentos", "Clínica Exemplo")).toBe(
-			"Lançamentos · Clínica Exemplo · GCOP",
+		expect(pageTitle("Atendimentos", "Clínica Exemplo")).toBe(
+			"Atendimentos · Clínica Exemplo · GCOP",
 		);
 		expect(pageTitle("Entrar")).toBe("Entrar · GCOP");
 		expect(pageTitle()).toBe("GCOP");

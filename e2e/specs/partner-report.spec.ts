@@ -28,7 +28,7 @@ import { figureOf } from "../support/screen.ts";
 
 const MONTHS = ["2027-01", "2027-02", "2027-03"];
 const UNASSIGNED_NOTE =
-	"Material de lançamentos sem parceiro: sai do lucro, mas não entra no relatório de nenhum parceiro.";
+	"Material de atendimentos sem parceiro: sai do lucro, mas não entra no relatório de nenhum parceiro.";
 
 function overviewRowText(row: ExpectedOverviewRow): RegExp {
 	const amounts = `Comissões ${brl(row.commission)} · Material ${brl(row.material)}`;

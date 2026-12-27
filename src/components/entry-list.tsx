@@ -59,7 +59,7 @@ export function EntryList({
 			{entries.map((entry) => (
 				<li key={entry.id}>
 					<Link
-						to="/$clinic/lancamentos/$entryId"
+						to="/$clinic/atendimentos/$entryId"
 						params={{ clinic, entryId: entry.id }}
 						preload={false}
 						className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-accent"
@@ -80,7 +80,7 @@ export function EntryList({
 
 function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean }) {
 	const what = entry.procedureName;
-	const title = hideWho ? (what ?? "Lançamento") : entry.patientName;
+	const title = hideWho ? (what ?? "Atendimento") : entry.patientName;
 	const details = [
 		formatDate(entry.date),
 		hideWho ? null : what,

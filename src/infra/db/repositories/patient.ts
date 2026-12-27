@@ -195,7 +195,7 @@ export function createPatientRepository(db: Db): PatientRepository {
 		async delete(clinicId, patientId) {
 			await rejecting(
 				"foreignKey",
-				"Este paciente tem lançamentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
+				"Este paciente tem atendimentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.",
 				() => db.delete(patients).where(byId(clinicId, patientId)),
 			);
 		},

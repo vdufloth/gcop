@@ -63,7 +63,7 @@ function nextDueText(dueDate: string): string {
 }
 
 const NOT_DELETABLE =
-	"Com lançamentos, retornos, fichas de saúde, anotações clínicas ou odontograma, o paciente não pode ser excluído, só desativado.";
+	"Com atendimentos, retornos, fichas de saúde, anotações clínicas ou odontograma, o paciente não pode ser excluído, só desativado.";
 
 function ownName(testInfo: TestInfo): string {
 	return uniqueName(testInfo, "Paciente Novo");
@@ -401,7 +401,7 @@ test.describe("ficha", () => {
 		await expect(page.getByText("Paciente desativado.")).toBeVisible();
 		await expect(page.getByRole("button", { name: "Reativar" })).toBeVisible();
 		// Inactive: no new entry and no new follow-up from the ficha.
-		await expect(page.getByRole("link", { name: "Novo lançamento" })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "Novo atendimento" })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "Novo retorno" })).toHaveCount(0);
 
 		await openPatients(page, WORKSHOP);

@@ -159,7 +159,7 @@ function VisitDialog({
 		<NewNoteDialog
 			{...props}
 			title="Nova anotação"
-			description="Para uma visita ou conversa sem lançamento. A de um atendimento é escrita no próprio lançamento."
+			description="Para uma conversa ou visita que não foi registrada como atendimento. A de um atendimento é escrita na página dele."
 			done="Anotação salva."
 			inputOf={(form, id) => ({
 				about: "visit",

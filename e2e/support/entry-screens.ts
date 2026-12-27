@@ -34,7 +34,7 @@ export async function interactive(element: Locator): Promise<void> {
  * Opens an address and waits for its heading (`page.goto` already waits for
  * the app to start); kept as the name the entry specs use.
  *
- * Example: `await openReady(page, "/oficina-lancamentos/lancamentos", "Lançamentos")`.
+ * Example: `await openReady(page, "/oficina-atendimentos/atendimentos", "Atendimentos")`.
  */
 export function openReady(
 	page: Page,
@@ -90,9 +90,9 @@ export async function fillEntry(page: Page, fields: EntryFields): Promise<void> 
 	await fillText(page, "Observações", fields.notes);
 }
 
-/** Opens "Novo lançamento" of a clinic, ready for typing. */
+/** Opens "Novo atendimento" of a clinic, ready for typing. */
 export async function openNewEntry(page: Page, slug: string): Promise<void> {
-	await openReady(page, `/${slug}/lancamentos/novo`, "Novo lançamento");
+	await openReady(page, `/${slug}/atendimentos/novo`, "Novo atendimento");
 }
 
 /**

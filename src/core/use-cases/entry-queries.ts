@@ -24,7 +24,7 @@ import { currentMonth } from "./shared.ts";
 
 type ReadRepos = Pick<Repositories, "entries" | "receipts" | "followUps">;
 
-export const ENTRY_NOT_FOUND = "Lançamento não encontrado.";
+export const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
 
 /** An entry with the names it points to and its settlement. */
 export interface EntryView extends EntryListItem {

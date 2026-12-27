@@ -43,7 +43,7 @@ export function statementColumns(
 	return [
 		{
 			key: "entries",
-			label: "Lançamentos",
+			label: "Atendimentos",
 			count: true,
 			value: (row) => row.entryCount,
 		},

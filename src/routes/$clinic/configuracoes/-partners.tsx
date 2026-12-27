@@ -83,7 +83,7 @@ export function PartnersList({
 			</div>
 			{partners.length === 0 ? (
 				<EmptyState title="Nenhum parceiro cadastrado.">
-					Parceiros recebem comissão sobre os lançamentos.
+					Parceiros recebem comissão sobre os atendimentos.
 				</EmptyState>
 			) : (
 				<Table>
@@ -141,7 +141,7 @@ export function PartnersList({
 					if (!open) setEditing(null);
 				}}
 				title={current ? "Editar parceiro" : "Novo parceiro"}
-				description="A comissão vale para os próximos lançamentos; os já criados mantêm o percentual da época."
+				description="A comissão vale para os próximos atendimentos; os já criados mantêm o percentual da época."
 				onSubmit={submit}
 			>
 				<FormField label="Nome" htmlFor="partner-name">
