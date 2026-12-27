@@ -1,6 +1,6 @@
+import { createAppointment } from "../../../src/core/use-cases/appointments.ts";
 import { addNote } from "../../../src/core/use-cases/clinical-notes.ts";
 import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
-import { createEntry } from "../../../src/core/use-cases/entries.ts";
 import { createFollowUp } from "../../../src/core/use-cases/follow-ups.ts";
 import {
 	GUARDED_PATIENT,
@@ -55,7 +55,7 @@ async function seedWidePatient(
 		guardianPhone,
 		birthDate,
 	});
-	await createEntry(kit.repos, context, {
+	await createAppointment(kit.repos, context, {
 		date: WIDE_PATIENT.visit,
 		patientId,
 		procedureId: registry.cleaning,

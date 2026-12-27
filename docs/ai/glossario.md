@@ -5,10 +5,10 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Português (interface) | Código | Observação |
 |---|---|---|
 | Clínica | `clinic` | o slug aparece na URL |
-| Atendimento | `entry` | a visita de um paciente, com valor, procedimento e saldo; até a fase 13 a tela dizia "Lançamento" |
+| Atendimento | `appointment` | a visita de um paciente, com valor, procedimento e saldo; até a fase 13 a tela dizia "Lançamento" |
 | Outra receita | `otherRevenue` | recebimento de um pagador, sem atendimento; guardado em `receipts` com `payer_id` |
 | A receber (outra receita) | `expectedDate`, `listExpectedRevenue` | combinada e ainda não paga: sem `date`, fora de todos os números |
-| Origem (do recebimento) | `source` (`entry` / `other`) | de um atendimento ou outra receita |
+| Origem (do recebimento) | `source` (`appointment` / `other`) | de um atendimento ou outra receita |
 | Recebimento | `receipt` | pagamento ou parcela |
 | Paciente | `patient` | |
 | Responsável | `guardian` (`GuardianDetails`) | mãe, pai e outros; o parentesco é `relationship` |
@@ -38,7 +38,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Não agendado / Agendado / Compareceu / Desistiu | `unscheduled` / `scheduled` / `attended` / `dropped` | situação (`status`); as duas primeiras são "em aberto" (`OPEN_FOLLOW_UP_STATUSES`), as outras "concluído" (`DONE_FOLLOW_UP_STATUSES`). "Agendado" exige data |
 | Data prevista | `dueDate` | opcional, menos em "Agendado" |
 | Atrasados / Próximos / Sem data / Mais adiante / Concluídos | `overdue` / `upcoming` / `undated` / `later` / `done` | urgência (`urgency()`), calculada da data, da situação e da antecedência do alerta; são as abas da tela |
-| Atendimento de origem | `entryId` (do retorno) | o atendimento que gerou o retorno, quando há |
+| Atendimento de origem | `appointmentId` (do retorno) | o atendimento que gerou o retorno, quando há |
 | Despesa (saída) | `expense` (`expenses`) | uma saída da clínica: vencimento, valor, categoria, "pago em" |
 | Vencimento | `dueDate` | conta no Resumo pelo mês dele |
 | Pago em | `paidDate` | vazio = a pagar; conta no fluxo de caixa pelo mês dele |

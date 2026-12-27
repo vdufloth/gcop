@@ -182,15 +182,16 @@ async function appMonths(
 	return months;
 }
 
-/** What entries still owe plus other revenue still expected. */
+/** What appointments still owe plus other revenue still expected. */
 async function owedCents(db: Db, context: ClinicContext): Promise<number> {
 	const repos = createRepositories(db);
 	const clinicId = context.clinic.id;
-	const entries = await repos.entries.list(clinicId, { order: "newest" });
+	const appointments = await repos.appointments.list(clinicId, { order: "newest" });
 	const expected = await repos.otherRevenues.listExpected(clinicId);
 	return (
-		entries.reduce(
-			(total, entry) => total + Math.max(0, entry.amountCents - entry.receivedCents),
+		appointments.reduce(
+			(total, { amountCents, receivedCents }) =>
+				total + Math.max(0, amountCents - receivedCents),
 			0,
 		) + expected.reduce((total, revenue) => total + revenue.amountCents, 0)
 	);

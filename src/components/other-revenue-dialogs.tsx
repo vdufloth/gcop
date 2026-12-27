@@ -11,7 +11,7 @@ import { OtherRevenueDialog } from "./other-revenue-dialog.tsx";
 import type { OtherRevenueValues } from "./other-revenue-fields.tsx";
 import { ReceiveRevenueDialog } from "./receive-revenue-dialog.tsx";
 import { RevenueInvoicesDialog } from "./revenue-invoices-dialog.tsx";
-import { useClinicOptions, useEntryChoices } from "./use-clinic.ts";
+import { useAppointmentChoices, useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
 /** Other revenue as the lists show it: what the form needs and who pays. */
@@ -40,7 +40,7 @@ export interface OtherRevenueDialogs {
 
 /**
  * State and wiring of the dialogs of other revenue (new, edit, receive, undo,
- * delete), like `useReceiptDialogs` for the payments of an entry.
+ * delete), like `useReceiptDialogs` for the payments of an appointment.
  *
  * Example: `const revenues = useOtherRevenueDialogs(clinic)`, then
  * `revenues.receive(row)` and `{revenues.dialogs}`.
@@ -50,7 +50,7 @@ export function useOtherRevenueDialogs(
 	{ onClosed }: { onClosed?: () => void } = {},
 ): OtherRevenueDialogs {
 	const reload = useSaved();
-	const choices = useEntryChoices();
+	const choices = useAppointmentChoices();
 	const clinicOptions = useClinicOptions();
 	const invoices = useInvoiceDialogs(clinic);
 	const [open, setOpen] = useState<Open>(null);

@@ -10,7 +10,7 @@ import type { PartnerReportSearch } from "./-report-search.ts";
 
 /**
  * Every partner's total of the month, each one a link to that partner's
- * report, and the material of entries without a partner, so the three totals
+ * report, and the material of appointments without a partner, so the three totals
  * are the month statement's commission, material and transfer.
  *
  * Example: `<TransfersOverview clinic="exemplo" transfers={transfers} names={undefined} />`.
@@ -127,7 +127,7 @@ function PartnerItem({
 	);
 }
 
-/** Material of entries registered without a partner: owed to no one's report. */
+/** Material of appointments registered without a partner: owed to no one's report. */
 function UnassignedItem({ row }: { row: TransferRow }) {
 	return (
 		<div className={ITEM}>

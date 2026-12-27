@@ -4,18 +4,18 @@ import type { IsoDate } from "./dates.ts";
 export type HistoryKind = "note" | "form" | "teeth" | "appointment" | "followUp";
 
 /** What each source needs to have to go on the timeline. */
-interface Sources<Note, Form, Teeth, Entry, FollowUp> {
+interface Sources<Note, Form, Teeth, Appointment, FollowUp> {
 	notes: readonly Note[];
 	forms: readonly Form[];
 	/** What was marked on the teeth, one item for each day. */
 	teeth: readonly Teeth[];
-	entries: readonly Entry[];
+	appointments: readonly Appointment[];
 	followUps: readonly FollowUp[];
 	/** What is dated after it did not happen yet. */
 	today: IsoDate;
 }
 
-export type HistoryItem<Note, Form, Teeth, Entry, FollowUp> = {
+export type HistoryItem<Note, Form, Teeth, Appointment, FollowUp> = {
 	/** Null for what never had a date (a follow-up closed without one). */
 	date: IsoDate | null;
 	/** More than one for a note about an appointment. */
@@ -24,7 +24,7 @@ export type HistoryItem<Note, Form, Teeth, Entry, FollowUp> = {
 	| { of: "note"; note: Note }
 	| { of: "form"; form: Form }
 	| { of: "teeth"; teeth: Teeth }
-	| { of: "appointment"; entry: Entry }
+	| { of: "appointment"; appointment: Appointment }
 	| { of: "followUp"; followUp: FollowUp }
 );
 
@@ -34,35 +34,37 @@ export type HistoryItem<Note, Form, Teeth, Entry, FollowUp> = {
  * note shows once, as the note. What is still to come is not history; a
  * follow-up closed before its date sits with what happened today.
  *
- * Example: `patientHistory({ notes, forms, teeth, entries, followUps, today })`.
+ * Example: `patientHistory({ notes, forms, teeth, appointments, followUps, today })`.
  */
 export function patientHistory<
-	Note extends { date: IsoDate; entry: { id: string } | null },
+	Note extends { date: IsoDate; appointment: { id: string } | null },
 	Form extends { date: IsoDate; status: string },
 	Teeth extends { date: IsoDate },
-	Entry extends { id: string; date: IsoDate },
+	Appointment extends { id: string; date: IsoDate },
 	FollowUp extends { dueDate: IsoDate | null; status: string },
 >({
 	notes,
 	forms,
 	teeth,
-	entries,
+	appointments,
 	followUps,
 	today,
-}: Sources<Note, Form, Teeth, Entry, FollowUp>): HistoryItem<
+}: Sources<Note, Form, Teeth, Appointment, FollowUp>): HistoryItem<
 	Note,
 	Form,
 	Teeth,
-	Entry,
+	Appointment,
 	FollowUp
 >[] {
-	const noted = new Set(notes.map((note) => note.entry?.id));
-	const items: HistoryItem<Note, Form, Teeth, Entry, FollowUp>[] = [
+	const noted = new Set(notes.map((note) => note.appointment?.id));
+	const items: HistoryItem<Note, Form, Teeth, Appointment, FollowUp>[] = [
 		// The latest written first, for those of the same day.
 		...[...notes].reverse().map((note) => ({
 			of: "note" as const,
 			date: note.date,
-			kinds: note.entry ? (["note", "appointment"] as const) : (["note"] as const),
+			kinds: note.appointment
+				? (["note", "appointment"] as const)
+				: (["note"] as const),
 			note,
 		})),
 		...forms
@@ -79,13 +81,13 @@ export function patientHistory<
 			kinds: ["teeth"] as const,
 			teeth: ofDay,
 		})),
-		...entries
-			.filter((entry) => entry.date <= today && !noted.has(entry.id))
-			.map((entry) => ({
+		...appointments
+			.filter((appointment) => appointment.date <= today && !noted.has(appointment.id))
+			.map((appointment) => ({
 				of: "appointment" as const,
-				date: entry.date,
+				date: appointment.date,
 				kinds: ["appointment"] as const,
-				entry,
+				appointment,
 			})),
 		...followUps
 			.filter(({ status }) => status === "attended" || status === "dropped")

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CirclePlus, Plus } from "lucide-react";
+import { AppointmentList, overpaidNote } from "../../components/appointment-list.tsx";
 import { MONEY_IN } from "../../components/clinic-nav.tsx";
 import { EmptyState } from "../../components/empty-state.tsx";
-import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
 import { ExpectedRevenueList } from "../../components/expected-revenue-list.tsx";
 import { FollowUpList } from "../../components/follow-up-list.tsx";
 import { useInvoiceDialogs } from "../../components/invoice-dialogs.tsx";
@@ -14,14 +14,14 @@ import { formatMonth } from "../../core/domain/dates.ts";
 import { formatBRL } from "../../core/domain/money.ts";
 import { counted } from "../../core/domain/text.ts";
 import { clinicHead } from "../../lib/page-title.ts";
+import { findOpenAppointments } from "../../server/appointments.functions.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
-import { findOpenEntries } from "../../server/entries.functions.ts";
 import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
 import { getPendingInvoices } from "../../server/invoices.functions.ts";
 import { getExpectedRevenue } from "../../server/other-revenues.functions.ts";
 
-/** How many open entries the home screen lists. */
-const OPEN_ENTRIES_SHOWN = 10;
+/** How many open appointments the home screen lists. */
+const OPEN_APPOINTMENTS_SHOWN = 10;
 /** How many invoices to issue it lists. */
 const PENDING_INVOICES_SHOWN = 5;
 
@@ -30,8 +30,8 @@ export const Route = createFileRoute("/$clinic/")({
 		const clinicSlug = params.clinic;
 		const [summary, open, expected, invoices, followUps] = await Promise.all([
 			getCurrentMonthSummary({ data: { clinicSlug } }),
-			findOpenEntries({
-				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
+			findOpenAppointments({
+				data: { clinicSlug, input: { limit: OPEN_APPOINTMENTS_SHOWN } },
 			}),
 			getExpectedRevenue({ data: { clinicSlug } }),
 			getPendingInvoices({
@@ -81,9 +81,9 @@ function Dashboard() {
 				/>
 			</div>
 			<p className="text-sm text-muted-foreground">
-				{counted(summary.entryCount, "atendimento", "atendimentos")} no mês. Faturamento
-				são as notas fiscais emitidas; Recebido segue a data do pagamento e Em aberto, a
-				data do atendimento.{" "}
+				{counted(summary.appointmentCount, "atendimento", "atendimentos")} no mês.
+				Faturamento são as notas fiscais emitidas; Recebido segue a data do pagamento e
+				Em aberto, a data do atendimento.{" "}
 				<Link
 					to="/$clinic/resumo/$month"
 					params={{ clinic, month: summary.month }}
@@ -108,14 +108,16 @@ function Dashboard() {
 			</div>
 
 			<h2 className="mt-2 font-medium">Atendimentos em aberto</h2>
-			{open.entries.length === 0 ? (
+			{open.appointments.length === 0 ? (
 				<EmptyState title="Nenhum atendimento em aberto." />
 			) : (
-				<EntryList clinic={clinic} entries={open.entries} />
+				<AppointmentList clinic={clinic} appointments={open.appointments} />
 			)}
 			{open.total.count > 0 ? (
 				<p className="text-sm text-muted-foreground">
-					{open.hasMore ? `Mostrando os ${open.entries.length} mais antigos. ` : null}
+					{open.hasMore
+						? `Mostrando os ${open.appointments.length} mais antigos. `
+						: null}
 					<Link
 						to="/$clinic/atendimentos/em-aberto"
 						params={{ clinic }}

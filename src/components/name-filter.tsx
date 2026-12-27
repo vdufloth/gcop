@@ -5,7 +5,7 @@ import { Input } from "./ui/input.tsx";
  * stays in the page: it never goes to the address, where names must not be.
  *
  * Example: `<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />`,
- * then `entries.filter((entry) => nameMatches(entry.patientName, name))`.
+ * then `appointments.filter((appointment) => nameMatches(appointment.patientName, name))`.
  */
 export function NameFilter({
 	label,

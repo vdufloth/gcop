@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { AppointmentList } from "../../../../components/appointment-list.tsx";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
-import { EntryList } from "../../../../components/entry-list.tsx";
 import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../../components/follow-up-list.tsx";
 import { HealthAlerts } from "../../../../components/health-alerts.tsx";
@@ -16,8 +16,8 @@ import { Tabs, TabsTrigger } from "../../../../components/ui/tabs.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../../components/use-search-filters.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
+import { getAppointmentsOf } from "../../../../server/appointments.functions.ts";
 import { getNotesOf } from "../../../../server/clinical-notes.functions.ts";
-import { getEntriesOf } from "../../../../server/entries.functions.ts";
 import { getPatientFollowUps } from "../../../../server/follow-ups.functions.ts";
 import { getHealthOf } from "../../../../server/health-forms.functions.ts";
 import { getPatientRecord } from "../../../../server/patients.functions.ts";
@@ -35,23 +35,23 @@ import {
 	patientTabFromSearch,
 } from "./-tabs.ts";
 
-/** How many of the latest entries the summary shows. */
-const LATEST_ENTRIES = 3;
+/** How many of the latest appointments the summary shows. */
+const LATEST_APPOINTMENTS = 3;
 
 export const Route = createFileRoute("/$clinic/pacientes/$patientId/")({
 	validateSearch: patientSearchFrom,
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
 		const patientId = params.patientId;
-		const [patient, entries, followUps, health, notes, teeth] = await Promise.all([
+		const [patient, appointments, followUps, health, notes, teeth] = await Promise.all([
 			getPatientRecord({ data: { clinicSlug, input: { id: patientId } } }),
-			getEntriesOf({ data: { clinicSlug, input: { patientId } } }),
+			getAppointmentsOf({ data: { clinicSlug, input: { patientId } } }),
 			getPatientFollowUps({ data: { clinicSlug, input: { patientId } } }),
 			getHealthOf({ data: { clinicSlug, input: { patientId } } }),
 			getNotesOf({ data: { clinicSlug, input: { patientId } } }),
 			getTeethOf({ data: { clinicSlug, input: { patientId } } }),
 		]);
-		return { patient, entries, followUps, health, notes, teeth };
+		return { patient, appointments, followUps, health, notes, teeth };
 	},
 	head: ({ match }) => clinicHead("Paciente", match),
 	component: PatientPage,
@@ -129,7 +129,7 @@ function PatientPage() {
 
 /** The registration, where the health form stands, and what is next and latest. */
 function Summary() {
-	const { patient, entries, followUps, health } = Route.useLoaderData();
+	const { patient, appointments, followUps, health } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const { today } = useClinicOptions();
 	const next = nextOpen(followUps);
@@ -147,22 +147,22 @@ function Summary() {
 				empty="Nenhum retorno em aberto."
 				followUps={next ? [next] : []}
 			/>
-			<Entries
+			<Appointments
 				title="Últimos atendimentos"
-				entries={entries.slice(0, LATEST_ENTRIES)}
-				hidden={entries.length - LATEST_ENTRIES}
+				appointments={appointments.slice(0, LATEST_APPOINTMENTS)}
+				hidden={appointments.length - LATEST_APPOINTMENTS}
 			/>
 			<PatientLifecycle clinic={clinic} patient={patient} />
 		</div>
 	);
 }
 
-/** Every entry and every follow-up of the patient. */
+/** Every appointment and every follow-up of the patient. */
 function Financial() {
-	const { entries, followUps } = Route.useLoaderData();
+	const { appointments, followUps } = Route.useLoaderData();
 	return (
 		<div className="flex flex-col gap-6">
-			<Entries title="Atendimentos" entries={entries} />
+			<Appointments title="Atendimentos" appointments={appointments} />
 			<FollowUps
 				title="Retornos"
 				empty="Nenhum retorno para este paciente."
@@ -184,13 +184,13 @@ function ListHeading({ title, children }: { title: string; children: ReactNode }
 
 type PatientData = ReturnType<typeof Route.useLoaderData>;
 
-function Entries({
+function Appointments({
 	title,
-	entries,
+	appointments,
 	hidden = 0,
 }: {
 	title: string;
-	entries: PatientData["entries"];
+	appointments: PatientData["appointments"];
 	/** How many more there are, on "Financeiro". */
 	hidden?: number;
 }) {
@@ -212,10 +212,10 @@ function Entries({
 					</Button>
 				) : null}
 			</ListHeading>
-			{entries.length === 0 ? (
+			{appointments.length === 0 ? (
 				<EmptyState title="Nenhum atendimento para este paciente." />
 			) : (
-				<EntryList clinic={clinic} entries={entries} hideWho />
+				<AppointmentList clinic={clinic} appointments={appointments} hideWho />
 			)}
 			{hidden > 0 ? (
 				<Link

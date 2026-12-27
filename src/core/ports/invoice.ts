@@ -2,9 +2,9 @@ import type { IsoDate } from "../domain/dates.ts";
 import type { InvoiceFinancials } from "../domain/invoice.ts";
 import type { Cents } from "../domain/money.ts";
 
-/** What an invoice was issued for: an entry, or other revenue. */
+/** What an invoice was issued for: an appointment, or other revenue. */
 export type InvoiceSource =
-	{ of: "entry"; entryId: string } | { of: "other"; revenueId: string };
+	{ of: "appointment"; appointmentId: string } | { of: "other"; revenueId: string };
 
 /** A "nota fiscal" the clinic issued. */
 export interface NewInvoice extends InvoiceFinancials {

@@ -7,11 +7,11 @@ import type { IsoDate } from "../domain/dates.ts";
 export interface NewClinicalNote {
 	id: string;
 	patientId: string;
-	/** The appointment it is about; null for a visit without an entry and for a complement. */
-	entryId: string | null;
+	/** The appointment it is about; null for a visit without one and for a complement. */
+	appointmentId: string | null;
 	/** The note this one complements. */
 	complementsId: string | null;
-	/** The day of the visit. With an entry, the entry's own date is what counts. */
+	/** The day of the visit. With an appointment, the appointment's own date is what counts. */
 	date: IsoDate;
 	/** The clinic's day it was written on: from the next day on it is locked. */
 	writtenOn: IsoDate;
@@ -30,7 +30,7 @@ export interface ClinicalNoteListItem extends ClinicalNoteRecord {
 	authorName: string | null;
 	/** The name of `updatedBy`. */
 	editorName: string | null;
-	entry: { date: IsoDate; procedureName: string | null } | null;
+	appointment: { date: IsoDate; procedureName: string | null } | null;
 }
 
 export interface ClinicalNoteRepository {
@@ -38,7 +38,10 @@ export interface ClinicalNoteRepository {
 	listOf(clinicId: string, patientId: string): Promise<ClinicalNoteListItem[]>;
 	findById(clinicId: string, noteId: string): Promise<ClinicalNoteRecord | null>;
 	/** The note of an appointment; there is one at most. */
-	findByEntry(clinicId: string, entryId: string): Promise<ClinicalNoteRecord | null>;
+	findByAppointment(
+		clinicId: string,
+		appointmentId: string,
+	): Promise<ClinicalNoteRecord | null>;
 	/** Refused with a `DomainError` when the appointment already has a note. */
 	insert(clinicId: string, note: NewClinicalNote): Promise<void>;
 	/** False: nothing was written (the note is no longer at `expectedVersion`). */

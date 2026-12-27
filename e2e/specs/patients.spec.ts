@@ -6,8 +6,8 @@ import {
 	settlementOf,
 } from "../model/calculator.ts";
 import {
+	APPOINTMENTS,
 	CLINIC,
-	ENTRIES,
 	FOLLOW_UP_ALERT_DAYS,
 	FOLLOW_UPS,
 	PATIENTS,
@@ -400,7 +400,7 @@ test.describe("ficha", () => {
 		await page.getByRole("button", { name: "Desativar" }).click();
 		await expect(page.getByText("Paciente desativado.")).toBeVisible();
 		await expect(page.getByRole("button", { name: "Reativar" })).toBeVisible();
-		// Inactive: no new entry and no new follow-up from the ficha.
+		// Inactive: no new appointment and no new follow-up from the ficha.
 		await expect(page.getByRole("link", { name: "Novo atendimento" })).toHaveCount(0);
 		await expect(page.getByRole("button", { name: "Novo retorno" })).toHaveCount(0);
 
@@ -484,12 +484,12 @@ test.describe("ficha", () => {
 		await expect(page.getByText("Nenhum paciente encontrado.")).toBeVisible();
 	});
 
-	test("shows the patient's entries, newest first, and follow-ups", async ({
+	test("shows the patient's appointments, newest first, and follow-ups", async ({
 		page,
 	}) => {
-		const entries = ENTRIES.filter((entry) => entry.patient === "teste1").sort((a, b) =>
-			b.date.localeCompare(a.date),
-		);
+		const appointments = APPOINTMENTS.filter(
+			(appointment) => appointment.patient === "teste1",
+		).sort((a, b) => b.date.localeCompare(a.date));
 		const followUps = FOLLOW_UPS.filter((followUp) => followUp.patient === "teste1");
 		await openSeededFicha(page);
 		await expect(page.getByText(NOT_DELETABLE)).toBeVisible();
@@ -498,12 +498,12 @@ test.describe("ficha", () => {
 		const rows = page
 			.getByRole("listitem")
 			.filter({ hasText: /Recebido|Nada recebido/ });
-		await expect(rows).toHaveCount(entries.length);
-		for (const [index, entry] of entries.entries()) {
+		await expect(rows).toHaveCount(appointments.length);
+		for (const [index, appointment] of appointments.entries()) {
 			const row = rows.nth(index);
-			await expect(row).toContainText(brDate(entry.date));
-			await expect(row).toContainText(brl(entry.amount));
-			await expect(row).toContainText(settlementOf(entry.key).status);
+			await expect(row).toContainText(brDate(appointment.date));
+			await expect(row).toContainText(brl(appointment.amount));
+			await expect(row).toContainText(settlementOf(appointment.key).status);
 		}
 		for (const followUp of followUps) {
 			const due = `Previsto para ${brDate(followUp.dueDate ?? "")}`;

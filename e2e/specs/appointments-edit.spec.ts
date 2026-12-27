@@ -1,29 +1,29 @@
 import type { Page } from "@playwright/test";
 import {
 	createAppointment,
-	expectEntryPage,
+	expectAppointmentPage,
 	expectForecast,
 	expectStatus,
-	fillEntry,
+	fillAppointment,
 	interactive,
 	listRows,
-	openNewEntry,
+	openNewAppointment,
 	openReady,
 	pickNewPatient,
-	receiveOnEntryPage,
-	saveEntryForm,
-} from "../support/entry-screens.ts";
+	receiveOnAppointmentPage,
+	saveAppointmentForm,
+} from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { figureOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
- * Editing and deleting an entry, and the writes that must stay safe: two tabs
- * on the same entry, a form opened again after a save, a save sent twice, a
+ * Editing and deleting an appointment, and the writes that must stay safe: two tabs
+ * on the same appointment, a form opened again after a save, a save sent twice, a
  * form left with something typed. Every test has a patient of its own.
  */
 
-const SLUG = WORKSHOPS.entriesEdit.slug;
+const SLUG = WORKSHOPS.appointmentsEdit.slug;
 const CONFLICT =
 	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
 
@@ -31,7 +31,7 @@ const amountField = (page: Page) => page.getByLabel("Valor", { exact: true });
 const saveButton = (page: Page) =>
 	page.getByRole("button", { name: "Salvar", exact: true });
 
-/** From the entry's page to its edit form, ready for typing. */
+/** From the appointment's page to its edit form, ready for typing. */
 async function openEdit(page: Page): Promise<void> {
 	await page.getByRole("link", { name: "Editar" }).click();
 	await expect(page.getByRole("heading", { name: "Editar atendimento" })).toBeVisible();
@@ -50,7 +50,7 @@ test.describe("editing", () => {
 			issued: false,
 		});
 		// First receipt under Parceira A at 40%.
-		await receiveOnEntryPage(page, { amount: "100", method: "Pix" });
+		await receiveOnAppointmentPage(page, { amount: "100", method: "Pix" });
 		const firstReceipt = page.getByText("Comissão R$ 40,00", { exact: true });
 		await expect(firstReceipt).toBeVisible();
 
@@ -59,9 +59,9 @@ test.describe("editing", () => {
 			"As mudanças valem para os próximos recebimentos; o recebimento já registrado mantém a comissão.",
 		);
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("40");
-		await fillEntry(page, { partner: "Parceira B", invoice: false });
+		await fillAppointment(page, { partner: "Parceira B", invoice: false });
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("25");
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 		await expect(page.getByText("Atendimento salvo.")).toBeVisible();
 
 		// Forecast with the new terms: no tax, 25% of 400,00.
@@ -77,7 +77,7 @@ test.describe("editing", () => {
 		await expect(firstReceipt).toBeVisible();
 
 		// The next receipt freezes the new terms: 25% of 300,00.
-		await receiveOnEntryPage(page, { method: "Dinheiro" });
+		await receiveOnAppointmentPage(page, { method: "Dinheiro" });
 		await expect(page.getByText("Comissão R$ 75,00", { exact: true })).toBeVisible();
 		await expect(firstReceipt).toBeVisible();
 		await expectStatus(page, "Pago");
@@ -88,7 +88,7 @@ test.describe("editing", () => {
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Menor");
 		await createAppointment(page, SLUG, patient, { amount: "100" });
-		await receiveOnEntryPage(page);
+		await receiveOnAppointmentPage(page);
 		await openEdit(page);
 		await amountField(page).fill("60");
 		await expect(
@@ -103,7 +103,7 @@ test.describe("editing", () => {
 			page.getByRole("heading", { name: "Editar atendimento" }),
 		).toBeVisible();
 		await page.getByRole("button", { name: "Salvar mesmo assim" }).click();
-		await expectEntryPage(page, patient);
+		await expectAppointmentPage(page, patient);
 		await expect(figureOf(page, "Valor")).toHaveText("R$ 60,00");
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 0,00");
 		await expect(page.getByText("pago a mais R$ 40,00")).toBeVisible();
@@ -117,10 +117,10 @@ test.describe("editing", () => {
 		await createAppointment(page, SLUG, patient, { amount: "100" });
 		await openEdit(page);
 		await amountField(page).fill("200");
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 		await expect(figureOf(page, "Valor")).toHaveText("R$ 200,00");
 
-		// A slow server: a form filled from a cached entry would sit there for a
+		// A slow server: a form filled from a cached appointment would sit there for a
 		// while, so the first value the field ever shows is the one read.
 		await page.route("**/_serverFn/**", async (route) => {
 			await new Promise((resolve) => setTimeout(resolve, 700));
@@ -131,19 +131,19 @@ test.describe("editing", () => {
 		expect(await amountField(page).inputValue()).toBe("200,00");
 	});
 
-	test("two tabs on the same entry: the second save is refused and can reload", async ({
+	test("two tabs on the same appointment: the second save is refused and can reload", async ({
 		page,
 		context,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Abas");
 		await createAppointment(page, SLUG, patient, { amount: "100" });
-		const entryUrl = page.url();
+		const appointmentUrl = page.url();
 		await openEdit(page);
 
 		const otherTab = await context.newPage();
-		await openReady(otherTab, `${entryUrl}/editar`, "Editar atendimento");
+		await openReady(otherTab, `${appointmentUrl}/editar`, "Editar atendimento");
 		await amountField(otherTab).fill("150");
-		await saveEntryForm(otherTab, patient);
+		await saveAppointmentForm(otherTab, patient);
 		await otherTab.close();
 
 		await page.getByLabel("Observações").fill("Escrito na aba antiga.");
@@ -159,7 +159,7 @@ test.describe("editing", () => {
 		await expect(amountField(page)).toHaveValue("150,00");
 		await expect(refusal).toBeHidden();
 		await page.getByLabel("Observações").fill("Escrito depois de recarregar.");
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 		await expect(figureOf(page, "Valor")).toHaveText("R$ 150,00");
 		await expect(figureOf(page, "Observações")).toHaveText(
 			"Escrito depois de recarregar.",
@@ -167,7 +167,7 @@ test.describe("editing", () => {
 	});
 });
 
-/** How many entries the current month lists for a patient. */
+/** How many appointments the current month lists for a patient. */
 async function expectListedOnce(page: Page, patient: string): Promise<void> {
 	await openReady(page, `/${SLUG}/atendimentos`, "Atendimentos");
 	await page.getByLabel("Filtrar por paciente").fill(patient);
@@ -176,23 +176,25 @@ async function expectListedOnce(page: Page, patient: string): Promise<void> {
 }
 
 test.describe("saving twice", () => {
-	test("a double click on Salvar creates one entry", async ({ page }, testInfo) => {
+	test("a double click on Salvar creates one appointment", async ({
+		page,
+	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Duplo");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "90" });
+		await fillAppointment(page, { amount: "90" });
 		await saveButton(page).dblclick();
-		await expectEntryPage(page, patient);
+		await expectAppointmentPage(page, patient);
 		await expectListedOnce(page, patient);
 	});
 
-	test("the same create request sent again answers the same entry and writes nothing", async ({
+	test("the same create request sent again answers the same appointment and writes nothing", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Repetido");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "90" });
+		await fillAppointment(page, { amount: "90" });
 		await page.getByRole("switch", { name: "Recebido agora" }).check();
 		// The form sends the ids it made when it opened; the write is this POST.
 		const sent = page.waitForRequest(
@@ -200,15 +202,15 @@ test.describe("saving twice", () => {
 		);
 		await saveButton(page).click();
 		const create = await sent;
-		await expectEntryPage(page, patient);
-		const entryId = page.url().split("/").pop() ?? "";
+		await expectAppointmentPage(page, patient);
+		const appointmentId = page.url().split("/").pop() ?? "";
 
 		const again = await page.request.post(create.url(), {
 			headers: await create.allHeaders(),
 			data: create.postDataBuffer() ?? undefined,
 		});
 		expect(again.status()).toBe(200);
-		expect(await again.text()).toContain(entryId);
+		expect(await again.text()).toContain(appointmentId);
 
 		await page.reload();
 		await expect(page.getByRole("button", { name: /^Editar recebimento/ })).toHaveCount(
@@ -231,7 +233,7 @@ test.describe("leaving the form", () => {
 		const backLink = page.getByRole("main").getByRole("link", { name: "Atendimentos" });
 		const list = page.getByRole("heading", { name: "Atendimentos", level: 1 });
 
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await amountField(page).fill("55");
 		await backLink.click();
 		await expect
@@ -246,7 +248,7 @@ test.describe("leaving the form", () => {
 		await expect(list).toBeVisible();
 		expect(questions).toHaveLength(2);
 
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await backLink.click();
 		await expect(list).toBeVisible();
 		expect(questions).toHaveLength(2);
@@ -257,12 +259,12 @@ test.describe("deleting", () => {
 	const blocked = (page: Page) =>
 		page.getByRole("dialog", { name: "Este atendimento não pode ser excluído" });
 
-	test("an entry with a receipt and a follow-up says why it cannot be deleted", async ({
+	test("an appointment with a receipt and a follow-up says why it cannot be deleted", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Preso");
 		await createAppointment(page, SLUG, patient, { amount: "100" });
-		await receiveOnEntryPage(page, { amount: "40" });
+		await receiveOnAppointmentPage(page, { amount: "40" });
 
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
 		await expect(blocked(page)).toContainText(
@@ -287,7 +289,7 @@ test.describe("deleting", () => {
 		);
 	});
 
-	test("an entry with nothing linked is deleted after a confirmation", async ({
+	test("an appointment with nothing linked is deleted after a confirmation", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Apagado");

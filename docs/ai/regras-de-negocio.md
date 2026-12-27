@@ -5,7 +5,7 @@ o código correspondente fica em `src/core/domain/` e cada regra tem teste.
 
 ## Conceitos
 
-- **Atendimento** (`entry` no código): a visita de um paciente (criança ou adulto), com
+- **Atendimento** (`appointment` no código): a visita de um paciente (criança ou adulto), com
   valor e, opcionalmente, um procedimento.
 - **Recebimento** (`receipt`): dinheiro que entrou. É um pagamento ou parcela de um
   atendimento **ou** uma outra receita, nunca os dois.
@@ -26,7 +26,7 @@ do parceiro vigentes naquele momento. Mudar a configuração depois **não** alt
 atendimentos existentes. O % de comissão pode ser informado manualmente em um
 atendimento específico. Sem parceiro, a comissão é 0.
 
-Na edição (`updateEntry`, `commissionRateToFreeze`):
+Na edição (`updateAppointment`, `commissionRateToFreeze`):
 
 - a **alíquota de imposto** nunca muda. A prévia usa a alíquota
   congelada na criação, não a atual da clínica; a nota fiscal tem a própria
@@ -36,7 +36,7 @@ Na edição (`updateEntry`, `commissionRateToFreeze`):
   o % de hoje, não o antigo). Tirar o parceiro zera a comissão. Um % digitado para o
   atendimento vale sobre tudo isso; informar % sem parceiro é erro;
 - o campo de comissão **esvaziado** na tela significa "padrão do parceiro": a tela
-  envia o % atual do parceiro (`typedCommission` em `-entry-draft.ts`); sem tocar no
+  envia o % atual do parceiro (`typedCommission` em `-appointment-draft.ts`); sem tocar no
   campo, vale o congelado.
 
 ## Termos congelados no recebimento — `receiptTermsOf`
@@ -56,7 +56,7 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 - O **material** continua inteiro no mês do atendimento e é atribuído ao parceiro
   atual do atendimento.
 
-## Atendimentos e recebimentos — `core/use-cases/{entries,receipts}.ts`
+## Atendimentos e recebimentos — `core/use-cases/{appointments,receipts}.ts`
 
 - **Valores:** o valor do atendimento e o do recebimento são maiores que zero (um
   atendimento de valor zero ficaria "em aberto" para sempre). O material a repassar vai
@@ -72,14 +72,14 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
   atendimento para menos do que já foi recebido. Nos dois casos a tela avisa e só
   grava depois de "Salvar mesmo assim".
 - **Confirmação em dois passos** (`core/domain/confirmation.ts`): `receiptConcerns` e
-  `entryConcerns` dizem o que merece aviso (pago a mais; data a mais de 1 ano de
+  `appointmentConcerns` dizem o que merece aviso (pago a mais; data a mais de 1 ano de
   hoje) e `mustConfirm` decide se a tela para e pergunta. Confirmar uma coisa não
   confirma outra: mudou o valor ou a data, a pergunta volta.
 - **Datas:** não há restrição entre a data do recebimento e a do atendimento (sinal
   adiantado é comum). A data de atendimento e de recebimento fica entre 01/01/2000 e
   hoje + 5 anos (`assertRecordDate`); a mais de 1 ano de hoje, a tela pede
   confirmação.
-- **Recebido agora:** `createEntry` aceita `receivedNow` (valor e forma de pagamento)
+- **Recebido agora:** `createAppointment` aceita `receivedNow` (valor e forma de pagamento)
   e grava o atendimento e o recebimento, com a data do atendimento, na mesma transação.
 - **Criação idempotente:** o formulário gera o id (UUID v7) ao abrir e o envia.
   Repetir a criação com o mesmo id na mesma clínica devolve o registro já gravado,
@@ -94,12 +94,12 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
   de atendimento: exclua e registre no atendimento certo.
 - **Excluir recebimento:** sempre permitido; o saldo do atendimento volta a subir.
 - **Excluir atendimento:** só sem recebimentos, notas fiscais, retornos ou anotação clínica; caso
-  contrário a mensagem pede para excluí-los antes (`deleteEntry`).
+  contrário a mensagem pede para excluí-los antes (`deleteAppointment`).
 - **Listas:** o mês da lista de atendimentos é o da data do atendimento, e o "recebido"
   dela soma tudo que já entrou desses atendimentos, em qualquer mês (igual ao "em
   aberto" do resumo). O mês da lista de recebimentos é o da data do recebimento
   (igual ao "recebido" do resumo). "Atendimentos em aberto" são os que têm valor maior
-  que o recebido, de qualquer mês, do mais antigo ao mais novo (`listOpenEntries`: o
+  que o recebido, de qualquer mês, do mais antigo ao mais novo (`listOpenAppointments`: o
   banco filtra e corta; `total` cobre todos). Os totais das listas saem de
   `core/domain/totals.ts`, somando recebimento a recebimento (o arredondamento é por
   recebimento), e a lista de recebimentos traz o total por forma de pagamento.
@@ -115,7 +115,7 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 
 ## Outras receitas — `core/use-cases/other-revenues.ts`
 
-- Ficam na tabela `receipts`, com `payer_id` e `description` no lugar de `entry_id`.
+- Ficam na tabela `receipts`, com `payer_id` e `description` no lugar de `appointment_id`.
   O pagador é um cadastro; o formulário também aceita o nome de um novo, criado na
   mesma transação (nome repetido é recusado).
 - **A receber:** sem `date`, com `expected_date` obrigatória. Não entra em Recebido,
@@ -398,7 +398,7 @@ marcada com o responsável.
 
 Criar (`createFollowUp`):
 
-- a partir de um atendimento (`entryId`: o paciente é o dele) ou direto para um paciente (`patientId`); paciente e atendimento são
+- a partir de um atendimento (`appointmentId`: o paciente é o dele) ou direto para um paciente (`patientId`); paciente e atendimento são
   buscados com a clínica;
 - **paciente inativo é recusado** em retorno novo (os retornos que ele já tem
   continuam podendo ser editados, concluídos e excluídos);
@@ -458,7 +458,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 - O parceiro é buscado dentro da clínica; id de outra clínica responde "não
   encontrado". Parceiro **inativo** continua tendo relatório.
 - Cada linha mostra o paciente (ou o pagador da outra receita), o procedimento (ou
-  a descrição) e a origem (`entryOrigin`: "Atendimento de …" ou "Outra receita"). Com `hidePatientNames`, o paciente vira iniciais (`nameInitials`:
+  a descrição) e a origem (`appointmentOrigin`: "Atendimento de …" ou "Outra receita"). Com `hidePatientNames`, o paciente vira iniciais (`nameInitials`:
   "Paciente Teste" → "P. T."); o pagador mantém o nome.
 - `listPartnerTransfers` dá a visão geral do mês: as linhas de `transferRows` (ativos,
   com zero se for o caso; inativos com movimento; "Sem parceiro" quando há material

@@ -5,14 +5,19 @@ import type { Answers } from "../domain/health-form/answers.ts";
 import { CURRENT_QUESTIONNAIRE } from "../domain/health-form/questionnaire.ts";
 import { newId } from "../domain/id.ts";
 import {
+	createAppointment,
+	deleteAppointment,
+	getAppointment,
+	updateAppointment,
+} from "./appointments.ts";
+import {
 	addNote,
 	deleteNote,
-	getAppointmentRecord,
+	getAppointmentClinicalRecord,
 	listPatientNotes,
 	updateNote,
 } from "./clinical-notes.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, deleteEntry, getEntry, updateEntry } from "./entries.ts";
 import { completeHealthForm, saveHealthForm, startHealthForm } from "./health-forms.ts";
 import {
 	createPatient,
@@ -25,7 +30,7 @@ let app: TestApp;
 let context: ClinicContext;
 let tomorrow: ClinicContext;
 let patientId: string;
-let entryId: string;
+let appointmentId: string;
 
 async function patient(name: string): Promise<string> {
 	const made = await createPatient(app.repos, context, { name });
@@ -33,15 +38,15 @@ async function patient(name: string): Promise<string> {
 	return made.id;
 }
 
-const ENTRY = { amountCents: 10_000, hasInvoice: false } as const;
+const APPOINTMENT = { amountCents: 10_000, hasInvoice: false } as const;
 
 beforeEach(async () => {
 	app = createTestApp();
 	context = await app.seedClinic("exemplo", "user-1");
 	tomorrow = { ...context, today: addDays(context.today, 1) };
 	patientId = await patient("Paciente Teste");
-	const entry = { ...ENTRY, date: "2027-03-10", patientId };
-	entryId = (await createEntry(app.repos, context, entry)).id;
+	const appointment = { ...APPOINTMENT, date: "2027-03-10", patientId };
+	appointmentId = (await createAppointment(app.repos, context, appointment)).id;
 });
 
 /** A health form completed today with these answers. */
@@ -64,12 +69,12 @@ async function completeFormWith(answers: Answers): Promise<void> {
 }
 
 const notes = (as = context) => listPatientNotes(app.repos, as, { patientId });
-const noteEntry = (text = "Profilaxia.") =>
-	addNote(app.repos, context, { about: "entry", entryId, text });
+const noteAppointment = (text = "Profilaxia.") =>
+	addNote(app.repos, context, { about: "appointment", appointmentId, text });
 
 describe("a note about an appointment", () => {
 	it("takes the patient and the date from it, and says who wrote it", async () => {
-		const { id } = await noteEntry("  Profilaxia.  ");
+		const { id } = await noteAppointment("  Profilaxia.  ");
 		expect(await notes()).toEqual([
 			{
 				id,
@@ -80,22 +85,22 @@ describe("a note about an appointment", () => {
 				editedBy: null,
 				version: 1,
 				editable: true,
-				entry: { id: entryId, procedureName: null },
+				appointment: { id: appointmentId, procedureName: null },
 				complements: [],
 			},
 		]);
 	});
 
 	it("is one per appointment, and sending the same one twice writes it once", async () => {
-		const note = { about: "entry", id: newId(), entryId, text: "Uma vez" };
+		const note = { about: "appointment", id: newId(), appointmentId, text: "Uma vez" };
 		await addNote(app.repos, context, note);
 		await addNote(app.repos, context, note);
 		expect(await notes()).toHaveLength(1);
-		await expect(noteEntry("Outra")).rejects.toThrow("já tem uma anotação");
+		await expect(noteAppointment("Outra")).rejects.toThrow("já tem uma anotação");
 	});
 
 	it("sent again after a lost answer, keeps what was typed since", async () => {
-		const note = { about: "entry", id: newId(), entryId } as const;
+		const note = { about: "appointment", id: newId(), appointmentId } as const;
 		await addNote(app.repos, context, { ...note, text: "Primeira." });
 		await addNote(app.repos, context, { ...note, text: "Primeira. E mais." });
 		expect(await notes()).toMatchObject([
@@ -113,50 +118,59 @@ describe("a note about an appointment", () => {
 	});
 
 	it("waits for the day of the appointment", async () => {
-		const later = { ...ENTRY, date: "2027-03-16", patientId };
-		const { id } = await createEntry(app.repos, context, later);
+		const later = { ...APPOINTMENT, date: "2027-03-16", patientId };
+		const { id } = await createAppointment(app.repos, context, later);
 		await expect(
-			addNote(app.repos, context, { about: "entry", entryId: id, text: "x" }),
+			addNote(app.repos, context, {
+				about: "appointment",
+				appointmentId: id,
+				text: "x",
+			}),
 		).rejects.toThrow("ainda não aconteceu");
 	});
 
 	it("follows the date of the appointment when that is corrected", async () => {
-		await noteEntry();
-		const { entry } = await getEntry(app.repos, context, { id: entryId });
-		await updateEntry(app.repos, context, {
-			...ENTRY,
-			id: entryId,
-			version: entry.version,
+		await noteAppointment();
+		const { appointment } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
+		await updateAppointment(app.repos, context, {
+			...APPOINTMENT,
+			id: appointmentId,
+			version: appointment.version,
 			date: "2027-03-11",
 			patientId,
 		});
 		expect((await notes())[0]?.date).toBe("2027-03-11");
 	});
 
-	it("keeps the entry from being deleted or given to another patient", async () => {
-		await noteEntry();
-		await expect(deleteEntry(app.repos, context, { id: entryId })).rejects.toThrow(
-			"Exclua a anotação antes",
-		);
-		await expect(deleteEntry(app.repos, tomorrow, { id: entryId })).rejects.toThrow(
-			"não pode ser excluído",
-		);
-		const { entry } = await getEntry(app.repos, context, { id: entryId });
+	it("keeps the appointment from being deleted or given to another patient", async () => {
+		await noteAppointment();
+		await expect(
+			deleteAppointment(app.repos, context, { id: appointmentId }),
+		).rejects.toThrow("Exclua a anotação antes");
+		await expect(
+			deleteAppointment(app.repos, tomorrow, { id: appointmentId }),
+		).rejects.toThrow("não pode ser excluído");
+		const { appointment } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		const other = await patient("Outro Paciente");
 		await expect(
-			updateEntry(app.repos, context, {
-				...ENTRY,
-				id: entryId,
-				version: entry.version,
+			updateAppointment(app.repos, context, {
+				...APPOINTMENT,
+				id: appointmentId,
+				version: appointment.version,
 				date: "2027-03-10",
 				patientId: other,
 			}),
 		).rejects.toThrow("não pode ser trocado");
 	});
 
-	it("is read on the entry with the patient's warnings, never the private one", async () => {
-		await noteEntry();
-		const record = () => getAppointmentRecord(app.repos, context, { entryId });
+	it("is read on the appointment with the patient's warnings, never the private one", async () => {
+		await noteAppointment();
+		const record = () =>
+			getAppointmentClinicalRecord(app.repos, context, { appointmentId });
 		expect(await record()).toMatchObject({
 			note: { text: "Profilaxia." },
 			warnings: null,
@@ -173,7 +187,7 @@ describe("a note about an appointment", () => {
 	});
 });
 
-describe("a note about a visit without an entry", () => {
+describe("a note about a visit without an appointment", () => {
 	const visit = (changes = {}) =>
 		addNote(app.repos, context, {
 			about: "visit",
@@ -185,7 +199,7 @@ describe("a note about a visit without an entry", () => {
 
 	it("has the date typed, never one to come", async () => {
 		await visit();
-		expect((await notes())[0]).toMatchObject({ date: "2027-03-01", entry: null });
+		expect((await notes())[0]).toMatchObject({ date: "2027-03-01", appointment: null });
 		await expect(visit({ date: "2027-03-16" })).rejects.toThrow("e hoje");
 	});
 
@@ -210,7 +224,7 @@ describe("a note about a visit without an entry", () => {
 
 describe("the end of the day it was written", () => {
 	it("until then the text can be corrected, over the version read", async () => {
-		const { id } = await noteEntry();
+		const { id } = await noteAppointment();
 		await updateNote(app.repos, context, { id, version: 1, text: "Corrigida." });
 		expect((await notes())[0]).toMatchObject({ text: "Corrigida.", version: 2 });
 		await expect(
@@ -219,7 +233,7 @@ describe("the end of the day it was written", () => {
 	});
 
 	it("says who else changed the text", async () => {
-		const { id } = await noteEntry();
+		const { id } = await noteAppointment();
 		await app.seedClinic("outra", "user-2");
 		const colleague = { ...context, userId: "user-2" };
 		await updateNote(app.repos, colleague, { id, version: 1, text: "Revista." });
@@ -230,7 +244,7 @@ describe("the end of the day it was written", () => {
 	});
 
 	it("until then it can be deleted, and takes no complement", async () => {
-		const { id } = await noteEntry();
+		const { id } = await noteAppointment();
 		await expect(
 			addNote(app.repos, context, { about: "note", noteId: id, text: "Mais" }),
 		).rejects.toThrow("é de hoje");
@@ -239,7 +253,7 @@ describe("the end of the day it was written", () => {
 	});
 
 	it("after it the text is locked and only complements are added", async () => {
-		const { id } = await noteEntry();
+		const { id } = await noteAppointment();
 		const locked = { code: "locked" };
 		const edit = { id, version: 1, text: "Outra" };
 		await expect(updateNote(app.repos, tomorrow, edit)).rejects.toMatchObject(locked);
@@ -262,11 +276,11 @@ describe("the end of the day it was written", () => {
 
 describe("another clinic", () => {
 	it("neither reads nor writes these notes", async () => {
-		const { id } = await noteEntry();
+		const { id } = await noteAppointment();
 		const other = await app.seedClinic("outra", "user-2");
 		expect(await notes(other)).toEqual([]);
 		await expect(
-			getAppointmentRecord(app.repos, other, { entryId }),
+			getAppointmentClinicalRecord(app.repos, other, { appointmentId }),
 		).rejects.toMatchObject({ code: "not_found" });
 		await expect(
 			updateNote(app.repos, other, { id, version: 1, text: "x" }),
@@ -275,7 +289,7 @@ describe("another clinic", () => {
 			code: "not_found",
 		});
 		await expect(
-			addNote(app.repos, other, { about: "entry", entryId, text: "x" }),
+			addNote(app.repos, other, { about: "appointment", appointmentId, text: "x" }),
 		).rejects.toThrow("Atendimento não encontrado");
 		await expect(
 			addNote(app.repos, other, { about: "note", noteId: id, text: "x" }),

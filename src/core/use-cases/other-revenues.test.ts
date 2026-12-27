@@ -257,16 +257,18 @@ describe("isolation", () => {
 		expect((await listExpectedRevenue(app.repos, other)).items).toEqual([]);
 	});
 
-	it("does not mix with the receipts of entries", async () => {
+	it("does not mix with the receipts of appointments", async () => {
 		const id = await create({ date: "2027-03-09" });
 		await expect(deleteReceipt(app.repos, context, { id })).rejects.toMatchObject({
 			code: "not_found",
 		});
-		const entryId = await seedAppointment(app, context, mine, {
+		const appointmentId = await seedAppointment(app, context, mine, {
 			receivedNow: { amountCents: 100 },
 		});
-		const paid = (await march()).receipts.find((item) => item.source.of === "entry");
-		expect(paid?.source).toMatchObject({ entryId });
+		const paid = (await march()).receipts.find(
+			(item) => item.source.of === "appointment",
+		);
+		expect(paid?.source).toMatchObject({ appointmentId });
 		await expect(
 			deleteOtherRevenue(app.repos, context, { id: paid?.id, version: 1 }),
 		).rejects.toMatchObject({ code: "not_found" });

@@ -3,11 +3,11 @@ import type { SeedKit, WorkshopRegistry } from "./seed-kit.ts";
 
 /**
  * What the workshop "oficina-edicao" needs beyond the common registrations:
- * nothing, the edit specs create their own entries.
+ * nothing, the edit specs create their own appointments.
  *
- * Example: `await seedEntriesEditWorkshop(kit, context, registry)`.
+ * Example: `await seedAppointmentsEditWorkshop(kit, context, registry)`.
  */
-export async function seedEntriesEditWorkshop(
+export async function seedAppointmentsEditWorkshop(
 	_kit: SeedKit,
 	_context: ClinicContext,
 	_registry: WorkshopRegistry,

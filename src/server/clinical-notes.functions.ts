@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
 	type AddNoteInput,
+	type AppointmentNoteInput,
 	addNote,
 	type DeleteNoteInput,
 	deleteNote,
-	type EntryNoteInput,
-	getAppointmentRecord,
+	getAppointmentClinicalRecord,
 	listPatientNotes,
 	type PatientNotesInput,
 	type UpdateNoteInput,
@@ -25,9 +25,11 @@ export const getNotesOf = createServerFn({ method: "GET" })
 
 export const getClinicalSideOf = createServerFn({ method: "GET" })
 	.middleware([withClinic])
-	.validator(clinicRequest<EntryNoteInput>())
+	.validator(clinicRequest<AppointmentNoteInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return orNotFound(() => getAppointmentRecord(repositories(), context, data.input));
+		return orNotFound(() =>
+			getAppointmentClinicalRecord(repositories(), context, data.input),
+		);
 	});
 
 export const writeNote = createServerFn({ method: "POST" })

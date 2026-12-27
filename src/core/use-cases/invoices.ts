@@ -36,7 +36,7 @@ import {
 } from "./shared.ts";
 
 type WriteRepos = Pick<Repositories, "transaction">;
-type SourceRepos = Pick<Repositories, "entries" | "otherRevenues">;
+type SourceRepos = Pick<Repositories, "appointments" | "otherRevenues">;
 
 const NOT_FOUND = "Nota fiscal não encontrada.";
 
@@ -51,7 +51,7 @@ const invoiceFields = {
 };
 
 const invoiceSource = z.discriminatedUnion("of", [
-	z.object({ of: z.literal("entry"), entryId: recordId }),
+	z.object({ of: z.literal("appointment"), appointmentId: recordId }),
 	z.object({ of: z.literal("other"), revenueId: recordId }),
 ]);
 
@@ -162,13 +162,13 @@ async function assertInvoiceable(
 	source: InvoiceSource,
 ): Promise<{ hasInvoice: boolean; amountCents: Cents }> {
 	const found =
-		source.of === "entry"
-			? await tx.entries.findById(clinicId, source.entryId)
+		source.of === "appointment"
+			? await tx.appointments.findById(clinicId, source.appointmentId)
 			: await tx.otherRevenues.findById(clinicId, source.revenueId);
 	if (!found) {
 		throw new DomainError(
 			"not_found",
-			source.of === "entry"
+			source.of === "appointment"
 				? "Atendimento não encontrado."
 				: "Recebimento não encontrado.",
 		);
@@ -203,7 +203,7 @@ async function assertStillMissing(
  *
  * Idempotent on `id`, like `registerReceipt`.
  *
- * Example: `createInvoice(repos, context, { source: { of: "entry", entryId },
+ * Example: `createInvoice(repos, context, { source: { of: "appointment", appointmentId },
  * issueDate: "2027-03-15", amountCents: 40_000 })` → `{ id }`.
  */
 export async function createInvoice(

@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { settlement } from "./entry.ts";
-import { entryTotals, nameMatches, receiptTotals, totalsByMethod } from "./totals.ts";
+import { settlement } from "./appointment.ts";
+import {
+	appointmentTotals,
+	nameMatches,
+	receiptTotals,
+	totalsByMethod,
+} from "./totals.ts";
 
-describe("entryTotals", () => {
+describe("appointmentTotals", () => {
 	it("sums open balances and overpayments apart", () => {
-		const entries = [
+		const appointments = [
 			{ amountCents: 10_000, settlement: settlement(10_000, 4000) },
 			{ amountCents: 10_000, settlement: settlement(10_000, 13_000) },
 			{ amountCents: 5000, settlement: settlement(5000, 0) },
 		];
-		expect(entryTotals(entries)).toEqual({
+		expect(appointmentTotals(appointments)).toEqual({
 			count: 3,
 			billedCents: 25_000,
 			receivedCents: 17_000,
@@ -19,7 +24,11 @@ describe("entryTotals", () => {
 	});
 
 	it("is all zeros for an empty list", () => {
-		expect(entryTotals([])).toMatchObject({ count: 0, openCents: 0, overpaidCents: 0 });
+		expect(appointmentTotals([])).toMatchObject({
+			count: 0,
+			openCents: 0,
+			overpaidCents: 0,
+		});
 	});
 });
 

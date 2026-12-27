@@ -137,7 +137,7 @@ export function InvoiceLines({
 	);
 }
 
-/** What came in from entries against other revenue, each a link to its receipts. */
+/** What came in from appointments against other revenue, each a link to its receipts. */
 export function SourceLines({
 	clinic,
 	month,
@@ -188,7 +188,7 @@ export function SourceLines({
 	);
 }
 
-/** The value of the month's entries, received or not, by procedure. */
+/** The value of the month's appointments, received or not, by procedure. */
 export function ProcedureLines({
 	rows,
 	totalCents,
@@ -207,7 +207,7 @@ export function ProcedureLines({
 					<Line
 						key={row.procedureId ?? ""}
 						label={row.procedureName ?? "Sem procedimento"}
-						note={counted(row.entryCount, "atendimento", "atendimentos")}
+						note={counted(row.appointmentCount, "atendimento", "atendimentos")}
 						cents={row.billedCents}
 					/>
 				))}
@@ -281,7 +281,7 @@ function PartnerTransferLine({
 }
 
 /**
- * What each partner is owed in the month, and the material of entries without
+ * What each partner is owed in the month, and the material of appointments without
  * a partner; the lines add up to commissions plus material of the result
  * above. A partner's row opens that partner's report.
  */

@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import type { Settlement } from "../core/domain/appointment.ts";
 import { formatDate, type IsoDate } from "../core/domain/dates.ts";
-import type { Settlement } from "../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
 import { SettlementBadge } from "./status-badge.tsx";
 
-/** What the lists show of an entry (a subset of the use cases' `EntryView`). */
-export interface EntryRow {
+/** What the lists show of an appointment (a subset of the use cases' `AppointmentView`). */
+export interface AppointmentRow {
 	id: string;
 	date: IsoDate;
 	patientName: string;
@@ -36,40 +36,40 @@ export function overpaidNote(overpaidCents: Cents): string | undefined {
 }
 
 /**
- * Entries as a list of links to their detail: date, patient,
+ * Appointments as a list of links to their detail: date, patient,
  * procedure, partner and invoice, amount, received and the
- * status badge (the phone's form; wide screens use `EntryTable` where the
+ * status badge (the phone's form; wide screens use `AppointmentTable` where the
  * list can be long). The rows do not preload the detail on hover or touch: a
  * list has dozens of them.
  *
- * Example: `<EntryList clinic="exemplo" entries={month.entries} />`.
+ * Example: `<AppointmentList clinic="exemplo" appointments={month.appointments} />`.
  */
-export function EntryList({
+export function AppointmentList({
 	clinic,
-	entries,
+	appointments,
 	hideWho = false,
 }: {
 	clinic: string;
-	entries: EntryRow[];
+	appointments: AppointmentRow[];
 	/** On a patient's own page the name would only repeat. */
 	hideWho?: boolean;
 }) {
 	return (
 		<ul className="divide-y rounded-lg border">
-			{entries.map((entry) => (
-				<li key={entry.id}>
+			{appointments.map((appointment) => (
+				<li key={appointment.id}>
 					<Link
-						to="/$clinic/atendimentos/$entryId"
-						params={{ clinic, entryId: entry.id }}
+						to="/$clinic/atendimentos/$appointmentId"
+						params={{ clinic, appointmentId: appointment.id }}
 						preload={false}
 						className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-accent"
 					>
-						<EntryRowText entry={entry} hideWho={hideWho} />
+						<AppointmentRowText appointment={appointment} hideWho={hideWho} />
 						<span className="flex shrink-0 flex-col items-end gap-1">
 							<span className="font-medium tabular-nums">
-								{formatBRL(entry.amountCents)}
+								{formatBRL(appointment.amountCents)}
 							</span>
-							<SettlementBadge status={entry.settlement.status} />
+							<SettlementBadge status={appointment.settlement.status} />
 						</span>
 					</Link>
 				</li>
@@ -78,14 +78,20 @@ export function EntryList({
 	);
 }
 
-function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean }) {
-	const what = entry.procedureName;
-	const title = hideWho ? (what ?? "Atendimento") : entry.patientName;
+function AppointmentRowText({
+	appointment,
+	hideWho,
+}: {
+	appointment: AppointmentRow;
+	hideWho: boolean;
+}) {
+	const what = appointment.procedureName;
+	const title = hideWho ? (what ?? "Atendimento") : appointment.patientName;
 	const details = [
-		formatDate(entry.date),
+		formatDate(appointment.date),
 		hideWho ? null : what,
-		entry.partnerName,
-		entry.hasInvoice ? "com NF" : null,
+		appointment.partnerName,
+		appointment.hasInvoice ? "com NF" : null,
 	].filter(Boolean);
 	return (
 		<span className="flex min-w-0 flex-col gap-0.5">
@@ -94,7 +100,7 @@ function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean })
 				{details.join(" · ")}
 			</span>
 			<span className="text-sm text-muted-foreground tabular-nums">
-				{settlementText(entry.settlement)}
+				{settlementText(appointment.settlement)}
 			</span>
 		</span>
 	);

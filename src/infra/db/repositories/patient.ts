@@ -4,8 +4,8 @@ import type { PatientRepository, PatientSearch } from "../../../core/ports/patie
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
 import {
+	appointments,
 	clinicalNotes,
-	entries,
 	followUps,
 	healthForms,
 	patientGuardians,
@@ -152,11 +152,14 @@ export function createPatientRepository(db: Db): PatientRepository {
 			return saved.length > 0;
 		},
 		async countLinks(clinicId, patientId) {
-			const [entryCount, followUpCount, healthFormCount, noteCount, toothCount] =
+			const [appointmentCount, followUpCount, healthFormCount, noteCount, toothCount] =
 				await Promise.all([
 					db.$count(
-						entries,
-						and(eq(entries.clinicId, clinicId), eq(entries.patientId, patientId)),
+						appointments,
+						and(
+							eq(appointments.clinicId, clinicId),
+							eq(appointments.patientId, patientId),
+						),
 					),
 					db.$count(
 						followUps,
@@ -185,7 +188,7 @@ export function createPatientRepository(db: Db): PatientRepository {
 					),
 				]);
 			return {
-				entries: entryCount,
+				appointments: appointmentCount,
 				followUps: followUpCount,
 				healthForms: healthFormCount,
 				clinicalNotes: noteCount,

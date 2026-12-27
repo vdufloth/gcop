@@ -1,4 +1,4 @@
-import type { Settlement } from "./entry.ts";
+import type { Settlement } from "./appointment.ts";
 import type { Cents } from "./money.ts";
 import { searchKey } from "./text.ts";
 
@@ -8,37 +8,37 @@ import { searchKey } from "./text.ts";
  * same numbers.
  */
 
-export interface EntryTotals {
+export interface AppointmentTotals {
 	count: number;
 	billedCents: Cents;
-	/** Everything received for the listed entries, in any month. */
+	/** Everything received for the listed appointments, in any month. */
 	receivedCents: Cents;
-	/** Sum of the balances still to receive; overpaid entries count as zero. */
+	/** Sum of the balances still to receive; overpaid appointments count as zero. */
 	openCents: Cents;
-	/** Sum of what was received beyond the amount of overpaid entries. */
+	/** Sum of what was received beyond the amount of overpaid appointments. */
 	overpaidCents: Cents;
 }
 
 /**
- * Example: `entryTotals([{ amountCents: 10_000, settlement: settlement(10_000, 4000) }])`
+ * Example: `appointmentTotals([{ amountCents: 10_000, settlement: settlement(10_000, 4000) }])`
  * → `{ count: 1, billedCents: 10_000, receivedCents: 4000, openCents: 6000, overpaidCents: 0 }`.
  */
-export function entryTotals(
-	entries: Iterable<{ amountCents: Cents; settlement: Settlement }>,
-): EntryTotals {
-	const totals: EntryTotals = {
+export function appointmentTotals(
+	appointments: Iterable<{ amountCents: Cents; settlement: Settlement }>,
+): AppointmentTotals {
+	const totals: AppointmentTotals = {
 		count: 0,
 		billedCents: 0,
 		receivedCents: 0,
 		openCents: 0,
 		overpaidCents: 0,
 	};
-	for (const entry of entries) {
+	for (const appointment of appointments) {
 		totals.count += 1;
-		totals.billedCents += entry.amountCents;
-		totals.receivedCents += entry.settlement.receivedCents;
-		totals.openCents += entry.settlement.openCents;
-		totals.overpaidCents += entry.settlement.overpaidCents;
+		totals.billedCents += appointment.amountCents;
+		totals.receivedCents += appointment.settlement.receivedCents;
+		totals.openCents += appointment.settlement.openCents;
+		totals.overpaidCents += appointment.settlement.overpaidCents;
 	}
 	return totals;
 }

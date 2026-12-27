@@ -2,11 +2,11 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { overpaidNote } from "../../../../components/appointment-list.tsx";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { ConfirmDialog, NoticeDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
-import { overpaidNote } from "../../../../components/entry-list.tsx";
 import type { FollowUpTarget } from "../../../../components/follow-up-dialog.tsx";
 import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../../components/follow-up-list.tsx";
@@ -28,29 +28,32 @@ import { invoiceTotals } from "../../../../core/domain/invoice.ts";
 import { type Cents, formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { InvoiceListItem } from "../../../../core/ports/index.ts";
-import type { EntryView } from "../../../../core/use-cases/entries.ts";
+import type { AppointmentView } from "../../../../core/use-cases/appointments.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
+import {
+	getAppointmentDetail,
+	removeAppointment,
+} from "../../../../server/appointments.functions.ts";
 import { getClinicalSideOf } from "../../../../server/clinical-notes.functions.ts";
-import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
-import { EntryNote } from "./-clinical-note.tsx";
+import { AppointmentNote } from "./-clinical-note.tsx";
 
-export const Route = createFileRoute("/$clinic/atendimentos/$entryId/")({
-	// The entry with its receipts and follow-ups, and its clinical side.
+export const Route = createFileRoute("/$clinic/atendimentos/$appointmentId/")({
+	// The appointment with its receipts and follow-ups, and its clinical side.
 	loader: async ({ params }) => {
-		const { clinic: clinicSlug, entryId } = params;
+		const { clinic: clinicSlug, appointmentId } = params;
 		const [detail, clinical] = await Promise.all([
-			getEntryDetail({ data: { clinicSlug, input: { id: entryId } } }),
-			getClinicalSideOf({ data: { clinicSlug, input: { entryId } } }),
+			getAppointmentDetail({ data: { clinicSlug, input: { id: appointmentId } } }),
+			getClinicalSideOf({ data: { clinicSlug, input: { appointmentId } } }),
 		]);
 		return { ...detail, clinical };
 	},
 	head: ({ match }) => clinicHead("Atendimento", match),
-	component: EntryDetail,
+	component: AppointmentDetail,
 	notFoundComponent: ClinicNotFound,
 });
 
-function EntryDetail() {
-	const { entry, forecast, receipts, invoices, missingInvoiceCents, ...rest } =
+function AppointmentDetail() {
+	const { appointment, forecast, receipts, invoices, missingInvoiceCents, ...rest } =
 		Route.useLoaderData();
 	const { followUps, clinical } = rest;
 	const { clinic } = Route.useParams();
@@ -63,55 +66,55 @@ function EntryDetail() {
 				<BackLink
 					to="/$clinic/atendimentos"
 					params={{ clinic }}
-					search={listSearchOf(entry)}
+					search={listSearchOf(appointment)}
 				>
 					Atendimentos
 				</BackLink>
 				<PageHeader
-					title={entry.patientName}
-					description={`Atendimento · ${formatDate(entry.date)}`}
+					title={appointment.patientName}
+					description={`Atendimento · ${formatDate(appointment.date)}`}
 				>
-					<SettlementBadge status={entry.settlement.status} />
+					<SettlementBadge status={appointment.settlement.status} />
 				</PageHeader>
 				<HealthAlerts warnings={clinical.warnings} />
-				<EntryActions
+				<AppointmentActions
 					clinic={clinic}
-					entry={entry}
+					appointment={appointment}
 					blockers={{
 						receipts: receipts.length,
 						invoices: invoices.length,
 						followUps: followUps.length,
 						note: clinical.note,
 					}}
-					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
-					onPlanFollowUp={() => followUpDialogs.add(followUpTargetOf(entry))}
+					onReceive={() => receiptDialogs.add(receiptTargetOf(appointment))}
+					onPlanFollowUp={() => followUpDialogs.add(followUpTargetOf(appointment))}
 				/>
 			</div>
-			<EntryNote
+			<AppointmentNote
 				clinic={clinic}
-				entryId={entry.id}
-				patientId={entry.patientId}
-				date={entry.date}
+				appointmentId={appointment.id}
+				patientId={appointment.patientId}
+				date={appointment.date}
 				note={clinical.note}
 			/>
 			<StatCards
 				cards={[
-					{ label: "Valor", valueCents: entry.amountCents },
-					{ label: "Recebido", valueCents: entry.settlement.receivedCents },
+					{ label: "Valor", valueCents: appointment.amountCents },
+					{ label: "Recebido", valueCents: appointment.settlement.receivedCents },
 					{
 						label: "Em aberto",
-						valueCents: entry.settlement.openCents,
-						note: overpaidNote(entry.settlement.overpaidCents),
+						valueCents: appointment.settlement.openCents,
+						note: overpaidNote(appointment.settlement.overpaidCents),
 					},
 				]}
 			/>
-			<EntryData clinic={clinic} entry={entry} />
+			<AppointmentData clinic={clinic} appointment={appointment} />
 			<h2 className="font-medium">Previsto</h2>
 			<ForecastSummary
 				forecast={forecast}
-				hasInvoice={entry.hasInvoice}
-				taxRateBps={entry.taxRateBps}
-				commissionRateBps={entry.commissionRateBps}
+				hasInvoice={appointment.hasInvoice}
+				taxRateBps={appointment.taxRateBps}
+				commissionRateBps={appointment.commissionRateBps}
 			/>
 			<h2 className="font-medium">Recebimentos</h2>
 			{receipts.length === 0 ? (
@@ -124,9 +127,9 @@ function EntryDetail() {
 					onDelete={receiptDialogs.remove}
 				/>
 			)}
-			<EntryInvoices
+			<AppointmentInvoices
 				clinic={clinic}
-				entry={entry}
+				appointment={appointment}
 				invoices={invoices}
 				missingCents={missingInvoiceCents}
 			/>
@@ -148,28 +151,28 @@ function EntryDetail() {
 }
 
 /**
- * The entry's invoices and what is still to be issued; nothing at all for an
- * entry without invoice.
+ * The appointment's invoices and what is still to be issued; nothing at all for an
+ * appointment without invoice.
  */
-function EntryInvoices({
+function AppointmentInvoices({
 	clinic,
-	entry,
+	appointment,
 	invoices,
 	missingCents,
 }: {
 	clinic: string;
-	entry: EntryView;
+	appointment: AppointmentView;
 	invoices: InvoiceListItem[];
 	missingCents: Cents;
 }) {
 	const dialogs = useInvoiceDialogs(clinic);
-	if (!entry.hasInvoice && invoices.length === 0) return dialogs.dialogs;
+	if (!appointment.hasInvoice && invoices.length === 0) return dialogs.dialogs;
 	const target = {
-		source: { of: "entry" as const, entryId: entry.id },
-		who: entry.patientName,
+		source: { of: "appointment" as const, appointmentId: appointment.id },
+		who: appointment.patientName,
 		missingCents,
 	};
-	const excess = invoiceTotals(invoices).invoicedCents - entry.amountCents;
+	const excess = invoiceTotals(invoices).invoicedCents - appointment.amountCents;
 	return (
 		<Section
 			title="Notas fiscais"
@@ -186,7 +189,7 @@ function EntryInvoices({
 			) : (
 				<InvoiceList clinic={clinic} invoices={invoices} actions={dialogs} />
 			)}
-			{entry.hasInvoice ? (
+			{appointment.hasInvoice ? (
 				<div className="flex flex-wrap gap-2">
 					{missingCents > 0 ? (
 						<Button
@@ -209,21 +212,25 @@ function EntryInvoices({
 	);
 }
 
-/** The list opens on the entry's month when coming back. */
-function listSearchOf(entry: EntryView): { month: string } {
-	return { month: monthOf(entry.date) };
+/** The list opens on the appointment's month when coming back. */
+function listSearchOf(appointment: AppointmentView): { month: string } {
+	return { month: monthOf(appointment.date) };
 }
 
-/** The entry as the origin of a new follow-up. */
-function followUpTargetOf(entry: EntryView): FollowUpTarget {
+/** The appointment as the origin of a new follow-up. */
+function followUpTargetOf(appointment: AppointmentView): FollowUpTarget {
 	return {
-		patientId: entry.patientId,
-		patientName: entry.patientName,
-		entry: { id: entry.id, date: entry.date, procedureName: entry.procedureName },
+		patientId: appointment.patientId,
+		patientName: appointment.patientName,
+		appointment: {
+			id: appointment.id,
+			date: appointment.date,
+			procedureName: appointment.procedureName,
+		},
 	};
 }
 
-/** What keeps an entry from being deleted. */
+/** What keeps an appointment from being deleted. */
 interface DeleteBlockers {
 	receipts: number;
 	invoices: number;
@@ -240,7 +247,7 @@ function joined(items: string[]): string {
 }
 
 /**
- * Why the entry cannot be deleted, or null when it can.
+ * Why the appointment cannot be deleted, or null when it can.
  *
  * Example: `{ receipts: 2, invoices: 0, followUps: 0, note: null }` → "Ele tem 2 recebimentos. Exclua-os
  * antes, ou edite o atendimento."
@@ -268,15 +275,15 @@ function deleteBlockedBecause(blockers: DeleteBlockers): string | null {
 	return `Ele tem ${joined(links)}. ${first} antes, ou edite o atendimento.`;
 }
 
-function EntryActions({
+function AppointmentActions({
 	clinic,
-	entry,
+	appointment,
 	blockers,
 	onReceive,
 	onPlanFollowUp,
 }: {
 	clinic: string;
-	entry: EntryView;
+	appointment: AppointmentView;
 	blockers: DeleteBlockers;
 	onReceive: () => void;
 	onPlanFollowUp: () => void;
@@ -289,8 +296,8 @@ function EntryActions({
 			</Button>
 			<Button size="sm" variant="outline" asChild>
 				<Link
-					to="/$clinic/atendimentos/$entryId/editar"
-					params={{ clinic, entryId: entry.id }}
+					to="/$clinic/atendimentos/$appointmentId/editar"
+					params={{ clinic, appointmentId: appointment.id }}
 					preload={false}
 				>
 					<Pencil aria-hidden="true" />
@@ -301,19 +308,23 @@ function EntryActions({
 				<CalendarPlus aria-hidden="true" />
 				Agendar retorno
 			</Button>
-			<DeleteEntryButton clinic={clinic} entry={entry} blockers={blockers} />
+			<DeleteAppointmentButton
+				clinic={clinic}
+				appointment={appointment}
+				blockers={blockers}
+			/>
 		</div>
 	);
 }
 
-/** "Excluir": asks to confirm, or says up front why the entry cannot be deleted. */
-function DeleteEntryButton({
+/** "Excluir": asks to confirm, or says up front why the appointment cannot be deleted. */
+function DeleteAppointmentButton({
 	clinic,
-	entry,
+	appointment,
 	blockers,
 }: {
 	clinic: string;
-	entry: EntryView;
+	appointment: AppointmentView;
 	blockers: DeleteBlockers;
 }) {
 	const navigate = useNavigate();
@@ -322,15 +333,15 @@ function DeleteEntryButton({
 	const blocked = deleteBlockedBecause(blockers);
 
 	async function remove(): Promise<SubmitOutcome> {
-		const result = await removeEntry({
-			data: { clinicSlug: clinic, input: { id: entry.id } },
+		const result = await removeAppointment({
+			data: { clinicSlug: clinic, input: { id: appointment.id } },
 		});
 		if (!result.ok) return failureOf(result);
 		await navigate({
 			to: "/$clinic/atendimentos",
 			params: { clinic },
-			search: listSearchOf(entry),
-			// A note typed and not saved went with the entry: nothing left to ask.
+			search: listSearchOf(appointment),
+			// A note typed and not saved went with the appointment: nothing left to ask.
 			ignoreBlocker: true,
 		});
 		// After leaving: reloading this page first would answer "not found".
@@ -367,17 +378,28 @@ function DeleteEntryButton({
 	);
 }
 
-function EntryData({ clinic, entry }: { clinic: string; entry: EntryView }) {
+function AppointmentData({
+	clinic,
+	appointment,
+}: {
+	clinic: string;
+	appointment: AppointmentView;
+}) {
 	const fields: { label: string; value: ReactNode }[] = [
-		{ label: "Paciente", value: <PatientLink clinic={clinic} entry={entry} /> },
-		{ label: "Procedimento", value: entry.procedureName },
-		{ label: "Parceiro", value: entry.partnerName },
+		{
+			label: "Paciente",
+			value: <PatientLink clinic={clinic} appointment={appointment} />,
+		},
+		{ label: "Procedimento", value: appointment.procedureName },
+		{ label: "Parceiro", value: appointment.partnerName },
 		{
 			label: "Nota fiscal",
-			value: entry.hasInvoice ? `Sim (${formatPercent(entry.taxRateBps)})` : "Não",
+			value: appointment.hasInvoice
+				? `Sim (${formatPercent(appointment.taxRateBps)})`
+				: "Não",
 		},
-		{ label: "Material a repassar", value: formatBRL(entry.materialCents) },
-		{ label: "Observações", value: entry.notes },
+		{ label: "Material a repassar", value: formatBRL(appointment.materialCents) },
+		{ label: "Observações", value: appointment.notes },
 	];
 	return (
 		<dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
@@ -393,14 +415,20 @@ function EntryData({ clinic, entry }: { clinic: string; entry: EntryView }) {
 	);
 }
 
-function PatientLink({ clinic, entry }: { clinic: string; entry: EntryView }) {
+function PatientLink({
+	clinic,
+	appointment,
+}: {
+	clinic: string;
+	appointment: AppointmentView;
+}) {
 	return (
 		<Link
 			to="/$clinic/pacientes/$patientId"
-			params={{ clinic, patientId: entry.patientId }}
+			params={{ clinic, patientId: appointment.patientId }}
 			className="underline underline-offset-4"
 		>
-			{entry.patientName}
+			{appointment.patientName}
 		</Link>
 	);
 }

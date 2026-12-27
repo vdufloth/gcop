@@ -1,17 +1,17 @@
+import type { ReceiptTerms } from "../domain/appointment.ts";
 import type { IsoDate } from "../domain/dates.ts";
-import type { ReceiptTerms } from "../domain/entry.ts";
 import type { Cents } from "../domain/money.ts";
 
-/** A payment (or installment) of an entry. */
+/** A payment (or installment) of an appointment. */
 export interface NewReceipt {
 	id: string;
-	entryId: string;
+	appointmentId: string;
 	date: IsoDate;
 	amountCents: Cents;
 	paymentMethodId: string | null;
 	notes: string | null;
 	/**
-	 * The entry's commission rate and partner at the
+	 * The appointment's commission rate and partner at the
 	 * moment the receipt was registered. Written once; no edit changes it.
 	 */
 	terms: ReceiptTerms;
@@ -22,28 +22,28 @@ export interface ReceiptRecord extends NewReceipt {
 	version: number;
 }
 
-/** What an edit may change; a receipt never moves to another entry nor gets new terms. */
+/** What an edit may change; a receipt never moves to another appointment nor gets new terms. */
 export type ReceiptChanges = Pick<
 	NewReceipt,
 	"date" | "amountCents" | "paymentMethodId" | "notes"
 >;
 
-/** The entry a receipt belongs to, as far as lists and dialogs need it. */
-export interface ReceiptEntry {
+/** The appointment a receipt belongs to, as far as lists and dialogs need it. */
+export interface ReceiptAppointment {
 	date: IsoDate;
 	amountCents: Cents;
-	/** Everything received for the entry so far, this receipt included. */
+	/** Everything received for the appointment so far, this receipt included. */
 	receivedCents: Cents;
 	patientName: string;
 	procedureName: string | null;
 }
 
 /**
- * Where received money came from: an entry, or a payer directly ("outra
+ * Where received money came from: an appointment, or a payer directly ("outra
  * receita", see `other-revenue.ts`).
  */
 export type ReceiptSource =
-	| { of: "entry"; entryId: string; entry: ReceiptEntry }
+	| { of: "appointment"; appointmentId: string; appointment: ReceiptAppointment }
 	| {
 			of: "other";
 			payerId: string;
@@ -54,8 +54,8 @@ export type ReceiptSource =
 			hasInvoice: boolean;
 	  };
 
-/** Money that arrived, from an entry or from a payer. Never what is still expected. */
-export interface ReceiptListItem extends Omit<ReceiptRecord, "entryId"> {
+/** Money that arrived, from an appointment or from a payer. Never what is still expected. */
+export interface ReceiptListItem extends Omit<ReceiptRecord, "appointmentId"> {
 	paymentMethodName: string | null;
 	/** Name of the partner frozen on the receipt (`terms.partnerId`). */
 	partnerName: string | null;
@@ -76,12 +76,12 @@ export interface ReceiptFilter {
 	/** Receipt date within [from, to]; both or neither. */
 	from?: IsoDate;
 	to?: IsoDate;
-	entryId?: string;
+	appointmentId?: string;
 }
 
 /**
  * The lists cover all money that arrived; everything about one receipt
- * (insert, find, update, delete) is only for payments of an entry. Other
+ * (insert, find, update, delete) is only for payments of an appointment. Other
  * revenue is written through `OtherRevenueRepository`.
  */
 export interface ReceiptRepository {
@@ -109,7 +109,7 @@ export interface ReceiptRepository {
 		expectedVersion: number,
 	): Promise<boolean>;
 	delete(clinicId: string, receiptId: string): Promise<void>;
-	receivedFor(clinicId: string, entryId: string): Promise<Cents>;
-	/** How many receipts the entry has. */
-	countFor(clinicId: string, entryId: string): Promise<number>;
+	receivedFor(clinicId: string, appointmentId: string): Promise<Cents>;
+	/** How many receipts the appointment has. */
+	countFor(clinicId: string, appointmentId: string): Promise<number>;
 }

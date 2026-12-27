@@ -2,11 +2,11 @@ import type { IsoDate } from "./dates.ts";
 import { applyRate, type BasisPoints, type Cents } from "./money.ts";
 
 /**
- * What an entry ("atendimento", a patient's appointment) charges. Rates are
+ * What an appointment ("atendimento") charges. Rates are
  * frozen on it when it is created, so later changes to clinic settings never
  * rewrite history.
  */
-export interface EntryFinancials {
+export interface AppointmentFinancials {
 	amountCents: Cents;
 	hasInvoice: boolean;
 	taxRateBps: BasisPoints;
@@ -14,7 +14,7 @@ export interface EntryFinancials {
 	materialCents: Cents;
 }
 
-export interface Entry extends EntryFinancials {
+export interface Appointment extends AppointmentFinancials {
 	id: string;
 	date: IsoDate;
 	partnerId: string | null;
@@ -28,28 +28,31 @@ export interface Forecast {
 	profitCents: Cents;
 }
 
-/** Expected result of an entry if it is paid in full. */
-export function forecast(entry: EntryFinancials): Forecast {
-	const taxCents = entry.hasInvoice
-		? applyRate(entry.amountCents, entry.taxRateBps)
+/** Expected result of an appointment if it is paid in full. */
+export function forecast(appointment: AppointmentFinancials): Forecast {
+	const taxCents = appointment.hasInvoice
+		? applyRate(appointment.amountCents, appointment.taxRateBps)
 		: 0;
-	const commissionCents = applyRate(entry.amountCents, entry.commissionRateBps);
-	const transferCents = commissionCents + entry.materialCents;
+	const commissionCents = applyRate(
+		appointment.amountCents,
+		appointment.commissionRateBps,
+	);
+	const transferCents = commissionCents + appointment.materialCents;
 	return {
 		taxCents,
 		commissionCents,
 		transferCents,
-		profitCents: entry.amountCents - taxCents - transferCents,
+		profitCents: appointment.amountCents - taxCents - transferCents,
 	};
 }
 
 /**
- * Commission rate to freeze on an entry that is being created or edited.
+ * Commission rate to freeze on an appointment that is being created or edited.
  *
  * - no partner: 0;
- * - a rate typed for this entry (`overrideBps`) wins;
+ * - a rate typed for this appointment (`overrideBps`) wins;
  * - same partner as before the edit: the rate already frozen stays;
- * - otherwise (new entry or another partner): the partner's current rate.
+ * - otherwise (new appointment or another partner): the partner's current rate.
  *
  * Example: `commissionRateToFreeze({ partner: { id: "p1", commissionRateBps: 5000 },
  * previous: { partnerId: "p1", commissionRateBps: 4000 } })` → `4000`.
@@ -72,13 +75,13 @@ export interface Settlement {
 	receivedCents: Cents;
 	/** Still to receive; never negative (see `overpaidCents`). */
 	openCents: Cents;
-	/** Received beyond the amount; 0 unless the entry was overpaid. */
+	/** Received beyond the amount; 0 unless the appointment was overpaid. */
 	overpaidCents: Cents;
 	status: SettlementStatus;
 }
 
 /**
- * Where an entry stands. An overpaid entry is "paid" with `openCents` 0 and
+ * Where an appointment stands. An overpaid appointment is "paid" with `openCents` 0 and
  * the excess in `overpaidCents`, so sums of open balances never shrink because
  * of someone else's overpayment.
  *
@@ -99,7 +102,7 @@ export function settlement(amountCents: Cents, receivedCents: Cents): Settlement
 
 /**
  * Amount minus received, negative when overpaid: the spreadsheet's "em aberto"
- * of one entry.
+ * of one appointment.
  *
  * Example: `nettedBalanceCents(settlement(10_000, 12_000))` → `-2000`.
  */
@@ -122,8 +125,8 @@ export function overpaymentCents(openCents: Cents, amountCents: Cents): Cents {
 
 /**
  * The terms a receipt's commission is computed with. They are copied from the
- * entry when the receipt is registered and never change afterwards, so editing
- * the entry later does not rewrite what was already realized. (The tax is not
+ * appointment when the receipt is registered and never change afterwards, so editing
+ * the appointment later does not rewrite what was already realized. (The tax is not
  * here: it comes from the invoices, see `invoice.ts`.)
  */
 export interface ReceiptTerms {
@@ -132,12 +135,15 @@ export interface ReceiptTerms {
 }
 
 /**
- * The terms a receipt registered now would freeze: the entry's current ones.
+ * The terms a receipt registered now would freeze: the appointment's current ones.
  *
- * Example: `receiptTermsOf(entry)` → `{ partnerId, commissionRateBps }`.
+ * Example: `receiptTermsOf(appointment)` → `{ partnerId, commissionRateBps }`.
  */
-export function receiptTermsOf(entry: ReceiptTerms): ReceiptTerms {
-	return { partnerId: entry.partnerId, commissionRateBps: entry.commissionRateBps };
+export function receiptTermsOf(appointment: ReceiptTerms): ReceiptTerms {
+	return {
+		partnerId: appointment.partnerId,
+		commissionRateBps: appointment.commissionRateBps,
+	};
 }
 
 /**

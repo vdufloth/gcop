@@ -1,5 +1,5 @@
+import { overpaymentCents } from "./appointment.ts";
 import { type IsoDate, isFarFromToday, isRecordDate } from "./dates.ts";
-import { overpaymentCents } from "./entry.ts";
 import type { Cents } from "./money.ts";
 
 /**
@@ -8,7 +8,7 @@ import type { Cents } from "./money.ts";
  * saved only when the user submits the very same thing again.
  */
 export type Concern =
-	/** More was (or would be) received than the entry's amount. */
+	/** More was (or would be) received than the appointment's amount. */
 	| { kind: "overpayment"; excessCents: Cents; balanceCents: Cents }
 	/** The date is more than a year from today. */
 	| { kind: "far-date"; date: IsoDate }
@@ -29,7 +29,7 @@ export function farDateConcern(date: IsoDate, today: IsoDate): Concern[] {
 }
 
 /**
- * What to warn about before saving a receipt of `amountCents` on an entry with
+ * What to warn about before saving a receipt of `amountCents` on an appointment with
  * `balanceCents` still to receive (the receipt being edited not counted), or on
  * other revenue of which `balanceCents` was expected.
  *
@@ -50,13 +50,13 @@ export function receiptConcerns(input: {
 }
 
 /**
- * What to warn about before saving an entry: an amount below what was already
+ * What to warn about before saving an appointment: an amount below what was already
  * received for it, and a date far from today.
  *
- * Example: `entryConcerns({ amountCents: 10_000, receivedCents: 15_000,
+ * Example: `appointmentConcerns({ amountCents: 10_000, receivedCents: 15_000,
  * date: "2027-03-10", today: "2027-03-15" })` → one "overpayment" of 5000.
  */
-export function entryConcerns(input: {
+export function appointmentConcerns(input: {
 	amountCents: Cents;
 	receivedCents: Cents;
 	date: IsoDate;

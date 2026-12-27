@@ -41,14 +41,14 @@ describe("migration of invoices", () => {
 		expect(invoicesOf(db)).toMatchObject([
 			{
 				clinic_id: "c1",
-				entry_id: "app",
+				appointment_id: "app",
 				receipt_id: null,
 				issue_date: "2027-02-10",
 				amount_cents: 1000,
 				tax_rate_bps: 600,
 				version: 1,
 			},
-			{ entry_id: "app", issue_date: "2027-03-10", tax_rate_bps: 900 },
+			{ appointment_id: "app", issue_date: "2027-03-10", tax_rate_bps: 900 },
 		]);
 		const marks = db.$client.prepare("select has_invoice from receipts").all();
 		expect(marks).toEqual(Array(3).fill({ has_invoice: null }));
@@ -59,7 +59,7 @@ describe("migration of invoices", () => {
 		receipt(db, "got", "app", { ...other, date: "2027-02-28" });
 		receipt(db, "due", "app", { ...other, date: null, expected_date: "2027-03-01" });
 		runMigrations(db);
-		expect(invoicesOf(db)).toMatchObject([{ entry_id: null, receipt_id: "got" }]);
+		expect(invoicesOf(db)).toMatchObject([{ appointment_id: null, receipt_id: "got" }]);
 		const kept = db.$client.prepare("select has_invoice from receipts").all();
 		expect(kept).toEqual([{ has_invoice: 1 }, { has_invoice: 1 }]);
 		// The keys are back on, and protect what has an invoice.
@@ -81,7 +81,12 @@ describe("migration of invoices", () => {
 		};
 		expect(() => insert(db, "invoices", { ...base, id: "a" })).toThrow(/CHECK/);
 		expect(() =>
-			insert(db, "invoices", { ...base, id: "b", entry_id: "app", receipt_id: "r1" }),
+			insert(db, "invoices", {
+				...base,
+				id: "b",
+				appointment_id: "app",
+				receipt_id: "r1",
+			}),
 		).toThrow(/CHECK/);
 	});
 });

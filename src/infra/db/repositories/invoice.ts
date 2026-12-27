@@ -21,18 +21,18 @@ import type {
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
 import {
-	entries,
+	appointments,
 	invoices,
 	patients,
 	payers,
 	procedures,
 	receipts,
 } from "../schema.ts";
-import { entryJoins, entryNameColumns } from "./revenue-sql.ts";
+import { appointmentJoins, appointmentNameColumns } from "./revenue-sql.ts";
 
 const columns = {
 	id: invoices.id,
-	entryId: invoices.entryId,
+	appointmentId: invoices.appointmentId,
 	revenueId: invoices.receiptId,
 	issueDate: invoices.issueDate,
 	amountCents: invoices.amountCents,
@@ -47,35 +47,35 @@ const invoicedSum = sql<number>`coalesce(sum(${invoices.amountCents}), 0)`.mapWi
 );
 
 interface SourceColumns {
-	entryId: string | null;
+	appointmentId: string | null;
 	revenueId: string | null;
 }
 
 /** The table's check guarantees exactly one of the two. */
-function sourceOf({ entryId, revenueId }: SourceColumns): InvoiceSource {
-	return entryId === null
+function sourceOf({ appointmentId, revenueId }: SourceColumns): InvoiceSource {
+	return appointmentId === null
 		? { of: "other", revenueId: revenueId ?? "" }
-		: { of: "entry", entryId };
+		: { of: "appointment", appointmentId };
 }
 
 function withSource<Row extends SourceColumns>(row: Row) {
-	const { entryId, revenueId, ...invoice } = row;
-	return { ...invoice, source: sourceOf({ entryId, revenueId }) };
+	const { appointmentId, revenueId, ...invoice } = row;
+	return { ...invoice, source: sourceOf({ appointmentId, revenueId }) };
 }
 
 function rowOf(clinicId: string, { source, ...invoice }: NewInvoice) {
 	return {
 		...invoice,
 		clinicId,
-		entryId: source.of === "entry" ? source.entryId : null,
+		appointmentId: source.of === "appointment" ? source.appointmentId : null,
 		receiptId: source.of === "other" ? source.revenueId : null,
 		version: 1,
 	};
 }
 
 function isOf(source: InvoiceSource): SQL {
-	return source.of === "entry"
-		? eq(invoices.entryId, source.entryId)
+	return source.of === "appointment"
+		? eq(invoices.appointmentId, source.appointmentId)
 		: eq(invoices.receiptId, source.revenueId);
 }
 
@@ -84,11 +84,11 @@ const payerJoin = and(
 	eq(payers.clinicId, receipts.clinicId),
 );
 
-/** What was invoiced per entry, or per other revenue, as a subquery to join. */
+/** What was invoiced per appointment, or per other revenue, as a subquery to join. */
 function invoicedPer(
 	db: Db,
 	clinicId: string,
-	column: typeof invoices.entryId | typeof invoices.receiptId,
+	column: typeof invoices.appointmentId | typeof invoices.receiptId,
 ) {
 	return db
 		.select({ sourceId: column, totalCents: invoicedSum.as("invoiced_cents") })
@@ -98,34 +98,37 @@ function invoicedPer(
 		.as("invoiced");
 }
 
-async function pendingEntries(
+async function pendingAppointments(
 	db: Db,
 	clinicId: string,
 	onOrBefore: string,
 ): Promise<PendingInvoice[]> {
-	const invoiced = invoicedPer(db, clinicId, invoices.entryId);
+	const invoiced = invoicedPer(db, clinicId, invoices.appointmentId);
 	const rows = await db
 		.select({
-			id: entries.id,
-			date: entries.date,
-			amountCents: entries.amountCents,
+			id: appointments.id,
+			date: appointments.date,
+			amountCents: appointments.amountCents,
 			invoicedCents: invoiced.totalCents,
-			...entryNameColumns,
+			...appointmentNameColumns,
 		})
-		.from(entries)
-		.innerJoin(patients, entryJoins.patient)
-		.leftJoin(procedures, entryJoins.procedure)
-		.leftJoin(invoiced, eq(invoiced.sourceId, entries.id))
+		.from(appointments)
+		.innerJoin(patients, appointmentJoins.patient)
+		.leftJoin(procedures, appointmentJoins.procedure)
+		.leftJoin(invoiced, eq(invoiced.sourceId, appointments.id))
 		.where(
 			and(
-				eq(entries.clinicId, clinicId),
-				eq(entries.hasInvoice, true),
-				lte(entries.date, onOrBefore),
-				or(isNull(invoiced.totalCents), gt(entries.amountCents, invoiced.totalCents)),
+				eq(appointments.clinicId, clinicId),
+				eq(appointments.hasInvoice, true),
+				lte(appointments.date, onOrBefore),
+				or(
+					isNull(invoiced.totalCents),
+					gt(appointments.amountCents, invoiced.totalCents),
+				),
 			),
 		);
 	return rows.map((row) => ({
-		source: { of: "entry", entryId: row.id },
+		source: { of: "appointment", appointmentId: row.id },
 		who: row.patientName,
 		what: row.procedureName,
 		date: row.date,
@@ -193,20 +196,20 @@ export function createInvoiceRepository(db: Db): InvoiceRepository {
 			const rows = await db
 				.select({
 					...columns,
-					...entryNameColumns,
+					...appointmentNameColumns,
 					payerName: payers.name,
 					description: receipts.description,
 				})
 				.from(invoices)
 				.leftJoin(
-					entries,
+					appointments,
 					and(
-						eq(entries.id, invoices.entryId),
-						eq(entries.clinicId, invoices.clinicId),
+						eq(appointments.id, invoices.appointmentId),
+						eq(appointments.clinicId, invoices.clinicId),
 					),
 				)
-				.leftJoin(patients, entryJoins.patient)
-				.leftJoin(procedures, entryJoins.procedure)
+				.leftJoin(patients, appointmentJoins.patient)
+				.leftJoin(procedures, appointmentJoins.procedure)
 				.leftJoin(
 					receipts,
 					and(
@@ -239,11 +242,13 @@ export function createInvoiceRepository(db: Db): InvoiceRepository {
 				);
 		},
 		async listPending(clinicId, onOrBefore) {
-			const [ofEntries, ofRevenues] = await Promise.all([
-				pendingEntries(db, clinicId, onOrBefore),
+			const [ofAppointments, ofRevenues] = await Promise.all([
+				pendingAppointments(db, clinicId, onOrBefore),
 				pendingRevenues(db, clinicId),
 			]);
-			return [...ofEntries, ...ofRevenues].sort((a, b) => a.date.localeCompare(b.date));
+			return [...ofAppointments, ...ofRevenues].sort((a, b) =>
+				a.date.localeCompare(b.date),
+			);
 		},
 		async totalOf(clinicId, source) {
 			const rows = await db

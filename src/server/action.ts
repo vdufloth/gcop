@@ -36,7 +36,7 @@ export async function runAction<T>(action: () => Promise<T>): Promise<ActionResu
  * that could never exist (malformed, too long) both answer "not found", so a
  * mistyped address shows the clinic's not-found page instead of an error.
  *
- * Example: `orNotFound(() => getEntry(repositories(), context, data.input))`.
+ * Example: `orNotFound(() => getAppointment(repositories(), context, data.input))`.
  */
 export async function orNotFound<T>(read: () => Promise<T>): Promise<T> {
 	try {

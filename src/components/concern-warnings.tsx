@@ -5,15 +5,15 @@ import { formatBRL } from "../core/domain/money.ts";
 /** What the save button says while the warnings on screen were already confirmed. */
 export const SAVE_ANYWAY = "Salvar mesmo assim";
 
-/** Whose amount is in question: a receipt's, the entry's own, or expected money's. */
-type Subject = "receipt" | "entry" | "expected";
+/** Whose amount is in question: a receipt's, the appointment's own, or expected money's. */
+type Subject = "receipt" | "appointment" | "expected";
 
 function overpaymentText(
 	concern: Extract<Concern, { kind: "overpayment" }>,
 	subject: Subject,
 ): { title: string; detail: string } {
 	const excess = formatBRL(concern.excessCents);
-	if (subject === "entry") {
+	if (subject === "appointment") {
 		return {
 			title: "O valor fica menor do que o já recebido.",
 			detail: `O atendimento ficará com ${excess} pagos a mais.`,

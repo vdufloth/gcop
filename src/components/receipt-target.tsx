@@ -1,12 +1,12 @@
 import { useState } from "react";
+import { nettedBalanceCents } from "../core/domain/appointment.ts";
 import { formatDate, type IsoDate } from "../core/domain/dates.ts";
-import { nettedBalanceCents } from "../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
-import { findOpenEntries } from "../server/entries.functions.ts";
-import type { EntryRow } from "./entry-list.tsx";
+import { findOpenAppointments } from "../server/appointments.functions.ts";
+import type { AppointmentRow } from "./appointment-list.tsx";
 import { SearchPicker } from "./search-picker.tsx";
 
-/** The entry a receipt goes to, as the receipt dialog needs it. */
+/** The appointment a receipt goes to, as the receipt dialog needs it. */
 export interface ReceiptTarget {
 	id: string;
 	/** The patient. */
@@ -14,18 +14,18 @@ export interface ReceiptTarget {
 	date: IsoDate;
 	/**
 	 * Amount minus everything received, not counting the receipt being edited;
-	 * negative when the entry is already overpaid.
+	 * negative when the appointment is already overpaid.
 	 */
 	balanceCents: Cents;
 }
 
-/** The balance of a listed entry, as a target for a new receipt. */
-export function receiptTargetOf(entry: EntryRow): ReceiptTarget {
+/** The balance of a listed appointment, as a target for a new receipt. */
+export function receiptTargetOf(appointment: AppointmentRow): ReceiptTarget {
 	return {
-		id: entry.id,
-		who: entry.patientName,
-		date: entry.date,
-		balanceCents: nettedBalanceCents(entry.settlement),
+		id: appointment.id,
+		who: appointment.patientName,
+		date: appointment.date,
+		balanceCents: nettedBalanceCents(appointment.settlement),
 	};
 }
 
@@ -35,7 +35,7 @@ function balanceText(balanceCents: Cents): string {
 		: `saldo ${formatBRL(balanceCents)}`;
 }
 
-/** The entry of the receipt when it is already decided (detail page, edit). */
+/** The appointment of the receipt when it is already decided (detail page, edit). */
 export function TargetSummary({ target }: { target: ReceiptTarget }) {
 	return (
 		<p className="rounded-md border px-3 py-2 text-sm break-words">
@@ -50,17 +50,17 @@ export function TargetSummary({ target }: { target: ReceiptTarget }) {
 	);
 }
 
-interface OpenEntry extends EntryRow {
+interface OpenAppointment extends AppointmentRow {
 	target: ReceiptTarget;
 }
 
 /**
- * Picks one of the entries that still have a balance, of any month, searching
+ * Picks one of the appointments that still have a balance, of any month, searching
  * by patient.
  *
- * Example: `<OpenEntryPicker clinic={clinic} selected={target} onSelect={setTarget} />`.
+ * Example: `<OpenAppointmentPicker clinic={clinic} selected={target} onSelect={setTarget} />`.
  */
-export function OpenEntryPicker({
+export function OpenAppointmentPicker({
 	clinic,
 	selected,
 	onSelect,
@@ -69,41 +69,44 @@ export function OpenEntryPicker({
 	selected: ReceiptTarget | null;
 	onSelect: (target: ReceiptTarget | null) => void;
 }) {
-	const [picked, setPicked] = useState<OpenEntry | null>(null);
+	const [picked, setPicked] = useState<OpenAppointment | null>(null);
 
-	async function search(query: string): Promise<OpenEntry[]> {
-		const found = await findOpenEntries({
+	async function search(query: string): Promise<OpenAppointment[]> {
+		const found = await findOpenAppointments({
 			data: { clinicSlug: clinic, input: { query, limit: 8 } },
 		});
-		return found.entries.map((entry) => ({ ...entry, target: receiptTargetOf(entry) }));
+		return found.appointments.map((appointment) => ({
+			...appointment,
+			target: receiptTargetOf(appointment),
+		}));
 	}
 
 	return (
 		<SearchPicker
-			id="receipt-entry"
+			id="receipt-appointment"
 			placeholder="Nome do paciente"
 			selected={selected ? picked : null}
-			onSelect={(entry) => {
-				setPicked(entry);
-				onSelect(entry?.target ?? null);
+			onSelect={(appointment) => {
+				setPicked(appointment);
+				onSelect(appointment?.target ?? null);
 			}}
 			search={search}
-			itemKey={(entry) => entry.id}
-			renderItem={(entry) => <OpenEntryLine entry={entry} />}
+			itemKey={(appointment) => appointment.id}
+			renderItem={(appointment) => <OpenAppointmentLine appointment={appointment} />}
 			emptyText="Nenhum atendimento em aberto encontrado."
 		/>
 	);
 }
 
-function OpenEntryLine({ entry }: { entry: OpenEntry }) {
-	const details = [formatDate(entry.date), entry.procedureName]
+function OpenAppointmentLine({ appointment }: { appointment: OpenAppointment }) {
+	const details = [formatDate(appointment.date), appointment.procedureName]
 		.filter(Boolean)
 		.join(" · ");
 	return (
 		<span className="flex flex-col break-words">
-			<span className="font-medium">{entry.target.who}</span>
+			<span className="font-medium">{appointment.target.who}</span>
 			<span className="text-muted-foreground">
-				{details} · {balanceText(entry.target.balanceCents)}
+				{details} · {balanceText(appointment.target.balanceCents)}
 			</span>
 		</span>
 	);

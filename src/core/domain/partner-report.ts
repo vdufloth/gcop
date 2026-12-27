@@ -1,5 +1,5 @@
+import type { Appointment, ReceiptTerms } from "./appointment.ts";
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import type { Entry, ReceiptTerms } from "./entry.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { commissionOf, hasMaterial } from "./transfers.ts";
 
@@ -7,28 +7,31 @@ export interface ReportReceipt {
 	receiptId: string;
 	date: IsoDate;
 	amountCents: Cents;
-	/** The entry it pays; null for other revenue. */
-	entry: Pick<Entry, "id" | "date"> | null;
+	/** The appointment it pays; null for other revenue. */
+	appointment: Pick<Appointment, "id" | "date"> | null;
 	/** Frozen on the receipt: the partner and the rate of when it was registered. */
 	terms: ReceiptTerms;
 }
 
-export type ReportEntry = Pick<Entry, "id" | "date" | "partnerId" | "materialCents">;
+export type ReportAppointment = Pick<
+	Appointment,
+	"id" | "date" | "partnerId" | "materialCents"
+>;
 
 export interface CommissionLine {
 	receiptId: string;
-	/** Null for other revenue, which has no entry. */
-	entryId: string | null;
+	/** Null for other revenue, which has no appointment. */
+	appointmentId: string | null;
 	receiptDate: IsoDate;
-	entryDate: IsoDate | null;
+	appointmentDate: IsoDate | null;
 	receivedCents: Cents;
 	commissionRateBps: BasisPoints;
 	commissionCents: Cents;
 }
 
 export interface MaterialLine {
-	entryId: string;
-	entryDate: IsoDate;
+	appointmentId: string;
+	appointmentDate: IsoDate;
 	materialCents: Cents;
 }
 
@@ -45,9 +48,9 @@ export interface PartnerReport {
 function commissionLineOf(receipt: ReportReceipt): CommissionLine {
 	return {
 		receiptId: receipt.receiptId,
-		entryId: receipt.entry?.id ?? null,
+		appointmentId: receipt.appointment?.id ?? null,
 		receiptDate: receipt.date,
-		entryDate: receipt.entry?.date ?? null,
+		appointmentDate: receipt.appointment?.date ?? null,
 		receivedCents: receipt.amountCents,
 		commissionRateBps: receipt.terms.commissionRateBps,
 		commissionCents: commissionOf(receipt),
@@ -68,30 +71,30 @@ function commissionLines(
 	return lines.sort((a, b) => a.receiptDate.localeCompare(b.receiptDate));
 }
 
-/** One line per entry of the month with material whose partner is this one, oldest first. */
+/** One line per appointment of the month with material whose partner is this one, oldest first. */
 function materialLines(
 	partnerId: string,
 	month: YearMonth,
-	entries: Iterable<ReportEntry>,
+	appointments: Iterable<ReportAppointment>,
 ): MaterialLine[] {
 	const lines: MaterialLine[] = [];
-	for (const entry of entries) {
-		if (entry.partnerId !== partnerId || !hasMaterial(entry)) continue;
-		if (!isInMonth(entry.date, month)) continue;
+	for (const appointment of appointments) {
+		if (appointment.partnerId !== partnerId || !hasMaterial(appointment)) continue;
+		if (!isInMonth(appointment.date, month)) continue;
 		lines.push({
-			entryId: entry.id,
-			entryDate: entry.date,
-			materialCents: entry.materialCents,
+			appointmentId: appointment.id,
+			appointmentDate: appointment.date,
+			materialCents: appointment.materialCents,
 		});
 	}
-	return lines.sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+	return lines.sort((a, b) => a.appointmentDate.localeCompare(b.appointmentDate));
 }
 
 /**
  * Commission statement for one partner and month: commissions follow the
- * receipt date and the partner frozen on each receipt (changing the entry's
- * partner later does not move past receipts); material follows the entry date
- * and the entry's current partner. The lines use the same commission and
+ * receipt date and the partner frozen on each receipt (changing the appointment's
+ * partner later does not move past receipts); material follows the appointment date
+ * and the appointment's current partner. The lines use the same commission and
  * material rules as `partnerTransfers` (`transfers.ts`), so the totals here
  * are that partner's line there.
  */
@@ -99,11 +102,11 @@ export function partnerReport(input: {
 	partnerId: string;
 	month: YearMonth;
 	receipts: Iterable<ReportReceipt>;
-	entries: Iterable<ReportEntry>;
+	appointments: Iterable<ReportAppointment>;
 }): PartnerReport {
 	const { partnerId, month } = input;
 	const commissions = commissionLines(partnerId, month, input.receipts);
-	const materials = materialLines(partnerId, month, input.entries);
+	const materials = materialLines(partnerId, month, input.appointments);
 	const commissionTotalCents = commissions.reduce(
 		(total, line) => total + line.commissionCents,
 		0,

@@ -3,25 +3,25 @@ import { share } from "../model/calculator.ts";
 import { brl } from "../model/money.ts";
 import {
 	createAppointment,
-	expectEntryPage,
+	expectAppointmentPage,
 	expectForecast,
 	expectStatus,
-	fillEntry,
+	fillAppointment,
 	listRows,
-	openNewEntry,
+	openNewAppointment,
 	openReady,
 	pickNewPatient,
-	saveEntryForm,
-} from "../support/entry-screens.ts";
+	saveAppointmentForm,
+} from "../support/appointment-screens.ts";
 import {
-	FILTER_ENTRIES,
+	FILTER_APPOINTMENTS,
 	FILTER_MONTH,
-	LONG_ENTRIES,
+	LONG_APPOINTMENTS,
 	LONG_MONTH,
-	type SeededEntry,
+	type SeededAppointment,
 	WIDE_MONTH,
 	WIDE_PATIENT,
-} from "../support/entry-workshop-data.ts";
+} from "../support/appointment-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
 	expectMonth,
@@ -33,20 +33,20 @@ import {
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
- * The entry form, the entry's page and the month list. Tests that write work
+ * The appointment form, the appointment's page and the month list. Tests that write work
  * in March 2027 ("today") with a patient of their own; the list filters and
  * totals are read from May 2026, which only the seed wrote.
  */
 
-const SLUG = WORKSHOPS.entries.slug;
+const SLUG = WORKSHOPS.appointments.slug;
 /** The workshop clinic keeps the defaults: 6% tax, Parceira A 40%, Parceira B 25%. */
 const TAX_BPS = 600;
 const RATE_A_BPS = 4000;
 
 const preview = (page: Page) => page.getByRole("region", { name: "Prévia" });
 
-test.describe("new entry", () => {
-	test("the preview follows what is typed and the entry is saved with it @phone", async ({
+test.describe("new appointment", () => {
+	test("the preview follows what is typed and the appointment is saved with it @phone", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Prévia");
@@ -65,9 +65,9 @@ test.describe("new entry", () => {
 		};
 		expect(expected.profit).toBe("R$ 150,00");
 
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, {
+		await fillAppointment(page, {
 			procedure: "Limpeza",
 			amount: "333,33",
 			material: "30",
@@ -75,7 +75,7 @@ test.describe("new entry", () => {
 			invoice: true,
 		});
 		await expectForecast(preview(page), expected);
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 
 		await expect(page.getByText("Atendimento criado.")).toBeVisible();
 		await expectStatus(page, "Em aberto");
@@ -93,8 +93,8 @@ test.describe("new entry", () => {
 	test("without invoice and without partner there is no tax and no commission", async ({
 		page,
 	}) => {
-		await openNewEntry(page, SLUG);
-		await fillEntry(page, { amount: "250" });
+		await openNewAppointment(page, SLUG);
+		await fillAppointment(page, { amount: "250" });
 		await expectForecast(preview(page), {
 			taxLabel: "Imposto (sem nota)",
 			tax: "R$ 0,00",
@@ -107,13 +107,13 @@ test.describe("new entry", () => {
 		await expect(page.getByText("Sem parceiro não há comissão.")).toBeVisible();
 	});
 
-	test("a commission typed for the entry wins over the partner's, and an invalid one shows no figures", async ({
+	test("a commission typed for the appointment wins over the partner's, and an invalid one shows no figures", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Comissão");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "333,33", partner: "Parceira A" });
+		await fillAppointment(page, { amount: "333,33", partner: "Parceira A" });
 		const commission = page.getByLabel("Comissão", { exact: true });
 		await expect(commission).toHaveValue("40");
 
@@ -135,7 +135,7 @@ test.describe("new entry", () => {
 			profit: "R$ 208,33",
 		};
 		await expectForecast(preview(page), typed);
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 		await expectForecast(page, typed);
 
 		// The frozen rate comes back in the edit form; emptied, it says what it means.
@@ -147,8 +147,8 @@ test.describe("new entry", () => {
 	});
 
 	test("material without a partner is warned about", async ({ page }) => {
-		await openNewEntry(page, SLUG);
-		await fillEntry(page, { amount: "100", material: "10" });
+		await openNewAppointment(page, SLUG);
+		await fillAppointment(page, { amount: "100", material: "10" });
 		const warning = page
 			.getByRole("status")
 			.filter({ hasText: "Material sem parceiro" });
@@ -157,30 +157,34 @@ test.describe("new entry", () => {
 		);
 		// Material leaves the profit even with nobody to receive it.
 		await expect(figureOf(preview(page), "Lucro previsto")).toHaveText("R$ 90,00");
-		await fillEntry(page, { partner: "Parceira B" });
+		await fillAppointment(page, { partner: "Parceira B" });
 		await expect(warning).toBeHidden();
 	});
 
-	test('"Recebido agora" registers the receipt together with the entry', async ({
+	test('"Recebido agora" registers the receipt together with the appointment', async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Recebido");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "250", partner: "Parceira A", invoice: true });
+		await fillAppointment(page, {
+			amount: "250",
+			partner: "Parceira A",
+			invoice: true,
+		});
 		await page.getByRole("switch", { name: "Recebido agora" }).check();
 		const received = page.getByLabel("Valor recebido");
 		await expect(received).toHaveValue("250,00");
-		// Untouched, it follows the entry's amount.
-		await fillEntry(page, { amount: "300" });
+		// Untouched, it follows the appointment's amount.
+		await fillAppointment(page, { amount: "300" });
 		await expect(received).toHaveValue("300,00");
 		await page.getByLabel("Forma de pagamento").selectOption({ label: "Pix" });
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 
 		await expectStatus(page, "Pago");
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 300,00");
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 0,00");
-		// One receipt, dated as the entry: 40% of commission.
+		// One receipt, dated as the appointment: 40% of commission.
 		await expect(page.getByRole("button", { name: /^Editar recebimento/ })).toHaveCount(
 			1,
 		);
@@ -193,9 +197,9 @@ test.describe("new entry", () => {
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Data");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { date: "2028-06-01", amount: "80" });
+		await fillAppointment(page, { date: "2028-06-01", amount: "80" });
 		const warning = page.getByText("A data 01/06/2028 está a mais de um ano de hoje.");
 		await expect(warning).toBeVisible();
 
@@ -205,23 +209,23 @@ test.describe("new entry", () => {
 		await expect(page.getByRole("heading", { name: "Novo atendimento" })).toBeVisible();
 
 		// A normal date takes the warning and the confirmation away.
-		await fillEntry(page, { date: "2027-03-10" });
+		await fillAppointment(page, { date: "2027-03-10" });
 		await expect(warning).toBeHidden();
 		await expect(anyway).toBeHidden();
 
 		// The same date again was already confirmed: the button goes straight to it.
-		await fillEntry(page, { date: "2028-06-01" });
+		await fillAppointment(page, { date: "2028-06-01" });
 		await anyway.click();
-		await expectEntryPage(page, patient);
+		await expectAppointmentPage(page, patient);
 		await expect(page.getByText("Atendimento · 01/06/2028")).toBeVisible();
 	});
 
 	test("a date outside the accepted range is refused", async ({ page }, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Fora");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
 		// Today is 15/03/2027: the latest date is five years ahead.
-		await fillEntry(page, { date: "2040-01-01", amount: "80" });
+		await fillAppointment(page, { date: "2040-01-01", amount: "80" });
 		// Refused at once: there is nothing to confirm about a date that cannot be saved.
 		await expect(page.getByRole("button", { name: "Salvar mesmo assim" })).toBeHidden();
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
@@ -234,13 +238,13 @@ test.describe("new entry", () => {
 	test("saving without a patient or with an invalid amount says what is missing", async ({
 		page,
 	}, testInfo) => {
-		await openNewEntry(page, SLUG);
-		await fillEntry(page, { amount: "abc" });
+		await openNewAppointment(page, SLUG);
+		await fillAppointment(page, { amount: "abc" });
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(
 			page.getByText("Valor inválido. Use um número como 250,00."),
 		).toBeVisible();
-		await fillEntry(page, { amount: "50" });
+		await fillAppointment(page, { amount: "50" });
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(page.getByText("Escolha o paciente.")).toBeVisible();
 		await pickNewPatient(page, uniqueName(testInfo, "Paciente Faltava"));
@@ -249,29 +253,38 @@ test.describe("new entry", () => {
 	});
 });
 
-/** Totals of a set of seeded entries, as the month list shows them. */
-function listTotals(entries: SeededEntry[]) {
-	const received = (entry: SeededEntry) =>
-		entry.receipts.reduce((total, receipt) => total + receipt.amount, 0);
+/** Totals of a set of seeded appointments, as the month list shows them. */
+function listTotals(appointments: SeededAppointment[]) {
+	const received = (appointment: SeededAppointment) =>
+		appointment.receipts.reduce((total, receipt) => total + receipt.amount, 0);
 	return {
-		billed: entries.reduce((total, entry) => total + entry.amount, 0),
-		received: entries.reduce((total, entry) => total + received(entry), 0),
-		// Only positive balances: an overpaid entry does not reduce what the others owe.
-		open: entries.reduce(
-			(total, entry) => total + Math.max(0, entry.amount - received(entry)),
+		billed: appointments.reduce((total, appointment) => total + appointment.amount, 0),
+		received: appointments.reduce(
+			(total, appointment) => total + received(appointment),
 			0,
 		),
-		overpaid: entries.reduce(
-			(total, entry) => total + Math.max(0, received(entry) - entry.amount),
+		// Only positive balances: an overpaid appointment does not reduce what the others owe.
+		open: appointments.reduce(
+			(total, appointment) =>
+				total + Math.max(0, appointment.amount - received(appointment)),
+			0,
+		),
+		overpaid: appointments.reduce(
+			(total, appointment) =>
+				total + Math.max(0, received(appointment) - appointment.amount),
 			0,
 		),
 	};
 }
 
-async function expectListed(page: Page, entries: SeededEntry[], counted: string) {
-	const totals = listTotals(entries);
+async function expectListed(
+	page: Page,
+	appointments: SeededAppointment[],
+	counted: string,
+) {
+	const totals = listTotals(appointments);
 	await expect(page.getByText(counted)).toBeVisible();
-	await expect(listRows(page)).toHaveCount(entries.length);
+	await expect(listRows(page)).toHaveCount(appointments.length);
 	await expect(figureOf(page, "Valor")).toHaveText(brl(totals.billed));
 	await expect(figureOf(page, "Recebido destes atendimentos")).toHaveText(
 		brl(totals.received),
@@ -280,7 +293,7 @@ async function expectListed(page: Page, entries: SeededEntry[], counted: string)
 }
 
 test.describe("month list", () => {
-	const [paid, partial, open, overpaid] = FILTER_ENTRIES;
+	const [paid, partial, open, overpaid] = FILTER_APPOINTMENTS;
 
 	test.beforeEach(async ({ page }) => {
 		await openReady(
@@ -290,18 +303,18 @@ test.describe("month list", () => {
 		);
 	});
 
-	test("lists the month with each entry's status and the totals @phone", async ({
+	test("lists the month with each appointment's status and the totals @phone", async ({
 		page,
 		isPhone,
 	}) => {
 		// Faturado 1.600,00; recebido 510,00; em aberto 120,00 + 1.000,00; pago a mais 30,00.
-		expect(listTotals(FILTER_ENTRIES)).toEqual({
+		expect(listTotals(FILTER_APPOINTMENTS)).toEqual({
 			billed: 160000,
 			received: 51000,
 			open: 112000,
 			overpaid: 3000,
 		});
-		await expectListed(page, FILTER_ENTRIES, "4 atendimentos no mês");
+		await expectListed(page, FILTER_APPOINTMENTS, "4 atendimentos no mês");
 		await expect(page.getByText("pago a mais R$ 30,00", { exact: true })).toBeVisible();
 
 		const rows = listRows(page);
@@ -353,7 +366,9 @@ test.describe("month list", () => {
 		);
 	});
 
-	test("a click anywhere on a row of the table opens the entry", async ({ page }) => {
+	test("a click anywhere on a row of the table opens the appointment", async ({
+		page,
+	}) => {
 		await listRows(page)
 			.filter({ hasText: "11/05/2026" })
 			.getByText("Parceira B")
@@ -436,7 +451,7 @@ test("a new appointment is listed in its month and found by name", async ({
 });
 
 test.describe("a long month", () => {
-	const total = LONG_ENTRIES.length;
+	const total = LONG_APPOINTMENTS.length;
 
 	test.beforeEach(async ({ page }) => {
 		await openReady(page, `/${SLUG}/atendimentos?month=${LONG_MONTH}`, "Atendimentos");
@@ -446,7 +461,10 @@ test.describe("a long month", () => {
 		page,
 	}) => {
 		expect(total).toBeGreaterThan(50);
-		const billed = LONG_ENTRIES.reduce((sum, entry) => sum + entry.amount, 0);
+		const billed = LONG_APPOINTMENTS.reduce(
+			(sum, appointment) => sum + appointment.amount,
+			0,
+		);
 		await expect(page.getByText(`${total} atendimentos no mês`)).toBeVisible();
 		await expect(figureOf(page, "Valor")).toHaveText(brl(billed));
 		await expect(listRows(page)).toHaveCount(50);

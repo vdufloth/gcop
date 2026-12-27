@@ -6,22 +6,30 @@ import {
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import {
+	type CreateAppointmentInput,
+	getAppointment,
+	updateAppointment,
+} from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
-import { type CreateEntryInput, getEntry, updateEntry } from "./entries.ts";
 import { listReceipts, registerReceipt, updateReceipt } from "./receipts.ts";
 import { getMonthlySummary } from "./summaries.ts";
 
 let app: TestApp;
 let context: ClinicContext;
 let mine: RevenueFixture;
-let entryId: string;
+let appointmentId: string;
 
-/** Edits the 400,00 entry as its form would, with the changes. */
-async function editEntry(changes: Partial<CreateEntryInput>): Promise<void> {
-	const { entry } = await getEntry(app.repos, context, { id: entryId });
-	await updateEntry(app.repos, context, {
-		id: entryId,
-		version: entry.version,
+/** Edits the 400,00 appointment as its form would, with the changes. */
+async function editAppointment(
+	changes: Partial<CreateAppointmentInput>,
+): Promise<void> {
+	const { appointment } = await getAppointment(app.repos, context, {
+		id: appointmentId,
+	});
+	await updateAppointment(app.repos, context, {
+		id: appointmentId,
+		version: appointment.version,
 		...appointmentOf(mine),
 		...changes,
 	});
@@ -29,7 +37,7 @@ async function editEntry(changes: Partial<CreateEntryInput>): Promise<void> {
 
 async function receive(date: string, amountCents: number): Promise<string> {
 	const { id } = await registerReceipt(app.repos, context, {
-		entryId,
+		appointmentId,
 		date,
 		amountCents,
 	});
@@ -38,7 +46,7 @@ async function receive(date: string, amountCents: number): Promise<string> {
 
 /**
  * What March realized: the cash-basis figures of the summary and each receipt's
- * terms and commission. (The entry's open balance is not here: it rightly moves
+ * terms and commission. (The appointment's open balance is not here: it rightly moves
  * when a later receipt comes in.)
  */
 async function marchSnapshot() {
@@ -73,13 +81,13 @@ beforeEach(async () => {
 	app = createTestApp();
 	context = await app.seedClinic("exemplo", "user-1");
 	mine = await seedRevenueFixture(app, context);
-	entryId = await seedAppointment(app, context, mine);
+	appointmentId = await seedAppointment(app, context, mine);
 	// March: 100,00 received with Parceira A (40%).
 	await receive("2027-03-10", 10_000);
 });
 
 describe("receipts keep the terms of when they were registered", () => {
-	it("freezes the entry's commission and partner on the receipt", async () => {
+	it("freezes the appointment's commission and partner on the receipt", async () => {
 		const { receipts } = await marchSnapshot();
 		expect(receipts).toMatchObject([
 			{
@@ -95,7 +103,7 @@ describe("receipts keep the terms of when they were registered", () => {
 
 	it("does not rewrite the earlier receipt or its month when the partner changes", async () => {
 		const before = await marchSnapshot();
-		await editEntry({ partnerId: mine.otherPartnerId });
+		await editAppointment({ partnerId: mine.otherPartnerId });
 		await receive("2027-04-05", 10_000);
 
 		expect(await marchSnapshot()).toEqual(before);
@@ -118,26 +126,32 @@ describe("receipts keep the terms of when they were registered", () => {
 		]);
 	});
 
-	it("does not rewrite it when the commission of the entry changes", async () => {
+	it("does not rewrite it when the commission of the appointment changes", async () => {
 		const before = await marchSnapshot();
-		await editEntry({ commissionRateBps: 1000 });
+		await editAppointment({ commissionRateBps: 1000 });
 		const laterId = await receive("2027-04-05", 10_000);
 
 		expect(await marchSnapshot()).toEqual(before);
-		const { receipts } = await getEntry(app.repos, context, { id: entryId });
+		const { receipts } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		const later = receipts.find((receipt) => receipt.id === laterId);
 		expect(later?.commissionCents).toBe(1000);
 	});
 
-	it("uses the new terms in the forecast of the entry", async () => {
-		await editEntry({ hasInvoice: false, partnerId: null });
-		const { forecast } = await getEntry(app.repos, context, { id: entryId });
+	it("uses the new terms in the forecast of the appointment", async () => {
+		await editAppointment({ hasInvoice: false, partnerId: null });
+		const { forecast } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		expect(forecast).toMatchObject({ taxCents: 0, commissionCents: 0 });
 	});
 
 	it("keeps the terms when the receipt itself is edited", async () => {
-		await editEntry({ partnerId: mine.otherPartnerId, hasInvoice: false });
-		const { receipts } = await getEntry(app.repos, context, { id: entryId });
+		await editAppointment({ partnerId: mine.otherPartnerId, hasInvoice: false });
+		const { receipts } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		const [receipt] = receipts;
 		if (!receipt) throw new Error("The seeded receipt is missing");
 		await updateReceipt(app.repos, context, {
@@ -156,8 +170,8 @@ describe("receipts keep the terms of when they were registered", () => {
 		]);
 	});
 
-	it("leaves material whole in the month of the entry, with its current partner", async () => {
-		await editEntry({ materialCents: 5000, partnerId: mine.otherPartnerId });
+	it("leaves material whole in the month of the appointment, with its current partner", async () => {
+		await editAppointment({ materialCents: 5000, partnerId: mine.otherPartnerId });
 		const march = await getMonthlySummary(app.repos, context, { month: "2027-03" });
 		expect(march.materialCents).toBe(5000);
 		expect(march.partners).toEqual([

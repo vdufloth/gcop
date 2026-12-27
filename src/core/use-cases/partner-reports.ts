@@ -21,7 +21,7 @@ import {
 	transferTotal,
 } from "../domain/transfers.ts";
 import type {
-	EntryListItem,
+	AppointmentListItem,
 	Partner,
 	ReceiptListItem,
 	Repositories,
@@ -30,7 +30,7 @@ import { type ClinicContext, DomainError } from "./context.ts";
 import { readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth, recordId } from "./shared.ts";
 
-type Repos = Pick<Repositories, "partners" | "entries" | "receipts" | "invoices">;
+type Repos = Pick<Repositories, "partners" | "appointments" | "receipts" | "invoices">;
 
 const PARTNER_NOT_FOUND = "Parceiro não encontrado.";
 
@@ -66,7 +66,7 @@ export interface PartnerReportView {
 	patientNamesHidden: boolean;
 	/** One per receipt of the month frozen with this partner, oldest first. */
 	commissions: CommissionRow[];
-	/** One per entry of the month with material, oldest first. */
+	/** One per appointment of the month with material, oldest first. */
 	materials: MaterialRow[];
 	/** Sum of what the commission lines received. */
 	receivedTotalCents: Cents;
@@ -93,11 +93,11 @@ export interface PartnerTransfers {
 
 interface MonthRecords {
 	month: YearMonth;
-	entries: EntryListItem[];
+	appointments: AppointmentListItem[];
 	receipts: ReceiptListItem[];
 }
 
-/** The month's entries and receipts with the names a report line shows. */
+/** The month's appointments and receipts with the names a report line shows. */
 async function monthRecords(
 	repos: Repos,
 	clinicId: string,
@@ -105,11 +105,11 @@ async function monthRecords(
 ): Promise<MonthRecords> {
 	const from = firstDayOf(month);
 	const to = lastDayOf(month);
-	const [entries, receipts] = await Promise.all([
-		repos.entries.list(clinicId, { from, to, order: "oldest" }),
+	const [appointments, receipts] = await Promise.all([
+		repos.appointments.list(clinicId, { from, to, order: "oldest" }),
 		repos.receipts.list(clinicId, { from, to }),
 	]);
-	return { month, entries, receipts };
+	return { month, appointments, receipts };
 }
 
 function reportReceiptOf(receipt: ReceiptListItem): ReportReceipt {
@@ -118,8 +118,10 @@ function reportReceiptOf(receipt: ReceiptListItem): ReportReceipt {
 		receiptId: receipt.id,
 		date: receipt.date,
 		amountCents: receipt.amountCents,
-		entry:
-			source.of === "entry" ? { id: source.entryId, date: source.entry.date } : null,
+		appointment:
+			source.of === "appointment"
+				? { id: source.appointmentId, date: source.appointment.date }
+				: null,
 		terms: receipt.terms,
 	};
 }
@@ -129,15 +131,15 @@ function reportOf(records: MonthRecords, partnerId: string): PartnerReport {
 		partnerId,
 		month: records.month,
 		receipts: records.receipts.map(reportReceiptOf),
-		entries: records.entries,
+		appointments: records.appointments,
 	});
 }
 
-type Named = Pick<EntryListItem, "patientName" | "procedureName">;
+type Named = Pick<AppointmentListItem, "patientName" | "procedureName">;
 
 const UNKNOWN: LineSubject = { billedTo: "—", what: null };
 
-function entrySubject(named: Named | undefined, hidePatientNames: boolean) {
+function appointmentSubject(named: Named | undefined, hidePatientNames: boolean) {
 	if (!named) return UNKNOWN;
 	const { patientName, procedureName } = named;
 	return {
@@ -152,8 +154,8 @@ function receiptSubject(
 ): LineSubject {
 	if (!receipt) return UNKNOWN;
 	const { source } = receipt;
-	return source.of === "entry"
-		? entrySubject(source.entry, hidePatientNames)
+	return source.of === "appointment"
+		? appointmentSubject(source.appointment, hidePatientNames)
 		: { billedTo: source.payerName, what: source.description };
 }
 
@@ -165,7 +167,7 @@ function sumOf<Line>(lines: Line[], cents: (line: Line) => Cents): Cents {
  * What one partner is owed for a month (default: the clinic's current month):
  * commission on each receipt of the month that was registered with this
  * partner, at the rate frozen on the receipt, plus the material of the
- * partner's entries dated in the month. The partner is looked up in the
+ * partner's appointments dated in the month. The partner is looked up in the
  * clinic; an inactive one still has reports.
  *
  * Example: `getPartnerReport(repos, context, { month: "2027-03", partnerId })`
@@ -210,7 +212,7 @@ function reportLines(
 ): ReportLines {
 	const report = reportOf(records, partnerId);
 	const receiptById = new Map(records.receipts.map((item) => [item.id, item]));
-	const entryById = new Map(records.entries.map((item) => [item.id, item]));
+	const appointmentById = new Map(records.appointments.map((item) => [item.id, item]));
 	return {
 		commissions: report.commissions.map((line) => ({
 			...line,
@@ -218,7 +220,7 @@ function reportLines(
 		})),
 		materials: report.materials.map((line) => ({
 			...line,
-			...entrySubject(entryById.get(line.entryId), hide),
+			...appointmentSubject(appointmentById.get(line.appointmentId), hide),
 		})),
 		receivedTotalCents: sumOf(report.commissions, (line) => line.receivedCents),
 		commissionTotalCents: report.commissionTotalCents,

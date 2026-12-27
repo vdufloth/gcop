@@ -3,7 +3,7 @@ import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { TableBody, TableHead, TableHeader, TableRow } from "./ui/table.tsx";
 
 /*
- * The table of a record list (entries, receipts, patients) on wide screens.
+ * The table of a record list (appointments, receipts, patients) on wide screens.
  * Nothing is cut: names and descriptions wrap, only amounts and dates stay on
  * one line, and each list switches to a table only from a width where its
  * columns fit (the specs check it with long invented data).

@@ -6,7 +6,7 @@ import type {
 } from "../../../core/ports/clinical-note.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { clinicalNotes, entries, procedures, user } from "../schema.ts";
+import { appointments, clinicalNotes, procedures, user } from "../schema.ts";
 
 /** The account of whoever last changed the text, beside the author's. */
 const editor = alias(user, "editor");
@@ -14,7 +14,7 @@ const editor = alias(user, "editor");
 const columns = {
 	id: clinicalNotes.id,
 	patientId: clinicalNotes.patientId,
-	entryId: clinicalNotes.entryId,
+	appointmentId: clinicalNotes.appointmentId,
 	complementsId: clinicalNotes.complementsId,
 	date: clinicalNotes.date,
 	writtenOn: clinicalNotes.writtenOn,
@@ -42,24 +42,24 @@ export function createClinicalNoteRepository(db: Db): ClinicalNoteRepository {
 					...columns,
 					authorName: user.name,
 					editorName: editor.name,
-					entryDate: entries.date,
+					appointmentDate: appointments.date,
 					procedureName: procedures.name,
 				})
 				.from(clinicalNotes)
 				.leftJoin(user, eq(user.id, clinicalNotes.createdBy))
 				.leftJoin(editor, eq(editor.id, clinicalNotes.updatedBy))
 				.leftJoin(
-					entries,
+					appointments,
 					and(
-						eq(entries.id, clinicalNotes.entryId),
-						eq(entries.clinicId, clinicalNotes.clinicId),
+						eq(appointments.id, clinicalNotes.appointmentId),
+						eq(appointments.clinicId, clinicalNotes.clinicId),
 					),
 				)
 				.leftJoin(
 					procedures,
 					and(
-						eq(procedures.id, entries.procedureId),
-						eq(procedures.clinicId, entries.clinicId),
+						eq(procedures.id, appointments.procedureId),
+						eq(procedures.clinicId, appointments.clinicId),
 					),
 				)
 				.where(
@@ -69,15 +69,19 @@ export function createClinicalNoteRepository(db: Db): ClinicalNoteRepository {
 					),
 				)
 				.orderBy(asc(clinicalNotes.createdAt), asc(clinicalNotes.id));
-			return rows.map(({ entryDate, procedureName, ...note }) => ({
+			return rows.map(({ appointmentDate, procedureName, ...note }) => ({
 				...note,
-				entry: entryDate === null ? null : { date: entryDate, procedureName },
+				appointment:
+					appointmentDate === null ? null : { date: appointmentDate, procedureName },
 			}));
 		},
 		findById: (clinicId, noteId) => first(byId(clinicId, noteId)),
-		findByEntry: (clinicId, entryId) =>
+		findByAppointment: (clinicId, appointmentId) =>
 			first(
-				and(eq(clinicalNotes.clinicId, clinicId), eq(clinicalNotes.entryId, entryId)),
+				and(
+					eq(clinicalNotes.clinicId, clinicId),
+					eq(clinicalNotes.appointmentId, appointmentId),
+				),
 			),
 		async insert(clinicId, note) {
 			await rejecting(

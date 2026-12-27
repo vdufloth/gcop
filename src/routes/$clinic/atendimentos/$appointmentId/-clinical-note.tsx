@@ -23,15 +23,15 @@ import { writeNote } from "../../../../server/clinical-notes.functions.ts";
  * When someone else writes the note meanwhile, both show: what was typed here
  * stays until its author copies or discards it.
  */
-export function EntryNote({
+export function AppointmentNote({
 	clinic,
-	entryId,
+	appointmentId,
 	patientId,
 	date,
 	note,
 }: {
 	clinic: string;
-	entryId: string;
+	appointmentId: string;
 	patientId: string | null;
 	/** The day of the appointment: before it there is nothing to write down. */
 	date: IsoDate;
@@ -44,11 +44,11 @@ export function EntryNote({
 	const focusHeading = () => heading.current?.focus({ preventScroll: true });
 	return (
 		<section
-			aria-labelledby="entry-note-title"
+			aria-labelledby="appointment-note-title"
 			className="flex flex-col gap-3 rounded-lg border p-4"
 		>
 			<h2
-				id="entry-note-title"
+				id="appointment-note-title"
 				ref={heading}
 				tabIndex={-1}
 				className="font-medium outline-none"
@@ -63,9 +63,9 @@ export function EntryNote({
 				</p>
 			) : null}
 			{typing || (!note && date <= today) ? (
-				<NewEntryNote
+				<NewAppointmentNote
 					clinic={clinic}
-					entryId={entryId}
+					appointmentId={appointmentId}
 					alreadyNoted={note !== null}
 					dirty={typing}
 					onDirty={setTyping}
@@ -94,16 +94,16 @@ const NO_ANSWER =
 	"Sem resposta ao salvar. Se a sua sessão terminou, entre de novo em outra aba e tente outra vez.";
 const NOT_SAVED = "Não foi possível salvar. Tente de novo.";
 
-function NewEntryNote({
+function NewAppointmentNote({
 	clinic,
-	entryId,
+	appointmentId,
 	alreadyNoted,
 	dirty,
 	onDirty,
 	onDone,
 }: {
 	clinic: string;
-	entryId: string;
+	appointmentId: string;
 	/** Someone else wrote the note while this one was being typed. */
 	alreadyNoted: boolean;
 	dirty: boolean;
@@ -122,7 +122,7 @@ function NewEntryNote({
 	useDirtyGuard(dirty);
 
 	async function send(text: string): Promise<string | null> {
-		const input = { about: "entry", id, entryId, text } as const;
+		const input = { about: "appointment", id, appointmentId, text } as const;
 		const result = await inTime(writeNote({ data: { clinicSlug: clinic, input } }));
 		if (result === "timeout") return NO_ANSWER;
 		if (!result.ok) {
@@ -151,9 +151,9 @@ function NewEntryNote({
 
 	return (
 		<form ref={field} method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
-			<FormField label={NOTE_LABEL} htmlFor="entry-note">
+			<FormField label={NOTE_LABEL} htmlFor="appointment-note">
 				<LimitedTextarea
-					id="entry-note"
+					id="appointment-note"
 					name="text"
 					className="min-h-28"
 					required

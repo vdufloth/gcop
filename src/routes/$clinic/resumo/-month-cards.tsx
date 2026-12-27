@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { overpaidNote } from "../../../components/entry-list.tsx";
+import { overpaidNote } from "../../../components/appointment-list.tsx";
 import { monthName } from "../../../components/month-labels.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary, SummaryTotals } from "../../../core/domain/summary.ts";
@@ -60,8 +60,8 @@ const HEADLINES: { label: string; value: (month: MonthlySummary) => number }[] =
 function cardNote(month: StatementMonth): string {
 	if (isQuietMonth(month))
 		return month.forecast ? "previsão · sem movimento" : "sem movimento";
-	const entries = counted(month.entryCount, "atendimento", "atendimentos");
-	return month.forecast ? `previsão · ${entries}` : entries;
+	const appointments = counted(month.appointmentCount, "atendimento", "atendimentos");
+	return month.forecast ? `previsão · ${appointments}` : appointments;
 }
 
 /**

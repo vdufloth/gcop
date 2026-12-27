@@ -165,20 +165,20 @@ export function isKnownMonth(value: string): value is YearMonth {
 	return isYearMonth(value) && value >= FIRST_MONTH && value <= LAST_MONTH;
 }
 
-/** The oldest date an entry or a receipt may carry. */
+/** The oldest date an appointment or a receipt may carry. */
 export const EARLIEST_RECORD_DATE: IsoDate = `${FIRST_YEAR}-01-01`;
-/** How many years ahead of today an entry or a receipt may be dated. */
+/** How many years ahead of today an appointment or a receipt may be dated. */
 export const RECORD_DATE_YEARS_AHEAD = 5;
 /** The oldest birth date a patient may have. */
 export const EARLIEST_BIRTH_DATE: IsoDate = "1900-01-01";
 
-/** The last date an entry or a receipt may carry, seen from `today`. */
+/** The last date an appointment or a receipt may carry, seen from `today`. */
 export function latestRecordDate(today: IsoDate): IsoDate {
 	return addYears(today, RECORD_DATE_YEARS_AHEAD);
 }
 
 /**
- * Whether a date is within what an entry or a receipt accepts: from 2000 to
+ * Whether a date is within what an appointment or a receipt accepts: from 2000 to
  * five years after today.
  *
  * Example: `isRecordDate("1999-12-31", "2027-03-15")` → `false`.

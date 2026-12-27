@@ -12,7 +12,7 @@ import type {
 	MaterialRow,
 	PartnerReportView,
 } from "../../../../core/use-cases/partner-reports.ts";
-import { entryOrigin } from "./-report-labels.ts";
+import { appointmentOrigin } from "./-report-labels.ts";
 
 const clinicRoute = getRouteApi("/$clinic");
 
@@ -162,7 +162,7 @@ function CommissionItem({ line }: { line: CommissionRow }) {
 						.join(" · ")}
 				</span>
 				<span className="text-sm text-muted-foreground tabular-nums">
-					{entryOrigin(line.entryDate)} · {formatBRL(line.receivedCents)} ×{" "}
+					{appointmentOrigin(line.appointmentDate)} · {formatBRL(line.receivedCents)} ×{" "}
 					{formatPercent(line.commissionRateBps)}
 				</span>
 			</span>
@@ -216,7 +216,7 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 						<td className={CELL}>{line.billedTo}</td>
 						<td className={CELL}>{line.what ?? "—"}</td>
 						<td className={`${CELL} whitespace-nowrap`}>
-							{line.entryDate === null ? "—" : formatDate(line.entryDate)}
+							{line.appointmentDate === null ? "—" : formatDate(line.appointmentDate)}
 						</td>
 						<td className={`${CELL} ${MONEY}`}>{formatBRL(line.receivedCents)}</td>
 						<td className={`${CELL} ${MONEY}`}>
@@ -255,7 +255,7 @@ function MaterialSection({ report }: { report: PartnerReportView }) {
 					stacked={
 						<ul className={STACKED}>
 							{report.materials.map((line) => (
-								<MaterialItem key={line.entryId} line={line} />
+								<MaterialItem key={line.appointmentId} line={line} />
 							))}
 						</ul>
 					}
@@ -272,7 +272,9 @@ function MaterialItem({ line }: { line: MaterialRow }) {
 			<span className="flex min-w-0 flex-col gap-0.5">
 				<span className="font-medium break-words">{line.billedTo}</span>
 				<span className="text-sm break-words text-muted-foreground">
-					{[entryOrigin(line.entryDate), line.what].filter(Boolean).join(" · ")}
+					{[appointmentOrigin(line.appointmentDate), line.what]
+						.filter(Boolean)
+						.join(" · ")}
 				</span>
 			</span>
 			<span className={`shrink-0 font-medium ${MONEY}`}>
@@ -304,9 +306,9 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 			</thead>
 			<tbody>
 				{report.materials.map((line) => (
-					<tr key={line.entryId}>
+					<tr key={line.appointmentId}>
 						<td className={`${CELL} whitespace-nowrap`}>
-							{formatDate(line.entryDate)}
+							{formatDate(line.appointmentDate)}
 						</td>
 						<td className={CELL}>{line.billedTo}</td>
 						<td className={CELL}>{line.what ?? "—"}</td>

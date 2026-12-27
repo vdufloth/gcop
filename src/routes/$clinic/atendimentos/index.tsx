@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { overpaidNote } from "../../../components/appointment-list.tsx";
+import { AppointmentRows } from "../../../components/appointment-table.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { overpaidNote } from "../../../components/entry-list.tsx";
-import { EntryRows } from "../../../components/entry-table.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
@@ -16,21 +16,21 @@ import { SETTLEMENT_OPTIONS } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
+import type { SettlementStatus } from "../../../core/domain/appointment.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
-import type { SettlementStatus } from "../../../core/domain/entry.ts";
 import { counted } from "../../../core/domain/text.ts";
-import { entryTotals, nameMatches } from "../../../core/domain/totals.ts";
+import { appointmentTotals, nameMatches } from "../../../core/domain/totals.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
-import { getEntries } from "../../../server/entries.functions.ts";
+import { getAppointments } from "../../../server/appointments.functions.ts";
 
-interface EntriesSearch {
+interface AppointmentsSearch {
 	month?: string;
 	status?: SettlementStatus;
 	partner?: string;
 }
 
 /** Keeps only the filter values this screen knows. */
-function validateSearch(search: Record<string, unknown>): EntriesSearch {
+function validateSearch(search: Record<string, unknown>): AppointmentsSearch {
 	const status = SETTLEMENT_OPTIONS.find((option) => option.value === search.status);
 	const partner = typeof search.partner === "string" ? search.partner.slice(0, 64) : "";
 	return {
@@ -45,15 +45,15 @@ export const Route = createFileRoute("/$clinic/atendimentos/")({
 	loaderDeps: ({ search }) => search,
 	loader: ({ params, deps }) => {
 		const { partner: partnerId, ...filter } = deps;
-		return getEntries({
+		return getAppointments({
 			data: { clinicSlug: params.clinic, input: { ...filter, partnerId } },
 		});
 	},
 	head: ({ match }) => clinicHead("Atendimentos", match),
-	component: Entries,
+	component: Appointments,
 });
 
-function Entries() {
+function Appointments() {
 	const list = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
@@ -62,7 +62,7 @@ function Entries() {
 	const [name, setName] = useState("");
 	// What the server applied, not what the address asked: an unknown month or
 	// partner falls back, and the controls show where it fell to.
-	const applied: EntriesSearch = {
+	const applied: AppointmentsSearch = {
 		month: list.month,
 		status: search.status,
 		partner: list.partnerId ?? undefined,
@@ -75,12 +75,14 @@ function Entries() {
 			replace: true,
 		}),
 	);
-	const entries = list.entries.filter((entry) => nameMatches(entry.patientName, name));
-	const totals = name.trim() === "" ? list.totals : entryTotals(entries);
+	const appointments = list.appointments.filter((appointment) =>
+		nameMatches(appointment.patientName, name),
+	);
+	const totals = name.trim() === "" ? list.totals : appointmentTotals(appointments);
 	const filtered = Boolean(shown.status || shown.partner || name.trim());
 	// Another month or filter starts the list again from its first rows.
 	const rows = useProgressiveRows(
-		entries,
+		appointments,
 		[list.month, search.status, list.partnerId, name.trim()].join("|"),
 	);
 
@@ -99,7 +101,7 @@ function Entries() {
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
-			<EntryFilters shown={shown} partners={options.partners} onChange={show} />
+			<AppointmentFilters shown={shown} partners={options.partners} onChange={show} />
 			{search.partner && !list.partnerId ? (
 				<p role="status" className="text-sm text-muted-foreground">
 					O parceiro do endereço não existe nesta clínica; mostrando todos.
@@ -130,7 +132,7 @@ function Entries() {
 				</Link>
 				.
 			</p>
-			{entries.length === 0 ? (
+			{appointments.length === 0 ? (
 				<EmptyState
 					title={
 						filtered
@@ -139,7 +141,11 @@ function Entries() {
 					}
 				/>
 			) : (
-				<EntryRows clinic={clinic} entries={rows.visible} label="Atendimentos" />
+				<AppointmentRows
+					clinic={clinic}
+					appointments={rows.visible}
+					label="Atendimentos"
+				/>
 			)}
 			{rows.hasMore ? (
 				<LoadMore
@@ -151,14 +157,14 @@ function Entries() {
 	);
 }
 
-function EntryFilters({
+function AppointmentFilters({
 	shown,
 	partners,
 	onChange,
 }: {
-	shown: EntriesSearch;
+	shown: AppointmentsSearch;
 	partners: { id: string; name: string }[];
-	onChange: (changes: Partial<EntriesSearch>) => void;
+	onChange: (changes: Partial<AppointmentsSearch>) => void;
 }) {
 	return (
 		<div className="grid gap-2 sm:grid-cols-2">
@@ -169,7 +175,8 @@ function EntryFilters({
 				options={SETTLEMENT_OPTIONS}
 				onChange={(event) =>
 					onChange({
-						status: (event.currentTarget.value || undefined) as EntriesSearch["status"],
+						status: (event.currentTarget.value ||
+							undefined) as AppointmentsSearch["status"],
 					})
 				}
 			/>

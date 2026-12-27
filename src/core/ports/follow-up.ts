@@ -5,7 +5,7 @@ export interface NewFollowUp {
 	id: string;
 	patientId: string;
 	/** The appointment that originated the follow-up, when there is one. */
-	entryId: string | null;
+	appointmentId: string | null;
 	/** When the patient should come back; null while nobody set a date. */
 	dueDate: IsoDate | null;
 	status: FollowUpStatus;
@@ -17,7 +17,7 @@ export interface FollowUpRecord extends NewFollowUp {
 	version: number;
 }
 
-/** What an edit may change; a follow-up never moves to another patient or entry. */
+/** What an edit may change; a follow-up never moves to another patient or appointment. */
 export type FollowUpChanges = Pick<NewFollowUp, "dueDate" | "status" | "notes">;
 
 /** The appointment a follow-up came from, as far as the lists show it. */
@@ -43,7 +43,7 @@ export interface FollowUpFilter {
 	/** Only follow-ups in one of these statuses. */
 	statuses?: readonly FollowUpStatus[];
 	patientId?: string;
-	entryId?: string;
+	appointmentId?: string;
 	/** Only follow-ups with a due date earlier than this one. */
 	dueBefore?: IsoDate;
 	/** Only follow-ups due within [from, to], both inclusive. */

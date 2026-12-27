@@ -1,9 +1,9 @@
-import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
 import {
-	createEntry,
-	getEntry,
-	updateEntry,
-} from "../../../src/core/use-cases/entries.ts";
+	createAppointment,
+	getAppointment,
+	updateAppointment,
+} from "../../../src/core/use-cases/appointments.ts";
+import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
 import { createExpenseSeries } from "../../../src/core/use-cases/expense-series.ts";
 import {
 	createExpense,
@@ -29,12 +29,12 @@ import { createPaymentMethod } from "../../../src/core/use-cases/payment-methods
 import { createProcedure } from "../../../src/core/use-cases/procedures.ts";
 import { registerReceipt } from "../../../src/core/use-cases/receipts.ts";
 import {
+	APPOINTMENTS,
 	CLINIC,
-	ENTRIES,
 	EXPENSE_SERIES,
 	FOLLOW_UPS,
 	INVOICES,
-	type ModelEntry,
+	type ModelAppointment,
 	type ModelFollowUp,
 	type ModelRevenue,
 	ONE_OFF_EXPENSES,
@@ -88,46 +88,58 @@ async function seedRegistry(repos: Repos, context: ClinicContext): Promise<Ids> 
 	return ids;
 }
 
-/** The use-case input of an entry with the given partner and invoice flag. */
-function entryInput(
+/** The use-case input of an appointment with the given partner and invoice flag. */
+function appointmentInput(
 	ids: Ids,
-	entry: ModelEntry,
+	appointment: ModelAppointment,
 	terms: { partner: string | null; invoice: boolean },
 ) {
-	const procedureId = entry.procedure
-		? idOf(ids, `procedure:${entry.procedure}`)
+	const procedureId = appointment.procedure
+		? idOf(ids, `procedure:${appointment.procedure}`)
 		: null;
 	return {
-		patientId: idOf(ids, `patient:${entry.patient}`),
+		patientId: idOf(ids, `patient:${appointment.patient}`),
 		procedureId,
-		date: entry.date,
+		date: appointment.date,
 		partnerId: terms.partner ? idOf(ids, `partner:${terms.partner}`) : null,
-		amountCents: entry.amount,
+		amountCents: appointment.amount,
 		hasInvoice: terms.invoice,
-		materialCents: entry.material,
-		commissionRateBps: entry.typedCommissionBps,
+		materialCents: appointment.material,
+		commissionRateBps: appointment.typedCommissionBps,
 	};
 }
 
-async function seedEntry(
+async function seedAppointment(
 	repos: Repos,
 	context: ClinicContext,
 	ids: Ids,
-	entry: ModelEntry,
+	appointment: ModelAppointment,
 ): Promise<void> {
-	const { id } = await createEntry(repos, context, entryInput(ids, entry, entry));
-	ids.set(`entry:${entry.key}`, id);
-	for (const [index, receipt] of entry.receipts.entries()) {
+	const { id } = await createAppointment(
+		repos,
+		context,
+		appointmentInput(ids, appointment, appointment),
+	);
+	ids.set(`appointment:${appointment.key}`, id);
+	for (const [index, receipt] of appointment.receipts.entries()) {
 		await registerReceipt(repos, context, {
-			entryId: id,
+			appointmentId: id,
 			date: receipt.date,
 			amountCents: receipt.amount,
 			paymentMethodId: receipt.method ? idOf(ids, `method:${receipt.method}`) : null,
 		});
-		if (index !== 0 || !entry.editAfterFirstReceipt) continue;
-		const saved = await getEntry(repos, context, { id });
-		const edited = entryInput(ids, entry, entry.editAfterFirstReceipt);
-		await updateEntry(repos, context, { id, version: saved.entry.version, ...edited });
+		if (index !== 0 || !appointment.editAfterFirstReceipt) continue;
+		const saved = await getAppointment(repos, context, { id });
+		const edited = appointmentInput(
+			ids,
+			appointment,
+			appointment.editAfterFirstReceipt,
+		);
+		await updateAppointment(repos, context, {
+			id,
+			version: saved.appointment.version,
+			...edited,
+		});
 	}
 }
 
@@ -164,16 +176,16 @@ async function seedRevenue(
 	});
 }
 
-/** The invoices, each for the entry or the other revenue its key names. */
+/** The invoices, each for the appointment or the other revenue its key names. */
 async function seedInvoices(
 	repos: Repos,
 	context: ClinicContext,
 	ids: Ids,
 ): Promise<void> {
 	for (const invoice of INVOICES) {
-		const entryId = ids.get(`entry:${invoice.of}`);
-		const source = entryId
-			? { of: "entry", entryId }
+		const appointmentId = ids.get(`appointment:${invoice.of}`);
+		const source = appointmentId
+			? { of: "appointment", appointmentId }
 			: { of: "other", revenueId: idOf(ids, `revenue:${invoice.of}`) };
 		await createInvoice(repos, context, {
 			source,
@@ -250,8 +262,8 @@ async function seedFollowUp(
 ): Promise<void> {
 	const { dueDate, notes } = followUp;
 	const done = followUp.status === "attended" || followUp.status === "dropped";
-	const origin = followUp.entry
-		? { entryId: idOf(ids, `entry:${followUp.entry}`) }
+	const origin = followUp.appointment
+		? { appointmentId: idOf(ids, `appointment:${followUp.appointment}`) }
 		: { patientId: idOf(ids, `patient:${followUp.patient}`) };
 	const status = done ? "unscheduled" : followUp.status;
 	const { id } = await createFollowUp(repos, context, {
@@ -300,11 +312,11 @@ async function seedOtherClinic(kit: SeedKit): Promise<void> {
 	const patientId = await seedPatient(kit.repos, context, {
 		name: OTHER_CLINIC_DATA.patient,
 	});
-	await createEntry(kit.repos, context, {
+	await createAppointment(kit.repos, context, {
 		patientId,
 		date: TODAY,
 		partnerId: partner.id,
-		amountCents: OTHER_CLINIC_DATA.entryAmount,
+		amountCents: OTHER_CLINIC_DATA.appointmentAmount,
 		hasInvoice: false,
 	});
 }
@@ -316,7 +328,8 @@ export async function seedExampleClinics(kit: SeedKit): Promise<void> {
 		throw new Error(`Seed: today is ${context.today}; the dataset expects ${TODAY}.`);
 	}
 	const ids = await seedRegistry(kit.repos, context);
-	for (const entry of ENTRIES) await seedEntry(kit.repos, context, ids, entry);
+	for (const appointment of APPOINTMENTS)
+		await seedAppointment(kit.repos, context, ids, appointment);
 	for (const revenue of OTHER_REVENUES) {
 		await seedRevenue(kit.repos, context, ids, revenue);
 	}

@@ -41,7 +41,7 @@ export function followKey(state: ProgressiveState, key: string): ProgressiveStat
  * rows are reloaded (after an edit). Totals stay with the caller: they are of
  * the whole list.
  *
- * Example: `const rows = useProgressiveRows(entries, `${month}|${name}`)`, then
+ * Example: `const rows = useProgressiveRows(appointments, `${month}|${name}`)`, then
  * `rows.visible.map(…)` and `{rows.hasMore ? <LoadMore onLoadMore={rows.showMore} /> : null}`.
  */
 export function useProgressiveRows<Row>(rows: readonly Row[], resetKey: string) {

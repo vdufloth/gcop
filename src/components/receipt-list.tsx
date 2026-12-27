@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
+import type { ReceiptTerms } from "../core/domain/appointment.ts";
 import { formatDate } from "../core/domain/dates.ts";
-import type { ReceiptTerms } from "../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
 import type { ReceiptSource } from "../core/ports/index.ts";
 import type { ReceiptFormValues } from "./receipt-dialog.tsx";
@@ -16,28 +16,28 @@ import { Button } from "./ui/button.tsx";
 export interface ReceiptRow extends ReceiptFormValues {
 	commissionCents: Cents;
 	terms: ReceiptTerms;
-	/** The entry it pays or, for other revenue, the payer. */
+	/** The appointment it pays or, for other revenue, the payer. */
 	source: ReceiptSource;
 }
 
 /**
- * Receipts with their commission, and the edit and delete buttons. `showEntry` adds who paid and a link to the entry (the
- * monthly list on phones; wide screens get `ReceiptTable`); the entry's own
+ * Receipts with their commission, and the edit and delete buttons. `showAppointment` adds who paid and a link to the appointment (the
+ * monthly list on phones; wide screens get `ReceiptTable`); the appointment's own
  * page leaves it out.
  *
- * Example: `<ReceiptList clinic={clinic} receipts={month.receipts} showEntry
+ * Example: `<ReceiptList clinic={clinic} receipts={month.receipts} showAppointment
  * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
  */
 export function ReceiptList({
 	clinic,
 	receipts,
-	showEntry = false,
+	showAppointment = false,
 	onEdit,
 	onDelete,
 }: {
 	clinic: string;
 	receipts: ReceiptRow[];
-	showEntry?: boolean;
+	showAppointment?: boolean;
 	onEdit: (receipt: ReceiptRow) => void;
 	onDelete: (receipt: ReceiptRow) => void;
 }) {
@@ -49,7 +49,11 @@ export function ReceiptList({
 					className="flex items-start justify-between gap-2 px-4 py-3"
 				>
 					<div className="flex min-w-0 flex-col gap-0.5">
-						<ReceiptHeadline clinic={clinic} receipt={receipt} showEntry={showEntry} />
+						<ReceiptHeadline
+							clinic={clinic}
+							receipt={receipt}
+							showAppointment={showAppointment}
+						/>
 						<ReceiptFigures receipt={receipt} />
 						{receipt.notes ? (
 							<span className="text-sm break-words text-muted-foreground">
@@ -77,14 +81,14 @@ export function methodText(receipt: Pick<ReceiptRow, "paymentMethodName">): stri
 function ReceiptHeadline({
 	clinic,
 	receipt,
-	showEntry,
+	showAppointment,
 }: {
 	clinic: string;
 	receipt: ReceiptRow;
-	showEntry: boolean;
+	showAppointment: boolean;
 }) {
 	const method = methodText(receipt);
-	if (!showEntry) {
+	if (!showAppointment) {
 		return (
 			<span className="font-medium break-words">
 				{formatDate(receipt.date)} · {method}
@@ -105,8 +109,8 @@ function ReceiptHeadline({
 }
 
 /**
- * Who paid: a link to the entry, or the plain name of a payer, which has no
- * page. `link` goes to the entry's link (the table's rows add theirs).
+ * Who paid: a link to the appointment, or the plain name of a payer, which has no
+ * page. `link` goes to the appointment's link (the table's rows add theirs).
  */
 export function ReceiptWho({
 	clinic,
@@ -123,8 +127,8 @@ export function ReceiptWho({
 	return (
 		<Link
 			{...link}
-			to="/$clinic/atendimentos/$entryId"
-			params={{ clinic, entryId: source.entryId }}
+			to="/$clinic/atendimentos/$appointmentId"
+			params={{ clinic, appointmentId: source.appointmentId }}
 			preload={false}
 			className="font-medium break-words underline-offset-4 hover:underline"
 		>

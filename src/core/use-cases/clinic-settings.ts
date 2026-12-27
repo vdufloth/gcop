@@ -7,7 +7,7 @@ import { rateBps, recordName } from "./shared.ts";
 
 export const updateClinicSettingsInput = z.object({
 	name: recordName,
-	/** Tax on invoiced revenue. Only entries created from now on use the new rate. */
+	/** Tax on invoiced revenue. Only appointments created from now on use the new rate. */
 	taxRateBps: rateBps,
 	followUpAlertDays: z
 		.number({ error: "Informe a antecedência do alerta." })
@@ -28,7 +28,7 @@ export function getClinicSettings(context: ClinicContext): ClinicSettings {
 }
 
 /**
- * Changes the clinic's name, parameters and theme. Existing entries keep the
+ * Changes the clinic's name, parameters and theme. Existing appointments keep the
  * tax rate frozen on them.
  */
 export async function updateClinicSettings(

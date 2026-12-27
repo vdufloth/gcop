@@ -4,25 +4,25 @@ import { brDate, brl } from "../model/money.ts";
 import {
 	createAppointment,
 	expectStatus,
-	fillEntry,
+	fillAppointment,
 	fillReceipt,
 	interactive,
 	openReady,
 	receiptDialog,
-	receiveOnEntryPage,
-	saveEntryForm,
-} from "../support/entry-screens.ts";
+	receiveOnAppointmentPage,
+	saveAppointmentForm,
+} from "../support/appointment-screens.ts";
 import {
-	CASH_ENTRIES,
+	CASH_APPOINTMENTS,
 	CASH_MONTH,
 	CASH_REVENUE,
-	LONG_ENTRIES,
+	LONG_APPOINTMENTS,
 	LONG_MONTH,
-	type SeededEntry,
+	type SeededAppointment,
 	type SeededReceipt,
 	WIDE_MONTH,
 	WIDE_PATIENT,
-} from "../support/entry-workshop-data.ts";
+} from "../support/appointment-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
 	expectTableFits,
@@ -50,10 +50,10 @@ interface Figures {
 
 /** Amount and commission of a seeded receipt, from the terms of its source. */
 function figuresOf(
-	entry: Pick<SeededEntry, "partner">,
+	appointment: Pick<SeededAppointment, "partner">,
 	receipt: SeededReceipt,
 ): Figures {
-	const rate = entry.partner ? RATE_BPS[entry.partner] : 0;
+	const rate = appointment.partner ? RATE_BPS[appointment.partner] : 0;
 	return { amount: receipt.amount, commission: share(receipt.amount, rate) };
 }
 
@@ -100,13 +100,13 @@ async function expectTotals(
 }
 
 test.describe("month list", () => {
-	const [twoReceipts, single] = CASH_ENTRIES;
+	const [twoReceipts, single] = CASH_APPOINTMENTS;
 	const rowsOfMonth = [
-		...CASH_ENTRIES.flatMap((entry) =>
-			entry.receipts.map((receipt) => ({
-				who: entry.patient,
+		...CASH_APPOINTMENTS.flatMap((appointment) =>
+			appointment.receipts.map((receipt) => ({
+				who: appointment.patient,
 				receipt,
-				figures: figuresOf(entry, receipt),
+				figures: figuresOf(appointment, receipt),
 			})),
 		),
 		{
@@ -181,6 +181,10 @@ test.describe("month list", () => {
 		await expect(page).toHaveURL(/source=other/);
 		await source.selectOption({ label: "Atendimentos" });
 		await expect(page.getByText("3 recebimentos no filtro")).toBeVisible();
+
+		// A link saved when the filter had another name still opens filtered.
+		await page.goto(page.url().replace("source=appointment", "source=entry"));
+		await expect(page.getByText("3 recebimentos no filtro")).toBeVisible();
 	});
 
 	test("from `md` on, the list is a table with one figure per column", async ({
@@ -202,7 +206,7 @@ test.describe("month list", () => {
 		await expect(row.getByRole("cell").nth(3)).toHaveText("Forma não informada");
 		// Other revenue has no page: nothing in its row leads anywhere.
 		await expect(row.getByRole("link")).toHaveCount(0);
-		// A click on the row (not on its buttons) opens the entry it pays.
+		// A click on the row (not on its buttons) opens the appointment it pays.
 		await receiptRows(page)
 			.filter({ hasText: "10/06/2026" })
 			.getByRole("cell")
@@ -225,7 +229,7 @@ async function openOwnReceipts(page: Page, patient: string, month = ""): Promise
 }
 
 test.describe("registering", () => {
-	test("from the home shortcut: picks an open entry, suggests its balance and today", async ({
+	test("from the home shortcut: picks an open appointment, suggests its balance and today", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Atalho");
@@ -273,14 +277,14 @@ test.describe("registering", () => {
 		);
 	});
 
-	test("a partial and then a full receipt move the entry from Em aberto to Parcial to Pago", async ({
+	test("a partial and then a full receipt move the appointment from Em aberto to Parcial to Pago", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Parcelas");
 		await createAppointment(page, SLUG, patient, { amount: "400" });
 		await expectStatus(page, "Em aberto");
 
-		await receiveOnEntryPage(page, { amount: "150", method: "Pix" });
+		await receiveOnAppointmentPage(page, { amount: "150", method: "Pix" });
 		await expectStatus(page, "Parcial");
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 150,00");
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 250,00");
@@ -327,11 +331,11 @@ test.describe("registering", () => {
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Adiantado");
 		await createAppointment(page, SLUG, patient, { amount: "200" });
-		await receiveOnEntryPage(page, { amount: "80", date: "2027-02-10" });
+		await receiveOnAppointmentPage(page, { amount: "80", date: "2027-02-10" });
 
 		await openOwnReceipts(page, patient, "2027-02");
 		await expect(page.getByText("1 recebimento no filtro")).toBeVisible();
-		// The row says when it came in and which entry it pays.
+		// The row says when it came in and which appointment it pays.
 		await expect(receiptRows(page)).toContainText("10/02/2027");
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 80,00");
 
@@ -341,7 +345,7 @@ test.describe("registering", () => {
 });
 
 test.describe("changing", () => {
-	test("an edited receipt keeps the terms it froze, whatever the entry says now", async ({
+	test("an edited receipt keeps the terms it froze, whatever the appointment says now", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Termos");
@@ -349,15 +353,15 @@ test.describe("changing", () => {
 			amount: "400",
 			partner: "Parceira A",
 		});
-		await receiveOnEntryPage(page, { amount: "100", method: "Pix" });
+		await receiveOnAppointmentPage(page, { amount: "100", method: "Pix" });
 		await expect(page.getByText("Comissão R$ 40,00", { exact: true })).toBeVisible();
 
-		// The entry moves to Parceira B.
+		// The appointment moves to Parceira B.
 		await page.getByRole("link", { name: "Editar" }).click();
 		const save = page.getByRole("button", { name: "Salvar", exact: true });
 		await interactive(save);
-		await fillEntry(page, { partner: "Parceira B" });
-		await saveEntryForm(page, patient);
+		await fillAppointment(page, { partner: "Parceira B" });
+		await saveAppointmentForm(page, patient);
 
 		await page
 			.getByRole("button", { name: "Editar recebimento de R$ 100,00 em 15/03/2027" })
@@ -376,12 +380,12 @@ test.describe("changing", () => {
 		await expect(figureOf(page, "Em aberto")).toHaveText("R$ 200,00");
 	});
 
-	test("deleting a receipt gives the balance back to the entry", async ({
+	test("deleting a receipt gives the balance back to the appointment", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Estorno");
 		await createAppointment(page, SLUG, patient, { amount: "300" });
-		await receiveOnEntryPage(page, { amount: "120" });
+		await receiveOnAppointmentPage(page, { amount: "120" });
 		await expectStatus(page, "Parcial");
 
 		await page
@@ -403,7 +407,7 @@ test.describe("changing", () => {
 	test("a receipt can be edited from the month list", async ({ page }, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Lista");
 		await createAppointment(page, SLUG, patient, { amount: "90" });
-		await receiveOnEntryPage(page, { amount: "50" });
+		await receiveOnAppointmentPage(page, { amount: "50" });
 		await openOwnReceipts(page, patient);
 		await receiptRows(page)
 			.getByRole("button", { name: /^Editar recebimento/ })
@@ -414,7 +418,7 @@ test.describe("changing", () => {
 		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(dialog).toBeHidden();
 		await expect(figureOf(page, "Recebido")).toHaveText("R$ 90,00");
-		// The row links to the entry it pays.
+		// The row links to the appointment it pays.
 		await receiptRows(page).getByRole("link", { name: patient }).click();
 		await expectStatus(page, "Pago");
 	});
@@ -423,7 +427,7 @@ test.describe("changing", () => {
 test("a long month shows its first 50 receipts and the rest on “Mostrar mais” @phone", async ({
 	page,
 }) => {
-	const total = LONG_ENTRIES.length;
+	const total = LONG_APPOINTMENTS.length;
 	expect(total).toBeGreaterThan(50);
 	await openReady(page, `/${SLUG}/recebimentos?month=${LONG_MONTH}`, "Recebimentos");
 	await expect(page.getByText(`${total} recebimentos no mês`)).toBeVisible();

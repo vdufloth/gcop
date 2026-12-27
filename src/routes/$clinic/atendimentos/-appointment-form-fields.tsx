@@ -15,17 +15,17 @@ import { Switch } from "../../../components/ui/switch.tsx";
 import { useFollowKey } from "../../../components/use-follow-key.ts";
 import type { IsoDate } from "../../../core/domain/dates.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
-import type { EntryView } from "../../../core/use-cases/entries.ts";
+import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
 import {
+	type AppointmentDraft,
 	asksForInvoice,
-	type EntryDraft,
 	materialWithoutPartner,
 	type PreviewTerms,
-} from "./-entry-draft.ts";
+} from "./-appointment-draft.ts";
 
-/** The groups of fields of the entry form (`-entry-form.tsx`). */
+/** The groups of fields of the appointment form (`-appointment-form.tsx`). */
 
-type Change = (changes: Partial<EntryDraft>) => void;
+type Change = (changes: Partial<AppointmentDraft>) => void;
 
 export function AppointmentFields({
 	clinic,
@@ -42,17 +42,17 @@ export function AppointmentFields({
 }) {
 	return (
 		<>
-			<FormField label="Paciente" htmlFor="entry-patient">
+			<FormField label="Paciente" htmlFor="appointment-patient">
 				<PatientPicker
 					clinic={clinic}
-					id="entry-patient"
+					id="appointment-patient"
 					selected={patient}
 					onSelect={onPatient}
 				/>
 			</FormField>
-			<FormField label="Procedimento" htmlFor="entry-procedure">
+			<FormField label="Procedimento" htmlFor="appointment-procedure">
 				<OptionSelect
-					id="entry-procedure"
+					id="appointment-procedure"
 					name="procedureId"
 					defaultValue={procedureId}
 					emptyLabel="Não informado"
@@ -74,7 +74,7 @@ function CommissionField({
 	hasPartner,
 	terms,
 }: {
-	draft: EntryDraft;
+	draft: AppointmentDraft;
 	change: Change;
 	hasPartner: boolean;
 	terms: PreviewTerms;
@@ -86,23 +86,25 @@ function CommissionField({
 	return (
 		<FormField
 			label="Comissão"
-			htmlFor="entry-commission"
+			htmlFor="appointment-commission"
 			hint={commissionHint(hasPartner)}
 		>
 			<PercentInput
 				// Another partner brings another rate: start the field over.
 				key={draft.partnerId}
-				id="entry-commission"
+				id="appointment-commission"
 				defaultBps={hasPartner ? terms.untouchedRateBps : undefined}
 				placeholder={placeholder}
 				disabled={!hasPartner}
 				aria-invalid={terms.commissionError !== null}
-				aria-describedby={terms.commissionError ? "entry-commission-error" : undefined}
+				aria-describedby={
+					terms.commissionError ? "appointment-commission-error" : undefined
+				}
 				onChange={(event) => change({ commissionText: event.currentTarget.value })}
 			/>
 			{terms.commissionError ? (
 				<p
-					id="entry-commission-error"
+					id="appointment-commission-error"
 					role="alert"
 					className="text-sm text-destructive"
 				>
@@ -115,7 +117,7 @@ function CommissionField({
 
 /** Amount, material, partner, commission, invoice and the live preview. */
 export function MoneyTermsFields({
-	entry,
+	appointment,
 	invoiceCount,
 	draft,
 	change,
@@ -124,9 +126,9 @@ export function MoneyTermsFields({
 	terms,
 	today,
 }: {
-	entry: EntryView | undefined;
+	appointment: AppointmentView | undefined;
 	invoiceCount: number;
-	draft: EntryDraft;
+	draft: AppointmentDraft;
 	change: Change;
 	partners: SelectOption[];
 	hasPartner: boolean;
@@ -136,32 +138,32 @@ export function MoneyTermsFields({
 	return (
 		<>
 			<div className="grid gap-4 sm:grid-cols-2">
-				<FormField label="Valor" htmlFor="entry-amount">
+				<FormField label="Valor" htmlFor="appointment-amount">
 					<MoneyInput
-						id="entry-amount"
+						id="appointment-amount"
 						name="amount"
-						defaultCents={entry?.amountCents}
+						defaultCents={appointment?.amountCents}
 						onCentsChange={(amountCents) => change({ amountCents })}
 						required
 					/>
 				</FormField>
 				<FormField
 					label="Material a repassar"
-					htmlFor="entry-material"
+					htmlFor="appointment-material"
 					hint="Material adiantado pelo parceiro."
 				>
 					<MoneyInput
-						id="entry-material"
+						id="appointment-material"
 						name="material"
-						defaultCents={entry?.materialCents || undefined}
+						defaultCents={appointment?.materialCents || undefined}
 						onCentsChange={(materialCents) => change({ materialCents })}
 					/>
 				</FormField>
 			</div>
 			<div className="grid gap-4 sm:grid-cols-2">
-				<FormField label="Parceiro" htmlFor="entry-partner">
+				<FormField label="Parceiro" htmlFor="appointment-partner">
 					<OptionSelect
-						id="entry-partner"
+						id="appointment-partner"
 						value={draft.partnerId}
 						emptyLabel="Sem parceiro"
 						options={partners}
@@ -186,22 +188,22 @@ export function MoneyTermsFields({
 			) : null}
 			<div className="flex items-center gap-3">
 				<Switch
-					id="entry-invoice"
+					id="appointment-invoice"
 					checked={draft.hasInvoice}
 					onCheckedChange={(hasInvoice) => change({ hasInvoice })}
 				/>
-				<Label htmlFor="entry-invoice">Com nota fiscal</Label>
+				<Label htmlFor="appointment-invoice">Com nota fiscal</Label>
 			</div>
-			{asksForInvoice(draft, entry, invoiceCount) ? (
+			{asksForInvoice(draft, appointment, invoiceCount) ? (
 				<InvoiceLine
 					draft={draft.invoice}
 					totalCents={draft.amountCents}
 					today={today}
-					entryDate={draft.date}
+					appointmentDate={draft.date}
 					onChange={(invoice) => change({ invoice })}
 				/>
 			) : null}
-			{draft.hasInvoice && !asksForInvoice(draft, entry, invoiceCount) ? (
+			{draft.hasInvoice && !asksForInvoice(draft, appointment, invoiceCount) ? (
 				<p className="text-sm text-muted-foreground">
 					{invoiceCount > 0
 						? "Mudar o valor aqui não muda as notas já registradas: elas ficam na página do atendimento."
@@ -223,16 +225,16 @@ export function MoneyTermsFields({
 }
 
 /**
- * "Recebido agora" of a new entry: a switch that reveals the payment method
- * and the amount (the entry's own until something else is typed). The receipt
- * is dated as the entry and saved together with it.
+ * "Recebido agora" of a new appointment: a switch that reveals the payment method
+ * and the amount (the appointment's own until something else is typed). The receipt
+ * is dated as the appointment and saved together with it.
  */
 export function ReceivedNowFields({
 	draft,
 	change,
 	paymentMethods,
 }: {
-	draft: EntryDraft;
+	draft: AppointmentDraft;
 	change: Change;
 	paymentMethods: SelectOption[];
 }) {
@@ -244,25 +246,25 @@ export function ReceivedNowFields({
 		>
 			<div className="flex items-center gap-3">
 				<Switch
-					id="entry-received-now"
+					id="appointment-received-now"
 					checked={draft.receivedNow}
 					onCheckedChange={(receivedNow) =>
 						change({ receivedNow, receivedCents: undefined })
 					}
 				/>
-				<Label htmlFor="entry-received-now">Recebido agora</Label>
+				<Label htmlFor="appointment-received-now">Recebido agora</Label>
 			</div>
 			{draft.receivedNow ? (
 				<div className="grid gap-4 sm:grid-cols-2">
 					<FormField
 						label="Valor recebido"
-						htmlFor="entry-received-amount"
+						htmlFor="appointment-received-amount"
 						hint="O recebimento fica com a data do atendimento."
 					>
 						<MoneyInput
-							// Untouched, it follows the entry's amount.
+							// Untouched, it follows the appointment's amount.
 							key={follow.key}
-							id="entry-received-amount"
+							id="appointment-received-amount"
 							defaultCents={
 								draft.receivedCents === undefined
 									? draft.amountCents
@@ -274,9 +276,9 @@ export function ReceivedNowFields({
 							}}
 						/>
 					</FormField>
-					<FormField label="Forma de pagamento" htmlFor="entry-received-method">
+					<FormField label="Forma de pagamento" htmlFor="appointment-received-method">
 						<OptionSelect
-							id="entry-received-method"
+							id="appointment-received-method"
 							value={draft.paymentMethodId}
 							emptyLabel="Não informada"
 							options={paymentMethods}
@@ -293,14 +295,14 @@ export function ReceivedNowFields({
 
 export function FormFooter({
 	clinic,
-	entry,
+	appointment,
 	error,
 	onReload,
 	pending,
 	saveLabel,
 }: {
 	clinic: string;
-	entry: EntryView | undefined;
+	appointment: AppointmentView | undefined;
 	error: string | null;
 	/** Set when the error is "changed elsewhere": offers to load the current version. */
 	onReload: (() => void) | null;
@@ -321,10 +323,10 @@ export function FormFooter({
 			) : null}
 			<div className="flex justify-end gap-2">
 				<Button variant="outline" disabled={pending} asChild>
-					{entry ? (
+					{appointment ? (
 						<Link
-							to="/$clinic/atendimentos/$entryId"
-							params={{ clinic, entryId: entry.id }}
+							to="/$clinic/atendimentos/$appointmentId"
+							params={{ clinic, appointmentId: appointment.id }}
 						>
 							Cancelar
 						</Link>

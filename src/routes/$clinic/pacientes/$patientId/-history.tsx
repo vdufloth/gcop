@@ -28,8 +28,8 @@ import {
 	patientHistory,
 } from "../../../../core/domain/patient-history.ts";
 import { counted } from "../../../../core/domain/text.ts";
+import type { AppointmentView } from "../../../../core/use-cases/appointments.ts";
 import type { ClinicalNoteView } from "../../../../core/use-cases/clinical-notes.ts";
-import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import type { FollowUpView } from "../../../../core/use-cases/follow-ups.ts";
 import type { HealthFormSummary } from "../../../../core/use-cases/health-forms.ts";
 import { respondentText } from "./-health-form-labels.ts";
@@ -51,18 +51,18 @@ type Item = HistoryItem<
 	ClinicalNoteView,
 	HealthFormSummary,
 	{ date: IsoDate; marks: ToothMark[] },
-	EntryView,
+	AppointmentView,
 	FollowUpView
 >;
 
 function historyOf(data: PatientData, today: IsoDate): Item[] {
-	const { notes, health, entries, followUps } = data;
+	const { notes, health, appointments, followUps } = data;
 	const teeth = dailyMarks(data.teeth);
 	return patientHistory({
 		notes,
 		forms: health.forms,
 		teeth,
-		entries,
+		appointments,
 		followUps,
 		today,
 	});
@@ -126,7 +126,7 @@ function keyOf(item: Item): string {
 	if (item.of === "note") return item.note.id;
 	if (item.of === "form") return item.form.id;
 	if (item.of === "teeth") return item.teeth.date;
-	if (item.of === "appointment") return item.entry.id;
+	if (item.of === "appointment") return item.appointment.id;
 	return item.followUp.id;
 }
 
@@ -149,10 +149,10 @@ function HistoryRow({
 				date={date}
 				badge={<Kind colors="bg-secondary text-secondary-foreground">Anotação</Kind>}
 				title={
-					note.entry ? (
-						<EntryLink clinic={clinic} entryId={note.entry.id}>
-							{note.entry.procedureName ?? "Atendimento"}
-						</EntryLink>
+					note.appointment ? (
+						<AppointmentLink clinic={clinic} appointmentId={note.appointment.id}>
+							{note.appointment.procedureName ?? "Atendimento"}
+						</AppointmentLink>
 					) : (
 						"Sem atendimento registrado"
 					)
@@ -218,9 +218,9 @@ function HistoryRow({
 					<Kind colors="bg-status-open text-status-open-foreground">Atendimento</Kind>
 				}
 				title={
-					<EntryLink clinic={clinic} entryId={item.entry.id}>
-						{item.entry.procedureName ?? "Atendimento"}
-					</EntryLink>
+					<AppointmentLink clinic={clinic} appointmentId={item.appointment.id}>
+						{item.appointment.procedureName ?? "Atendimento"}
+					</AppointmentLink>
 				}
 			>
 				<p className="text-muted-foreground">Sem anotação clínica.</p>
@@ -280,19 +280,19 @@ function formText({ respondent, previous }: HealthFormSummary): string {
 	return `${answered} ${changed} desde ${formatDate(previous.date)}.`;
 }
 
-function EntryLink({
+function AppointmentLink({
 	clinic,
-	entryId,
+	appointmentId,
 	children,
 }: {
 	clinic: string;
-	entryId: string;
+	appointmentId: string;
 	children: ReactNode;
 }) {
 	return (
 		<Link
-			to="/$clinic/atendimentos/$entryId"
-			params={{ clinic, entryId }}
+			to="/$clinic/atendimentos/$appointmentId"
+			params={{ clinic, appointmentId }}
 			preload={false}
 			className="underline underline-offset-4"
 		>

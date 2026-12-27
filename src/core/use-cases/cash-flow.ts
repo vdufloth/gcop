@@ -22,7 +22,7 @@ import "./zod-setup.ts";
 
 type Repos = Pick<
 	Repositories,
-	| "entries"
+	| "appointments"
 	| "receipts"
 	| "invoices"
 	| "expenses"
@@ -57,7 +57,7 @@ export interface CashFlowYear {
 	/** Received, by payment method (largest first). */
 	inflows: CashFlowLine;
 	byMethod: CashFlowLine[];
-	/** Commissions (month of the receipt) and material (month of the entry). */
+	/** Commissions (month of the receipt) and material (month of the appointment). */
 	transfers: CashFlowGroup;
 	/** The chart's groups with any movement in the year, in their order. */
 	groups: CashFlowGroup[];

@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
 import {
 	receiptCommissionCents,
 	receiptTermsOf,
 	type Settlement,
 	settlement,
-} from "../domain/entry.ts";
+} from "../domain/appointment.ts";
+import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
 import { newId } from "../domain/id.ts";
 import type { Cents } from "../domain/money.ts";
 import {
@@ -32,11 +32,11 @@ import {
 	recordVersion,
 } from "./shared.ts";
 
-type Repos = Pick<Repositories, "entries" | "receipts" | "paymentMethods">;
+type Repos = Pick<Repositories, "appointments" | "receipts" | "paymentMethods">;
 type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Recebimento não encontrado.";
-const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
+const APPOINTMENT_NOT_FOUND = "Atendimento não encontrado.";
 const PAYMENT_METHOD = {
 	missing: "Forma de pagamento não encontrada.",
 	inactive: "Essa forma de pagamento está inativa. Escolha outra.",
@@ -45,7 +45,7 @@ const PAYMENT_METHOD = {
 const receiptFields = {
 	date: isoDate,
 	/**
-	 * May be greater than the entry's balance: overpayment is allowed, as it was
+	 * May be greater than the appointment's balance: overpayment is allowed, as it was
 	 * in the spreadsheet. The screen warns before saving (`receiptConcerns`).
 	 */
 	amountCents: moneyCents("Informe o valor.").positive(
@@ -57,7 +57,7 @@ const receiptFields = {
 
 export const registerReceiptInput = z.object({
 	id: clientId,
-	entryId: recordId,
+	appointmentId: recordId,
 	...receiptFields,
 });
 export const updateReceiptInput = z.object({
@@ -115,22 +115,29 @@ export async function assertPaymentMethod(
 async function settlementOf(
 	repos: Repos,
 	clinicId: string,
-	entry: { id: string; amountCents: Cents },
+	appointment: { id: string; amountCents: Cents },
 ): Promise<Settlement> {
-	const receivedCents = await repos.receipts.receivedFor(clinicId, entry.id);
-	return settlement(entry.amountCents, receivedCents);
+	const receivedCents = await repos.receipts.receivedFor(clinicId, appointment.id);
+	return settlement(appointment.amountCents, receivedCents);
 }
 
-async function findReceiptWithEntry(repos: Repos, clinicId: string, receiptId: string) {
+async function findReceiptWithAppointment(
+	repos: Repos,
+	clinicId: string,
+	receiptId: string,
+) {
 	const receipt = await repos.receipts.findById(clinicId, receiptId);
 	if (!receipt) throw new DomainError("not_found", NOT_FOUND);
-	const entry = await repos.entries.findById(clinicId, receipt.entryId);
-	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
-	return { receipt, entry };
+	const appointment = await repos.appointments.findById(
+		clinicId,
+		receipt.appointmentId,
+	);
+	if (!appointment) throw new DomainError("not_found", APPOINTMENT_NOT_FOUND);
+	return { receipt, appointment };
 }
 
 /**
- * Money received in a month, from entries and from other revenue (by receipt
+ * Money received in a month, from appointments and from other revenue (by receipt
  * date; default: the clinic's current month),
  * newest first, with the month's totals and the totals per payment method.
  *
@@ -156,14 +163,14 @@ export async function listReceipts(
 }
 
 /**
- * Records one payment (or installment) of an entry and returns its new
- * balance. The receipt freezes the entry's commission rate and partner of
- * this moment: editing the entry later does not change it.
+ * Records one payment (or installment) of an appointment and returns its new
+ * balance. The receipt freezes the appointment's commission rate and partner of
+ * this moment: editing the appointment later does not change it.
  *
  * Idempotent on `id`: a repeat with an id this clinic already has answers that
  * receipt and writes nothing. An id that belongs to another clinic is refused.
  *
- * Example: `registerReceipt(repos, context, { entryId, date: "2027-03-10",
+ * Example: `registerReceipt(repos, context, { appointmentId, date: "2027-03-10",
  * amountCents: 20_000 })` → `{ id, settlement: { status: "partial", ... } }`.
  */
 export async function registerReceipt(
@@ -176,27 +183,33 @@ export async function registerReceipt(
 	const clinicId = context.clinic.id;
 	return repos.transaction(async (tx) => {
 		const repeated = sentId ? await tx.receipts.findById(clinicId, sentId) : null;
-		const entryId = repeated?.entryId ?? input.entryId;
-		const entry = await tx.entries.findById(clinicId, entryId);
-		if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
+		const appointmentId = repeated?.appointmentId ?? input.appointmentId;
+		const appointment = await tx.appointments.findById(clinicId, appointmentId);
+		if (!appointment) throw new DomainError("not_found", APPOINTMENT_NOT_FOUND);
 		if (repeated) {
-			return { id: repeated.id, settlement: await settlementOf(tx, clinicId, entry) };
+			return {
+				id: repeated.id,
+				settlement: await settlementOf(tx, clinicId, appointment),
+			};
 		}
 		await assertPaymentMethod(tx, clinicId, input.paymentMethodId, null);
 
 		const receipt: NewReceipt = {
 			id: sentId ?? newId(),
 			...input,
-			terms: receiptTermsOf(entry),
+			terms: receiptTermsOf(appointment),
 		};
 		await tx.receipts.insert(clinicId, receipt);
-		return { id: receipt.id, settlement: await settlementOf(tx, clinicId, entry) };
+		return {
+			id: receipt.id,
+			settlement: await settlementOf(tx, clinicId, appointment),
+		};
 	});
 }
 
 /**
- * Changes the date, amount, payment method or notes of a receipt. The entry it
- * belongs to cannot change (delete it and register it on the right entry), and
+ * Changes the date, amount, payment method or notes of a receipt. The appointment it
+ * belongs to cannot change (delete it and register it on the right appointment), and
  * neither do the terms it froze. `version` must be the one the caller loaded.
  */
 export async function updateReceipt(
@@ -208,7 +221,7 @@ export async function updateReceipt(
 	assertRecordDate(changes.date, context);
 	const clinicId = context.clinic.id;
 	return repos.transaction(async (tx) => {
-		const { receipt, entry } = await findReceiptWithEntry(tx, clinicId, id);
+		const { receipt, appointment } = await findReceiptWithAppointment(tx, clinicId, id);
 		assertSameVersion(receipt.version, version);
 		await assertPaymentMethod(
 			tx,
@@ -217,11 +230,11 @@ export async function updateReceipt(
 			receipt.paymentMethodId,
 		);
 		assertSaved(await tx.receipts.update(clinicId, id, changes, version));
-		return { settlement: await settlementOf(tx, clinicId, entry) };
+		return { settlement: await settlementOf(tx, clinicId, appointment) };
 	});
 }
 
-/** Removes a receipt; the entry's balance goes back up by its amount. */
+/** Removes a receipt; the appointment's balance goes back up by its amount. */
 export async function deleteReceipt(
 	repos: WriteRepos,
 	context: ClinicContext,
@@ -230,8 +243,8 @@ export async function deleteReceipt(
 	const { id } = deleteReceiptInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	return repos.transaction(async (tx) => {
-		const { entry } = await findReceiptWithEntry(tx, clinicId, id);
+		const { appointment } = await findReceiptWithAppointment(tx, clinicId, id);
 		await tx.receipts.delete(clinicId, id);
-		return { settlement: await settlementOf(tx, clinicId, entry) };
+		return { settlement: await settlementOf(tx, clinicId, appointment) };
 	});
 }

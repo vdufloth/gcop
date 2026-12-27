@@ -288,7 +288,7 @@ async function findExpense(tx: Tx, clinicId: string, id: string): Promise<Expens
 
 /**
  * Records a one-off expense, paid already when `paidDate` is given.
- * Idempotent on `id`, like entries: a repeat writes nothing.
+ * Idempotent on `id`, like appointments: a repeat writes nothing.
  *
  * Example: `createExpense(repos, context, { description: "Conserto do
  * compressor", categoryId, amountCents: 45_000, dueDate: "2027-03-20" })` → `{ id }`.

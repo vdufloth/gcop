@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppointmentList } from "../../../components/appointment-list.tsx";
 import { BackLink } from "../../../components/back-link.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { EntryList } from "../../../components/entry-list.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { counted } from "../../../core/domain/text.ts";
-import { OPEN_ENTRIES_MAX } from "../../../core/use-cases/entries.ts";
+import { OPEN_APPOINTMENTS_MAX } from "../../../core/use-cases/appointments.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
-import { findOpenEntries } from "../../../server/entries.functions.ts";
+import { findOpenAppointments } from "../../../server/appointments.functions.ts";
 import { OPEN_PAGE, shownCount } from "./-open-page.ts";
 
 export const Route = createFileRoute("/$clinic/atendimentos/em-aberto")({
@@ -18,17 +18,17 @@ export const Route = createFileRoute("/$clinic/atendimentos/em-aberto")({
 	},
 	loaderDeps: ({ search }) => ({ limit: search.show ?? OPEN_PAGE }),
 	loader: ({ params, deps }) =>
-		findOpenEntries({ data: { clinicSlug: params.clinic, input: deps } }),
+		findOpenAppointments({ data: { clinicSlug: params.clinic, input: deps } }),
 	head: ({ match }) => clinicHead("Em aberto", match),
-	component: OpenEntries,
+	component: OpenAppointments,
 });
 
-/** Every entry with something to receive, of any month, oldest first. */
-function OpenEntries() {
+/** Every appointment with something to receive, of any month, oldest first. */
+function OpenAppointments() {
 	const open = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const { show = OPEN_PAGE } = Route.useSearch();
-	const canShowMore = open.hasMore && show < OPEN_ENTRIES_MAX;
+	const canShowMore = open.hasMore && show < OPEN_APPOINTMENTS_MAX;
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -44,12 +44,12 @@ function OpenEntries() {
 			<StatCards cards={[{ label: "A receber", valueCents: open.total.openCents }]} />
 			<p className="text-sm text-muted-foreground">
 				{counted(open.total.count, "atendimento", "atendimentos")} com saldo
-				{open.hasMore ? `; mostrando os ${open.entries.length} mais antigos` : ""}.
+				{open.hasMore ? `; mostrando os ${open.appointments.length} mais antigos` : ""}.
 			</p>
-			{open.entries.length === 0 ? (
+			{open.appointments.length === 0 ? (
 				<EmptyState title="Nenhum atendimento em aberto." />
 			) : (
-				<EntryList clinic={clinic} entries={open.entries} />
+				<AppointmentList clinic={clinic} appointments={open.appointments} />
 			)}
 			{canShowMore ? (
 				<Button variant="outline" className="self-center" asChild>
@@ -66,8 +66,8 @@ function OpenEntries() {
 			) : null}
 			{open.hasMore && !canShowMore ? (
 				<p className="text-sm text-muted-foreground">
-					A lista para em {OPEN_ENTRIES_MAX}. Os demais aparecem conforme estes forem
-					recebidos.
+					A lista para em {OPEN_APPOINTMENTS_MAX}. Os demais aparecem conforme estes
+					forem recebidos.
 				</p>
 			) : null}
 		</section>

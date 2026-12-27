@@ -196,7 +196,7 @@ for (const { partner, month } of STATEMENTS) {
 	});
 }
 
-test("statement: the moved entry, the 0% receipt, the overpayment and the cross-year receipt are in the dataset", () => {
+test("statement: the moved appointment, the 0% receipt, the overpayment and the cross-year receipt are in the dataset", () => {
 	// Guards the cases the statements above are meant to cover: if the dataset
 	// loses one of them, this fails instead of the coverage shrinking silently.
 	const lines = (partner: "A" | "B", month: string) => partnerReport(partner, month);
@@ -206,7 +206,7 @@ test("statement: the moved entry, the 0% receipt, the overpayment and the cross-
 	expect(lines("B", "2027-03").commissions.map((line) => line.key)).toContain(
 		"movedPartner",
 	);
-	expect(lines("B", "2027-02").materials.map((line) => line.entry)).toEqual([
+	expect(lines("B", "2027-02").materials.map((line) => line.appointment)).toEqual([
 		"movedPartner",
 	]);
 	expect(

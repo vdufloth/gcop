@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
+import { createAppointment } from "../support/appointment-screens.ts";
 import { axeViolations } from "../support/axe.ts";
-import { createAppointment } from "../support/entry-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { openPatientTab } from "../support/health-form-screen.ts";
 import { registerPatient } from "../support/patient-screen.ts";

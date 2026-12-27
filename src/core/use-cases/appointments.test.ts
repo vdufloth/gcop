@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, TEST_NOW, type TestApp } from "../../test-support/test-app.ts";
+import {
+	type CreateAppointmentInput,
+	createAppointment,
+	deleteAppointment,
+	getAppointment,
+	type ListAppointmentsInput,
+	listAppointments,
+	listAppointmentsOf,
+	listOpenAppointments,
+	type UpdateAppointmentInput,
+	updateAppointment,
+} from "./appointments.ts";
 import { updateClinicSettings } from "./clinic-settings.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
-import {
-	type CreateEntryInput,
-	createEntry,
-	deleteEntry,
-	getEntry,
-	type ListEntriesInput,
-	listEntries,
-	listEntriesOf,
-	listOpenEntries,
-	type UpdateEntryInput,
-	updateEntry,
-} from "./entries.ts";
 import { createPartner, setPartnerActive, updatePartner } from "./partners.ts";
 import { createPatient } from "./patients.ts";
 import { createProcedure, setProcedureActive } from "./procedures.ts";
@@ -57,7 +57,9 @@ async function seedRegistry(clinic: ClinicContext, suffix: string): Promise<Regi
 }
 
 /** An appointment of 400,00 with invoice and partner, unless overridden. */
-function appointment(overrides: Partial<CreateEntryInput> = {}): CreateEntryInput {
+function appointment(
+	overrides: Partial<CreateAppointmentInput> = {},
+): CreateAppointmentInput {
 	return {
 		date: "2027-03-10",
 		patientId: mine.patientId,
@@ -69,9 +71,9 @@ function appointment(overrides: Partial<CreateEntryInput> = {}): CreateEntryInpu
 }
 
 async function stored(id: string) {
-	const entry = await app.repos.entries.findById(context.clinic.id, id);
-	if (!entry) throw new Error(`Entry ${id} is missing`);
-	return entry;
+	const appointment = await app.repos.appointments.findById(context.clinic.id, id);
+	if (!appointment) throw new Error(`Appointment ${id} is missing`);
+	return appointment;
 }
 
 beforeEach(async () => {
@@ -82,9 +84,9 @@ beforeEach(async () => {
 	theirs = await seedRegistry(other, "B");
 });
 
-describe("createEntry", () => {
+describe("createAppointment", () => {
 	it("stores an appointment with the frozen rates", async () => {
-		const { id } = await createEntry(
+		const { id } = await createAppointment(
 			app.repos,
 			context,
 			appointment({
@@ -103,8 +105,8 @@ describe("createEntry", () => {
 		});
 	});
 
-	it("accepts a commission typed for this entry only", async () => {
-		const { id } = await createEntry(
+	it("accepts a commission typed for this appointment only", async () => {
+		const { id } = await createAppointment(
 			app.repos,
 			context,
 			appointment({ commissionRateBps: 2500 }),
@@ -114,7 +116,7 @@ describe("createEntry", () => {
 
 	it("rejects a typed commission when there is no partner", async () => {
 		await expect(
-			createEntry(
+			createAppointment(
 				app.repos,
 				context,
 				appointment({ partnerId: null, commissionRateBps: 2500 }),
@@ -124,7 +126,7 @@ describe("createEntry", () => {
 
 	it("requires a positive amount", async () => {
 		const attempt = (amountCents: number) =>
-			createEntry(app.repos, context, appointment({ amountCents }));
+			createAppointment(app.repos, context, appointment({ amountCents }));
 		const message = "O valor do atendimento deve ser maior que zero.";
 		await expect(attempt(0)).rejects.toThrow(message);
 		await expect(attempt(-1)).rejects.toThrow(message);
@@ -133,7 +135,7 @@ describe("createEntry", () => {
 
 	it("does not accept material above the amount", async () => {
 		const attempt = (materialCents: number) =>
-			createEntry(app.repos, context, appointment({ materialCents }));
+			createAppointment(app.repos, context, appointment({ materialCents }));
 		await expect(attempt(40_001)).rejects.toThrow(
 			"O material a repassar não pode ser maior que o valor do atendimento.",
 		);
@@ -144,8 +146,8 @@ describe("createEntry", () => {
 	});
 
 	it("answers invalid fields with a message in Portuguese", async () => {
-		const attempt = (overrides: Partial<CreateEntryInput>) =>
-			createEntry(app.repos, context, appointment(overrides));
+		const attempt = (overrides: Partial<CreateAppointmentInput>) =>
+			createAppointment(app.repos, context, appointment(overrides));
 		await expect(attempt({ patientId: "" })).rejects.toThrow("Escolha o paciente.");
 		await expect(attempt({ date: "2027-02-30" })).rejects.toThrow("Data inválida.");
 		await expect(attempt({ commissionRateBps: 10_001 })).rejects.toThrow(
@@ -159,11 +161,11 @@ describe("createEntry", () => {
 			id: mine.procedureId,
 			active: false,
 		});
-		await expect(createEntry(app.repos, context, appointment())).rejects.toThrow(
+		await expect(createAppointment(app.repos, context, appointment())).rejects.toThrow(
 			"Esse parceiro está inativo.",
 		);
 		await expect(
-			createEntry(
+			createAppointment(
 				app.repos,
 				context,
 				appointment({ partnerId: null, procedureId: mine.procedureId }),
@@ -172,22 +174,26 @@ describe("createEntry", () => {
 	});
 });
 
-describe("updateEntry: frozen rates", () => {
-	let entryId: string;
+describe("updateAppointment: frozen rates", () => {
+	let appointmentId: string;
 
-	/** The entry as an edit form would send it back, plus the changes. */
-	async function edit(changes: Partial<CreateEntryInput>): Promise<void> {
-		const { version } = await stored(entryId);
-		await updateEntry(app.repos, context, {
-			id: entryId,
+	/** The appointment as an edit form would send it back, plus the changes. */
+	async function edit(changes: Partial<CreateAppointmentInput>): Promise<void> {
+		const { version } = await stored(appointmentId);
+		await updateAppointment(app.repos, context, {
+			id: appointmentId,
 			version,
 			...appointment(changes),
 		});
 	}
 
 	beforeEach(async () => {
-		({ id: entryId } = await createEntry(app.repos, context, appointment()));
-		// Settings change after the entry exists.
+		({ id: appointmentId } = await createAppointment(
+			app.repos,
+			context,
+			appointment(),
+		));
+		// Settings change after the appointment exists.
 		await updatePartner(app.repos, context, {
 			id: mine.partnerId,
 			name: "Parceira A",
@@ -208,7 +214,7 @@ describe("updateEntry: frozen rates", () => {
 
 	it("keeps tax and commission rates when other fields change", async () => {
 		await edit({ amountCents: 50_000, date: "2027-03-12", notes: "Ajuste" });
-		expect(await stored(entryId)).toMatchObject({
+		expect(await stored(appointmentId)).toMatchObject({
 			amountCents: 50_000,
 			date: "2027-03-12",
 			notes: "Ajuste",
@@ -219,10 +225,13 @@ describe("updateEntry: frozen rates", () => {
 
 	it("uses the frozen tax rate when the invoice flag is toggled", async () => {
 		await edit({ hasInvoice: false });
-		expect(await stored(entryId)).toMatchObject({ hasInvoice: false, taxRateBps: 600 });
+		expect(await stored(appointmentId)).toMatchObject({
+			hasInvoice: false,
+			taxRateBps: 600,
+		});
 		await edit({ hasInvoice: true });
-		const detail = await getEntry(app.repos, context, { id: entryId });
-		expect(detail.entry.taxRateBps).toBe(600);
+		const detail = await getAppointment(app.repos, context, { id: appointmentId });
+		expect(detail.appointment.taxRateBps).toBe(600);
 		expect(detail.forecast.taxCents).toBe(2400);
 	});
 
@@ -232,18 +241,18 @@ describe("updateEntry: frozen rates", () => {
 			commissionRateBps: 3000,
 		});
 		await edit({ partnerId: second.id });
-		expect(await stored(entryId)).toMatchObject({
+		expect(await stored(appointmentId)).toMatchObject({
 			partnerId: second.id,
 			commissionRateBps: 3000,
 		});
 		// Back to the first partner: its rate today, not the one frozen before.
 		await edit({ partnerId: mine.partnerId });
-		expect((await stored(entryId)).commissionRateBps).toBe(5000);
+		expect((await stored(appointmentId)).commissionRateBps).toBe(5000);
 	});
 
 	it("drops the commission when the partner is removed", async () => {
 		await edit({ partnerId: null });
-		expect(await stored(entryId)).toMatchObject({
+		expect(await stored(appointmentId)).toMatchObject({
 			partnerId: null,
 			commissionRateBps: 0,
 		});
@@ -252,15 +261,15 @@ describe("updateEntry: frozen rates", () => {
 		);
 	});
 
-	it("accepts a commission typed for this entry", async () => {
+	it("accepts a commission typed for this appointment", async () => {
 		await edit({ commissionRateBps: 3550 });
-		expect((await stored(entryId)).commissionRateBps).toBe(3550);
+		expect((await stored(appointmentId)).commissionRateBps).toBe(3550);
 		// A later edit without a typed rate keeps what is stored.
 		await edit({ notes: "Sem mexer na comissão" });
-		expect((await stored(entryId)).commissionRateBps).toBe(3550);
+		expect((await stored(appointmentId)).commissionRateBps).toBe(3550);
 	});
 
-	it("keeps an inactive partner and procedure that were already on the entry", async () => {
+	it("keeps an inactive partner and procedure that were already on the appointment", async () => {
 		await edit({ procedureId: mine.procedureId });
 		await setPartnerActive(app.repos, context, { id: mine.partnerId, active: false });
 		await setProcedureActive(app.repos, context, {
@@ -268,7 +277,7 @@ describe("updateEntry: frozen rates", () => {
 			active: false,
 		});
 		await edit({ procedureId: mine.procedureId, amountCents: 45_000 });
-		expect(await stored(entryId)).toMatchObject({
+		expect(await stored(appointmentId)).toMatchObject({
 			partnerId: mine.partnerId,
 			procedureId: mine.procedureId,
 			commissionRateBps: 4000,
@@ -276,7 +285,7 @@ describe("updateEntry: frozen rates", () => {
 		});
 	});
 
-	it("applies the same amount rules as a new entry", async () => {
+	it("applies the same amount rules as a new appointment", async () => {
 		await expect(edit({ amountCents: 0 })).rejects.toThrow(
 			"O valor do atendimento deve ser maior que zero.",
 		);
@@ -292,13 +301,13 @@ describe("listing", () => {
 	let paidId: string;
 
 	beforeEach(async () => {
-		({ id: openId } = await createEntry(app.repos, context, appointment()));
-		({ id: partialId } = await createEntry(
+		({ id: openId } = await createAppointment(app.repos, context, appointment()));
+		({ id: partialId } = await createAppointment(
 			app.repos,
 			context,
 			appointment({ date: "2027-03-20", partnerId: null, amountCents: 30_000 }),
 		));
-		({ id: paidId } = await createEntry(
+		({ id: paidId } = await createAppointment(
 			app.repos,
 			context,
 			appointment({
@@ -307,29 +316,31 @@ describe("listing", () => {
 				amountCents: 100_000,
 			}),
 		));
-		await createEntry(app.repos, context, appointment({ date: "2027-04-01" }));
+		await createAppointment(app.repos, context, appointment({ date: "2027-04-01" }));
 		await registerReceipt(app.repos, context, {
-			entryId: partialId,
+			appointmentId: partialId,
 			date: "2027-03-21",
 			amountCents: 10_000,
 		});
-		// Received in another month: still counts for the entry's balance.
+		// Received in another month: still counts for the appointment's balance.
 		await registerReceipt(app.repos, context, {
-			entryId: paidId,
+			appointmentId: paidId,
 			date: "2027-04-02",
 			amountCents: 100_000,
 		});
 	});
 
 	it("lists a month newest first with names, status and totals", async () => {
-		const month = await listEntries(app.repos, context, { month: "2027-03" });
-		expect(month.entries.map((entry) => entry.id)).toEqual([partialId, openId, paidId]);
-		expect(month.entries.map((entry) => entry.settlement.status)).toEqual([
-			"partial",
-			"open",
-			"paid",
+		const month = await listAppointments(app.repos, context, { month: "2027-03" });
+		expect(month.appointments.map((appointment) => appointment.id)).toEqual([
+			partialId,
+			openId,
+			paidId,
 		]);
-		expect(month.entries[1]).toMatchObject({
+		expect(
+			month.appointments.map((appointment) => appointment.settlement.status),
+		).toEqual(["partial", "open", "paid"]);
+		expect(month.appointments[1]).toMatchObject({
 			patientName: "Paciente Teste A",
 			partnerName: "Parceira A",
 			procedureName: null,
@@ -344,12 +355,12 @@ describe("listing", () => {
 	});
 
 	it("filters by status and partner", async () => {
-		const idsOf = async (filter: ListEntriesInput) => {
-			const month = await listEntries(app.repos, context, {
+		const idsOf = async (filter: ListAppointmentsInput) => {
+			const month = await listAppointments(app.repos, context, {
 				month: "2027-03",
 				...filter,
 			});
-			return month.entries.map((entry) => entry.id);
+			return month.appointments.map((appointment) => appointment.id);
 		};
 		expect(await idsOf({ status: "open" })).toEqual([openId]);
 		expect(await idsOf({ status: "partial" })).toEqual([partialId]);
@@ -360,38 +371,40 @@ describe("listing", () => {
 
 	it("defaults to the month of the context's today", async () => {
 		expect(context.today).toBe("2027-03-15");
-		const month = await listEntries(app.repos, context);
+		const month = await listAppointments(app.repos, context);
 		expect(month.month).toBe("2027-03");
-		expect(month.entries).toHaveLength(3);
+		expect(month.appointments).toHaveLength(3);
 	});
 
-	it("lists entries with a balance from any month, oldest first", async () => {
-		const open = await listOpenEntries(app.repos, context);
-		expect(open.entries.map((entry) => entry.date)).toEqual([
+	it("lists appointments with a balance from any month, oldest first", async () => {
+		const open = await listOpenAppointments(app.repos, context);
+		expect(open.appointments.map((appointment) => appointment.date)).toEqual([
 			"2027-03-10",
 			"2027-03-20",
 			"2027-04-01",
 		]);
 		expect(open.hasMore).toBe(false);
-		const capped = await listOpenEntries(app.repos, context, { limit: 2 });
-		expect(capped.entries).toHaveLength(2);
+		const capped = await listOpenAppointments(app.repos, context, { limit: 2 });
+		expect(capped.appointments).toHaveLength(2);
 		expect(capped.hasMore).toBe(true);
 	});
 
-	it("searches open entries by patient name, ignoring accents", async () => {
+	it("searches open appointments by patient name, ignoring accents", async () => {
 		const joana = await seedPatient(context, "Joana Sebastião");
-		await createEntry(app.repos, context, appointment({ patientId: joana }));
-		const found = await listOpenEntries(app.repos, context, { query: "SEBASTIAO" });
-		expect(found.entries.map((entry) => entry.patientName)).toEqual([
+		await createAppointment(app.repos, context, appointment({ patientId: joana }));
+		const found = await listOpenAppointments(app.repos, context, {
+			query: "SEBASTIAO",
+		});
+		expect(found.appointments.map((appointment) => appointment.patientName)).toEqual([
 			"Joana Sebastião",
 		]);
 	});
 
 	it("gives the history of a patient", async () => {
-		const history = await listEntriesOf(app.repos, context, {
+		const history = await listAppointmentsOf(app.repos, context, {
 			patientId: mine.patientId,
 		});
-		expect(history.map((entry) => entry.date)).toEqual([
+		expect(history.map((appointment) => appointment.date)).toEqual([
 			"2027-04-01",
 			"2027-03-20",
 			"2027-03-10",
@@ -400,8 +413,8 @@ describe("listing", () => {
 	});
 
 	it("shows forecast, settlement and receipts in the detail", async () => {
-		const detail = await getEntry(app.repos, context, { id: partialId });
-		expect(detail.entry.settlement).toEqual({
+		const detail = await getAppointment(app.repos, context, { id: partialId });
+		expect(detail.appointment.settlement).toEqual({
 			receivedCents: 10_000,
 			openCents: 20_000,
 			overpaidCents: 0,
@@ -419,36 +432,36 @@ describe("listing", () => {
 	});
 });
 
-describe("deleteEntry", () => {
-	it("deletes an entry without receipts", async () => {
-		const { id } = await createEntry(app.repos, context, appointment());
-		await deleteEntry(app.repos, context, { id });
-		await expect(getEntry(app.repos, context, { id })).rejects.toMatchObject({
+describe("deleteAppointment", () => {
+	it("deletes an appointment without receipts", async () => {
+		const { id } = await createAppointment(app.repos, context, appointment());
+		await deleteAppointment(app.repos, context, { id });
+		await expect(getAppointment(app.repos, context, { id })).rejects.toMatchObject({
 			code: "not_found",
 		});
 	});
 
-	it("refuses while the entry has receipts", async () => {
-		const { id } = await createEntry(app.repos, context, appointment());
+	it("refuses while the appointment has receipts", async () => {
+		const { id } = await createAppointment(app.repos, context, appointment());
 		const receipt = await registerReceipt(app.repos, context, {
-			entryId: id,
+			appointmentId: id,
 			date: "2027-03-10",
 			amountCents: 100,
 		});
-		await expect(deleteEntry(app.repos, context, { id })).rejects.toThrow(
+		await expect(deleteAppointment(app.repos, context, { id })).rejects.toThrow(
 			"Este atendimento tem recebimentos.",
 		);
 		await deleteReceipt(app.repos, context, { id: receipt.id });
-		await deleteEntry(app.repos, context, { id });
+		await deleteAppointment(app.repos, context, { id });
 	});
 
-	it("refuses while a follow-up points to the entry", async () => {
-		const { id } = await createEntry(app.repos, context, appointment());
+	it("refuses while a follow-up points to the appointment", async () => {
+		const { id } = await createAppointment(app.repos, context, appointment());
 		await app.seedFollowUp(context.clinic.id, {
 			patientId: mine.patientId,
-			entryId: id,
+			appointmentId: id,
 		});
-		await expect(deleteEntry(app.repos, context, { id })).rejects.toThrow(
+		await expect(deleteAppointment(app.repos, context, { id })).rejects.toThrow(
 			"Este atendimento tem retornos vinculados.",
 		);
 		expect(await stored(id)).toBeTruthy();
@@ -456,51 +469,65 @@ describe("deleteEntry", () => {
 });
 
 describe("tenant isolation", () => {
-	let entryId: string;
+	let appointmentId: string;
 
 	beforeEach(async () => {
-		({ id: entryId } = await createEntry(app.repos, context, appointment()));
+		({ id: appointmentId } = await createAppointment(
+			app.repos,
+			context,
+			appointment(),
+		));
 	});
 
-	it("does not let another clinic read an entry", async () => {
-		await expect(getEntry(app.repos, other, { id: entryId })).rejects.toMatchObject({
+	it("does not let another clinic read an appointment", async () => {
+		await expect(
+			getAppointment(app.repos, other, { id: appointmentId }),
+		).rejects.toMatchObject({
 			code: "not_found",
 		});
-		const month = await listEntries(app.repos, other, { month: "2027-03" });
-		expect(month.entries).toEqual([]);
-		const byPartner = await listEntries(app.repos, other, {
+		const month = await listAppointments(app.repos, other, { month: "2027-03" });
+		expect(month.appointments).toEqual([]);
+		const byPartner = await listAppointments(app.repos, other, {
 			month: "2027-03",
 			partnerId: mine.partnerId,
 		});
-		expect(byPartner.entries).toEqual([]);
-		expect((await listOpenEntries(app.repos, other)).entries).toEqual([]);
+		expect(byPartner.appointments).toEqual([]);
+		expect((await listOpenAppointments(app.repos, other)).appointments).toEqual([]);
 		expect(
-			await listEntriesOf(app.repos, other, { patientId: mine.patientId }),
+			await listAppointmentsOf(app.repos, other, { patientId: mine.patientId }),
 		).toEqual([]);
 	});
 
-	it("does not let another clinic edit or delete an entry", async () => {
-		const foreignEdit: UpdateEntryInput = {
-			id: entryId,
+	it("does not let another clinic edit or delete an appointment", async () => {
+		const foreignEdit: UpdateAppointmentInput = {
+			id: appointmentId,
 			version: 1,
 			...appointment({ patientId: theirs.patientId, partnerId: null, amountCents: 1 }),
 		};
-		await expect(updateEntry(app.repos, other, foreignEdit)).rejects.toMatchObject({
+		await expect(
+			updateAppointment(app.repos, other, foreignEdit),
+		).rejects.toMatchObject({
 			code: "not_found",
 		});
-		await expect(deleteEntry(app.repos, other, { id: entryId })).rejects.toMatchObject({
+		await expect(
+			deleteAppointment(app.repos, other, { id: appointmentId }),
+		).rejects.toMatchObject({
 			code: "not_found",
 		});
 		// The repository itself filters by clinic too.
-		await app.repos.entries.delete(other.clinic.id, entryId);
-		expect(await app.repos.entries.findById(other.clinic.id, entryId)).toBeNull();
-		expect(await app.repos.entries.findListItem(other.clinic.id, entryId)).toBeNull();
-		expect(await stored(entryId)).toMatchObject({ amountCents: 40_000 });
+		await app.repos.appointments.delete(other.clinic.id, appointmentId);
+		expect(
+			await app.repos.appointments.findById(other.clinic.id, appointmentId),
+		).toBeNull();
+		expect(
+			await app.repos.appointments.findListItem(other.clinic.id, appointmentId),
+		).toBeNull();
+		expect(await stored(appointmentId)).toMatchObject({ amountCents: 40_000 });
 	});
 
-	it("refuses records of another clinic in a new entry", async () => {
-		const attempt = (overrides: Partial<CreateEntryInput>) =>
-			createEntry(
+	it("refuses records of another clinic in a new appointment", async () => {
+		const attempt = (overrides: Partial<CreateAppointmentInput>) =>
+			createAppointment(
 				app.repos,
 				other,
 				appointment({ patientId: theirs.patientId, partnerId: null, ...overrides }),
@@ -517,14 +544,14 @@ describe("tenant isolation", () => {
 			code: "invalid",
 			message: "Procedimento não encontrado.",
 		});
-		const month = await listEntries(app.repos, other, { month: "2027-03" });
-		expect(month.entries).toEqual([]);
+		const month = await listAppointments(app.repos, other, { month: "2027-03" });
+		expect(month.appointments).toEqual([]);
 	});
 
 	it("refuses records of another clinic when editing", async () => {
-		const edit = (overrides: Partial<CreateEntryInput>) =>
-			updateEntry(app.repos, context, {
-				id: entryId,
+		const edit = (overrides: Partial<CreateAppointmentInput>) =>
+			updateAppointment(app.repos, context, {
+				id: appointmentId,
 				version: 1,
 				...appointment(overrides),
 			});
@@ -537,7 +564,7 @@ describe("tenant isolation", () => {
 		await expect(edit({ procedureId: theirs.procedureId })).rejects.toThrow(
 			"Procedimento não encontrado.",
 		);
-		expect(await stored(entryId)).toMatchObject({
+		expect(await stored(appointmentId)).toMatchObject({
 			patientId: mine.patientId,
 			partnerId: mine.partnerId,
 			procedureId: null,

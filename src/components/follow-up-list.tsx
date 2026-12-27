@@ -228,13 +228,13 @@ function FollowUpOriginLine({
 	clinic: string;
 	followUp: FollowUpView;
 }) {
-	const { origin, entryId } = followUp;
-	if (!origin || !entryId) return null;
+	const { origin, appointmentId } = followUp;
+	if (!origin || !appointmentId) return null;
 	return (
 		<span className="text-sm break-words text-muted-foreground">
 			<Link
-				to="/$clinic/atendimentos/$entryId"
-				params={{ clinic, entryId }}
+				to="/$clinic/atendimentos/$appointmentId"
+				params={{ clinic, appointmentId }}
 				preload={false}
 				className="underline underline-offset-4"
 			>

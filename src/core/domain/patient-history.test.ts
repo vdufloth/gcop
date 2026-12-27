@@ -4,15 +4,15 @@ import { patientHistory } from "./patient-history.ts";
 describe("patientHistory", () => {
 	const history = patientHistory({
 		notes: [
-			{ id: "n1", date: "2027-03-10", entry: { id: "e1" } },
-			{ id: "n2", date: "2027-03-10", entry: null },
+			{ id: "n1", date: "2027-03-10", appointment: { id: "e1" } },
+			{ id: "n2", date: "2027-03-10", appointment: null },
 		],
 		forms: [
 			{ id: "f1", date: "2027-03-12", status: "draft" },
 			{ id: "f2", date: "2027-03-10", status: "completed" },
 		],
 		teeth: [{ date: "2027-03-10" }],
-		entries: [
+		appointments: [
 			{ id: "e1", date: "2027-03-10" },
 			{ id: "e2", date: "2027-03-14" },
 			{ id: "e3", date: "2027-03-16" },

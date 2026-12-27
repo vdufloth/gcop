@@ -38,7 +38,7 @@ import {
 } from "./shared.ts";
 
 type Repos = Pick<Repositories, "patients">;
-type ListRepos = Pick<Repositories, "patients" | "entries" | "followUps">;
+type ListRepos = Pick<Repositories, "patients" | "appointments" | "followUps">;
 type WriteRepos = Pick<Repositories, "transaction">;
 
 const NOT_FOUND = "Paciente não encontrado.";
@@ -204,7 +204,7 @@ export interface PatientPage {
 export interface PatientDetail extends PatientRegistration {
 	/** Follow-ups still open (unscheduled or scheduled): deactivating asks about them. */
 	openFollowUps: number;
-	/** No entry, follow-up or health form points to it: it may be deleted, not only deactivated. */
+	/** No appointment, follow-up or health form points to it: it may be deleted, not only deactivated. */
 	deletable: boolean;
 }
 
@@ -302,7 +302,7 @@ async function withActivity(
 	const clinicId = context.clinic.id;
 	const ids = page.map((patient) => patient.id);
 	const [visits, followUps] = await Promise.all([
-		repos.entries.lastAppointments(clinicId, ids, context.today),
+		repos.appointments.lastAppointments(clinicId, ids, context.today),
 		repos.followUps.nextDueOf(clinicId, ids, OPEN_FOLLOW_UP_STATUSES),
 	]);
 	const lastVisit = new Map(visits.map((visit) => [visit.patientId, visit.date]));
@@ -459,7 +459,7 @@ export async function updatePatient(
 
 /**
  * Deactivates or reactivates a patient. Inactive patients leave the pickers
- * and the default list, and stay on their entries. Their open follow-ups stay
+ * and the default list, and stay on their appointments. Their open follow-ups stay
  * open unless `closeFollowUps` is sent with the deactivation: then they are
  * marked "Desistiu" in the same transaction. Answers how many were closed.
  *
@@ -487,7 +487,7 @@ export async function setPatientActive(
 }
 
 /**
- * Deletes a patient that has no entries, follow-ups, health forms, notes or tooth records (a
+ * Deletes a patient that has no appointments, follow-ups, health forms, notes or tooth records (a
  * registration made by mistake). With any of them, the patient can only be deactivated.
  */
 export async function deletePatient(

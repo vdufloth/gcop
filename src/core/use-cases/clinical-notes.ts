@@ -35,16 +35,16 @@ const noteText = z
 	);
 
 export const patientNotesInput = z.object({ patientId: recordId });
-export const entryNoteInput = z.object({ entryId: recordId });
+export const appointmentNoteInput = z.object({ appointmentId: recordId });
 export const addNoteInput = z.discriminatedUnion("about", [
-	/** The note of an appointment: its patient and date are the entry's. */
+	/** The note of an appointment: its patient and date come from it. */
 	z.object({
-		about: z.literal("entry"),
+		about: z.literal("appointment"),
 		id: clientId,
-		entryId: recordId,
+		appointmentId: recordId,
 		text: noteText,
 	}),
-	/** A visit without an entry (no charge, a phone call). */
+	/** A visit without an appointment (no charge, a phone call). */
 	z.object({
 		about: z.literal("visit"),
 		id: clientId,
@@ -68,7 +68,7 @@ export const updateNoteInput = z.object({
 export const deleteNoteInput = z.object({ id: recordId });
 
 export type PatientNotesInput = z.input<typeof patientNotesInput>;
-export type EntryNoteInput = z.input<typeof entryNoteInput>;
+export type AppointmentNoteInput = z.input<typeof appointmentNoteInput>;
 export type AddNoteInput = z.input<typeof addNoteInput>;
 export type UpdateNoteInput = z.input<typeof updateNoteInput>;
 export type DeleteNoteInput = z.input<typeof deleteNoteInput>;
@@ -89,7 +89,7 @@ export interface WrittenText {
 export interface ClinicalNoteView extends WrittenText {
 	/** The day of the visit. */
 	date: IsoDate;
-	entry: { id: string; procedureName: string | null } | null;
+	appointment: { id: string; procedureName: string | null } | null;
 	/** Oldest first. */
 	complements: WrittenText[];
 }
@@ -123,10 +123,10 @@ async function notesOf(
 		.filter((note) => note.complementsId === null)
 		.map((note) => ({
 			...writtenText(note, today),
-			date: note.entry?.date ?? note.date,
-			entry:
-				note.entry && note.entryId
-					? { id: note.entryId, procedureName: note.entry.procedureName }
+			date: note.appointment?.date ?? note.date,
+			appointment:
+				note.appointment && note.appointmentId
+					? { id: note.appointmentId, procedureName: note.appointment.procedureName }
 					: null,
 			complements: all
 				.filter((other) => other.complementsId === note.id)
@@ -145,53 +145,59 @@ export async function listPatientNotes(
 }
 
 /** What whoever treats the patient sees on an appointment. */
-export interface AppointmentRecord {
+export interface AppointmentClinicalRecord {
 	note: ClinicalNoteView | null;
 	warnings: HealthWarnings | null;
 }
 
 /**
- * The clinical side of an entry: its note and what the patient's health form
+ * The clinical side of an appointment: its note and what the patient's health form
  * warns about.
  *
- * Example: `getAppointmentRecord(repos, context, { entryId })`.
+ * Example: `getAppointmentClinicalRecord(repos, context, { appointmentId })`.
  */
-export async function getAppointmentRecord(
-	repos: Pick<Repositories, "clinicalNotes" | "entries" | "healthForms">,
+export async function getAppointmentClinicalRecord(
+	repos: Pick<Repositories, "clinicalNotes" | "appointments" | "healthForms">,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<AppointmentRecord> {
-	const { entryId } = entryNoteInput.parse(rawInput);
-	const entry = await repos.entries.findById(context.clinic.id, entryId);
-	if (!entry) throw new DomainError("not_found", "Atendimento não encontrado.");
+): Promise<AppointmentClinicalRecord> {
+	const { appointmentId } = appointmentNoteInput.parse(rawInput);
+	const appointment = await repos.appointments.findById(
+		context.clinic.id,
+		appointmentId,
+	);
+	if (!appointment) throw new DomainError("not_found", "Atendimento não encontrado.");
 	const [notes, warnings] = await Promise.all([
-		notesOf(repos, context, entry.patientId),
-		healthWarningsOf(repos, context, entry.patientId),
+		notesOf(repos, context, appointment.patientId),
+		healthWarningsOf(repos, context, appointment.patientId),
 	]);
-	return { note: notes.find((note) => note.entry?.id === entryId) ?? null, warnings };
+	return {
+		note: notes.find((note) => note.appointment?.id === appointmentId) ?? null,
+		warnings,
+	};
 }
 
 type NoteOrigin = Pick<
 	ClinicalNoteRecord,
-	"patientId" | "entryId" | "complementsId" | "date"
+	"patientId" | "appointmentId" | "complementsId" | "date"
 >;
 type AddNote = z.output<typeof addNoteInput>;
 
 async function appointmentOrigin(
 	tx: Repositories,
 	context: ClinicContext,
-	entryId: string,
+	appointmentId: string,
 ): Promise<NoteOrigin> {
-	const entry = await tx.entries.findById(context.clinic.id, entryId);
-	if (!entry) throw new DomainError("invalid", "Atendimento não encontrado.");
-	const { patientId, date } = entry;
+	const appointment = await tx.appointments.findById(context.clinic.id, appointmentId);
+	if (!appointment) throw new DomainError("invalid", "Atendimento não encontrado.");
+	const { patientId, date } = appointment;
 	if (date > context.today) {
 		throw new DomainError(
 			"invalid",
 			"Este atendimento ainda não aconteceu. Anote a partir do dia dele.",
 		);
 	}
-	return { patientId, entryId, complementsId: null, date };
+	return { patientId, appointmentId, complementsId: null, date };
 }
 
 async function visitOrigin(
@@ -209,7 +215,7 @@ async function visitOrigin(
 		missing: "Paciente não encontrado.",
 		inactive: "Paciente inativo. Reative-o para escrever uma anotação.",
 	});
-	return { patientId, entryId: null, complementsId: null, date };
+	return { patientId, appointmentId: null, complementsId: null, date };
 }
 
 async function complementOrigin(
@@ -226,7 +232,12 @@ async function complementOrigin(
 		throw new DomainError("invalid", "A anotação é de hoje: edite o texto dela.");
 	}
 	const { patientId } = note;
-	return { patientId, entryId: null, complementsId: note.id, date: context.today };
+	return {
+		patientId,
+		appointmentId: null,
+		complementsId: note.id,
+		date: context.today,
+	};
 }
 
 function originOf(
@@ -234,17 +245,18 @@ function originOf(
 	context: ClinicContext,
 	input: AddNote,
 ): Promise<NoteOrigin> {
-	if (input.about === "entry") return appointmentOrigin(tx, context, input.entryId);
+	if (input.about === "appointment")
+		return appointmentOrigin(tx, context, input.appointmentId);
 	if (input.about === "visit") return visitOrigin(tx, context, input);
 	return complementOrigin(tx, context, input.noteId);
 }
 
 /** Whether a note already stored is about what this input is about. */
 function isAbout(note: ClinicalNoteRecord, input: AddNote): boolean {
-	if (input.about === "entry") return note.entryId === input.entryId;
+	if (input.about === "appointment") return note.appointmentId === input.appointmentId;
 	if (input.about === "note") return note.complementsId === input.noteId;
 	const { patientId, date } = input;
-	const isVisit = note.entryId === null && note.complementsId === null;
+	const isVisit = note.appointmentId === null && note.complementsId === null;
 	return isVisit && note.patientId === patientId && note.date === date;
 }
 
@@ -276,11 +288,11 @@ async function repeatNote(
 }
 
 /**
- * Writes a note about an appointment, about a visit without an entry, or as a
+ * Writes a note about an appointment, about a visit without one, or as a
  * complement to a note already locked. An appointment has one note.
  * Idempotent on `id`; repeated with another text, the newer text is kept.
  *
- * Example: `addNote(repos, context, { about: "entry", entryId, text })` → `{ id }`.
+ * Example: `addNote(repos, context, { about: "appointment", appointmentId, text })` → `{ id }`.
  */
 export async function addNote(
 	repos: WriteRepos,

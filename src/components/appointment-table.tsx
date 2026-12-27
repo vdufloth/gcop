@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
-import { EntryList, type EntryRow } from "./entry-list.tsx";
+import { AppointmentList, type AppointmentRow } from "./appointment-list.tsx";
 import {
 	LinkedRow,
 	NAME_CELL,
@@ -16,21 +16,21 @@ import { TableCell } from "./ui/table.tsx";
 import { WideOrStacked } from "./wide-table.tsx";
 
 /**
- * Entries as a table (the wide screens of `EntryList`): date, patient or
+ * Appointments as a table (the wide screens of `AppointmentList`): date, patient or
  * payer, procedure or description, partner, amount, received, what is missing
- * (or paid beyond), invoice and status. The whole row opens the entry; its
+ * (or paid beyond), invoice and status. The whole row opens the appointment; its
  * link is the name (or, with `hideWho`, what it was about).
  *
- * Example: `<EntryTable clinic="exemplo" entries={rows.visible} label="Atendimentos do mês" />`.
+ * Example: `<AppointmentTable clinic="exemplo" appointments={rows.visible} label="Atendimentos do mês" />`.
  */
-export function EntryTable({
+export function AppointmentTable({
 	clinic,
-	entries,
+	appointments,
 	label,
 	hideWho = false,
 }: {
 	clinic: string;
-	entries: EntryRow[];
+	appointments: AppointmentRow[];
 	label: string;
 	/** On a patient's or payer's own page the name would only repeat. */
 	hideWho?: boolean;
@@ -52,28 +52,33 @@ export function EntryTable({
 				</>
 			}
 		>
-			{entries.map((entry) => (
-				<EntryTableRow key={entry.id} clinic={clinic} entry={entry} hideWho={hideWho} />
+			{appointments.map((appointment) => (
+				<AppointmentTableRow
+					key={appointment.id}
+					clinic={clinic}
+					appointment={appointment}
+					hideWho={hideWho}
+				/>
 			))}
 		</RecordTable>
 	);
 }
 
-function EntryTableRow({
+function AppointmentTableRow({
 	clinic,
-	entry,
+	appointment,
 	hideWho,
 }: {
 	clinic: string;
-	entry: EntryRow;
+	appointment: AppointmentRow;
 	hideWho: boolean;
 }) {
-	const what = entry.procedureName;
+	const what = appointment.procedureName;
 	const link = (text: string) => (
 		<Link
 			{...rowLinkProps}
-			to="/$clinic/atendimentos/$entryId"
-			params={{ clinic, entryId: entry.id }}
+			to="/$clinic/atendimentos/$appointmentId"
+			params={{ clinic, appointmentId: appointment.id }}
 			preload={false}
 			className="font-medium underline-offset-4 hover:underline"
 		>
@@ -82,32 +87,34 @@ function EntryTableRow({
 	);
 	return (
 		<LinkedRow>
-			<TableCell className="tabular-nums">{formatDate(entry.date)}</TableCell>
+			<TableCell className="tabular-nums">{formatDate(appointment.date)}</TableCell>
 			{hideWho ? null : (
-				<TableCell className={NAME_CELL}>{link(entry.patientName)}</TableCell>
+				<TableCell className={NAME_CELL}>{link(appointment.patientName)}</TableCell>
 			)}
 			<TableCell className={TEXT_CELL}>
 				{hideWho ? link(what ?? "Atendimento") : (what ?? "—")}
 			</TableCell>
-			<TableCell className={TEXT_CELL}>{entry.partnerName ?? "—"}</TableCell>
-			<TableCell className={NUMERIC_CELL}>{formatBRL(entry.amountCents)}</TableCell>
+			<TableCell className={TEXT_CELL}>{appointment.partnerName ?? "—"}</TableCell>
 			<TableCell className={NUMERIC_CELL}>
-				{formatBRL(entry.settlement.receivedCents)}
+				{formatBRL(appointment.amountCents)}
 			</TableCell>
 			<TableCell className={NUMERIC_CELL}>
-				<MissingAmount entry={entry} />
+				{formatBRL(appointment.settlement.receivedCents)}
 			</TableCell>
-			<TableCell>{entry.hasInvoice ? "Sim" : "Não"}</TableCell>
+			<TableCell className={NUMERIC_CELL}>
+				<MissingAmount appointment={appointment} />
+			</TableCell>
+			<TableCell>{appointment.hasInvoice ? "Sim" : "Não"}</TableCell>
 			<TableCell>
-				<SettlementBadge status={entry.settlement.status} />
+				<SettlementBadge status={appointment.settlement.status} />
 			</TableCell>
 		</LinkedRow>
 	);
 }
 
 /** What is still to receive; "pago a mais" when more came in than the amount. */
-function MissingAmount({ entry }: { entry: EntryRow }) {
-	const { openCents, overpaidCents } = entry.settlement;
+function MissingAmount({ appointment }: { appointment: AppointmentRow }) {
+	const { openCents, overpaidCents } = appointment.settlement;
 	if (overpaidCents > 0) {
 		return (
 			<span className="flex flex-col items-end">
@@ -120,25 +127,25 @@ function MissingAmount({ entry }: { entry: EntryRow }) {
 }
 
 /**
- * Entries as cards on phones and tablets (`EntryList`) and as a table from
- * `lg` on (`EntryTable`): nine columns need a computer's width.
+ * Appointments as cards on phones and tablets (`AppointmentList`) and as a table from
+ * `lg` on (`AppointmentTable`): nine columns need a computer's width.
  *
- * Example: `<EntryRows clinic={clinic} entries={rows.visible} label="Atendimentos do mês" />`.
+ * Example: `<AppointmentRows clinic={clinic} appointments={rows.visible} label="Atendimentos do mês" />`.
  */
-export function EntryRows(props: {
+export function AppointmentRows(props: {
 	clinic: string;
-	entries: EntryRow[];
+	appointments: AppointmentRow[];
 	label: string;
 	hideWho?: boolean;
 }) {
 	return (
 		<WideOrStacked
 			breakpoint="lg"
-			wide={<EntryTable {...props} />}
+			wide={<AppointmentTable {...props} />}
 			stacked={
-				<EntryList
+				<AppointmentList
 					clinic={props.clinic}
-					entries={props.entries}
+					appointments={props.appointments}
 					hideWho={props.hideWho}
 				/>
 			}

@@ -5,8 +5,8 @@ import {
 	followUpGroups,
 } from "../model/calculator.ts";
 import {
+	APPOINTMENTS,
 	CLINIC,
-	ENTRIES,
 	FOLLOW_UP_ALERT_DAYS,
 	type ModelFollowUp,
 	type ModelPatient,
@@ -170,7 +170,7 @@ test("homonyms are told apart on the row and in the names of its buttons", async
 });
 
 test("a follow-up planned from an appointment links to it", async ({ page }) => {
-	const origin = ENTRIES.find((entry) => entry.key === "twoMonths");
+	const origin = APPOINTMENTS.find((appointment) => appointment.key === "twoMonths");
 	await openFollowUps(page, SLUG);
 	await showTab(page, "Concluídos");
 	const row = followUpRows(page).filter({ hasText: "Compareceu" });

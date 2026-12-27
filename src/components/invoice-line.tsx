@@ -24,7 +24,7 @@ export function InvoiceLine({
 	draft,
 	totalCents,
 	today,
-	entryDate,
+	appointmentDate,
 	onChange,
 }: {
 	draft: InvoiceDraft;
@@ -32,7 +32,7 @@ export function InvoiceLine({
 	totalCents: Cents | null;
 	today: IsoDate;
 	/** The appointment's day: before it, the invoice is not in the list yet. */
-	entryDate?: IsoDate;
+	appointmentDate?: IsoDate;
 	onChange: (draft: InvoiceDraft) => void;
 }) {
 	const [open, setOpen] = useState(false);
@@ -60,7 +60,7 @@ export function InvoiceLine({
 			</label>
 			{draft.issued ? null : (
 				<p className="text-sm text-muted-foreground">
-					{entryDate && entryDate > today
+					{appointmentDate && appointmentDate > today
 						? "Entra em “Notas a emitir” no dia do atendimento."
 						: "Fica em “Notas a emitir” até você registrar a nota."}
 				</p>

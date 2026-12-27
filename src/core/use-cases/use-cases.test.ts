@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import { newId } from "../domain/id.ts";
 import type { Repositories } from "../ports/index.ts";
+import { createAppointment } from "./appointments.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
-import { createEntry } from "./entries.ts";
 import { registerReceipt } from "./receipts.ts";
 import { getMonthlySummary, getYearlySummary } from "./summaries.ts";
 
@@ -52,9 +52,9 @@ describe("resolveClinicContext", () => {
 	});
 });
 
-describe("createEntry", () => {
-	it("freezes the tax and commission rates on the entry", async () => {
-		const { id } = await createEntry(repos, context, {
+describe("createAppointment", () => {
+	it("freezes the tax and commission rates on the appointment", async () => {
+		const { id } = await createAppointment(repos, context, {
 			date: "2027-03-10",
 			patientId,
 			partnerId,
@@ -62,7 +62,7 @@ describe("createEntry", () => {
 			hasInvoice: true,
 		});
 
-		// Rates change afterwards; the entry must keep the old ones.
+		// Rates change afterwards; the appointment must keep the old ones.
 		const clinicId = context.clinic.id;
 		await repos.partners.update(clinicId, partnerId, { commissionRateBps: 5000 });
 		await repos.clinics.updateSettings(clinicId, {
@@ -72,7 +72,7 @@ describe("createEntry", () => {
 			theme: "lavanda",
 		});
 
-		const saved = await repos.entries.findById(context.clinic.id, id);
+		const saved = await repos.appointments.findById(context.clinic.id, id);
 		expect(saved).toMatchObject({
 			taxRateBps: 600,
 			commissionRateBps: 4000,
@@ -81,13 +81,13 @@ describe("createEntry", () => {
 	});
 
 	it("has no commission without a partner", async () => {
-		const { id } = await createEntry(repos, context, {
+		const { id } = await createAppointment(repos, context, {
 			date: "2027-03-31",
 			patientId,
 			amountCents: 281_592,
 			hasInvoice: true,
 		});
-		const saved = await repos.entries.findById(context.clinic.id, id);
+		const saved = await repos.appointments.findById(context.clinic.id, id);
 		expect(saved).toMatchObject({ partnerId: null, commissionRateBps: 0 });
 	});
 
@@ -101,7 +101,7 @@ describe("createEntry", () => {
 			active: true,
 		});
 		await expect(
-			createEntry(repos, context, {
+			createAppointment(repos, context, {
 				date: "2027-03-10",
 				patientId,
 				partnerId: foreignPartner,
@@ -113,7 +113,7 @@ describe("createEntry", () => {
 
 	it("rejects invalid input", async () => {
 		await expect(
-			createEntry(repos, context, {
+			createAppointment(repos, context, {
 				date: "2027-02-30",
 				patientId,
 				amountCents: 10_000,
@@ -125,7 +125,7 @@ describe("createEntry", () => {
 
 describe("registerReceipt and getYearlySummary", () => {
 	it("tracks the balance and books each installment in its month", async () => {
-		const { id: entryId } = await createEntry(repos, context, {
+		const { id: appointmentId } = await createAppointment(repos, context, {
 			date: "2027-03-10",
 			patientId,
 			partnerId,
@@ -135,14 +135,14 @@ describe("registerReceipt and getYearlySummary", () => {
 		});
 
 		const first = await registerReceipt(repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 20_000,
 		});
 		expect(first.settlement).toMatchObject({ status: "partial", openCents: 20_000 });
 
 		const second = await registerReceipt(repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-04-05",
 			amountCents: 20_000,
 		});
@@ -178,7 +178,7 @@ describe("registerReceipt and getYearlySummary", () => {
 	});
 
 	it("does not see another clinic's data", async () => {
-		await createEntry(repos, context, {
+		await createAppointment(repos, context, {
 			date: "2027-03-10",
 			patientId,
 			amountCents: 40_000,
@@ -189,8 +189,8 @@ describe("registerReceipt and getYearlySummary", () => {
 		expect(year.every((month) => month.billedCents === 0)).toBe(true);
 	});
 
-	it("refuses a receipt for an entry of another clinic", async () => {
-		const { id: entryId } = await createEntry(repos, context, {
+	it("refuses a receipt for an appointment of another clinic", async () => {
+		const { id: appointmentId } = await createAppointment(repos, context, {
 			date: "2027-03-10",
 			patientId,
 			amountCents: 40_000,
@@ -198,7 +198,11 @@ describe("registerReceipt and getYearlySummary", () => {
 		});
 		const other = await app.seedClinic("outra", "user-2");
 		await expect(
-			registerReceipt(repos, other, { entryId, date: "2027-03-10", amountCents: 100 }),
+			registerReceipt(repos, other, {
+				appointmentId,
+				date: "2027-03-10",
+				amountCents: 100,
+			}),
 		).rejects.toMatchObject({ code: "not_found" });
 	});
 });

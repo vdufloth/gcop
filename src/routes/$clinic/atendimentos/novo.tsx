@@ -5,14 +5,14 @@ import type { PickedPatient } from "../../../components/patient-picker.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getPatientRecord } from "../../../server/patients.functions.ts";
-import { EntryForm } from "./-entry-form.tsx";
+import { AppointmentForm } from "./-appointment-form.tsx";
 
 /** Shortcuts from other screens preselect the patient. */
-interface NewEntrySearch {
+interface NewAppointmentSearch {
 	patient?: string;
 }
 
-function validateSearch(search: Record<string, unknown>): NewEntrySearch {
+function validateSearch(search: Record<string, unknown>): NewAppointmentSearch {
 	const id = (value: unknown) =>
 		typeof value === "string" && value !== "" ? value.slice(0, 64) : undefined;
 	return {
@@ -45,10 +45,10 @@ export const Route = createFileRoute("/$clinic/atendimentos/novo")({
 	loaderDeps: ({ search }) => ({ patient: search.patient }),
 	loader: ({ params, deps }) => preselectedPatient(params.clinic, deps.patient),
 	head: ({ match }) => clinicHead("Novo atendimento", match),
-	component: NewEntry,
+	component: NewAppointment,
 });
 
-function NewEntry() {
+function NewAppointment() {
 	const patient = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const options = useClinicOptions();
@@ -58,7 +58,7 @@ function NewEntry() {
 				Atendimentos
 			</BackLink>
 			<PageHeader title="Novo atendimento" />
-			<EntryForm
+			<AppointmentForm
 				clinic={clinic}
 				options={options}
 				start={{ patient: patient ?? undefined }}

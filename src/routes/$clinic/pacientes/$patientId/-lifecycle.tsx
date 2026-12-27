@@ -16,7 +16,7 @@ import { toggledMessage } from "../-patient-labels.ts";
 
 /**
  * Deactivate or reactivate, and delete when nothing points to the patient. A
- * patient with entries, follow-ups or health forms can only be deactivated: it leaves the
+ * patient with appointments, follow-ups or health forms can only be deactivated: it leaves the
  * pickers and the default list, and its history stays.
  */
 export function PatientLifecycle({

@@ -16,7 +16,7 @@ import { LimitedTextarea } from "./limited-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import {
-	OpenEntryPicker,
+	OpenAppointmentPicker,
 	type ReceiptTarget,
 	TargetSummary,
 } from "./receipt-target.tsx";
@@ -70,7 +70,7 @@ function positiveOrNull(cents: Cents | undefined): Cents | null {
 interface ReceiptDialogProps {
 	clinic: string;
 	options: ReceiptOptions;
-	entry?: ReceiptTarget;
+	appointment?: ReceiptTarget;
 	receipt?: ReceiptFormValues;
 	/** Shown above the fields (the choice of where the money comes from). */
 	header?: ReactNode;
@@ -80,8 +80,8 @@ interface ReceiptDialogProps {
 }
 
 /**
- * Registers a receipt, or edits `receipt` when it is given. Without `entry`
- * it starts by picking one of the entries that still have a balance. An
+ * Registers a receipt, or edits `receipt` when it is given. Without `appointment`
+ * it starts by picking one of the appointments that still have a balance. An
  * amount above the balance, or a date far from today, is allowed after a
  * warning that has to be confirmed (`core/domain/confirmation.ts`). A new
  * receipt carries an id made when the dialog opens, so a repeated save gives
@@ -94,14 +94,14 @@ interface ReceiptDialogProps {
 export function ReceiptDialog({
 	clinic,
 	options,
-	entry,
+	appointment,
 	receipt,
 	header,
 	onClose,
 	onSaved,
 }: ReceiptDialogProps) {
 	const [newReceiptId] = useState(() => newId());
-	const [target, setTarget] = useState<ReceiptTarget | null>(entry ?? null);
+	const [target, setTarget] = useState<ReceiptTarget | null>(appointment ?? null);
 	const suggestedCents = receipt?.amountCents ?? positiveOrNull(target?.balanceCents);
 	const [typedCents, setTypedCents] = useState<Cents | null | undefined>(undefined);
 	const [date, setDate] = useState(receipt?.date ?? options.today);
@@ -126,7 +126,7 @@ export function ReceiptDialog({
 	}
 
 	async function save(
-		entryId: string,
+		appointmentId: string,
 		fields: {
 			date: string;
 			amountCents: Cents;
@@ -141,7 +141,10 @@ export function ReceiptDialog({
 			});
 		}
 		return addReceipt({
-			data: { clinicSlug: clinic, input: { id: newReceiptId, entryId, ...fields } },
+			data: {
+				clinicSlug: clinic,
+				input: { id: newReceiptId, appointmentId, ...fields },
+			},
 		});
 	}
 
@@ -177,16 +180,16 @@ export function ReceiptDialog({
 			onSubmit={submit}
 		>
 			{header}
-			{entry ? (
-				<TargetSummary target={entry} />
+			{appointment ? (
+				<TargetSummary target={appointment} />
 			) : (
-				<FormField label="Atendimento" htmlFor="receipt-entry">
-					<OpenEntryPicker clinic={clinic} selected={target} onSelect={pick} />
+				<FormField label="Atendimento" htmlFor="receipt-appointment">
+					<OpenAppointmentPicker clinic={clinic} selected={target} onSelect={pick} />
 				</FormField>
 			)}
 			<FormField label="Valor" htmlFor="receipt-amount">
 				<MoneyInput
-					// A newly picked entry brings its own suggested amount.
+					// A newly picked appointment brings its own suggested amount.
 					key={target?.id ?? "none"}
 					id="receipt-amount"
 					name="amount"

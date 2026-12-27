@@ -9,13 +9,13 @@ import { CLINIC, CURRENT_MONTH, OTHER_REVENUES, PAYER } from "../model/dataset.t
 import { brDate, brl } from "../model/money.ts";
 import {
 	createAppointment,
-	fillEntry,
+	fillAppointment,
 	interactive,
-	openNewEntry,
+	openNewAppointment,
 	pickNewPatient,
 	receiptDialog,
-	saveEntryForm,
-} from "../support/entry-screens.ts";
+	saveAppointmentForm,
+} from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { figureOf, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
@@ -37,7 +37,7 @@ async function openInvoices(page: Page, slug: string, month?: string) {
 }
 
 /** The invoices on an appointment's page. */
-const entryInvoices = (page: Page) => sectionOf(page, "Notas fiscais");
+const appointmentInvoices = (page: Page) => sectionOf(page, "Notas fiscais");
 
 function pendingRow(page: Page, who: string): Locator {
 	return rowsOf(sectionOf(page, "Notas a emitir")).filter({ hasText: who });
@@ -87,31 +87,31 @@ test.describe("together with the appointment", () => {
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Nota");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "250", invoice: true });
+		await fillAppointment(page, { amount: "250", invoice: true });
 		const line = page.getByRole("region", { name: "Nota fiscal", exact: true });
 		await expect(line).toContainText("Emitida hoje · R$ 250,00");
 		// Untouched, it follows the value.
-		await fillEntry(page, { amount: "300" });
+		await fillAppointment(page, { amount: "300" });
 		await expect(line).toContainText("Emitida hoje · R$ 300,00");
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 
-		const rows = rowsOf(entryInvoices(page));
+		const rows = rowsOf(appointmentInvoices(page));
 		await expect(rows).toHaveCount(1);
 		await expect(rows).toContainText("Emitida em 15/03/2027");
 		await expect(rows).toContainText("R$ 300,00");
 		await expect(rows).toContainText("Imposto R$ 18,00");
-		await expect(entryInvoices(page)).not.toContainText("Falta emitir");
+		await expect(appointmentInvoices(page)).not.toContainText("Falta emitir");
 	});
 
 	test("the date, the amount and the number can be changed on the way", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Parcela");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "300", invoice: true });
+		await fillAppointment(page, { amount: "300", invoice: true });
 		await page.getByRole("button", { name: "Mudar dados da nota" }).click();
 		const amount = page.getByLabel("Valor da nota");
 		await expect(amount).toHaveValue("300,00");
@@ -123,13 +123,13 @@ test.describe("together with the appointment", () => {
 		await expect(page.getByLabel("Alíquota do imposto")).toHaveValue("6");
 		await page.getByLabel("Alíquota do imposto").fill("9");
 		await expect(amount).toHaveValue("100,00");
-		await saveEntryForm(page, patient);
+		await saveAppointmentForm(page, patient);
 
-		await expect(rowsOf(entryInvoices(page))).toContainText(
+		await expect(rowsOf(appointmentInvoices(page))).toContainText(
 			"Emitida em 01/03/2027 · nº 55",
 		);
-		await expect(entryInvoices(page)).toContainText("Imposto R$ 9,00");
-		await expect(entryInvoices(page)).toContainText("Falta emitir R$ 200,00.");
+		await expect(appointmentInvoices(page)).toContainText("Imposto R$ 9,00");
+		await expect(appointmentInvoices(page)).toContainText("Falta emitir R$ 200,00.");
 	});
 
 	test("a double tap issues one invoice, not the next patient's too @phone", async ({
@@ -161,9 +161,9 @@ test.describe("together with the appointment", () => {
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Engano");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		await pickNewPatient(page, patient);
-		await fillEntry(page, { amount: "250", invoice: true });
+		await fillAppointment(page, { amount: "250", invoice: true });
 		await page.getByRole("button", { name: "Mudar dados da nota" }).click();
 		await expect(page.getByLabel("Emitida em")).toBeFocused();
 		await page.getByLabel("Valor da nota").fill("2500");
@@ -187,7 +187,7 @@ test.describe("together with the appointment", () => {
 			invoice: true,
 			issued: false,
 		});
-		const entryUrl = page.url();
+		const appointmentUrl = page.url();
 		const other = await context.newPage();
 		await openInvoices(page, SLUG);
 		await openInvoices(other, SLUG);
@@ -199,8 +199,8 @@ test.describe("together with the appointment", () => {
 		await expect(pendingRow(other, patient)).toHaveCount(0);
 		await other.close();
 
-		await page.goto(entryUrl);
-		await expect(rowsOf(entryInvoices(page))).toHaveCount(1);
+		await page.goto(appointmentUrl);
+		await expect(rowsOf(appointmentInvoices(page))).toHaveCount(1);
 	});
 
 	test("not issued yet waits in the list, and one tap issues it, with a way back", async ({
@@ -212,7 +212,7 @@ test.describe("together with the appointment", () => {
 			invoice: true,
 			issued: false,
 		});
-		await expect(entryInvoices(page)).toContainText("Falta emitir R$ 180,00.");
+		await expect(appointmentInvoices(page)).toContainText("Falta emitir R$ 180,00.");
 
 		await openInvoices(page, SLUG);
 		const waiting = pendingRow(page, patient);
@@ -239,7 +239,7 @@ test.describe("on the appointment's page", () => {
 			invoice: true,
 			issued: false,
 		});
-		const section = entryInvoices(page);
+		const section = appointmentInvoices(page);
 		await section.getByRole("button", { name: "Registrar nota" }).click();
 		const dialog = page.getByRole("dialog", { name: "Registrar nota fiscal" });
 		await expect(dialog.getByLabel("Valor da nota")).toHaveValue("400,00");

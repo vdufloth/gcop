@@ -26,7 +26,7 @@ function PatientOption({ patient }: { patient: PickedPatient }) {
  * form must ignore submit events whose target is not itself: the registration
  * dialog has its own form and React bubbles its submit through the portal.
  *
- * Example: `<PatientPicker clinic={clinic} id="entry-patient" selected={patient}
+ * Example: `<PatientPicker clinic={clinic} id="appointment-patient" selected={patient}
  * onSelect={setPatient} />`.
  */
 export function PatientPicker({

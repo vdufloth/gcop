@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { newId } from "../../../core/domain/id.ts";
-import type { NewEntry, Repositories } from "../../../core/ports/index.ts";
+import type { NewAppointment, Repositories } from "../../../core/ports/index.ts";
 import { type ClinicContext, DomainError } from "../../../core/use-cases/context.ts";
 import { createTestApp, type TestApp } from "../../../test-support/test-app.ts";
 import * as schema from "../schema.ts";
@@ -33,13 +33,13 @@ async function seedPatient(clinicId: string): Promise<string> {
 	return id;
 }
 
-/** Terms of a receipt for an entry without partner. */
+/** Terms of a receipt for an appointment without partner. */
 const NO_TERMS = {
 	partnerId: null,
 	commissionRateBps: 0,
 };
 
-function appointmentFor(patientId: string): NewEntry {
+function appointmentFor(patientId: string): NewAppointment {
 	return {
 		id: newId(),
 		date: "2027-03-10",
@@ -56,20 +56,22 @@ function appointmentFor(patientId: string): NewEntry {
 }
 
 describe("clinic isolation in the database", () => {
-	it("refuses an entry that points to another clinic's patient", async () => {
+	it("refuses an appointment that points to another clinic's patient", async () => {
 		const foreignPatientId = await seedPatient(other.clinic.id);
 		await expect(
-			repos.entries.insert(mine.clinic.id, appointmentFor(foreignPatientId)),
+			repos.appointments.insert(mine.clinic.id, appointmentFor(foreignPatientId)),
 		).rejects.toThrow(/FOREIGN KEY/);
-		expect(await repos.entries.list(mine.clinic.id, { order: "newest" })).toEqual([]);
+		expect(await repos.appointments.list(mine.clinic.id, { order: "newest" })).toEqual(
+			[],
+		);
 	});
 
-	it("refuses a receipt that points to another clinic's entry", async () => {
-		const entry = appointmentFor(await seedPatient(other.clinic.id));
-		await repos.entries.insert(other.clinic.id, entry);
+	it("refuses a receipt that points to another clinic's appointment", async () => {
+		const appointment = appointmentFor(await seedPatient(other.clinic.id));
+		await repos.appointments.insert(other.clinic.id, appointment);
 		const receipt = {
 			id: newId(),
-			entryId: entry.id,
+			appointmentId: appointment.id,
 			date: "2027-03-11",
 			amountCents: 1000,
 			paymentMethodId: null,
@@ -81,22 +83,22 @@ describe("clinic isolation in the database", () => {
 		);
 	});
 
-	it("keeps receipts when their entry is deleted behind the use case's back", async () => {
-		const entry = appointmentFor(await seedPatient(mine.clinic.id));
-		await repos.entries.insert(mine.clinic.id, entry);
+	it("keeps receipts when their appointment is deleted behind the use case's back", async () => {
+		const appointment = appointmentFor(await seedPatient(mine.clinic.id));
+		await repos.appointments.insert(mine.clinic.id, appointment);
 		await repos.receipts.insert(mine.clinic.id, {
 			id: newId(),
-			entryId: entry.id,
+			appointmentId: appointment.id,
 			date: "2027-03-11",
 			amountCents: 1000,
 			paymentMethodId: null,
 			notes: null,
 			terms: NO_TERMS,
 		});
-		await expect(repos.entries.delete(mine.clinic.id, entry.id)).rejects.toThrow(
-			DomainError,
-		);
-		expect(await repos.receipts.receivedFor(mine.clinic.id, entry.id)).toBe(1000);
+		await expect(
+			repos.appointments.delete(mine.clinic.id, appointment.id),
+		).rejects.toThrow(DomainError);
+		expect(await repos.receipts.receivedFor(mine.clinic.id, appointment.id)).toBe(1000);
 	});
 });
 
@@ -130,7 +132,7 @@ describe("check constraints", () => {
 	it("refuses an appointment without a patient", async () => {
 		const { patientId: _none, ...columns } = appointmentFor("unused");
 		await expect(
-			app.db.insert(schema.entries).values({
+			app.db.insert(schema.appointments).values({
 				...columns,
 				patientId: null as unknown as string,
 				clinicId: mine.clinic.id,
@@ -141,8 +143,8 @@ describe("check constraints", () => {
 
 	it("refuses a receipt with no source, with two, or without its date", async () => {
 		const patientId = await seedPatient(mine.clinic.id);
-		const entry = appointmentFor(patientId);
-		await repos.entries.insert(mine.clinic.id, entry);
+		const appointment = appointmentFor(patientId);
+		await repos.appointments.insert(mine.clinic.id, appointment);
 		const payer = { id: newId(), name: "Prefeitura Exemplo", notes: null };
 		await repos.payers.insert(mine.clinic.id, { ...payer, active: true });
 		const insert = (columns: Partial<typeof schema.receipts.$inferInsert>) =>
@@ -157,9 +159,9 @@ describe("check constraints", () => {
 		const date = "2027-03-11";
 		const refused = [
 			{ date },
-			{ date, entryId: entry.id, payerId: payer.id },
+			{ date, appointmentId: appointment.id, payerId: payer.id },
 			{ date, payerId: payer.id },
-			{ entryId: entry.id },
+			{ appointmentId: appointment.id },
 			{ payerId: payer.id, hasInvoice: false },
 		];
 		for (const columns of refused) {
@@ -171,7 +173,7 @@ describe("check constraints", () => {
 	it("refuses negative money and rates out of range", async () => {
 		const patientId = await seedPatient(mine.clinic.id);
 		const negative = { ...appointmentFor(patientId), amountCents: -1 };
-		await expect(repos.entries.insert(mine.clinic.id, negative)).rejects.toThrow(
+		await expect(repos.appointments.insert(mine.clinic.id, negative)).rejects.toThrow(
 			/entries_amount_check/,
 		);
 		const partner = { id: newId(), name: "Parceira A", commissionRateBps: 10_001 };

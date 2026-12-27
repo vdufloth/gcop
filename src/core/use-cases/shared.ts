@@ -68,7 +68,7 @@ export const recordName = z
 	.max(TEXT_LIMITS.name, `O nome deve ter no máximo ${TEXT_LIMITS.name} caracteres.`);
 
 /**
- * An optional free text (notes, an entry's description), empty becoming
+ * An optional free text (notes, an appointment's description), empty becoming
  * `null`. Past the limit the message names the field, since a form may have
  * two of them: `subject` is the field with its verb.
  *
@@ -152,7 +152,7 @@ export const optionalId = z
 	.transform((value) => value || null);
 
 /**
- * Entries and receipts are dated between 2000 and five years after today (in
+ * Appointments and receipts are dated between 2000 and five years after today (in
  * the clinic's time zone): anything else is a typo, and it would land in a
  * month nobody looks at.
  *
@@ -175,8 +175,8 @@ export const CHANGED_ELSEWHERE =
  * Refuses an edit made over an old copy of the record. `saved` is what the
  * versioned update answered (false: no row had that version).
  *
- * Example: `assertSameVersion(entry.version, input.version)` before writing and
- * `assertSaved(await tx.entries.update(...))` after.
+ * Example: `assertSameVersion(appointment.version, input.version)` before writing and
+ * `assertSaved(await tx.appointments.update(...))` after.
  */
 export function assertSameVersion(current: number, sent: number): void {
 	if (current !== sent) throw new DomainError("conflict", CHANGED_ELSEWHERE);

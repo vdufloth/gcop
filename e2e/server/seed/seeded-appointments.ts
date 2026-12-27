@@ -1,59 +1,59 @@
+import { createAppointment } from "../../../src/core/use-cases/appointments.ts";
 import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
-import { createEntry } from "../../../src/core/use-cases/entries.ts";
 import { registerReceipt } from "../../../src/core/use-cases/receipts.ts";
-import type { SeededEntry } from "../../support/entry-workshop-data.ts";
+import type { SeededAppointment } from "../../support/appointment-workshop-data.ts";
 import { type SeedKit, seedPatient, type WorkshopRegistry } from "./seed-kit.ts";
 
 /*
- * Writes the entries of support/entry-workshop-data.ts into a workshop,
+ * Writes the appointments of support/appointment-workshop-data.ts into a workshop,
  * through the real use cases.
  */
 
 type Repos = SeedKit["repos"];
 
-function entryInput(
-	entry: SeededEntry,
+function appointmentInput(
+	appointment: SeededAppointment,
 	registry: WorkshopRegistry,
 	patients: Map<string, string>,
 ): Record<string, unknown> {
 	const partners = { A: registry.partnerA, B: registry.partnerB };
 	const procedures = { Limpeza: registry.cleaning, Restauração: registry.filling };
 	return {
-		patientId: patients.get(entry.patient),
-		procedureId: entry.procedure ? procedures[entry.procedure] : null,
-		date: entry.date,
-		partnerId: entry.partner ? partners[entry.partner] : null,
-		amountCents: entry.amount,
-		hasInvoice: entry.invoice,
+		patientId: patients.get(appointment.patient),
+		procedureId: appointment.procedure ? procedures[appointment.procedure] : null,
+		date: appointment.date,
+		partnerId: appointment.partner ? partners[appointment.partner] : null,
+		amountCents: appointment.amount,
+		hasInvoice: appointment.invoice,
 	};
 }
 
 /**
- * Registers the patients and then the entries with their receipts.
+ * Registers the patients and then the appointments with their receipts.
  *
- * Example: `await seedEntries(kit.repos, context, registry, FILTER_PATIENTS, FILTER_ENTRIES)`.
+ * Example: `await seedAppointments(kit.repos, context, registry, FILTER_PATIENTS, FILTER_APPOINTMENTS)`.
  */
-export async function seedEntries(
+export async function seedAppointments(
 	repos: Repos,
 	context: ClinicContext,
 	registry: WorkshopRegistry,
 	patientNames: string[],
-	entries: SeededEntry[],
+	appointments: SeededAppointment[],
 ): Promise<void> {
 	const methods = { Pix: registry.pix, Dinheiro: registry.cash };
 	const patients = new Map<string, string>();
 	for (const name of patientNames) {
 		patients.set(name, await seedPatient(repos, context, { name }));
 	}
-	for (const entry of entries) {
-		const { id } = await createEntry(
+	for (const appointment of appointments) {
+		const { id } = await createAppointment(
 			repos,
 			context,
-			entryInput(entry, registry, patients),
+			appointmentInput(appointment, registry, patients),
 		);
-		for (const receipt of entry.receipts) {
+		for (const receipt of appointment.receipts) {
 			await registerReceipt(repos, context, {
-				entryId: id,
+				appointmentId: id,
 				date: receipt.date,
 				amountCents: receipt.amount,
 				paymentMethodId: receipt.method ? methods[receipt.method] : null,

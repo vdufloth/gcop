@@ -11,11 +11,12 @@
  * normalized name (`searchKey`), so accents and case never change the order
  * and it is the same on any database.
  */
+
+import type { AppointmentRepository } from "./appointment.ts";
 import type { ChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import type { ClinicRepository } from "./clinic.ts";
 import type { ClinicLogoRepository } from "./clinic-logo.ts";
 import type { ClinicalNoteRepository } from "./clinical-note.ts";
-import type { EntryRepository } from "./entry.ts";
 import type { ExpenseRepository } from "./expense.ts";
 import type { ExpenseSeriesRepository } from "./expense-series.ts";
 import type { FixedCostRepository } from "./fixed-cost.ts";
@@ -32,11 +33,11 @@ import type { ReceiptRepository } from "./receipt.ts";
 import type { ToothRecordRepository } from "./tooth-record.ts";
 
 export type * from "./account.ts";
+export type * from "./appointment.ts";
 export type * from "./chart-of-accounts.ts";
 export type * from "./clinic.ts";
 export type * from "./clinic-logo.ts";
 export type * from "./clinical-note.ts";
-export type * from "./entry.ts";
 export type * from "./expense.ts";
 export type * from "./expense-series.ts";
 export type * from "./fixed-cost.ts";
@@ -61,7 +62,7 @@ export interface Repositories {
 	paymentMethods: PaymentMethodRepository;
 	patients: PatientRepository;
 	payers: PayerRepository;
-	entries: EntryRepository;
+	appointments: AppointmentRepository;
 	receipts: ReceiptRepository;
 	otherRevenues: OtherRevenueRepository;
 	invoices: InvoiceRepository;
@@ -79,7 +80,7 @@ export interface Repositories {
 	 * `work` use only those repositories, never the outer ones. A nested call
 	 * joins the transaction already open.
 	 *
-	 * Example: `repos.transaction(async (tx) => { await tx.entries.insert(...); })`.
+	 * Example: `repos.transaction(async (tx) => { await tx.appointments.insert(...); })`.
 	 */
 	transaction<T>(work: (repos: Repositories) => Promise<T>): Promise<T>;
 }

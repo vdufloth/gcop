@@ -8,7 +8,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
 | 1 | Início | `/$clinic` | — | feito |
-| 2 | Atendimentos | `/$clinic/atendimentos`, `/novo`, `/em-aberto`, `/$entryId`, `/$entryId/editar` (`/lancamentos/...` redireciona, com os filtros) | Atendimentos | feito |
+| 2 | Atendimentos | `/$clinic/atendimentos`, `/novo`, `/em-aberto`, `/$appointmentId`, `/$appointmentId/editar` (`/lancamentos/...` redireciona, com os filtros) | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar`, `/fichas/$formId`, `/fichas/$formId/preencher` | (nome digitado); ficha de saúde em papel | feito |
@@ -153,10 +153,10 @@ atendimento de origem e as observações ficam lá).
   (`useSearchFilters`). Mês ou parceiro desconhecido na URL cai no padrão, e os
   controles mostram o valor aplicado. "Filtrar por paciente"
   estreita o mês carregado sem ir para a URL. A partir de `lg` (1024 px) a lista é
-  uma tabela (`EntryTable`): Data, Paciente, Procedimento,
+  uma tabela (`AppointmentTable`): Data, Paciente, Procedimento,
   Parceiro, Valor, Recebido, Falta (ou "pago a mais"), NF e Situação; o cabeçalho
   fica preso no alto ao rolar e a linha inteira abre o atendimento (o link é o nome).
-  No celular e no tablet, cartões (`EntryList`): paciente; data,
+  No celular e no tablet, cartões (`AppointmentList`): paciente; data,
   procedimento, parceiro e "com NF"; recebido e falta; valor e selo. O mês vem
   inteiro do servidor (totais e filtros valem para ele todo) e a lista mostra 50
   linhas por vez: as seguintes aparecem ao chegar ao fim (rolagem infinita) ou em
@@ -167,7 +167,7 @@ atendimento de origem e as observações ficam lá).
 - Em aberto (`/em-aberto`): atendimentos de qualquer mês com saldo (em aberto e
   parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
   mais" (`?show=`), até 500. Ligada do Início e da lista.
-- Formulário (`/novo` e `/$entryId/editar`, `-entry-form.tsx`): data, paciente (busca enquanto digita, com "Cadastrar novo
+- Formulário (`/novo` e `/$appointmentId/editar`, `-appointment-form.tsx`): data, paciente (busca enquanto digita, com "Cadastrar novo
   paciente" abrindo o `PatientDialog`), procedimento, valor, material a
   repassar, parceiro, comissão (% deste atendimento), nota fiscal, observações. A prévia de imposto, comissão, repasse e lucro usa
   `forecast` e `commissionRateToFreeze` do domínio. Só registros ativos aparecem para
@@ -185,7 +185,7 @@ atendimento de origem e as observações ficam lá).
   edição, um aviso lembra que os recebimentos já registrados mantêm a
   comissão; a rota não guarda cache (`gcTime: 0`) e o formulário é refeito a cada
   versão do atendimento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
-- Detalhe (`/$entryId`): dados, previsto, situação (valor, recebido, em aberto),
+- Detalhe (`/$appointmentId`): dados, previsto, situação (valor, recebido, em aberto),
   recebimentos com a comissão de cada um, "Notas fiscais" (quando deve ter nota ou tem: a
   lista, quanto falta ou passa, "Emitida hoje" e "Registrar nota"); ações "Registrar
   recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos, notas ou
@@ -209,7 +209,7 @@ ou pagador, data e procedimento, forma de pagamento em linha própria,
 comissão, observações). Como em Atendimentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês (recebido e
 comissão, com o link "Resumo do mês" para onde está o lucro) e o total por forma de pagamento;
-filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=entry|other`). "Registrar recebimento"
+filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=appointment|other`). "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
 `useReceiptDialogs`, também no detalhe do atendimento): escolhe um atendimento com
 saldo, de qualquer mês, buscando por paciente; o valor sugerido é o saldo,

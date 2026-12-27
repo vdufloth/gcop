@@ -10,10 +10,10 @@ import type { PartnerReportView } from "../../../../core/use-cases/partner-repor
  * Where a report line came from: an appointment with its date, or other
  * revenue, which has none.
  *
- * Example: `entryOrigin("2027-03-10")` → `"Atendimento de 10/03/2027"`;
- * `entryOrigin(null)` → `"Outra receita"`.
+ * Example: `appointmentOrigin("2027-03-10")` → `"Atendimento de 10/03/2027"`;
+ * `appointmentOrigin(null)` → `"Outra receita"`.
  */
-export function entryOrigin(date: IsoDate | null): string {
+export function appointmentOrigin(date: IsoDate | null): string {
 	return date === null ? "Outra receita" : `Atendimento de ${formatDate(date)}`;
 }
 

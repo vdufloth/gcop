@@ -73,7 +73,7 @@ describe("record dates", () => {
 		expect(addYears("2028-02-29", 4)).toBe("2032-02-29");
 	});
 
-	it("accepts entries and receipts from 2000 to five years ahead", () => {
+	it("accepts appointments and receipts from 2000 to five years ahead", () => {
 		expect(latestRecordDate("2027-03-15")).toBe("2032-03-15");
 		expect(isRecordDate("2000-01-01", "2027-03-15")).toBe(true);
 		expect(isRecordDate("1999-12-31", "2027-03-15")).toBe(false);

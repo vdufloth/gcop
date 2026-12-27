@@ -25,7 +25,7 @@ export interface ModelPartner {
 	key: PartnerKey;
 	name: string;
 	rateBps: number;
-	/** Parceira C is deactivated after her March entry: inactive with movement. */
+	/** Parceira C is deactivated after her March appointment: inactive with movement. */
 	active: boolean;
 }
 
@@ -84,15 +84,15 @@ export interface ModelReceipt {
 	terms: ReceiptTerms;
 }
 
-export interface ModelEntry {
+export interface ModelAppointment {
 	key: string;
 	date: string;
 	patient: PatientKey;
 	procedure?: string | null;
-	/** The partner, invoice flag and commission the entry was created with. */
+	/** The partner, invoice flag and commission the appointment was created with. */
 	partner: PartnerKey | null;
 	invoice: boolean;
-	/** Commission typed for this entry; absent: the partner's rate. */
+	/** Commission typed for this appointment; absent: the partner's rate. */
 	typedCommissionBps?: number;
 	amount: number;
 	material: number;
@@ -109,8 +109,8 @@ const NOBODY_INVOICED: ReceiptTerms = {
 	invoice: true,
 };
 
-export const ENTRIES: ModelEntry[] = [
-	// Old and still partly open: heads the open-entries list.
+export const APPOINTMENTS: ModelAppointment[] = [
+	// Old and still partly open: heads the open-appointments list.
 	{
 		key: "oldOpen",
 		date: "2026-11-10",
@@ -122,7 +122,7 @@ export const ENTRIES: ModelEntry[] = [
 		material: 0,
 		receipts: [{ date: "2026-11-10", amount: 5000, method: "Pix", terms: B_PLAIN }],
 	},
-	// Billed last year, paid in January: the money counts in 2027, the entry in 2026.
+	// Billed last year, paid in January: the money counts in 2027, the appointment in 2026.
 	{
 		key: "lastYear",
 		date: "2026-12-20",
@@ -151,7 +151,7 @@ export const ENTRIES: ModelEntry[] = [
 			{ date: "2027-02-10", amount: 25000, method: "Dinheiro", terms: A_INVOICED },
 		],
 	},
-	// Overpaid by R$ 16,67, in the month after the entry.
+	// Overpaid by R$ 16,67, in the month after the appointment.
 	{
 		key: "overpaid",
 		date: "2027-01-20",
@@ -211,7 +211,7 @@ export const ENTRIES: ModelEntry[] = [
 			},
 		],
 	},
-	// Commission typed as 0% for this entry.
+	// Commission typed as 0% for this appointment.
 	{
 		key: "zeroCommission",
 		date: "2027-03-03",
@@ -310,9 +310,9 @@ export const OTHER_REVENUES: ModelRevenue[] = [
 	},
 ];
 
-/** An invoice ("nota fiscal") issued for an entry or for other revenue. */
+/** An invoice ("nota fiscal") issued for an appointment or for other revenue. */
 export interface ModelInvoice {
-	/** The key of the entry or of the other revenue. */
+	/** The key of the appointment or of the other revenue. */
 	of: string;
 	issued: string;
 	amount: number;
@@ -477,8 +477,8 @@ export type FollowUpStatus = "unscheduled" | "scheduled" | "attended" | "dropped
 export interface ModelFollowUp {
 	key: string;
 	patient: PatientKey;
-	/** Origin appointment, when the follow-up was created from an entry. */
-	entry?: string;
+	/** The appointment the follow-up was created from, if any. */
+	appointment?: string;
 	dueDate: string | null;
 	status: FollowUpStatus;
 	notes?: string;
@@ -532,9 +532,9 @@ export const FOLLOW_UPS: ModelFollowUp[] = [
 	},
 	// Done: the date no longer matters.
 	{
-		key: "attendedFromEntry",
+		key: "attendedFromAppointment",
 		patient: "teste1",
-		entry: "twoMonths",
+		appointment: "twoMonths",
 		dueDate: "2027-02-12",
 		status: "attended",
 	},
@@ -545,5 +545,5 @@ export const FOLLOW_UPS: ModelFollowUp[] = [
 export const OTHER_CLINIC_DATA = {
 	patient: "Paciente Da Outra",
 	partner: "Parceira Da Outra",
-	entryAmount: 98765,
+	appointmentAmount: 98765,
 };

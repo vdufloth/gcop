@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	entryOrigin,
+	appointmentOrigin,
 	reportRunningHead,
 	reportShareText,
 	reportTitle,
@@ -14,10 +14,10 @@ const report = {
 	totalCents: 45_000,
 };
 
-describe("entryOrigin", () => {
+describe("appointmentOrigin", () => {
 	it("names an appointment with its date, and other revenue without one", () => {
-		expect(entryOrigin("2027-03-10")).toBe("Atendimento de 10/03/2027");
-		expect(entryOrigin(null)).toBe("Outra receita");
+		expect(appointmentOrigin("2027-03-10")).toBe("Atendimento de 10/03/2027");
+		expect(appointmentOrigin(null)).toBe("Outra receita");
 	});
 });
 

@@ -5,7 +5,7 @@ import { openScreen } from "./screen.ts";
 
 /*
  * Readers and steps of the follow-up screens (Retornos, the lists on the home,
- * the ficha and the entry detail), by role and text only.
+ * the ficha and the appointment detail), by role and text only.
  */
 
 export const FOLLOW_UP_TABS = {
@@ -107,7 +107,7 @@ export async function saveFollowUp(dialog: Locator): Promise<void> {
 
 /**
  * Plans a follow-up with the "Novo retorno" button of the screen (the ficha
- * and the entry detail already know the patient).
+ * and the appointment detail already know the patient).
  *
  * Example: `await planFollowUp(page, { dueDate: "2027-03-20" })`.
  */

@@ -52,7 +52,7 @@ export async function createPartner(
 
 /**
  * Renames a partner or changes its commission rate. The new rate applies to
- * entries created from now on; existing entries keep the rate frozen on them.
+ * appointments created from now on; existing appointments keep the rate frozen on them.
  */
 export async function updatePartner(
 	repos: Repos,
@@ -68,7 +68,7 @@ export async function updatePartner(
 	});
 }
 
-/** Inactive partners leave the pickers but stay on their entries and reports. */
+/** Inactive partners leave the pickers but stay on their appointments and reports. */
 export async function setPartnerActive(
 	repos: Repos,
 	context: ClinicContext,

@@ -1,14 +1,14 @@
 import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
 import type {
 	Repositories,
-	StatementEntry,
+	StatementAppointment,
 	StatementInvoice,
 	StatementReceipt,
 } from "../ports/index.ts";
 
-/** The entries, receipts and invoices dated within a run of months, as statements read them. */
+/** The appointments, receipts and invoices dated within a run of months, as statements read them. */
 export interface PeriodRecords {
-	entries: StatementEntry[];
+	appointments: StatementAppointment[];
 	receipts: StatementReceipt[];
 	/** By issue date. */
 	invoices: StatementInvoice[];
@@ -23,7 +23,7 @@ export interface PeriodRecords {
  * Example: `readPeriodRecords(repos, clinicId, monthsOfYear(2027))`.
  */
 export async function readPeriodRecords(
-	repos: Pick<Repositories, "entries" | "receipts" | "invoices">,
+	repos: Pick<Repositories, "appointments" | "receipts" | "invoices">,
 	clinicId: string,
 	months: readonly [YearMonth, ...YearMonth[]],
 ): Promise<PeriodRecords> {
@@ -31,10 +31,10 @@ export async function readPeriodRecords(
 		from: firstDayOf(months[0]),
 		to: lastDayOf(months[months.length - 1] as YearMonth),
 	};
-	const [entries, receipts, invoices] = await Promise.all([
-		repos.entries.listForStatement(clinicId, period),
+	const [appointments, receipts, invoices] = await Promise.all([
+		repos.appointments.listForStatement(clinicId, period),
 		repos.receipts.listForStatement(clinicId, period),
 		repos.invoices.listForStatement(clinicId, period),
 	]);
-	return { entries, receipts, invoices };
+	return { appointments, receipts, invoices };
 }

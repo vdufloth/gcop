@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { Repositories } from "../ports/index.ts";
+import {
+	createAppointment,
+	deleteAppointment,
+	getAppointment,
+	updateAppointment,
+} from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, deleteEntry, getEntry, updateEntry } from "./entries.ts";
 import { createPatient } from "./patients.ts";
 import { createPaymentMethod } from "./payment-methods.ts";
 import {
@@ -38,7 +43,7 @@ class FailingRepositories {
 
 let app: TestApp;
 let context: ClinicContext;
-let entryId: string;
+let appointmentId: string;
 
 const appointment = (patientId: string) => ({
 	date: "2027-03-10",
@@ -52,13 +57,17 @@ beforeEach(async () => {
 	context = await app.seedClinic("exemplo", "user-1");
 	const patient = await createPatient(app.repos, context, { name: "Paciente Teste" });
 	if (patient.status !== "created") throw new Error("patient not created");
-	({ id: entryId } = await createEntry(app.repos, context, appointment(patient.id)));
+	({ id: appointmentId } = await createAppointment(
+		app.repos,
+		context,
+		appointment(patient.id),
+	));
 });
 
 describe("a failure in the middle of a use case leaves nothing written", () => {
 	it("registerReceipt", async () => {
 		const { repos } = new FailingRepositories(app.repos, "receipts", "receivedFor");
-		const receipt = { entryId, date: "2027-03-11", amountCents: 10_000 };
+		const receipt = { appointmentId, date: "2027-03-11", amountCents: 10_000 };
 		await expect(registerReceipt(repos, context, receipt)).rejects.toThrow(
 			"receipts.receivedFor failed",
 		);
@@ -68,7 +77,7 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 
 	it("updateReceipt and deleteReceipt", async () => {
 		const { id } = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-11",
 			amountCents: 10_000,
 		});
@@ -76,7 +85,7 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 		const change = { id, version: 1, date: "2027-03-12", amountCents: 5000 };
 		await expect(updateReceipt(repos, context, change)).rejects.toThrow("failed");
 		await expect(deleteReceipt(repos, context, { id })).rejects.toThrow("failed");
-		const detail = await getEntry(app.repos, context, { id: entryId });
+		const detail = await getAppointment(app.repos, context, { id: appointmentId });
 		expect(detail.receipts).toMatchObject([
 			{ date: "2027-03-11", amountCents: 10_000 },
 		]);
@@ -90,26 +99,26 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 		expect(await app.repos.paymentMethods.list(context.clinic.id)).toEqual([]);
 	});
 
-	it("createEntry, updateEntry and deleteEntry run inside one transaction each", async () => {
-		const detail = await getEntry(app.repos, context, { id: entryId });
-		const patientId = detail.entry.patientId ?? "";
+	it("createAppointment, updateAppointment and deleteAppointment run inside one transaction each", async () => {
+		const detail = await getAppointment(app.repos, context, { id: appointmentId });
+		const patientId = detail.appointment.patientId ?? "";
 		const failing = (method: string) =>
-			new FailingRepositories(app.repos, "entries", method).repos;
+			new FailingRepositories(app.repos, "appointments", method).repos;
 		await expect(
-			createEntry(failing("insert"), context, appointment(patientId)),
-		).rejects.toThrow("entries.insert failed");
+			createAppointment(failing("insert"), context, appointment(patientId)),
+		).rejects.toThrow("appointments.insert failed");
 		await expect(
-			updateEntry(failing("update"), context, {
-				id: entryId,
+			updateAppointment(failing("update"), context, {
+				id: appointmentId,
 				version: 1,
 				...appointment(patientId),
 				amountCents: 1,
 			}),
-		).rejects.toThrow("entries.update failed");
+		).rejects.toThrow("appointments.update failed");
 		await expect(
-			deleteEntry(failing("delete"), context, { id: entryId }),
-		).rejects.toThrow("entries.delete failed");
-		const after = await getEntry(app.repos, context, { id: entryId });
-		expect(after.entry.amountCents).toBe(40_000);
+			deleteAppointment(failing("delete"), context, { id: appointmentId }),
+		).rejects.toThrow("appointments.delete failed");
+		const after = await getAppointment(app.repos, context, { id: appointmentId });
+		expect(after.appointment.amountCents).toBe(40_000);
 	});
 });

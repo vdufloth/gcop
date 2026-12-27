@@ -14,30 +14,31 @@ import {
 import { ReceiptDialog } from "./receipt-dialog.tsx";
 import type { ReceiptRow } from "./receipt-list.tsx";
 import type { ReceiptTarget } from "./receipt-target.tsx";
-import { useClinicOptions, useEntryChoices } from "./use-clinic.ts";
+import { useAppointmentChoices, useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
 const NEW_SOURCES: { value: ReceiptSource["of"]; label: string }[] = [
-	{ value: "entry", label: "Atendimento" },
+	{ value: "appointment", label: "Atendimento" },
 	{ value: "other", label: "Outra receita" },
 ];
 
-type EntrySource = Extract<ReceiptRow["source"], { of: "entry" }>;
+type AppointmentSource = Extract<ReceiptRow["source"], { of: "appointment" }>;
 
-/** The entry of the receipt being edited: the receipt's own amount goes back into the balance. */
-function editTargetOf(receipt: ReceiptRow, source: EntrySource): ReceiptTarget {
-	const { entry, entryId } = source;
+/** The appointment of the receipt being edited: the receipt's own amount goes back into the balance. */
+function editTargetOf(receipt: ReceiptRow, source: AppointmentSource): ReceiptTarget {
+	const { appointment, appointmentId } = source;
 	return {
-		id: entryId,
-		who: entry.patientName,
-		date: entry.date,
-		balanceCents: entry.amountCents - entry.receivedCents + receipt.amountCents,
+		id: appointmentId,
+		who: appointment.patientName,
+		date: appointment.date,
+		balanceCents:
+			appointment.amountCents - appointment.receivedCents + receipt.amountCents,
 	};
 }
 
-/** A listed receipt of other revenue, as its dialogs take it; null when it pays an entry. */
+/** A listed receipt of other revenue, as its dialogs take it; null when it pays an appointment. */
 function otherRevenueOf({ source, ...receipt }: ReceiptRow): OtherRevenueRow | null {
-	if (source.of === "entry") return null;
+	if (source.of === "appointment") return null;
 	const { of: _of, ...revenue } = source;
 	return { ...receipt, ...revenue };
 }
@@ -99,7 +100,7 @@ export function useReceiptDialogs(
 ): ReceiptDialogs {
 	const reload = useSaved();
 	const options = useClinicOptions();
-	const choices = useEntryChoices();
+	const choices = useAppointmentChoices();
 	const [open, setOpen] = useState<Open>(
 		startAdding ? { kind: "new", target: undefined } : null,
 	);
@@ -109,7 +110,7 @@ export function useReceiptDialogs(
 	/** Where new money comes from; choosing the other one swaps the form. */
 	function sourceChoice(chosen: ReceiptSource["of"]) {
 		const swap = () => {
-			if (chosen === "entry") return revenues.add(sourceChoice("other"));
+			if (chosen === "appointment") return revenues.add(sourceChoice("other"));
 			setOpen({ kind: "new", target: undefined });
 		};
 		return <SourceChoice chosen={chosen} onSwap={swap} />;
@@ -143,13 +144,13 @@ export function useReceiptDialogs(
 				<ReceiptDialog
 					clinic={clinic}
 					options={{ ...options, lastPaymentMethodId: choices.read().paymentMethodId }}
-					entry={
-						editing && editing.source.of === "entry"
+					appointment={
+						editing && editing.source.of === "appointment"
 							? editTargetOf(editing, editing.source)
 							: newTarget
 					}
 					receipt={editing}
-					header={editing || newTarget ? undefined : sourceChoice("entry")}
+					header={editing || newTarget ? undefined : sourceChoice("appointment")}
 					onClose={close}
 					onSaved={({ paymentMethodId }) =>
 						saved(

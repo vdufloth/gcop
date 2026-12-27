@@ -1,5 +1,5 @@
 /*
- * Invented records seeded into the workshops of the entry and receipt
+ * Invented records seeded into the workshops of the appointment and receipt
  * specs, in months no test writes to (the tests that change data work
  * in March 2027, "today"). The specs read these months and compare the lists
  * and totals with figures worked out from this file. Money in integer cents.
@@ -12,7 +12,7 @@ export interface SeededReceipt {
 	notes?: string;
 }
 
-export interface SeededEntry {
+export interface SeededAppointment {
 	date: string;
 	patient: string;
 	procedure?: "Limpeza" | "Restauração";
@@ -28,10 +28,10 @@ export const FILTER_PATIENTS = [
 	"Paciente Filtro João",
 ];
 
-/** The month of the entry-list spec: one entry of each status and partner. */
+/** The month of the appointment-list spec: one appointment of each status and partner. */
 export const FILTER_MONTH = "2026-05";
 
-export const FILTER_ENTRIES: SeededEntry[] = [
+export const FILTER_APPOINTMENTS: SeededAppointment[] = [
 	// Pago.
 	{
 		date: "2026-05-04",
@@ -78,7 +78,7 @@ export const CASH_PATIENTS = ["Paciente Caixa Um", "Paciente Caixa Dois"];
 /** The month of the receipt-list spec. */
 export const CASH_MONTH = "2026-06";
 
-export const CASH_ENTRIES: SeededEntry[] = [
+export const CASH_APPOINTMENTS: SeededAppointment[] = [
 	// Two receipts whose tax (6%) rounds: 12,003 → 12,00 and 17,997 → 18,00.
 	{
 		date: "2026-06-05",
@@ -120,36 +120,39 @@ export const CASH_REVENUE: SeededRevenue = {
 };
 
 /**
- * A month with more rows than a list shows at first (50), in the entry and
- * receipt workshops: every entry paid by one receipt in the same month, so
+ * A month with more rows than a list shows at first (50), in the appointment and
+ * receipt workshops: every appointment paid by one receipt in the same month, so
  * nothing is left open. No test writes to it.
  */
 export const LONG_MONTH = "2026-09";
 export const LONG_PATIENTS = ["Paciente Lista Longa"];
-export const LONG_ENTRIES: SeededEntry[] = Array.from({ length: 60 }, (_, index) => {
-	const date = `${LONG_MONTH}-${String(1 + (index % 28)).padStart(2, "0")}`;
-	const amount = 10000 + index * 100;
-	return {
-		date,
-		patient: "Paciente Lista Longa",
-		procedure: "Limpeza",
-		partner: null,
-		invoice: false,
-		amount,
-		receipts: [{ date, amount, method: "Pix" }],
-	};
-});
+export const LONG_APPOINTMENTS: SeededAppointment[] = Array.from(
+	{ length: 60 },
+	(_, index) => {
+		const date = `${LONG_MONTH}-${String(1 + (index % 28)).padStart(2, "0")}`;
+		const amount = 10000 + index * 100;
+		return {
+			date,
+			patient: "Paciente Lista Longa",
+			procedure: "Limpeza",
+			partner: null,
+			invoice: false,
+			amount,
+			receipts: [{ date, amount, method: "Pix" }],
+		};
+	},
+);
 
 /**
  * A month of the widest rows the tables must hold without cutting anything:
- * a long name, amounts in the hundreds of thousands, an overpaid entry and a
- * receipt with long notes. In the entry and receipt workshops; no test writes
+ * a long name, amounts in the hundreds of thousands, an overpaid appointment and a
+ * receipt with long notes. In the appointment and receipt workshops; no test writes
  * to it.
  */
 export const WIDE_MONTH = "2026-10";
 export const WIDE_PATIENT = "Paciente Com Um Nome Bem Comprido Para Conferir Exemplo";
 export const WIDE_PATIENTS = [WIDE_PATIENT];
-export const WIDE_ENTRIES: SeededEntry[] = [
+export const WIDE_APPOINTMENTS: SeededAppointment[] = [
 	{
 		date: "2026-10-05",
 		patient: WIDE_PATIENT,

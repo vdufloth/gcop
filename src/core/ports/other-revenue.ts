@@ -1,9 +1,9 @@
+import type { ReceiptTerms } from "../domain/appointment.ts";
 import type { IsoDate } from "../domain/dates.ts";
-import type { ReceiptTerms } from "../domain/entry.ts";
 import type { Cents } from "../domain/money.ts";
 
 /**
- * Money from a payer that is not of any entry ("outra receita"), such as the
+ * Money from a payer that is not of any appointment ("outra receita"), such as the
  * hours a city hall contracts. Without `date` it is still expected; with it,
  * it is a receipt like the others and shows in the receipt lists.
  */
@@ -45,7 +45,7 @@ export type OtherRevenueChanges = Omit<NewOtherRevenue, "id">;
 export interface OtherRevenueRepository {
 	/** Stores at version 1. An id already in use is refused with a `DomainError`. */
 	insert(clinicId: string, revenue: NewOtherRevenue): Promise<void>;
-	/** Null also for a receipt that pays an entry. */
+	/** Null also for a receipt that pays an appointment. */
 	findById(clinicId: string, revenueId: string): Promise<OtherRevenueItem | null>;
 	/** What is still to arrive, the earliest expected first. */
 	listExpected(clinicId: string): Promise<ExpectedRevenueItem[]>;

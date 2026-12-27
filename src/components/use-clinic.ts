@@ -1,13 +1,13 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
+	type AppointmentChoices,
 	type ChoicesOwner,
 	deviceStorage,
-	type EntryChoices,
 	type ReportChoices,
-	readEntryChoices,
+	readAppointmentChoices,
 	readReportChoices,
-	rememberEntryChoices,
+	rememberAppointmentChoices,
 	rememberReportChoices,
 } from "../lib/device-choices.ts";
 
@@ -27,19 +27,20 @@ export function useClinicOptions() {
 export type ClinicOptions = ReturnType<typeof useClinicOptions>;
 
 /**
- * The last entry choices of this user on this device, and how to remember new
+ * The last appointment choices of this user on this device, and how to remember new
  * ones. Read it in an effect or an event handler, not while rendering a page
  * the server also renders (the server has no device).
  *
- * Example: `const choices = useEntryChoices(); choices.remember({ hasInvoice: true })`.
+ * Example: `const choices = useAppointmentChoices(); choices.remember({ hasInvoice: true })`.
  */
-export function useEntryChoices() {
+export function useAppointmentChoices() {
 	const owner = useChoicesOwner();
 	return useMemo(
 		() => ({
-			read: (): Partial<EntryChoices> => readEntryChoices(deviceStorage(), owner),
-			remember: (choices: Partial<EntryChoices>): void =>
-				rememberEntryChoices(deviceStorage(), owner, choices),
+			read: (): Partial<AppointmentChoices> =>
+				readAppointmentChoices(deviceStorage(), owner),
+			remember: (choices: Partial<AppointmentChoices>): void =>
+				rememberAppointmentChoices(deviceStorage(), owner, choices),
 		}),
 		[owner],
 	);
@@ -48,7 +49,7 @@ export function useEntryChoices() {
 /**
  * The option of the partner report this user last chose on this device
  * (patients by initials or by full name, the default), and how to remember a
- * new one. Like `useEntryChoices`, read it in an effect or an event handler.
+ * new one. Like `useAppointmentChoices`, read it in an effect or an event handler.
  *
  * Example: `const choices = useReportChoices(); choices.remember({ hidePatientNames: true })`.
  */

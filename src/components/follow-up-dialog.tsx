@@ -24,7 +24,7 @@ import { Input } from "./ui/input.tsx";
 export interface FollowUpTarget {
 	patientId: string;
 	patientName: string;
-	entry?: { id: string; date: IsoDate; procedureName: string | null };
+	appointment?: { id: string; date: IsoDate; procedureName: string | null };
 }
 
 /** What the dialog starts with, beyond the follow-up being edited. */
@@ -64,15 +64,15 @@ export function statusIn(form: FormData): FollowUpStatus | null {
  * Example: `shortcutsHint("2027-03-10", true)` → `"Opcional. Os atalhos contam a
  * partir do atendimento (10/03/2027)."`.
  */
-export function shortcutsHint(from: IsoDate, fromEntry: boolean): string {
-	const origin = fromEntry ? "do atendimento" : "de hoje";
+export function shortcutsHint(from: IsoDate, fromAppointment: boolean): string {
+	const origin = fromAppointment ? "do atendimento" : "de hoje";
 	return `Opcional. Os atalhos contam a partir ${origin} (${formatDate(from)}).`;
 }
 
 function targetText(target: FollowUpTarget): string {
-	if (!target.entry) return target.patientName;
-	const origin = `atendimento de ${formatDate(target.entry.date)}`;
-	const procedure = target.entry.procedureName;
+	if (!target.appointment) return target.patientName;
+	const origin = `atendimento de ${formatDate(target.appointment.date)}`;
+	const procedure = target.appointment.procedureName;
 	return [target.patientName, origin, procedure].filter(Boolean).join(" · ");
 }
 
@@ -101,7 +101,7 @@ export function FollowUpDialog({
 	const [newFollowUpId] = useState(() => newId());
 	const [patient, setPatient] = useState<PickedPatient | null>(null);
 	const [dueDate, setDueDate] = useState(start?.dueDate ?? followUp?.dueDate ?? "");
-	const monthsFrom = target?.entry?.date ?? today;
+	const monthsFrom = target?.appointment?.date ?? today;
 
 	async function save(fields: {
 		dueDate: string;
@@ -115,7 +115,7 @@ export function FollowUpDialog({
 			});
 		}
 		const link = target
-			? { patientId: target.patientId, entryId: target.entry?.id }
+			? { patientId: target.patientId, appointmentId: target.appointment?.id }
 			: { patientId: patient?.id };
 		// A new follow-up is open; the select offers only these two.
 		const status: "scheduled" | "unscheduled" =
@@ -155,7 +155,7 @@ export function FollowUpDialog({
 			<FormField
 				label="Data prevista"
 				htmlFor="follow-up-due-date"
-				hint={shortcutsHint(monthsFrom, target?.entry !== undefined)}
+				hint={shortcutsHint(monthsFrom, target?.appointment !== undefined)}
 			>
 				<Input
 					id="follow-up-due-date"

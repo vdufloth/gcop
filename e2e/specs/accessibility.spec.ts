@@ -10,7 +10,7 @@ import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.t
  * Keyboard and screen reader use: an automatic check (axe) of every screen at
  * phone and desktop widths, and the behaviours axe cannot see: where focus
  * goes when a dialog closes, the skip link, the patient picker's arrows and
- * the entry preview read out. Read-only, on "exemplo" (and, for the login of
+ * the appointment preview read out. Read-only, on "exemplo" (and, for the login of
  * each theme, on the brand clinics).
  */
 
@@ -46,27 +46,29 @@ async function expectAccessible(
 	expect(await axeViolations(page), `${path} ${theme ?? ""}`).toEqual([]);
 }
 
-/** The addresses of one entry with receipts and of one patient, read from the lists. */
-async function detailPaths(page: Page): Promise<{ entry: string; patient: string }> {
+/** The addresses of one appointment with receipts and of one patient, read from the lists. */
+async function detailPaths(
+	page: Page,
+): Promise<{ appointment: string; patient: string }> {
 	await page.goto(`${HOME}/atendimentos?month=${CURRENT_MONTH}`);
-	const entryLink = recordRows(page)
+	const appointmentLink = recordRows(page)
 		.filter({ hasText: /Pago|Parcial/ })
 		.getByRole("link")
 		.first();
-	const entry = (await entryLink.getAttribute("href")) ?? "";
+	const appointment = (await appointmentLink.getAttribute("href")) ?? "";
 	await page.goto(`${HOME}/pacientes`);
 	const patient =
 		(await page.getByRole("link", { name: "Ágata Exemplo" }).getAttribute("href")) ??
 		"";
-	expect(entry).toMatch(/\/atendimentos\/./);
+	expect(appointment).toMatch(/\/atendimentos\/./);
 	expect(patient).toMatch(/\/pacientes\/./);
-	return { entry: new URL(entry, page.url()).pathname, patient };
+	return { appointment: new URL(appointment, page.url()).pathname, patient };
 }
 
 test.describe("axe", () => {
 	test("every clinic screen @phone", async ({ page }) => {
 		test.setTimeout(90_000);
-		const { entry, patient } = await detailPaths(page);
+		const { appointment, patient } = await detailPaths(page);
 		const partner = PARTNERS[0].name;
 		await page.goto(`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`);
 		const report =
@@ -79,8 +81,8 @@ test.describe("axe", () => {
 			`${HOME}/atendimentos`,
 			`${HOME}/atendimentos/em-aberto`,
 			`${HOME}/atendimentos/novo`,
-			entry,
-			`${entry}/editar`,
+			appointment,
+			`${appointment}/editar`,
 			`${HOME}/recebimentos`,
 			`${HOME}/notas-fiscais`,
 			`${HOME}/pacientes`,
@@ -191,12 +193,12 @@ test.describe("axe in every theme", () => {
 	for (const theme of THEMES.filter((candidate) => candidate.id !== DEFAULT_THEME)) {
 		test(`the main screens in ${theme.label} @phone`, async ({ page }) => {
 			test.setTimeout(90_000);
-			const { entry, patient } = await detailPaths(page);
+			const { appointment, patient } = await detailPaths(page);
 			for (const path of [
 				HOME,
 				`${HOME}/atendimentos`,
 				`${HOME}/atendimentos/novo`,
-				entry,
+				appointment,
 				patient,
 				`${HOME}/retornos`,
 				`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
@@ -271,8 +273,8 @@ test.describe("focus after a dialog", () => {
 	test("a notice has one 'Fechar', no empty description, and gives focus back", async ({
 		page,
 	}) => {
-		const { entry } = await detailPaths(page);
-		await page.goto(entry);
+		const { appointment } = await detailPaths(page);
+		await page.goto(appointment);
 		const remove = page.getByRole("button", { name: "Excluir", exact: true });
 		await remove.click();
 		const notice = page.getByRole("dialog", { name: /não pode ser excluído/ });
@@ -454,7 +456,7 @@ test.describe("patient picker", () => {
 	});
 });
 
-test("the entry preview is read out once the typing stops", async ({ page }) => {
+test("the appointment preview is read out once the typing stops", async ({ page }) => {
 	await page.goto(`${HOME}/atendimentos/novo`);
 	const preview = page.getByRole("region", { name: "Prévia" });
 	const spoken = preview.getByRole("status");

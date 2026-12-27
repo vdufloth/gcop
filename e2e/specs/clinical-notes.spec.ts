@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
+import { createAppointment } from "../support/appointment-screens.ts";
 import { axeViolations } from "../support/axe.ts";
-import { createAppointment } from "../support/entry-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
 	completeForm,
@@ -19,7 +19,7 @@ import { uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
- * Clinical notes, on the entry and on the patient's "Histórico". Each test
+ * Clinical notes, on the appointment and on the patient's "Histórico". Each test
  * registers its own patient in "oficina-pacientes"; only the complement one
  * adds to the seeded note of an earlier day. "Today" is 15/03/2027.
  */
@@ -35,7 +35,7 @@ async function newAppointment(page: Page, name: string): Promise<void> {
 	await createAppointment(page, WORKSHOP, name, { date: "2027-03-12", amount: "200" });
 }
 
-async function writeOnEntry(page: Page, text: string): Promise<void> {
+async function writeOnAppointment(page: Page, text: string): Promise<void> {
 	await noteOf(page).getByLabel(FIELD).fill(text);
 	await noteOf(page).getByRole("button", { name: "Salvar anotação" }).click();
 	await expect(page.getByText("Anotação salva.")).toBeVisible();
@@ -47,7 +47,7 @@ test("writes, corrects and deletes the note of an appointment on its day @phone"
 	const name = ownName(testInfo);
 	await newAppointment(page, name);
 	expect(await axeViolations(page)).toEqual([]);
-	await writeOnEntry(page, "Restauração do 75.\nBoa colaboração.");
+	await writeOnAppointment(page, "Restauração do 75.\nBoa colaboração.");
 	const note = noteOf(page);
 	await expect(note).toContainText("Restauração do 75.");
 	await expect(note).toContainText("Escrita em 15/03/2027 por");
@@ -61,7 +61,7 @@ test("writes, corrects and deletes the note of an appointment on its day @phone"
 	await expect(dialog).toBeHidden();
 	await expect(note).toContainText("Restauração do 65.");
 
-	// The entry stays while it has a note.
+	// The appointment stays while it has a note.
 	await page.getByRole("button", { name: "Excluir", exact: true }).click();
 	const blocked = page.getByRole("dialog", {
 		name: "Este atendimento não pode ser excluído",
@@ -85,7 +85,7 @@ test("writes, corrects and deletes the note of an appointment on its day @phone"
 	await expect(rows).toContainText("Sem anotação clínica.");
 });
 
-test("leaving the entry with a note typed and not saved asks first", async ({
+test("leaving the appointment with a note typed and not saved asks first", async ({
 	page,
 }, testInfo) => {
 	const name = ownName(testInfo);
@@ -174,7 +174,7 @@ test("a save whose answer was lost keeps what was typed since", async ({
 	await note.getByRole("button", { name: "Salvar anotação" }).click();
 	await expect(note.getByRole("alert")).toContainText("Não foi possível salvar");
 	await expect(note.getByLabel(FIELD)).toBeFocused();
-	await writeOnEntry(page, "Primeira versão. E mais.");
+	await writeOnAppointment(page, "Primeira versão. E mais.");
 	await expect(note).toContainText("Primeira versão. E mais.");
 });
 
@@ -186,7 +186,7 @@ test("a note saved elsewhere does not take away what is being typed", async ({
 	const other = await context.newPage();
 	await other.goto(page.url());
 	await noteOf(page).getByLabel(FIELD).fill("Digitada aqui.");
-	await writeOnEntry(other, "Salva na outra tela.");
+	await writeOnAppointment(other, "Salva na outra tela.");
 	await other.close();
 	const note = noteOf(page);
 	await note.getByRole("button", { name: "Salvar anotação" }).click();

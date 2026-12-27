@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	type ChoicesStorage,
-	readEntryChoices,
+	readAppointmentChoices,
 	readReportChoices,
-	rememberEntryChoices,
+	rememberAppointmentChoices,
 	rememberReportChoices,
 } from "./device-choices.ts";
 
@@ -33,12 +33,12 @@ class BrokenStorage implements ChoicesStorage {
 
 const owner = { clinic: "exemplo", userId: "user-1" };
 
-describe("entry choices kept on the device", () => {
+describe("appointment choices kept on the device", () => {
 	it("remembers partner, payment method and invoice, merging with what was kept", () => {
 		const storage = new FakeStorage();
-		rememberEntryChoices(storage, owner, { partnerId: "p1", hasInvoice: true });
-		rememberEntryChoices(storage, owner, { paymentMethodId: "m1" });
-		expect(readEntryChoices(storage, owner)).toEqual({
+		rememberAppointmentChoices(storage, owner, { partnerId: "p1", hasInvoice: true });
+		rememberAppointmentChoices(storage, owner, { paymentMethodId: "m1" });
+		expect(readAppointmentChoices(storage, owner)).toEqual({
 			partnerId: "p1",
 			paymentMethodId: "m1",
 			hasInvoice: true,
@@ -47,15 +47,15 @@ describe("entry choices kept on the device", () => {
 
 	it("keeps each clinic and user apart", () => {
 		const storage = new FakeStorage();
-		rememberEntryChoices(storage, owner, { partnerId: "p1" });
-		expect(readEntryChoices(storage, { ...owner, clinic: "outra" })).toEqual({});
-		expect(readEntryChoices(storage, { ...owner, userId: "user-2" })).toEqual({});
+		rememberAppointmentChoices(storage, owner, { partnerId: "p1" });
+		expect(readAppointmentChoices(storage, { ...owner, clinic: "outra" })).toEqual({});
+		expect(readAppointmentChoices(storage, { ...owner, userId: "user-2" })).toEqual({});
 	});
 
 	it("stores nothing but the three known fields", () => {
 		const storage = new FakeStorage();
 		const sneaky = { partnerId: "p1", patientName: "Paciente Teste" };
-		rememberEntryChoices(storage, owner, sneaky);
+		rememberAppointmentChoices(storage, owner, sneaky);
 		expect([...storage.items.values()]).toEqual(['{"partnerId":"p1"}']);
 	});
 
@@ -63,18 +63,18 @@ describe("entry choices kept on the device", () => {
 		const storage = new FakeStorage();
 		const key = "gcop:entry-choices:exemplo:user-1";
 		storage.setItem(key, "not json");
-		expect(readEntryChoices(storage, owner)).toEqual({});
+		expect(readAppointmentChoices(storage, owner)).toEqual({});
 		storage.setItem(key, '{"partnerId":7,"hasInvoice":"yes","paymentMethodId":"m1"}');
-		expect(readEntryChoices(storage, owner)).toEqual({ paymentMethodId: "m1" });
+		expect(readAppointmentChoices(storage, owner)).toEqual({ paymentMethodId: "m1" });
 	});
 
 	it("works without a storage and with one that fails", () => {
-		expect(readEntryChoices(null, owner)).toEqual({});
-		rememberEntryChoices(null, owner, { partnerId: "p1" });
+		expect(readAppointmentChoices(null, owner)).toEqual({});
+		rememberAppointmentChoices(null, owner, { partnerId: "p1" });
 		const broken = new BrokenStorage();
-		expect(readEntryChoices(broken, owner)).toEqual({});
+		expect(readAppointmentChoices(broken, owner)).toEqual({});
 		expect(() =>
-			rememberEntryChoices(broken, owner, { partnerId: "p1" }),
+			rememberAppointmentChoices(broken, owner, { partnerId: "p1" }),
 		).not.toThrow();
 	});
 });
@@ -92,13 +92,13 @@ describe("report choices", () => {
 		});
 	});
 
-	it("remembers the option per clinic and user, apart from the entry choices", () => {
+	it("remembers the option per clinic and user, apart from the appointment choices", () => {
 		const storage = new FakeStorage();
-		rememberEntryChoices(storage, owner, { hasInvoice: true });
+		rememberAppointmentChoices(storage, owner, { hasInvoice: true });
 		rememberReportChoices(storage, owner, { hidePatientNames: true });
 
 		expect(readReportChoices(storage, owner)).toEqual({ hidePatientNames: true });
-		expect(readEntryChoices(storage, owner)).toEqual({ hasInvoice: true });
+		expect(readAppointmentChoices(storage, owner)).toEqual({ hasInvoice: true });
 		expect(readReportChoices(storage, { ...owner, userId: "u2" })).toEqual({
 			hidePatientNames: false,
 		});

@@ -7,8 +7,13 @@ import {
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import {
+	createAppointment,
+	deleteAppointment,
+	getAppointment,
+	updateAppointment,
+} from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, deleteEntry, getEntry, updateEntry } from "./entries.ts";
 import {
 	createInvoice,
 	deleteInvoice,
@@ -39,8 +44,8 @@ beforeEach(async () => {
 	mine = await seedRevenueFixture(app, context);
 });
 
-const ofEntry = (entryId: string) =>
-	listInvoicesOf(app.repos, context, { of: "entry", entryId });
+const ofAppointment = (appointmentId: string) =>
+	listInvoicesOf(app.repos, context, { of: "appointment", appointmentId });
 const ofRevenue = (revenueId: string) =>
 	listInvoicesOf(app.repos, context, { of: "other", revenueId });
 const pending = () => listPendingInvoices(app.repos, context);
@@ -60,9 +65,11 @@ async function seedRevenue(overrides: Record<string, unknown> = {}): Promise<str
 
 describe("createInvoice", () => {
 	it("freezes the clinic's rate and counts in the month it was issued", async () => {
-		const entryId = await seedAppointment(app, context, mine, { date: "2027-02-10" });
+		const appointmentId = await seedAppointment(app, context, mine, {
+			date: "2027-02-10",
+		});
 		await createInvoice(app.repos, context, {
-			source: { of: "entry", entryId },
+			source: { of: "appointment", appointmentId },
 			...ISSUED,
 			number: " 123 ",
 		});
@@ -76,74 +83,76 @@ describe("createInvoice", () => {
 	});
 
 	it("is harmless when repeated with the same id", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		const id = crypto.randomUUID();
-		await seedInvoice(app, context, entryId, { id });
-		await seedInvoice(app, context, entryId, { id, amountCents: 1 });
-		expect(await ofEntry(entryId)).toMatchObject([{ id, amountCents: 40_000 }]);
+		await seedInvoice(app, context, appointmentId, { id });
+		await seedInvoice(app, context, appointmentId, { id, amountCents: 1 });
+		expect(await ofAppointment(appointmentId)).toMatchObject([
+			{ id, amountCents: 40_000 },
+		]);
 	});
 
 	it("refuses a second tap that saw what was already invoiced", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		const tap = () =>
 			createInvoice(app.repos, context, {
-				source: { of: "entry", entryId },
+				source: { of: "appointment", appointmentId },
 				...ISSUED,
 				seenMissingCents: 40_000,
 			});
 		await tap();
 		await expect(tap()).rejects.toMatchObject({ code: "conflict" });
-		expect(await ofEntry(entryId)).toHaveLength(1);
+		expect(await ofAppointment(appointmentId)).toHaveLength(1);
 	});
 
 	it("refuses a day ahead, no amount, and what is marked without invoice", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		const source = { of: "entry", entryId };
+		const appointmentId = await seedAppointment(app, context, mine);
+		const source = { of: "appointment", appointmentId };
 		const create = (fields: Record<string, unknown>) =>
 			createInvoice(app.repos, context, { source, ...ISSUED, ...fields });
 		await expect(create({ issueDate: "2027-03-16" })).rejects.toThrow("depois de hoje");
 		await expect(create({ amountCents: 0 })).rejects.toThrow("maior que zero");
 		const without = await seedAppointment(app, context, mine, { hasInvoice: false });
-		await expect(create({ source: { of: "entry", entryId: without } })).rejects.toThrow(
-			"sem nota fiscal",
-		);
+		await expect(
+			create({ source: { of: "appointment", appointmentId: without } }),
+		).rejects.toThrow("sem nota fiscal");
 	});
 
 	it("does not reach another clinic's records", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		const invoiceId = await seedInvoice(app, context, entryId);
+		const appointmentId = await seedAppointment(app, context, mine);
+		const invoiceId = await seedInvoice(app, context, appointmentId);
 		const other = await app.seedClinic("outra", "user-2");
-		await expect(seedInvoice(app, other, entryId)).rejects.toMatchObject({
+		await expect(seedInvoice(app, other, appointmentId)).rejects.toMatchObject({
 			code: "not_found",
 		});
 		await expect(
 			deleteInvoice(app.repos, other, { id: invoiceId }),
 		).rejects.toMatchObject({ code: "not_found" });
-		expect(await listInvoicesOf(app.repos, other, { of: "entry", entryId })).toEqual(
-			[],
-		);
+		expect(
+			await listInvoicesOf(app.repos, other, { of: "appointment", appointmentId }),
+		).toEqual([]);
 		expect((await listPendingInvoices(app.repos, other)).items).toEqual([]);
 	});
 });
 
 describe("updateInvoice and deleteInvoice", () => {
 	it("changes date and amount with the frozen rate, and refuses an old version", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		const id = await seedInvoice(app, context, entryId);
+		const appointmentId = await seedAppointment(app, context, mine);
+		const id = await seedInvoice(app, context, appointmentId);
 		const clinic = { ...context.clinic, taxRateBps: 900 };
 		const edit = (version: number) =>
 			updateInvoice(app.repos, { ...context, clinic }, { id, version, ...ISSUED });
 		await edit(1);
-		expect(await ofEntry(entryId)).toMatchObject([
+		expect(await ofAppointment(appointmentId)).toMatchObject([
 			{ issueDate: TODAY, taxRateBps: 600, version: 2 },
 		]);
 		await expect(edit(1)).rejects.toMatchObject({ code: "conflict" });
 	});
 
 	it("takes a rate typed for a month that had another one, and keeps it", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		const { id } = await createInvoice(app.repos, context, {
-			source: { of: "entry", entryId },
+			source: { of: "appointment", appointmentId },
 			...ISSUED,
 			taxRateBps: 900,
 		});
@@ -158,9 +167,9 @@ describe("updateInvoice and deleteInvoice", () => {
 
 	it("edits an old invoice dated ahead, as long as the date stays", async () => {
 		const later = { ...context, today: "2027-04-20" };
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		const { id } = await createInvoice(app.repos, later, {
-			source: { of: "entry", entryId },
+			source: { of: "appointment", appointmentId },
 			issueDate: "2027-04-10",
 			amountCents: 40_000,
 		});
@@ -177,8 +186,8 @@ describe("updateInvoice and deleteInvoice", () => {
 	});
 
 	it("gives back to what is still to be invoiced when deleted", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		const id = await seedInvoice(app, context, entryId);
+		const appointmentId = await seedAppointment(app, context, mine);
+		const id = await seedInvoice(app, context, appointmentId);
 		expect((await pending()).items).toEqual([]);
 		await deleteInvoice(app.repos, context, { id });
 		expect((await pending()).missingCents).toBe(40_000);
@@ -207,7 +216,7 @@ describe("listPendingInvoices", () => {
 				date: "2027-03-05",
 				missingCents: 200_000,
 			},
-			{ source: { of: "entry", entryId: partly }, missingCents: 25_000 },
+			{ source: { of: "appointment", appointmentId: partly }, missingCents: 25_000 },
 		]);
 		expect(missingCents).toBe(225_000);
 		const first = await listPendingInvoices(app.repos, context, { limit: 1 });
@@ -217,46 +226,48 @@ describe("listPendingInvoices", () => {
 
 describe("an appointment with its invoice", () => {
 	it("saves both together, or neither", async () => {
-		const { id } = await createEntry(app.repos, context, {
+		const { id } = await createAppointment(app.repos, context, {
 			...appointmentOf(mine),
 			invoice: ISSUED,
 		});
-		const detail = await getEntry(app.repos, context, { id });
+		const detail = await getAppointment(app.repos, context, { id });
 		expect(detail.invoices).toMatchObject([ISSUED]);
 		expect(detail.missingInvoiceCents).toBe(0);
 
 		const refused = { ...appointmentOf(mine), hasInvoice: false, invoice: ISSUED };
-		await expect(createEntry(app.repos, context, refused)).rejects.toThrow("Marque");
+		await expect(createAppointment(app.repos, context, refused)).rejects.toThrow(
+			"Marque",
+		);
 		const march = await getMonthlySummary(app.repos, context, { month: "2027-03" });
-		expect(march).toMatchObject({ entryCount: 1, invoicedCents: 40_000 });
+		expect(march).toMatchObject({ appointmentCount: 1, invoicedCents: 40_000 });
 	});
 
 	it("keeps the invoice when the value changes, and says what is missing", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		await seedInvoice(app, context, entryId);
-		await updateEntry(app.repos, context, {
-			id: entryId,
+		const appointmentId = await seedAppointment(app, context, mine);
+		await seedInvoice(app, context, appointmentId);
+		await updateAppointment(app.repos, context, {
+			id: appointmentId,
 			version: 1,
 			...appointmentOf(mine, { amountCents: 50_000 }),
 		});
-		const detail = await getEntry(app.repos, context, { id: entryId });
+		const detail = await getAppointment(app.repos, context, { id: appointmentId });
 		expect(detail.invoices).toMatchObject([{ amountCents: 40_000 }]);
 		expect(detail.missingInvoiceCents).toBe(10_000);
 	});
 
 	it("cannot lose the mark or be deleted while it has one", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		await seedInvoice(app, context, entryId);
+		const appointmentId = await seedAppointment(app, context, mine);
+		await seedInvoice(app, context, appointmentId);
 		await expect(
-			updateEntry(app.repos, context, {
-				id: entryId,
+			updateAppointment(app.repos, context, {
+				id: appointmentId,
 				version: 1,
 				...appointmentOf(mine, { hasInvoice: false }),
 			}),
 		).rejects.toThrow("Exclua a nota antes");
-		await expect(deleteEntry(app.repos, context, { id: entryId })).rejects.toThrow(
-			"tem nota fiscal",
-		);
+		await expect(
+			deleteAppointment(app.repos, context, { id: appointmentId }),
+		).rejects.toThrow("tem nota fiscal");
 	});
 });
 

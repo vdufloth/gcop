@@ -6,7 +6,7 @@ import {
 	overpaymentCents,
 	receiptCommissionCents,
 	settlement,
-} from "./entry.ts";
+} from "./appointment.ts";
 
 const base = {
 	amountCents: 40_000,
@@ -82,7 +82,7 @@ describe("commissionRateToFreeze", () => {
 		expect(commissionRateToFreeze({ partner: null, overrideBps: 3000 })).toBe(0);
 	});
 
-	it("uses the partner's current rate on a new entry", () => {
+	it("uses the partner's current rate on a new appointment", () => {
 		expect(commissionRateToFreeze({ partner })).toBe(5000);
 	});
 
@@ -119,7 +119,7 @@ describe("overpaymentCents", () => {
 		expect(overpaymentCents(10_000, 12_000)).toBe(2000);
 	});
 
-	it("treats an already overpaid entry as having no balance", () => {
+	it("treats an already overpaid appointment as having no balance", () => {
 		expect(overpaymentCents(-500, 1000)).toBe(1000);
 	});
 });

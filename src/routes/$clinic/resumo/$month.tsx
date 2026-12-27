@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { overpaidNote } from "../../../components/appointment-list.tsx";
 import { BackLink } from "../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../components/clinic-not-found.tsx";
-import { overpaidNote } from "../../../components/entry-list.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
@@ -61,7 +61,7 @@ function MonthDetail() {
 				</BackLink>
 				<PageHeader
 					title={`Resumo de ${formatMonth(month)}`}
-					description={`${counted(summary.entryCount, "atendimento", "atendimentos")} no mês.`}
+					description={`${counted(summary.appointmentCount, "atendimento", "atendimentos")} no mês.`}
 				/>
 				<MonthPicker
 					month={shown.month}

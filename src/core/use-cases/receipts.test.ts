@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import { createAppointment, getAppointment } from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, getEntry } from "./entries.ts";
 import { createPartner } from "./partners.ts";
 import { createPatient } from "./patients.ts";
 import { createPaymentMethod, setPaymentMethodActive } from "./payment-methods.ts";
@@ -15,33 +15,33 @@ import {
 let app: TestApp;
 let context: ClinicContext;
 let other: ClinicContext;
-let entryId: string;
+let appointmentId: string;
 let pixId: string;
 let foreignMethodId: string;
 
-/** An entry of 400,00 with invoice (6%) and a 40% partner, in `clinic`. */
-async function seedEntry(clinic: ClinicContext): Promise<string> {
+/** An appointment of 400,00 with invoice (6%) and a 40% partner, in `clinic`. */
+async function seedAppointment(clinic: ClinicContext): Promise<string> {
 	const patient = await createPatient(app.repos, clinic, { name: "Paciente Teste" });
 	if (patient.status !== "created") throw new Error("Patient was not created");
 	const partner = await createPartner(app.repos, clinic, {
 		name: "Parceira A",
 		commissionRateBps: 4000,
 	});
-	const entry = await createEntry(app.repos, clinic, {
+	const appointment = await createAppointment(app.repos, clinic, {
 		date: "2027-03-10",
 		patientId: patient.id,
 		partnerId: partner.id,
 		amountCents: 40_000,
 		hasInvoice: true,
 	});
-	return entry.id;
+	return appointment.id;
 }
 
 beforeEach(async () => {
 	app = createTestApp();
 	context = await app.seedClinic("exemplo", "user-1");
 	other = await app.seedClinic("outra", "user-2");
-	entryId = await seedEntry(context);
+	appointmentId = await seedAppointment(context);
 	({ id: pixId } = await createPaymentMethod(app.repos, context, { name: "Pix" }));
 	({ id: foreignMethodId } = await createPaymentMethod(app.repos, other, {
 		name: "Pix",
@@ -49,9 +49,9 @@ beforeEach(async () => {
 });
 
 describe("registerReceipt", () => {
-	it("moves the entry from open to partial to paid", async () => {
+	it("moves the appointment from open to partial to paid", async () => {
 		const first = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 15_000,
 			paymentMethodId: pixId,
@@ -63,7 +63,7 @@ describe("registerReceipt", () => {
 			status: "partial",
 		});
 		const second = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-04-02",
 			amountCents: 25_000,
 		});
@@ -72,7 +72,7 @@ describe("registerReceipt", () => {
 
 	it("allows receiving more than the balance (overpayment)", async () => {
 		const result = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 41_000,
 		});
@@ -87,7 +87,7 @@ describe("registerReceipt", () => {
 	it("rejects zero, negative and fractional amounts and invalid dates", async () => {
 		const attempt = (changes: { amountCents?: number; date?: string }) =>
 			registerReceipt(app.repos, context, {
-				entryId,
+				appointmentId,
 				date: "2027-03-10",
 				amountCents: 100,
 				...changes,
@@ -103,7 +103,7 @@ describe("registerReceipt", () => {
 		await setPaymentMethodActive(app.repos, context, { id: pixId, active: false });
 		await expect(
 			registerReceipt(app.repos, context, {
-				entryId,
+				appointmentId,
 				date: "2027-03-10",
 				amountCents: 100,
 				paymentMethodId: pixId,
@@ -117,7 +117,7 @@ describe("updateReceipt and deleteReceipt", () => {
 
 	beforeEach(async () => {
 		({ id: receiptId } = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 15_000,
 			paymentMethodId: pixId,
@@ -135,7 +135,9 @@ describe("updateReceipt and deleteReceipt", () => {
 			notes: "",
 		});
 		expect(result.settlement.status).toBe("paid");
-		const { receipts } = await getEntry(app.repos, context, { id: entryId });
+		const { receipts } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		expect(receipts).toMatchObject([
 			{
 				id: receiptId,
@@ -168,11 +170,13 @@ describe("updateReceipt and deleteReceipt", () => {
 			amountCents: 16_000,
 			paymentMethodId: pixId,
 		});
-		const { receipts } = await getEntry(app.repos, context, { id: entryId });
+		const { receipts } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		expect(receipts).toMatchObject([{ amountCents: 16_000, paymentMethodName: "Pix" }]);
 	});
 
-	it("deleting reopens the entry", async () => {
+	it("deleting reopens the appointment", async () => {
 		const result = await deleteReceipt(app.repos, context, { id: receiptId });
 		expect(result.settlement).toEqual({
 			receivedCents: 0,
@@ -189,18 +193,18 @@ describe("updateReceipt and deleteReceipt", () => {
 describe("listReceipts", () => {
 	it("lists a month newest first with the commission and totals", async () => {
 		await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 15_000,
 			paymentMethodId: pixId,
 		});
 		await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-25",
 			amountCents: 5000,
 		});
 		await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-04-02",
 			amountCents: 20_000,
 		});
@@ -213,7 +217,9 @@ describe("listReceipts", () => {
 				amountCents: 15_000,
 				paymentMethodName: "Pix",
 				partnerName: "Parceira A",
-				source: { entry: { patientName: "Paciente Teste", receivedCents: 40_000 } },
+				source: {
+					appointment: { patientName: "Paciente Teste", receivedCents: 40_000 },
+				},
 				commissionCents: 6000,
 			},
 		]);
@@ -234,16 +240,16 @@ describe("tenant isolation", () => {
 
 	beforeEach(async () => {
 		({ id: receiptId } = await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 15_000,
 		}));
 	});
 
-	it("does not let another clinic attach a receipt to the entry", async () => {
+	it("does not let another clinic attach a receipt to the appointment", async () => {
 		await expect(
 			registerReceipt(app.repos, other, {
-				entryId,
+				appointmentId,
 				date: "2027-03-10",
 				amountCents: 100,
 			}),
@@ -254,8 +260,12 @@ describe("tenant isolation", () => {
 		const month = await listReceipts(app.repos, other, { month: "2027-03" });
 		expect(month.receipts).toEqual([]);
 		expect(await app.repos.receipts.findById(other.clinic.id, receiptId)).toBeNull();
-		expect(await app.repos.receipts.list(other.clinic.id, { entryId })).toEqual([]);
-		expect(await app.repos.receipts.receivedFor(other.clinic.id, entryId)).toBe(0);
+		expect(await app.repos.receipts.list(other.clinic.id, { appointmentId })).toEqual(
+			[],
+		);
+		expect(await app.repos.receipts.receivedFor(other.clinic.id, appointmentId)).toBe(
+			0,
+		);
 		const foreignEdit = {
 			id: receiptId,
 			version: 1,
@@ -277,7 +287,9 @@ describe("tenant isolation", () => {
 			notes: null,
 		};
 		await app.repos.receipts.update(other.clinic.id, receiptId, foreignChanges, 1);
-		const { receipts } = await getEntry(app.repos, context, { id: entryId });
+		const { receipts } = await getAppointment(app.repos, context, {
+			id: appointmentId,
+		});
 		expect(receipts).toMatchObject([{ id: receiptId, amountCents: 15_000 }]);
 	});
 
@@ -285,7 +297,7 @@ describe("tenant isolation", () => {
 		const foreign = { code: "invalid", message: "Forma de pagamento não encontrada." };
 		await expect(
 			registerReceipt(app.repos, context, {
-				entryId,
+				appointmentId,
 				date: "2027-03-10",
 				amountCents: 100,
 				paymentMethodId: foreignMethodId,

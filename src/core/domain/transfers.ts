@@ -1,5 +1,5 @@
+import { type ReceiptTerms, receiptCommissionCents } from "./appointment.ts";
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import { type ReceiptTerms, receiptCommissionCents } from "./entry.ts";
 import type { Cents } from "./money.ts";
 
 /*
@@ -15,8 +15,8 @@ export interface TransferReceipt {
 	terms: ReceiptTerms;
 }
 
-/** An entry as far as a transfer needs it: material goes to its current partner. */
-export interface TransferEntry {
+/** An appointment as far as a transfer needs it: material goes to its current partner. */
+export interface TransferAppointment {
 	date: IsoDate;
 	partnerId: string | null;
 	materialCents: Cents;
@@ -24,7 +24,7 @@ export interface TransferEntry {
 
 /**
  * What one partner is owed. `partnerId: null` is the line "sem parceiro":
- * material of entries without a partner, which is deducted from the profit but
+ * material of appointments without a partner, which is deducted from the profit but
  * belongs in nobody's report.
  */
 export interface PartnerTransfer {
@@ -46,9 +46,11 @@ export function commissionOf(
 	return receiptCommissionCents(receipt.terms, receipt.amountCents);
 }
 
-/** Whether an entry has material to pass on. */
-export function hasMaterial(entry: Pick<TransferEntry, "materialCents">): boolean {
-	return entry.materialCents !== 0;
+/** Whether an appointment has material to pass on. */
+export function hasMaterial(
+	appointment: Pick<TransferAppointment, "materialCents">,
+): boolean {
+	return appointment.materialCents !== 0;
 }
 
 function emptyTransfer(partnerId: string | null): PartnerTransfer {
@@ -74,19 +76,19 @@ function isShownLine(row: PartnerTransfer): boolean {
 /**
  * The transfers of a month, one line per partner with movement: every receipt
  * of the month frozen with a partner gives that partner a line (even at 0%),
- * and so does every entry of the month with material. Commissions follow the
- * receipt date and the receipt's partner; material follows the entry date and
- * the entry's current partner. What has no partner lands on the `null` line,
+ * and so does every appointment of the month with material. Commissions follow the
+ * receipt date and the receipt's partner; material follows the appointment date and
+ * the appointment's current partner. What has no partner lands on the `null` line,
  * so the lines always add up to the month's commissions plus material.
  *
  * The inputs may contain other months; they are filtered here.
  *
- * Example: `partnerTransfers({ month: "2027-03", entries, receipts })` →
+ * Example: `partnerTransfers({ month: "2027-03", appointments, receipts })` →
  * `[{ partnerId: "p1", commissionCents: 8000, materialCents: 5000, transferCents: 13_000 }]`.
  */
 export function partnerTransfers(input: {
 	month: YearMonth;
-	entries: Iterable<TransferEntry>;
+	appointments: Iterable<TransferAppointment>;
 	receipts: Iterable<TransferReceipt>;
 }): PartnerTransfer[] {
 	const { rows, rowOf } = transferLedger();
@@ -94,9 +96,10 @@ export function partnerTransfers(input: {
 		if (!isInMonth(receipt.date, input.month)) continue;
 		rowOf(receipt.terms.partnerId).commissionCents += commissionOf(receipt);
 	}
-	for (const entry of input.entries) {
-		if (!hasMaterial(entry) || !isInMonth(entry.date, input.month)) continue;
-		rowOf(entry.partnerId).materialCents += entry.materialCents;
+	for (const appointment of input.appointments) {
+		if (!hasMaterial(appointment) || !isInMonth(appointment.date, input.month))
+			continue;
+		rowOf(appointment.partnerId).materialCents += appointment.materialCents;
 	}
 	for (const row of rows.values()) {
 		row.transferCents = row.commissionCents + row.materialCents;

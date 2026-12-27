@@ -17,7 +17,7 @@ const month = "2027-03";
  * A month with everything that has ever made two screens disagree: a partner
  * change (the receipt keeps the old partner, the material follows the new
  * one), an inactive partner that only lives in a receipt's snapshot, a receipt
- * at 0%, material with a partner and material on an entry without partner.
+ * at 0%, material with a partner and material on an appointment without partner.
  */
 const receipts = [
 	{
@@ -58,15 +58,15 @@ const receipts = [
 	},
 ].map((receipt) => ({
 	...receipt,
-	entry: { id: "e1", date: "2027-03-01", kind: "appointment" as const },
+	appointment: { id: "e1", date: "2027-03-01", kind: "appointment" as const },
 }));
-const entries = [
+const appointments = [
 	{ id: "e1", date: "2027-03-01", partnerId: "new", materialCents: 1500 },
 	{ id: "e2", date: "2027-03-02", partnerId: null, materialCents: 2500 },
 	{ id: "e3", date: "2027-03-03", partnerId: "old", materialCents: 0 },
 	{ id: "e4", date: "2027-02-28", partnerId: "old", materialCents: 999 },
-].map((entry) => ({
-	...entry,
+].map((appointment) => ({
+	...appointment,
 	amountCents: 50_000,
 	receivedCents: 0,
 }));
@@ -92,7 +92,7 @@ const line = (
 });
 
 describe("partnerTransfers", () => {
-	const transfers = partnerTransfers({ month, entries, receipts });
+	const transfers = partnerTransfers({ month, appointments, receipts });
 
 	it("gives a line to every partner with movement, and one to what has no partner", () => {
 		expect(transfers).toEqual([
@@ -108,7 +108,7 @@ describe("partnerTransfers", () => {
 	it("adds up to the month's commissions plus material, unassigned line included", () => {
 		const summary = monthlySummary({
 			month,
-			entries,
+			appointments,
 			receipts,
 			invoices: [],
 			expensesCents: 0,
@@ -122,20 +122,25 @@ describe("partnerTransfers", () => {
 	});
 
 	it("leaves the line without partner out when it has no amount", () => {
-		const none = partnerTransfers({ month: "2027-04", entries, receipts });
+		const none = partnerTransfers({ month: "2027-04", appointments, receipts });
 		expect(none).toEqual([line("old", 3600, 0)]);
 	});
 
 	it("is each partner's report total", () => {
 		for (const partner of partners) {
-			const report = partnerReport({ partnerId: partner.id, month, receipts, entries });
+			const report = partnerReport({
+				partnerId: partner.id,
+				month,
+				receipts,
+				appointments,
+			});
 			expect(report.totalCents).toBe(transferLine(transfers, partner.id).transferCents);
 		}
 	});
 });
 
 describe("transferRows", () => {
-	const transfers = partnerTransfers({ month, entries, receipts });
+	const transfers = partnerTransfers({ month, appointments, receipts });
 	const rows = transferRows(partners, transfers);
 
 	it("lists who has a line or is active, in the given order, the unassigned line last", () => {

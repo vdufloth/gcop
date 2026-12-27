@@ -30,7 +30,7 @@ interface ReceiptRowsProps {
 
 /**
  * Receipts of the month as a table (the wide screens of the monthly list):
- * date, who paid (a link to the entry, which the whole row opens too), the
+ * date, who paid (a link to the appointment, which the whole row opens too), the
  * procedure or description with the notes under it (cut at two lines, whole
  * in the tooltip and on the edit dialog), payment method, amount, its
  * commission, and the edit and delete buttons. The notes share the
@@ -114,7 +114,7 @@ function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
 
 /**
  * The receipts of the month as cards on phones and tablets (`ReceiptList`
- * with the entry) and as a table from `lg` on (`ReceiptTable`): its columns
+ * with the appointment) and as a table from `lg` on (`ReceiptTable`): its columns
  * need a computer's width.
  *
  * Example: `<ReceiptRows clinic={clinic} receipts={rows.visible} label="Recebimentos"
@@ -129,7 +129,7 @@ export function ReceiptRows(props: ReceiptRowsProps) {
 				<ReceiptList
 					clinic={props.clinic}
 					receipts={props.receipts}
-					showEntry
+					showAppointment
 					onEdit={props.onEdit}
 					onDelete={props.onDelete}
 				/>

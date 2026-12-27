@@ -13,7 +13,11 @@ const OUTSIDE_A_CLINIC = ["resolveHome", "loginLanding", "getLoginBranding"];
  * Reads whose input is text a user typed about a person (part of a name). They
  * go by POST: a GET would put the name in the address and in access logs.
  */
-const CARRY_TYPED_NAMES = ["findOpenEntries", "findPatientChoices", "findPatients"];
+const CARRY_TYPED_NAMES = [
+	"findOpenAppointments",
+	"findPatientChoices",
+	"findPatients",
+];
 
 /**
  * Functions that receive a file. They take a form instead of JSON, validated

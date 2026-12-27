@@ -29,7 +29,7 @@ type Open =
 	| null;
 
 export interface NoteDialogs {
-	/** "Nova anotação", about a visit without an entry. */
+	/** "Nova anotação", about a visit without an appointment. */
 	addVisit: (patientId: string) => void;
 	complement: (noteId: string) => void;
 	edit: (note: WrittenText, of: WrittenKind) => void;

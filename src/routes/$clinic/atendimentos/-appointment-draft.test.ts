@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { settlement } from "../../../core/domain/entry.ts";
-import type { EntryView } from "../../../core/use-cases/entries.ts";
+import { settlement } from "../../../core/domain/appointment.ts";
+import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
 import {
+	type AppointmentDraft,
 	asksForInvoice,
 	draftConcerns,
-	type EntryDraft,
 	initialDraft,
 	materialWithoutPartner,
 	type PartnerOption,
 	previewTerms,
-	readEntryInput,
+	readAppointmentInput,
 	receivedNowCents,
 	rememberedStart,
 	typedCommission,
-} from "./-entry-draft.ts";
+} from "./-appointment-draft.ts";
 
 const TODAY = "2027-03-10";
 const partner: PartnerOption = {
@@ -23,7 +23,7 @@ const partner: PartnerOption = {
 	commissionRateBps: 4000,
 };
 
-function draftOf(changes: Partial<EntryDraft> = {}): EntryDraft {
+function draftOf(changes: Partial<AppointmentDraft> = {}): AppointmentDraft {
 	return {
 		...initialDraft(undefined, {}, TODAY),
 		amountCents: 10_000,
@@ -39,9 +39,9 @@ function formOf(fields: Record<string, string> = {}): FormData {
 }
 
 /** A saved appointment of 100,00 with Parceira A frozen at 30% and 6% tax. */
-function savedEntry(receivedCents = 0): EntryView {
+function savedAppointment(receivedCents = 0): AppointmentView {
 	return {
-		id: "entry-1",
+		id: "appointment-1",
 		version: 3,
 		date: "2027-03-01",
 		patientId: "patient-1",
@@ -57,7 +57,7 @@ function savedEntry(receivedCents = 0): EntryView {
 		commissionRateBps: 3000,
 		notes: null,
 		settlement: settlement(10_000, receivedCents),
-	} as EntryView;
+	} as AppointmentView;
 }
 
 describe("typedCommission", () => {
@@ -83,7 +83,7 @@ describe("typedCommission", () => {
 	});
 });
 
-describe("readEntryInput", () => {
+describe("readAppointmentInput", () => {
 	it("builds an appointment from the draft and the form", () => {
 		const draft = draftOf({
 			patient: {
@@ -95,7 +95,7 @@ describe("readEntryInput", () => {
 			hasInvoice: true,
 		});
 		const form = formOf({ material: "12,50", procedureId: "proc-1", notes: "obs" });
-		expect(readEntryInput(form, draft, partner)).toEqual({
+		expect(readAppointmentInput(form, draft, partner)).toEqual({
 			value: {
 				date: TODAY,
 				patientId: "patient-1",
@@ -122,27 +122,27 @@ describe("readEntryInput", () => {
 
 	it("refuses an invalid amount, material or commission", () => {
 		expect(
-			readEntryInput(formOf(), draftOf({ amountCents: null }), partner),
+			readAppointmentInput(formOf(), draftOf({ amountCents: null }), partner),
 		).toHaveProperty("error");
 		expect(
-			readEntryInput(formOf({ material: "x" }), draftOf(), partner),
+			readAppointmentInput(formOf({ material: "x" }), draftOf(), partner),
 		).toHaveProperty("error");
 		expect(
-			readEntryInput(formOf(), draftOf({ commissionText: "abc" }), partner),
+			readAppointmentInput(formOf(), draftOf({ commissionText: "abc" }), partner),
 		).toHaveProperty("error");
 	});
 
-	it("adds the receipt of 'recebido agora', defaulting to the entry's amount", () => {
+	it("adds the receipt of 'recebido agora', defaulting to the appointment's amount", () => {
 		const whole = draftOf({ receivedNow: true, paymentMethodId: "pix" });
-		expect(readEntryInput(formOf(), whole, partner)).toMatchObject({
+		expect(readAppointmentInput(formOf(), whole, partner)).toMatchObject({
 			value: { receivedNow: { amountCents: 10_000, paymentMethodId: "pix" } },
 		});
 		const part = { ...whole, receivedCents: 4000 };
-		expect(readEntryInput(formOf(), part, partner)).toMatchObject({
+		expect(readAppointmentInput(formOf(), part, partner)).toMatchObject({
 			value: { receivedNow: { amountCents: 4000 } },
 		});
 		const invalid = { ...whole, receivedCents: null };
-		expect(readEntryInput(formOf(), invalid, partner)).toHaveProperty("error");
+		expect(readAppointmentInput(formOf(), invalid, partner)).toHaveProperty("error");
 	});
 });
 
@@ -153,7 +153,7 @@ describe("receivedNowCents", () => {
 });
 
 describe("previewTerms", () => {
-	it("previews a new entry with the partner's rate and the clinic's tax", () => {
+	it("previews a new appointment with the partner's rate and the clinic's tax", () => {
 		const terms = previewTerms(draftOf({ hasInvoice: true }), partner, undefined, 600);
 		expect(terms).toMatchObject({
 			untouchedRateBps: 4000,
@@ -165,17 +165,17 @@ describe("previewTerms", () => {
 		expect(terms.preview).toMatchObject({ taxCents: 600, commissionCents: 4000 });
 	});
 
-	it("keeps the rates frozen on an entry being edited", () => {
-		const entry = savedEntry();
-		const draft = initialDraft(entry, {}, TODAY);
-		const terms = previewTerms(draft, partner, entry, 900);
+	it("keeps the rates frozen on an appointment being edited", () => {
+		const appointment = savedAppointment();
+		const draft = initialDraft(appointment, {}, TODAY);
+		const terms = previewTerms(draft, partner, appointment, 900);
 		expect(terms).toMatchObject({ commissionRateBps: 3000, taxRateBps: 600 });
 	});
 
 	it("uses the partner's current rate when the field is emptied on edit", () => {
-		const entry = savedEntry();
-		const draft = { ...initialDraft(entry, {}, TODAY), commissionText: "" };
-		expect(previewTerms(draft, partner, entry, 600).commissionRateBps).toBe(4000);
+		const appointment = savedAppointment();
+		const draft = { ...initialDraft(appointment, {}, TODAY), commissionText: "" };
+		expect(previewTerms(draft, partner, appointment, 600).commissionRateBps).toBe(4000);
 	});
 
 	it("shows the error and no preview number for an invalid commission", () => {
@@ -193,9 +193,9 @@ describe("previewTerms", () => {
 
 describe("draftConcerns", () => {
 	it("warns when the amount goes below what was received", () => {
-		const entry = savedEntry(8000);
-		const draft = { ...initialDraft(entry, {}, TODAY), amountCents: 5000 };
-		expect(draftConcerns(draft, entry, TODAY)).toEqual([
+		const appointment = savedAppointment(8000);
+		const draft = { ...initialDraft(appointment, {}, TODAY), amountCents: 5000 };
+		expect(draftConcerns(draft, appointment, TODAY)).toEqual([
 			{ kind: "overpayment", excessCents: 3000, balanceCents: 0 },
 		]);
 	});
@@ -211,7 +211,7 @@ describe("draftConcerns", () => {
 		);
 	});
 
-	it("has nothing to say about an ordinary entry or an unreadable amount", () => {
+	it("has nothing to say about an ordinary appointment or an unreadable amount", () => {
 		expect(draftConcerns(draftOf(), undefined, TODAY)).toEqual([]);
 		expect(draftConcerns(draftOf({ amountCents: null }), undefined, TODAY)).toEqual([]);
 	});

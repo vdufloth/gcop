@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { Forecast } from "../core/domain/entry.ts";
+import type { Forecast } from "../core/domain/appointment.ts";
 import { type BasisPoints, formatBRL, formatPercent } from "../core/domain/money.ts";
 
 /**
- * Tax, commission, transfer and profit expected from an entry. The numbers
- * come from `forecast()` in `core/domain/entry.ts`; nothing is calculated here.
+ * Tax, commission, transfer and profit expected from an appointment. The numbers
+ * come from `forecast()` in `core/domain/appointment.ts`; nothing is calculated here.
  * Without a forecast (a field of the form is invalid) every value shows "—":
  * a number that would not be saved is never shown.
  *
- * Example: `<ForecastSummary forecast={forecast(entry)} hasInvoice taxRateBps={600}
+ * Example: `<ForecastSummary forecast={forecast(appointment)} hasInvoice taxRateBps={600}
  * commissionRateBps={4000} />`.
  */
 export function ForecastSummary({

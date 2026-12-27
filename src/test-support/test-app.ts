@@ -30,7 +30,7 @@ export interface TestApp {
 	 */
 	seedFollowUp(
 		clinicId: string,
-		link: { patientId: string; entryId: string | null; status?: FollowUpStatus },
+		link: { patientId: string; appointmentId: string | null; status?: FollowUpStatus },
 	): Promise<string>;
 }
 

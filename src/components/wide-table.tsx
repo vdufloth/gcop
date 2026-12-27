@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
  * where the switch happens and how a wide table is framed. Three switch points:
  * `xl` (1280 px, the default) for the twelve-month grids, which do not fit in
  * less (the yearly statement, the cash flow, the partner report); `lg`
- * (1024 px) for the money lists (entries, receipts), whose nine or ten columns
+ * (1024 px) for the money lists (appointments, receipts), whose nine or ten columns
  * need the whole content column of a computer; and `md` (768 px) for the
  * patient list, whose six columns fit a tablet.
  */

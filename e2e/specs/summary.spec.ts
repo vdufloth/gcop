@@ -124,7 +124,7 @@ const HEADLINE_LINES: GridLine[] = [
 /** Every other figure of the statement, in its order, under "Detalhes". */
 function detailLines(keys: TransferKey[], overpaid: boolean): GridLine[] {
 	return [
-		{ label: "Atendimentos", value: (row) => row.entries, count: true },
+		{ label: "Atendimentos", value: (row) => row.appointments, count: true },
 		{ label: "Valor dos atendimentos", value: (row) => row.value },
 		{ label: "Imposto", value: (row) => row.tax },
 		{ label: "Comissões", value: (row) => row.commission },
@@ -219,7 +219,7 @@ test.describe("year grid", () => {
 		);
 	});
 
-	test("forecast months carry entries and expenses but stay out of the totals", () => {
+	test("forecast months carry appointments and expenses but stay out of the totals", () => {
 		// Guards the dataset itself: without a forecast month that has figures,
 		// the totals test above could not tell "up to March" from "whole year".
 		const statement = yearStatement(CURRENT_YEAR);
@@ -281,7 +281,7 @@ test.describe("year on a phone", () => {
 		const labels = columnLabels(keys, statement.overpaid).slice(1);
 		const figures = figuresOf(statement.totals, keys, statement.overpaid);
 		await expect(figureOf(totals, "Atendimentos")).toHaveText(
-			String(statement.totals.entries),
+			String(statement.totals.appointments),
 		);
 		for (const [index, label] of labels.entries()) {
 			await expect(figureOf(totals, label)).toHaveText(brl(figures[index]));
@@ -314,7 +314,7 @@ test("the overpayment shows in the year: a row of the grid and a note on the mon
 }) => {
 	const statement = yearStatement(CURRENT_YEAR);
 	const january = statement.months[0];
-	// Guards the dataset: without an overpaid entry nothing here is tested.
+	// Guards the dataset: without an overpaid appointment nothing here is tested.
 	expect(statement.overpaid).toBe(true);
 	expect(january.overpaid).toBeGreaterThan(0);
 	await openYear(page, CURRENT_YEAR);
@@ -377,10 +377,10 @@ test.describe("month detail", () => {
 		expect(inTable).toEqual(home.map((text) => text.replace(/\s+/g, " ")));
 	});
 
-	test("the overpaid note shows only in the month of the overpaid entry", async ({
+	test("the overpaid note shows only in the month of the overpaid appointment", async ({
 		page,
 	}) => {
-		// January has the overpaid entry; March has none: the note must follow the month.
+		// January has the overpaid appointment; March has none: the note must follow the month.
 		const january = monthSummary("2027-01");
 		expect(january.overpaid).toBeGreaterThan(0);
 		await openMonth(page, "2027-01");
@@ -457,11 +457,13 @@ async function expectTransfers(page: Page, month: MonthSummary): Promise<void> {
 }
 
 async function expectSources(page: Page, month: string): Promise<void> {
-	const { entry, other } = receivedBySource(month);
+	const { appointment, other } = receivedBySource(month);
 	const section = sectionOf(page, "Recebido por origem");
-	await expect(lineOf(section, "Atendimentos", brl(entry.received))).toBeVisible();
+	await expect(
+		lineOf(section, "Atendimentos", brl(appointment.received)),
+	).toBeVisible();
 	await expect(lineOf(section, "Outras receitas", brl(other.received))).toBeVisible();
-	const total = brl(entry.received + other.received);
+	const total = brl(appointment.received + other.received);
 	await expect(lineOf(section, "Total", total)).toBeVisible();
 	await expect(section.getByRole("listitem")).toHaveCount(3);
 }

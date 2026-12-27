@@ -1,10 +1,10 @@
-import { type IsoDate, isInMonth, monthOf, type YearMonth } from "./dates.ts";
 import {
-	type Entry,
+	type Appointment,
 	type ReceiptTerms,
 	receiptCommissionCents,
 	settlement,
-} from "./entry.ts";
+} from "./appointment.ts";
+import { type IsoDate, isInMonth, monthOf, type YearMonth } from "./dates.ts";
 import { type InvoiceFinancials, invoiceTotals } from "./invoice.ts";
 import type { Cents } from "./money.ts";
 import {
@@ -17,17 +17,17 @@ import {
 
 export type { PartnerTransfer } from "./transfers.ts";
 
-/** An entry as far as a statement needs it. */
-export interface SummaryEntry
-	extends Pick<Entry, "date" | "amountCents" | "materialCents" | "partnerId"> {
-	/** Everything received for this entry so far, in any month. */
+/** An appointment as far as a statement needs it. */
+export interface SummaryAppointment
+	extends Pick<Appointment, "date" | "amountCents" | "materialCents" | "partnerId"> {
+	/** Everything received for this appointment so far, in any month. */
 	receivedCents: Cents;
 }
 
 export interface SummaryReceipt {
 	date: IsoDate;
 	amountCents: Cents;
-	/** Frozen on the receipt when it was registered; never the entry's current terms. */
+	/** Frozen on the receipt when it was registered; never the appointment's current terms. */
 	terms: ReceiptTerms;
 }
 
@@ -42,13 +42,13 @@ export interface MonthlySummary {
 	invoicedCents: Cents;
 	/** Tax of those same invoices; it falls due in the month after. */
 	taxCents: Cents;
-	/** The value of the entries, by entry date. */
+	/** The value of the appointments, by appointment date. */
 	billedCents: Cents;
-	/** Sum of the balances still to receive; overpaid entries count as zero. */
+	/** Sum of the balances still to receive; overpaid appointments count as zero. */
 	openCents: Cents;
-	/** Sum of what was received beyond the amount of overpaid entries. */
+	/** Sum of what was received beyond the amount of overpaid appointments. */
 	overpaidCents: Cents;
-	entryCount: number;
+	appointmentCount: number;
 	materialCents: Cents;
 	/** By receipt date (cash basis). */
 	receivedCents: Cents;
@@ -65,26 +65,29 @@ export interface MonthlySummary {
 
 type Billed = Pick<
 	MonthlySummary,
-	"billedCents" | "openCents" | "overpaidCents" | "entryCount" | "materialCents"
+	"billedCents" | "openCents" | "overpaidCents" | "appointmentCount" | "materialCents"
 >;
 
-/** What follows the entry date: billed, balances, count and material. */
-function billedIn(month: YearMonth, entries: Iterable<SummaryEntry>): Billed {
+/** What follows the appointment date: billed, balances, count and material. */
+function billedIn(
+	month: YearMonth,
+	appointments: Iterable<SummaryAppointment>,
+): Billed {
 	const billed: Billed = {
 		billedCents: 0,
 		openCents: 0,
 		overpaidCents: 0,
-		entryCount: 0,
+		appointmentCount: 0,
 		materialCents: 0,
 	};
-	for (const entry of entries) {
-		if (!isInMonth(entry.date, month)) continue;
-		const settled = settlement(entry.amountCents, entry.receivedCents);
-		billed.billedCents += entry.amountCents;
+	for (const appointment of appointments) {
+		if (!isInMonth(appointment.date, month)) continue;
+		const settled = settlement(appointment.amountCents, appointment.receivedCents);
+		billed.billedCents += appointment.amountCents;
 		billed.openCents += settled.openCents;
 		billed.overpaidCents += settled.overpaidCents;
-		billed.entryCount += 1;
-		billed.materialCents += entry.materialCents;
+		billed.appointmentCount += 1;
+		billed.materialCents += appointment.materialCents;
 	}
 	return billed;
 }
@@ -105,26 +108,26 @@ function cashIn(month: YearMonth, receipts: Iterable<SummaryReceipt>): Cash {
 /**
  * Monthly statement. Revenue and tax follow the issue date of the invoices;
  * received and commission follow the receipt date and the terms frozen on each
- * receipt; the value of the entries, their open balance, count and material
- * follow the entry date. The inputs may contain other months; they are
+ * receipt; the value of the appointments, their open balance, count and material
+ * follow the appointment date. The inputs may contain other months; they are
  * filtered here.
  */
 export function monthlySummary(input: {
 	month: YearMonth;
-	entries: Iterable<SummaryEntry>;
+	appointments: Iterable<SummaryAppointment>;
 	receipts: Iterable<SummaryReceipt>;
 	invoices: Iterable<SummaryInvoice>;
 	expensesCents: Cents;
 }): MonthlySummary {
 	const { month, expensesCents } = input;
-	const entries = [...input.entries];
+	const appointments = [...input.appointments];
 	const receipts = [...input.receipts];
-	const billed = billedIn(month, entries);
+	const billed = billedIn(month, appointments);
 	const cash = cashIn(month, receipts);
 	const { invoicedCents, taxCents } = invoiceTotals(
 		[...input.invoices].filter((invoice) => isInMonth(invoice.issueDate, month)),
 	);
-	const partners = partnerTransfers({ month, entries, receipts });
+	const partners = partnerTransfers({ month, appointments, receipts });
 	const profitBeforeExpensesCents =
 		cash.receivedCents - taxCents - cash.commissionCents - billed.materialCents;
 	return {
@@ -156,26 +159,29 @@ function groupByMonth<T>(
 }
 
 /**
- * The statement of each of `months`, reading every entry, receipt and invoice once
+ * The statement of each of `months`, reading every appointment, receipt and invoice once
  * (they are grouped by month first, not filtered again for each month).
  *
- * Example: `monthlySummaries({ months: monthsOfYear(2027), entries, receipts,
+ * Example: `monthlySummaries({ months: monthsOfYear(2027), appointments, receipts,
  * invoices, expensesOf: (month) => resultExpensesIn(expenses, month, kindOf) })` → twelve summaries.
  */
 export function monthlySummaries(input: {
 	months: readonly YearMonth[];
-	entries: Iterable<SummaryEntry>;
+	appointments: Iterable<SummaryAppointment>;
 	receipts: Iterable<SummaryReceipt>;
 	invoices: Iterable<SummaryInvoice>;
 	expensesOf: (month: YearMonth) => Cents;
 }): MonthlySummary[] {
-	const entries = groupByMonth(input.entries, (entry) => entry.date);
+	const appointments = groupByMonth(
+		input.appointments,
+		(appointment) => appointment.date,
+	);
 	const receipts = groupByMonth(input.receipts, (receipt) => receipt.date);
 	const invoices = groupByMonth(input.invoices, (invoice) => invoice.issueDate);
 	return input.months.map((month) =>
 		monthlySummary({
 			month,
-			entries: entries.get(month) ?? [],
+			appointments: appointments.get(month) ?? [],
 			receipts: receipts.get(month) ?? [],
 			invoices: invoices.get(month) ?? [],
 			expensesCents: input.expensesOf(month),
@@ -192,7 +198,7 @@ const SUMMED_COLUMNS = [
 	"billedCents",
 	"openCents",
 	"overpaidCents",
-	"entryCount",
+	"appointmentCount",
 	"materialCents",
 	"receivedCents",
 	"commissionCents",

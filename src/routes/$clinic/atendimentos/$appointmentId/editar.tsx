@@ -4,21 +4,23 @@ import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
-import { getEntryDetail } from "../../../../server/entries.functions.ts";
+import { getAppointmentDetail } from "../../../../server/appointments.functions.ts";
 import { getInvoicesOf } from "../../../../server/invoices.functions.ts";
-import { EntryForm } from "../-entry-form.tsx";
+import { AppointmentForm } from "../-appointment-form.tsx";
 
-export const Route = createFileRoute("/$clinic/atendimentos/$entryId/editar")({
+export const Route = createFileRoute("/$clinic/atendimentos/$appointmentId/editar")({
 	loader: {
 		staleReloadMode: "blocking",
 		handler: async ({ params }) => {
-			const { clinic: clinicSlug, entryId } = params;
+			const { clinic: clinicSlug, appointmentId } = params;
 			const [detail, invoices] = await Promise.all([
-				getEntryDetail({ data: { clinicSlug, input: { id: entryId } } }),
-				getInvoicesOf({ data: { clinicSlug, input: { of: "entry", entryId } } }),
+				getAppointmentDetail({ data: { clinicSlug, input: { id: appointmentId } } }),
+				getInvoicesOf({
+					data: { clinicSlug, input: { of: "appointment", appointmentId } },
+				}),
 			]);
 			return {
-				entry: detail.entry,
+				appointment: detail.appointment,
 				receiptCount: detail.receipts.length,
 				invoiceCount: invoices.length,
 			};
@@ -32,17 +34,20 @@ export const Route = createFileRoute("/$clinic/atendimentos/$entryId/editar")({
 	preloadGcTime: 0,
 	preload: false,
 	head: ({ match }) => clinicHead("Editar atendimento", match),
-	component: EditEntry,
+	component: EditAppointment,
 	notFoundComponent: ClinicNotFound,
 });
 
-function EditEntry() {
-	const { entry, receiptCount, invoiceCount } = Route.useLoaderData();
-	const { clinic, entryId } = Route.useParams();
+function EditAppointment() {
+	const { appointment, receiptCount, invoiceCount } = Route.useLoaderData();
+	const { clinic, appointmentId } = Route.useParams();
 	const options = useClinicOptions();
 	return (
 		<section>
-			<BackLink to="/$clinic/atendimentos/$entryId" params={{ clinic, entryId }}>
+			<BackLink
+				to="/$clinic/atendimentos/$appointmentId"
+				params={{ clinic, appointmentId }}
+			>
 				Atendimento
 			</BackLink>
 			<PageHeader
@@ -50,14 +55,14 @@ function EditEntry() {
 				description="A prévia usa a alíquota de imposto da criação do atendimento."
 			/>
 			{/*
-			 * The form keeps its own state: another entry, or a newer version of
+			 * The form keeps its own state: another appointment, or a newer version of
 			 * this one (reloaded after "alterado em outra tela"), needs a fresh one.
 			 */}
-			<EntryForm
-				key={`${entry.id}:${entry.version}`}
+			<AppointmentForm
+				key={`${appointment.id}:${appointment.version}`}
 				clinic={clinic}
 				options={options}
-				entry={entry}
+				appointment={appointment}
 				receiptCount={receiptCount}
 				invoiceCount={invoiceCount}
 			/>

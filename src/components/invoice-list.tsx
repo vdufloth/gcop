@@ -24,8 +24,8 @@ function Who({
 		return <span className="font-medium break-words">{who}</span>;
 	return (
 		<Link
-			to="/$clinic/atendimentos/$entryId"
-			params={{ clinic, entryId: source.entryId }}
+			to="/$clinic/atendimentos/$appointmentId"
+			params={{ clinic, appointmentId: source.appointmentId }}
 			preload={false}
 			className="font-medium break-words underline-offset-4 hover:underline"
 		>
@@ -130,7 +130,7 @@ export function PendingInvoiceList({
 				const target = { source, who, missingCents };
 				return (
 					<li
-						key={source.of === "entry" ? source.entryId : source.revenueId}
+						key={source.of === "appointment" ? source.appointmentId : source.revenueId}
 						className={ROW}
 					>
 						<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">

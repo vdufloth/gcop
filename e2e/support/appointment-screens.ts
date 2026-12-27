@@ -3,8 +3,8 @@ import { expect } from "@playwright/test";
 import { figureOf, openScreen, recordRows } from "./screen.ts";
 
 /*
- * What the entry and receipt specs do over and over: open a screen
- * ready for typing, fill the entry form, register a receipt.
+ * What the appointment and receipt specs do over and over: open a screen
+ * ready for typing, fill the appointment form, register a receipt.
  */
 
 type Scope = Page | Locator;
@@ -32,7 +32,7 @@ export async function interactive(element: Locator): Promise<void> {
 
 /**
  * Opens an address and waits for its heading (`page.goto` already waits for
- * the app to start); kept as the name the entry specs use.
+ * the app to start); kept as the name the appointment specs use.
  *
  * Example: `await openReady(page, "/oficina-atendimentos/atendimentos", "Atendimentos")`.
  */
@@ -44,8 +44,8 @@ export function openReady(
 	return openScreen(page, path, heading);
 }
 
-export interface EntryFields {
-	/** ISO date; absent: the form's own (today, or the entry's). */
+export interface AppointmentFields {
+	/** ISO date; absent: the form's own (today, or the appointment's). */
 	date?: string;
 	procedure?: string;
 	/** As typed: "250", "333,33". */
@@ -75,9 +75,12 @@ async function choose(form: Scope, label: string, option: string | undefined) {
  * Fills the fields given, in the order the form shows them (the partner before
  * the commission: another partner starts the commission field over).
  *
- * Example: `await fillEntry(page, { amount: "250", partner: "Parceira A", invoice: true })`.
+ * Example: `await fillAppointment(page, { amount: "250", partner: "Parceira A", invoice: true })`.
  */
-export async function fillEntry(page: Page, fields: EntryFields): Promise<void> {
+export async function fillAppointment(
+	page: Page,
+	fields: AppointmentFields,
+): Promise<void> {
 	await fillText(page, "Data", fields.date);
 	await choose(page, "Procedimento", fields.procedure);
 	await fillText(page, "Valor", fields.amount);
@@ -96,12 +99,12 @@ export async function fillEntry(page: Page, fields: EntryFields): Promise<void> 
 }
 
 /** Opens "Novo atendimento" of a clinic, ready for typing. */
-export async function openNewEntry(page: Page, slug: string): Promise<void> {
+export async function openNewAppointment(page: Page, slug: string): Promise<void> {
 	await openReady(page, `/${slug}/atendimentos/novo`, "Novo atendimento");
 }
 
 /**
- * Registers a patient from the entry form's picker ("Cadastrar novo
+ * Registers a patient from the appointment form's picker ("Cadastrar novo
  * paciente") and leaves it chosen.
  *
  * Example: `await pickNewPatient(page, uniqueName(testInfo, "Paciente Novo"))`.
@@ -116,21 +119,21 @@ export async function pickNewPatient(page: Page, name: string): Promise<void> {
 	await expect(page.getByRole("button", { name: "Trocar" })).toBeVisible();
 }
 
-/** The sections of an entry's page; "Recebimentos" is on every one. */
-export async function expectEntryPage(page: Page, who: string): Promise<void> {
+/** The sections of an appointment's page; "Recebimentos" is on every one. */
+export async function expectAppointmentPage(page: Page, who: string): Promise<void> {
 	await expect(page.getByRole("heading", { name: who, level: 1 })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Recebimentos" })).toBeVisible();
 }
 
-/** Saves the entry form and waits for the entry's page. */
-export async function saveEntryForm(page: Page, who: string): Promise<void> {
+/** Saves the appointment form and waits for the appointment's page. */
+export async function saveAppointmentForm(page: Page, who: string): Promise<void> {
 	await page.getByRole("button", { name: "Salvar", exact: true }).click();
-	await expectEntryPage(page, who);
+	await expectAppointmentPage(page, who);
 }
 
 /**
  * Creates an appointment for a patient registered on the spot and ends on the
- * entry's page.
+ * appointment's page.
  *
  * Example: `await createAppointment(page, slug, name, { amount: "400", partner: "Parceira A" })`.
  */
@@ -138,12 +141,12 @@ export async function createAppointment(
 	page: Page,
 	slug: string,
 	patientName: string,
-	fields: EntryFields,
+	fields: AppointmentFields,
 ): Promise<void> {
-	await openNewEntry(page, slug);
+	await openNewAppointment(page, slug);
 	await pickNewPatient(page, patientName);
-	await fillEntry(page, fields);
-	await saveEntryForm(page, patientName);
+	await fillAppointment(page, fields);
+	await saveAppointmentForm(page, patientName);
 }
 
 export interface ReceiptFields {
@@ -170,12 +173,12 @@ export async function fillReceipt(
 }
 
 /**
- * On an entry's page: registers a receipt and waits for the dialog to close.
+ * On an appointment's page: registers a receipt and waits for the dialog to close.
  * Without an amount, the suggested one (the balance) is saved.
  *
- * Example: `await receiveOnEntryPage(page, { amount: "100", method: "Pix" })`.
+ * Example: `await receiveOnAppointmentPage(page, { amount: "100", method: "Pix" })`.
  */
-export async function receiveOnEntryPage(
+export async function receiveOnAppointmentPage(
 	page: Page,
 	fields: ReceiptFields = {},
 ): Promise<void> {
@@ -187,7 +190,7 @@ export async function receiveOnEntryPage(
 }
 
 /**
- * The status badge of an entry's page ("Em aberto", "Parcial", "Pago"). It sits
+ * The status badge of an appointment's page ("Em aberto", "Parcial", "Pago"). It sits
  * in the page's header, beside the title; "Em aberto" is also a card further
  * down, so the whole page cannot be searched.
  */
@@ -206,7 +209,7 @@ export interface ForecastText {
 }
 
 /**
- * Checks the four forecast figures, in the form's preview or on the entry's
+ * Checks the four forecast figures, in the form's preview or on the appointment's
  * page ("Previsto").
  *
  * Example: `await expectForecast(page, { taxLabel: "Imposto (6%)", tax: "R$ 15,00", … })`.

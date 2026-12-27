@@ -7,9 +7,9 @@ import {
 	transferKeysOf,
 } from "../model/calculator.ts";
 import {
+	APPOINTMENTS,
 	CLINIC,
-	ENTRIES,
-	type ModelEntry,
+	type ModelAppointment,
 	OTHER_REVENUES,
 	PARTNERS,
 	PATIENTS,
@@ -50,16 +50,18 @@ export function initialsOf(name: string): string {
 		.join(" ");
 }
 
-function entryOf(key: string): ModelEntry {
-	const entry = ENTRIES.find((each) => each.key === key);
-	if (!entry) throw new Error(`Unknown entry "${key}"; expected a key of ENTRIES.`);
-	return entry;
+function appointmentOf(key: string): ModelAppointment {
+	const appointment = APPOINTMENTS.find((each) => each.key === key);
+	if (!appointment)
+		throw new Error(`Unknown appointment "${key}"; expected a key of APPOINTMENTS.`);
+	return appointment;
 }
 
-/** Who an entry's line is about: the patient, or the initials. */
-function patientOf(entry: ModelEntry, initials: boolean): string {
-	const patient = PATIENTS.find((each) => each.key === entry.patient);
-	if (!patient) throw new Error(`Entry "${entry.key}" has no patient in PATIENTS.`);
+/** Who an appointment's line is about: the patient, or the initials. */
+function patientOf(appointment: ModelAppointment, initials: boolean): string {
+	const patient = PATIENTS.find((each) => each.key === appointment.patient);
+	if (!patient)
+		throw new Error(`Appointment "${appointment.key}" has no patient in PATIENTS.`);
 	return initials ? initialsOf(patient.name) : patient.name;
 }
 
@@ -94,19 +96,19 @@ export interface ExpectedStatement {
 	total: string;
 }
 
-function describe(entry: ModelEntry, initials: boolean) {
+function describe(appointment: ModelAppointment, initials: boolean) {
 	return {
-		billedTo: patientOf(entry, initials),
-		what: entry.procedure ?? null,
-		launchedOn: brDate(entry.date),
-		origin: `Atendimento de ${brDate(entry.date)}`,
+		billedTo: patientOf(appointment, initials),
+		what: appointment.procedure ?? null,
+		launchedOn: brDate(appointment.date),
+		origin: `Atendimento de ${brDate(appointment.date)}`,
 	};
 }
 
 /** A commission line's source: other revenue has a payer and no date of its own. */
 function describeSource(key: string, initials: boolean) {
 	const revenue = OTHER_REVENUES.find((each) => each.key === key);
-	if (!revenue) return describe(entryOf(key), initials);
+	if (!revenue) return describe(appointmentOf(key), initials);
 	return {
 		billedTo: PAYER,
 		what: revenue.description,
@@ -138,7 +140,7 @@ export function expectedStatement(
 			commission: brl(line.commission),
 		})),
 		materials: report.materials.map((line) => ({
-			...describe(entryOf(line.entry), initials),
+			...describe(appointmentOf(line.appointment), initials),
 			material: brl(line.amount),
 		})),
 		receivedTotal: brl(received),

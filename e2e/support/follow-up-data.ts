@@ -3,7 +3,7 @@
  * seed runs with Node alone and must not load Playwright.
  */
 
-/** The appointment seeded in "oficina-retornos" for the follow-up planned from an entry. */
+/** The appointment seeded in "oficina-retornos" for the follow-up planned from it. */
 export const FOLLOW_UP_ORIGIN = {
 	patient: "Paciente Com Atendimento",
 	date: "2027-03-10",

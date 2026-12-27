@@ -6,7 +6,7 @@ import {
 	activeSwitch,
 	addNamedItem,
 	addPartner,
-	openNewEntry,
+	openNewAppointment,
 	openSettings,
 	optionTexts,
 	type SettingsTab,
@@ -79,8 +79,8 @@ test.describe("clinic data", () => {
 		await expect(page.getByLabel("Alíquota de nota fiscal")).toHaveValue(/^6(,25)?$/);
 	});
 
-	test("the new entry's preview uses the clinic's tax rate", async ({ page }) => {
-		await openNewEntry(page, SLUG);
+	test("the new appointment's preview uses the clinic's tax rate", async ({ page }) => {
+		await openNewAppointment(page, SLUG);
 		const invoice = page.getByRole("switch", { name: "Com nota fiscal" });
 		if ((await invoice.getAttribute("aria-checked")) !== "true") await invoice.click();
 		await expect(
@@ -98,7 +98,7 @@ test.describe("partners", () => {
 		await expect(settingsRow(page, name)).toContainText("37,5%");
 		await expect(page.getByText("Parceiro cadastrado.").first()).toBeVisible();
 
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		const partner = page.getByLabel("Parceiro", { exact: true });
 		await partner.selectOption({ label: name });
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("37,5");
@@ -161,7 +161,7 @@ test.describe("partners", () => {
 		await expect(page.getByRole("row").filter({ hasText: /AGATA/ })).toHaveCount(0);
 	});
 
-	test("a deactivated partner is marked and leaves the entry form", async ({
+	test("a deactivated partner is marked and leaves the appointment form", async ({
 		page,
 	}, testInfo) => {
 		const name = uniqueName(testInfo, "Parceira Desativada");
@@ -173,7 +173,7 @@ test.describe("partners", () => {
 		await expect(settingsRow(page, name)).toContainText("Inativo");
 		await expect(activeSwitch(page, name)).toHaveAttribute("aria-checked", "false");
 
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		const offered = await optionTexts(page.getByLabel("Parceiro", { exact: true }));
 		expect(offered).toContain("Parceira A");
 		expect(offered).not.toContain(name);
@@ -183,7 +183,7 @@ test.describe("partners", () => {
 		await activeSwitch(page, name).click();
 		await expect(page.getByText("Parceiro reativado.").first()).toBeVisible();
 		await expect(settingsRow(page, name)).not.toContainText("Inativo");
-		await openNewEntry(page, SLUG);
+		await openNewAppointment(page, SLUG);
 		expect(await optionTexts(page.getByLabel("Parceiro", { exact: true }))).toContain(
 			name,
 		);
@@ -198,18 +198,18 @@ interface NamedList {
 	sample: string;
 	/** The toast after the switch turns the item off. */
 	deactivated: string;
-	/** Reads what the entry form offers for this list. */
+	/** Reads what the appointment form offers for this list. */
 	offered(page: Page): Promise<string[]>;
 }
 
 async function offeredProcedures(page: Page): Promise<string[]> {
-	await openNewEntry(page, SLUG);
+	await openNewAppointment(page, SLUG);
 	return optionTexts(page.getByLabel("Procedimento"));
 }
 
 /** Payment methods only show with "Recebido agora" switched on. */
 async function offeredPaymentMethods(page: Page): Promise<string[]> {
-	await openNewEntry(page, SLUG);
+	await openNewAppointment(page, SLUG);
 	await page.getByRole("switch", { name: "Recebido agora" }).click();
 	return optionTexts(page.getByLabel("Forma de pagamento"));
 }
@@ -282,7 +282,7 @@ for (const list of NAMED_LISTS) {
 			await expect(settingsRow(page, sameKey)).toHaveCount(0);
 		});
 
-		test("a deactivated item is marked and leaves the entry form", async ({
+		test("a deactivated item is marked and leaves the appointment form", async ({
 			page,
 		}, testInfo) => {
 			const name = uniqueName(testInfo, list.sample);

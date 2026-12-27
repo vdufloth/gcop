@@ -1,4 +1,4 @@
-import { commissionRateToFreeze } from "../domain/entry.ts";
+import { commissionRateToFreeze } from "../domain/appointment.ts";
 import type { BasisPoints } from "../domain/money.ts";
 import type { Repositories } from "../ports/index.ts";
 import { DomainError } from "./context.ts";
@@ -19,7 +19,7 @@ function assertNoCommissionOverride(overrideBps: BasisPoints | null | undefined)
 }
 
 /**
- * The commission rate to store on an entry or on other revenue. The partner
+ * The commission rate to store on an appointment or on other revenue. The partner
  * must be of the clinic, and active unless `previous` already had it.
  *
  * Example: `await commissionRateFor(tx, clinicId, { partnerId, commissionRateBps:

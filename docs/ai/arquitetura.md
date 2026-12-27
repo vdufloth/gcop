@@ -53,17 +53,17 @@ paralelo sem editar os mesmos arquivos.
 | Componente usado por mais de uma tela | `components/<nome>.tsx` |
 
 Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
-`patient`, `payer`, `entry`, `receipt`, `other-revenue`, `follow-up`, `chart-of-accounts`, `expense`,
+`patient`, `payer`, `appointment`, `receipt`, `other-revenue`, `follow-up`, `chart-of-accounts`, `expense`,
 `expense-series`, `fixed-cost` (só leitura, até a 11c), mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
 `clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
-`entries`, `receipts`, `other-revenues`, `invoices`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
+`appointments`, `receipts`, `other-revenues`, `invoices`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
 `cash-flow`, `summaries` e `partner-reports`. Casos de uso de atendimento:
-`entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
-`entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
+`appointment-queries.ts` (leituras), `appointment-commands.ts` (criar, editar, excluir) e
+`appointment-inputs.ts` (esquemas de entrada), reexportados por `appointments.ts`; os de
 recebimento em `receipts.ts` (atendimentos importam de `receipts`, nunca o contrário) e os
 de outra receita em `other-revenues.ts` (mesma tabela, porta `otherRevenues` à parte).
 O repasse por parceiro tem uma implementação só, em `core/domain/transfers.ts`, usada
@@ -125,7 +125,7 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `MoneyInput` + `readMoney` | campo em reais digitado como `1.234,56`; valor em centavos |
 | `MonthPicker` + `monthFromSearch` | troca de mês das listas mensais; o mês fica em `?month=` |
 | `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa) |
-| `useClinicOptions`, `useEntryChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
+| `useClinicOptions`, `useAppointmentChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
 | `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
 | `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
@@ -134,8 +134,8 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `StatCards` | fileira de totais em dinheiro |
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de atendimento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
-| `EntryList` | atendimentos como lista de links para o detalhe |
-| `EntryRows` / `EntryTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
+| `AppointmentList` | atendimentos como lista de links para o detalhe |
+| `AppointmentRows` / `AppointmentTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
 | `RecordTable`, `RecordHead`, `LinkedRow` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
 | `WideOrStacked` (`wide-table.tsx`) | tabela em tela larga, cartões no celular; ponto de troca `md`, `lg` ou `xl` (padrão) |
 | `useProgressiveRows` + `LoadMore` | lista carregada inteira mostrada 50 por vez, com rolagem infinita e "Mostrar mais" |
@@ -455,8 +455,8 @@ de `infra/db` muda.
   referência entre tabelas de negócio é chave estrangeira composta
   `(clinic_id, x_id) → pai (clinic_id, id)`. Uma linha não consegue apontar para
   registro de outra clínica, faça a aplicação o que fizer. Tabela nova segue o mesmo
-  padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.entry_id` e
-  `follow_ups.entry_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
+  padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.appointment_id` e
+  `follow_ups.appointment_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
   só `fixed_cost_overrides` acompanha a exclusão do custo fixo. `expenses.series_id`
   aponta para a recorrência (`RESTRICT`) e `(series_id, series_month)` é único: um mês
   não é gerado duas vezes; um CHECK exige os dois juntos ou nenhum.
@@ -832,7 +832,7 @@ acessibilidade.
   `search_name > x OR (search_name = x AND id > y)` (paginação por chave, estável
   e sem `OFFSET`). O cursor é só um id, validado pelo Zod; o nome nunca vai para a
   URL (busca e páginas são POST). Cada página traz o último atendimento e o próximo
-  retorno de seus pacientes em duas consultas agrupadas (`entries.lastAppointments`,
+  retorno de seus pacientes em duas consultas agrupadas (`appointments.lastAppointments`,
   `followUps.nextDueOf`, com `max`/`min` do query builder), sem uma consulta por
   paciente. A lista na tela guarda a busca a que responde (`-patient-search.ts`):
   o cursor só viaja com ela, "Mostrar mais" espera enquanto uma busca está a

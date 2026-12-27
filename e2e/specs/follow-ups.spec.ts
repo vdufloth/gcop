@@ -294,7 +294,7 @@ test("a follow-up planned on the appointment counts the shortcuts from its date"
 	await openPatients(page, SLUG);
 	await searchPatients(page, FOLLOW_UP_ORIGIN.patient);
 	await patientLinks(page, FOLLOW_UP_ORIGIN.patient).click();
-	// The entry itself, not a follow-up planned from it ("Atendimento de
+	// The appointment itself, not a follow-up planned from it ("Atendimento de
 	// 10/03/2027"), which other runs of this test leave on the record.
 	await page
 		.getByRole("link", { name: /10\/03\/2027/ })
@@ -313,9 +313,9 @@ test("a follow-up planned on the appointment counts the shortcuts from its date"
 	await expect(dialog.getByLabel("Data prevista")).toHaveValue("2027-09-10");
 	await fillFollowUp(dialog, { notes });
 	await saveFollowUp(dialog);
-	// The entry lists the follow-ups planned from it.
-	const onEntry = page.getByRole("listitem").filter({ hasText: notes });
-	await expect(onEntry).toContainText("Previsto para 10/09/2027");
+	// The appointment lists the follow-ups planned from it.
+	const onAppointment = page.getByRole("listitem").filter({ hasText: notes });
+	await expect(onAppointment).toContainText("Previsto para 10/09/2027");
 
 	await openFollowUps(page, SLUG);
 	await showTab(page, "Mais adiante");

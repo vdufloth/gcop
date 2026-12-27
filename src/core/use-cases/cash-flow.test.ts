@@ -31,9 +31,11 @@ const MARCH = 2;
 describe("getCashFlow", () => {
 	it("takes receipts in, transfers and expenses out, as the Resumo counts them", async () => {
 		const pix = await createPaymentMethod(app.repos, context, { name: "Pix" });
-		const entryId = await seedAppointment(app, context, mine, { materialCents: 2000 });
+		const appointmentId = await seedAppointment(app, context, mine, {
+			materialCents: 2000,
+		});
 		await registerReceipt(app.repos, context, {
-			entryId,
+			appointmentId,
 			date: "2027-03-10",
 			amountCents: 40_000,
 			paymentMethodId: pix.id,
@@ -75,13 +77,13 @@ describe("getCashFlow", () => {
 	});
 
 	it("shows the tax of the invoices in the month after, January reading December", async () => {
-		const entryId = await seedAppointment(app, context, mine);
-		await seedInvoice(app, context, entryId, { issueDate: "2026-12-31" });
-		await seedInvoice(app, context, entryId, {
+		const appointmentId = await seedAppointment(app, context, mine);
+		await seedInvoice(app, context, appointmentId, { issueDate: "2026-12-31" });
+		await seedInvoice(app, context, appointmentId, {
 			issueDate: "2027-03-01",
 			amountCents: 10_000,
 		});
-		await seedInvoice(app, context, entryId, { issueDate: "2027-12-01" });
+		await seedInvoice(app, context, appointmentId, { issueDate: "2027-12-01" });
 
 		const { taxReference } = await getCashFlow(app.repos, context, { year: 2027 });
 

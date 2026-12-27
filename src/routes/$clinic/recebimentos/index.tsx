@@ -34,7 +34,7 @@ import { getReceipts } from "../../../server/receipts.functions.ts";
 
 interface ReceiptsSearch {
 	month?: string;
-	/** Only what paid entries, or only other revenue. */
+	/** Only what paid appointments, or only other revenue. */
 	source?: ReceiptSource["of"];
 	/** Opens the "registrar recebimento" dialog (shortcut from the home screen). */
 	new?: boolean;
@@ -44,10 +44,16 @@ const SOURCE_OPTIONS = (Object.keys(SOURCE_LABELS) as ReceiptSource["of"][]).map
 	(value) => ({ value, label: SOURCE_LABELS[value] }),
 );
 
+/** `source` from the address; "entry" is what "appointment" was called in links saved before. */
+function sourceFromSearch(value: unknown): ReceiptsSearch["source"] {
+	const source = value === "entry" ? "appointment" : value;
+	return SOURCE_OPTIONS.find((option) => option.value === source)?.value;
+}
+
 export const Route = createFileRoute("/$clinic/recebimentos/")({
 	validateSearch: (search: Record<string, unknown>): ReceiptsSearch => ({
 		month: monthFromSearch(search),
-		source: SOURCE_OPTIONS.find((option) => option.value === search.source)?.value,
+		source: sourceFromSearch(search.source),
 		new: search.new === true || search.new === "true" || undefined,
 	}),
 	loaderDeps: ({ search }) => ({ month: search.month }),

@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { clinicPath, openScreen } from "./screen.ts";
 
 /*
- * Readers and actions of the Configurações screen and of the entry form's
+ * Readers and actions of the Configurações screen and of the appointment form's
  * pickers, by role and label only.
  */
 
@@ -96,8 +96,8 @@ export async function setClinicTaxRate(
 	await expect(page.getByText("Configurações salvas.").first()).toBeVisible();
 }
 
-/** Opens the new-entry form of a clinic. */
-export async function openNewEntry(page: Page, slug: string): Promise<void> {
+/** Opens the new-appointment form of a clinic. */
+export async function openNewAppointment(page: Page, slug: string): Promise<void> {
 	await openScreen(page, clinicPath(slug, "/atendimentos/novo"), "Novo atendimento");
 }
 

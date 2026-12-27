@@ -19,11 +19,11 @@ export interface StatementColumn {
 
 /**
  * The columns of the statement: the fixed ones plus one transfer column per
- * partner of the year and, when entries without a partner carried material,
+ * partner of the year and, when appointments without a partner carried material,
  * one for that material ("Repasse sem parceiro"), so the transfer columns add
  * up to commissions plus material.
  *
- * "Pago a mais" (received beyond the amount of an entry) comes last, only in a
+ * "Pago a mais" (received beyond the amount of an appointment) comes last, only in a
  * year that has some: as in the month's detail, it is not taken off "Em aberto".
  *
  * Example: `statementColumns([{ partnerId, name: "Parceira A" }])` has a
@@ -42,10 +42,10 @@ export function statementColumns(
 	);
 	return [
 		{
-			key: "entries",
+			key: "appointments",
 			label: "Atendimentos",
 			count: true,
-			value: (row) => row.entryCount,
+			value: (row) => row.appointmentCount,
 		},
 		{
 			key: "value",
@@ -77,22 +77,22 @@ const OVERPAID_COLUMN: StatementColumn = {
 };
 
 /**
- * Whether some month of the year received more than an entry's amount.
+ * Whether some month of the year received more than an appointment's amount.
  *
- * Example: `hasOverpayment(statement2027)` → `true` when January has an overpaid entry.
+ * Example: `hasOverpayment(statement2027)` → `true` when January has an overpaid appointment.
  */
 export function hasOverpayment(statement: Pick<YearlyStatement, "months">): boolean {
 	return statement.months.some((month) => month.overpaidCents > 0);
 }
 
 /**
- * Whether a month has nothing at all: no entries, invoices, receipts or expenses.
+ * Whether a month has nothing at all: no appointments, invoices, receipts or expenses.
  *
  * Example: `isQuietMonth(summaryOfAnEmptyMonth)` → `true`.
  */
 export function isQuietMonth(row: SummaryTotals): boolean {
 	return (
-		row.entryCount === 0 &&
+		row.appointmentCount === 0 &&
 		row.invoicedCents === 0 &&
 		row.receivedCents === 0 &&
 		row.expensesCents === 0 &&

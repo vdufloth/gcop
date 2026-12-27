@@ -39,7 +39,7 @@ commit.
 | 13b | Contratos viram outras receitas: recebimento de um pagador, sem lançamento, que pode ficar "a receber"; pagadores em Configurações; `/contratos` redireciona | feito |
 | 13c | Telas e endereços de Lançamentos passam a Atendimentos; `/lancamentos/...` redireciona | feito |
 | 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir"; imposto no mês seguinte no fluxo de caixa; `scripts/verify-revenue-migration.ts` confere os meses antes do deploy | feito |
-| 13e | Código e banco: `entry` → `appointment` | pendente |
+| 13e | Código e banco: `entry` → `appointment` (migration `0010_appointments`, só nomes) | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -214,7 +214,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - quando o navegador abandona um carregamento no meio (navegar de novo antes de a
     tela anterior terminar de carregar), o console do navegador registra "Failed to
     fetch"; nada é mostrado na tela;
-  - `listEntryFollowUps` (caso de uso) ficou sem server function: o detalhe do
+  - `listAppointmentFollowUps` (caso de uso) ficou sem server function: o detalhe do
     lançamento já traz os retornos em uma leitura só;
   - os demais refinamentos de interface apontados na conferência estão em
     `backlog-ui.md`.

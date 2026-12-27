@@ -6,14 +6,14 @@
  * docs/ai/regras-de-negocio.md.
  */
 import {
+	APPOINTMENTS,
 	CURRENT_MONTH,
-	ENTRIES,
 	EXPENSE_CATEGORIES,
 	EXPENSE_SERIES,
 	FOLLOW_UP_ALERT_DAYS,
 	FOLLOW_UPS,
 	INVOICES,
-	type ModelEntry,
+	type ModelAppointment,
 	type ModelFollowUp,
 	type ModelInvoice,
 	type ModelReceipt,
@@ -27,7 +27,7 @@ import {
 	TODAY,
 } from "./dataset.ts";
 
-/** A partner's key, or "none" for material of entries without partner. */
+/** A partner's key, or "none" for material of appointments without partner. */
 export type TransferKey = PartnerKey | "none";
 
 /** amount × rate, rounded to the cent (half up; amounts are never negative). */
@@ -39,10 +39,11 @@ function sum(values: number[]): number {
 	return values.reduce((total, value) => total + value, 0);
 }
 
-function entryOf(key: string): ModelEntry {
-	const entry = ENTRIES.find((each) => each.key === key);
-	if (!entry) throw new Error(`Unknown entry "${key}"; expected a key of ENTRIES.`);
-	return entry;
+function appointmentOf(key: string): ModelAppointment {
+	const appointment = APPOINTMENTS.find((each) => each.key === key);
+	if (!appointment)
+		throw new Error(`Unknown appointment "${key}"; expected a key of APPOINTMENTS.`);
+	return appointment;
 }
 
 function partnerRate(key: PartnerKey): number {
@@ -51,18 +52,18 @@ function partnerRate(key: PartnerKey): number {
 	return partner.rateBps;
 }
 
-/** The terms the entry has now, after the edit when there was one. */
-export function currentTerms(entry: ModelEntry): {
+/** The terms the appointment has now, after the edit when there was one. */
+export function currentTerms(appointment: ModelAppointment): {
 	partner: PartnerKey | null;
 	invoice: boolean;
 	commissionBps: number;
 } {
-	const partner = entry.editAfterFirstReceipt?.partner ?? entry.partner;
-	const invoice = entry.editAfterFirstReceipt?.invoice ?? entry.invoice;
+	const partner = appointment.editAfterFirstReceipt?.partner ?? appointment.partner;
+	const invoice = appointment.editAfterFirstReceipt?.invoice ?? appointment.invoice;
 	if (partner === null) return { partner, invoice, commissionBps: 0 };
 	// A new partner brings her current rate; a typed rate stays with the first partner.
-	const moved = partner !== entry.partner;
-	const typed = moved ? undefined : entry.typedCommissionBps;
+	const moved = partner !== appointment.partner;
+	const typed = moved ? undefined : appointment.typedCommissionBps;
 	return { partner, invoice, commissionBps: typed ?? partnerRate(partner) };
 }
 
@@ -73,14 +74,14 @@ export interface Forecast {
 	profit: number;
 }
 
-/** Forecast of an entry: tax only with invoice, commission on the gross amount. */
+/** Forecast of an appointment: tax only with invoice, commission on the gross amount. */
 export function forecastOf(key: string): Forecast {
-	const entry = entryOf(key);
-	const terms = currentTerms(entry);
-	const tax = terms.invoice ? share(entry.amount, TAX_RATE_BPS) : 0;
-	const commission = share(entry.amount, terms.commissionBps);
-	const transfer = commission + entry.material;
-	return { tax, commission, transfer, profit: entry.amount - tax - transfer };
+	const appointment = appointmentOf(key);
+	const terms = currentTerms(appointment);
+	const tax = terms.invoice ? share(appointment.amount, TAX_RATE_BPS) : 0;
+	const commission = share(appointment.amount, terms.commissionBps);
+	const transfer = commission + appointment.material;
+	return { tax, commission, transfer, profit: appointment.amount - tax - transfer };
 }
 
 export interface Settlement {
@@ -90,16 +91,16 @@ export interface Settlement {
 	status: "Em aberto" | "Parcial" | "Pago";
 }
 
-function settle(entry: ModelEntry): Settlement {
-	const received = sum(entry.receipts.map((receipt) => receipt.amount));
-	const open = Math.max(0, entry.amount - received);
-	const overpaid = Math.max(0, received - entry.amount);
+function settle(appointment: ModelAppointment): Settlement {
+	const received = sum(appointment.receipts.map((receipt) => receipt.amount));
+	const open = Math.max(0, appointment.amount - received);
+	const overpaid = Math.max(0, received - appointment.amount);
 	const status = received <= 0 ? "Em aberto" : open === 0 ? "Pago" : "Parcial";
 	return { received, open, overpaid, status };
 }
 
 export function settlementOf(key: string): Settlement {
-	return settle(entryOf(key));
+	return settle(appointmentOf(key));
 }
 
 /** Commission of one receipt, from the terms it froze. */
@@ -126,17 +127,19 @@ export interface PendingInvoice {
 }
 
 /**
- * What is marked "com nota" and its invoices do not cover: entries up to today
+ * What is marked "com nota" and its invoices do not cover: appointments up to today
  * and other revenue, received or not. The oldest first.
  */
 export function pendingInvoices(): PendingInvoice[] {
 	const sources = [
-		...ENTRIES.filter((entry) => entry.date <= TODAY).map((entry) => ({
-			key: entry.key,
-			date: entry.date,
-			amount: entry.amount,
-			invoice: currentTerms(entry).invoice,
-		})),
+		...APPOINTMENTS.filter((appointment) => appointment.date <= TODAY).map(
+			(appointment) => ({
+				key: appointment.key,
+				date: appointment.date,
+				amount: appointment.amount,
+				invoice: currentTerms(appointment).invoice,
+			}),
+		),
 		...OTHER_REVENUES.map((revenue) => ({
 			key: revenue.key,
 			date: revenue.expected ?? revenue.date ?? "",
@@ -162,9 +165,12 @@ function arrivedRevenues(): (ModelReceipt & { key: string })[] {
 	);
 }
 
-/** Every receipt: those of the entries, then other revenue that arrived. */
+/** Every receipt: those of the appointments, then other revenue that arrived. */
 function allReceipts(): ModelReceipt[] {
-	return [...ENTRIES.flatMap((entry) => entry.receipts), ...arrivedRevenues()];
+	return [
+		...APPOINTMENTS.flatMap((appointment) => appointment.receipts),
+		...arrivedRevenues(),
+	];
 }
 
 /** Other revenue still to arrive, the earliest expected first. */
@@ -174,14 +180,14 @@ export function expectedRevenues(): (ModelRevenue & { overdue: boolean })[] {
 		.sort((a, b) => (a.expected ?? "").localeCompare(b.expected ?? ""));
 }
 
-/** Entries that still have a balance, oldest first. */
-export function openEntries(): { key: string; open: number }[] {
-	return ENTRIES.map((entry) => ({
-		key: entry.key,
-		date: entry.date,
-		...settle(entry),
+/** Appointments that still have a balance, oldest first. */
+export function openAppointments(): { key: string; open: number }[] {
+	return APPOINTMENTS.map((appointment) => ({
+		key: appointment.key,
+		date: appointment.date,
+		...settle(appointment),
 	}))
-		.filter((entry) => entry.open > 0)
+		.filter((appointment) => appointment.open > 0)
 		.sort((a, b) => a.date.localeCompare(b.date))
 		.map(({ key, open }) => ({ key, open }));
 }
@@ -411,7 +417,7 @@ export interface TransferLine {
 
 export interface MonthSummary {
 	month: string;
-	entries: number;
+	appointments: number;
 	/** "Valor dos atendimentos": received or not. */
 	value: number;
 	/** "Faturamento": the invoices issued in the month. */
@@ -438,18 +444,18 @@ function lineOf(summary: MonthSummary, key: TransferKey): TransferLine {
 	return line;
 }
 
-function addEntry(summary: MonthSummary, entry: ModelEntry): void {
-	const settled = settle(entry);
-	summary.entries += 1;
-	summary.value += entry.amount;
+function addAppointment(summary: MonthSummary, appointment: ModelAppointment): void {
+	const settled = settle(appointment);
+	summary.appointments += 1;
+	summary.value += appointment.amount;
 	summary.open += settled.open;
 	summary.overpaid += settled.overpaid;
-	summary.material += entry.material;
-	if (entry.material === 0) return;
-	// Material goes whole to the entry's current partner, in the entry's month.
-	const line = lineOf(summary, currentTerms(entry).partner ?? "none");
-	line.material += entry.material;
-	line.total += entry.material;
+	summary.material += appointment.material;
+	if (appointment.material === 0) return;
+	// Material goes whole to the appointment's current partner, in the appointment's month.
+	const line = lineOf(summary, currentTerms(appointment).partner ?? "none");
+	line.material += appointment.material;
+	line.total += appointment.material;
 }
 
 function addReceipt(summary: MonthSummary, receipt: ModelReceipt): void {
@@ -463,13 +469,13 @@ function addReceipt(summary: MonthSummary, receipt: ModelReceipt): void {
 }
 
 /**
- * The monthly summary: entries by their date, money by the receipt's date,
+ * The monthly summary: appointments by their date, money by the receipt's date,
  * revenue and tax by the invoice's.
  */
 export function monthSummary(month: string): MonthSummary {
 	const summary: MonthSummary = {
 		month,
-		entries: 0,
+		appointments: 0,
 		value: 0,
 		revenue: 0,
 		open: 0,
@@ -485,8 +491,8 @@ export function monthSummary(month: string): MonthSummary {
 		netProfit: 0,
 		forecast: month > CURRENT_MONTH,
 	};
-	for (const entry of ENTRIES) {
-		if (entry.date.startsWith(month)) addEntry(summary, entry);
+	for (const appointment of APPOINTMENTS) {
+		if (appointment.date.startsWith(month)) addAppointment(summary, appointment);
 	}
 	for (const receipt of allReceipts()) {
 		if (receipt.date.startsWith(month)) addReceipt(summary, receipt);
@@ -507,7 +513,7 @@ export type YearTotals = Omit<MonthSummary, "month" | "forecast" | "transfers"> 
 };
 
 const SUMMED: (keyof YearTotals & keyof MonthSummary)[] = [
-	"entries",
+	"appointments",
 	"value",
 	"revenue",
 	"open",
@@ -524,7 +530,7 @@ const SUMMED: (keyof YearTotals & keyof MonthSummary)[] = [
 
 function emptyTotals(): YearTotals {
 	return {
-		entries: 0,
+		appointments: 0,
 		value: 0,
 		revenue: 0,
 		open: 0,
@@ -558,7 +564,7 @@ export interface YearStatement {
 	/** The last month in the totals. */
 	totalsThrough: string | null;
 	/**
-	 * Some month received more than an entry's amount: the table then has a
+	 * Some month received more than an appointment's amount: the table then has a
 	 * last column, "Pago a mais", which "Em aberto" does not net.
 	 */
 	overpaid: boolean;
@@ -588,7 +594,7 @@ export function transferKeysOf(months: MonthSummary[]): TransferKey[] {
 }
 
 export interface CommissionLine {
-	/** The key of the entry or of the other revenue. */
+	/** The key of the appointment or of the other revenue. */
 	key: string;
 	receivedOn: string;
 	amount: number;
@@ -598,19 +604,19 @@ export interface CommissionLine {
 
 export interface PartnerReport {
 	commissions: CommissionLine[];
-	materials: { entry: string; amount: number }[];
+	materials: { appointment: string; amount: number }[];
 	commissionTotal: number;
 	materialTotal: number;
 	total: number;
 }
 
-/** A partner's statement of a month: receipts frozen with her, material of her entries. */
+/** A partner's statement of a month: receipts frozen with her, material of her appointments. */
 export function partnerReport(partner: PartnerKey, month: string): PartnerReport {
 	const commissions: CommissionLine[] = [];
-	const materials: { entry: string; amount: number }[] = [];
+	const materials: { appointment: string; amount: number }[] = [];
 	const paid = [
-		...ENTRIES.flatMap((entry) =>
-			entry.receipts.map((receipt) => ({ ...receipt, key: entry.key })),
+		...APPOINTMENTS.flatMap((appointment) =>
+			appointment.receipts.map((receipt) => ({ ...receipt, key: appointment.key })),
 		),
 		...arrivedRevenues(),
 	];
@@ -625,10 +631,10 @@ export function partnerReport(partner: PartnerKey, month: string): PartnerReport
 		});
 	}
 	commissions.sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
-	for (const entry of ENTRIES) {
-		const hers = currentTerms(entry).partner === partner;
-		if (hers && entry.material > 0 && entry.date.startsWith(month)) {
-			materials.push({ entry: entry.key, amount: entry.material });
+	for (const appointment of APPOINTMENTS) {
+		const hers = currentTerms(appointment).partner === partner;
+		if (hers && appointment.material > 0 && appointment.date.startsWith(month)) {
+			materials.push({ appointment: appointment.key, amount: appointment.material });
 		}
 	}
 	const commissionTotal = sum(commissions.map((line) => line.commission));
@@ -684,9 +690,9 @@ export interface PatientVisits {
 }
 
 export function patientVisits(patient: PatientKey): PatientVisits {
-	const visits = ENTRIES.filter(
-		(entry) => entry.patient === patient && entry.date <= TODAY,
-	).map((entry) => entry.date);
+	const visits = APPOINTMENTS.filter(
+		(appointment) => appointment.patient === patient && appointment.date <= TODAY,
+	).map((appointment) => appointment.date);
 	const open = FOLLOW_UPS.filter(
 		(followUp) => followUp.patient === patient && followUpGroupOf(followUp) !== "done",
 	);
@@ -718,8 +724,10 @@ export interface SourceLine {
 	received: number;
 }
 
-/** What came in in a month, from entries and from other revenue. */
-export function receivedBySource(month: string): Record<"entry" | "other", SourceLine> {
+/** What came in in a month, from appointments and from other revenue. */
+export function receivedBySource(
+	month: string,
+): Record<"appointment" | "other", SourceLine> {
 	const lineFor = (receipts: ModelReceipt[]): SourceLine => {
 		const ofMonth = receipts.filter((receipt) => receipt.date.startsWith(month));
 		return {
@@ -728,21 +736,24 @@ export function receivedBySource(month: string): Record<"entry" | "other", Sourc
 		};
 	};
 	return {
-		entry: lineFor(ENTRIES.flatMap((entry) => entry.receipts)),
+		appointment: lineFor(APPOINTMENTS.flatMap((appointment) => appointment.receipts)),
 		other: lineFor(arrivedRevenues()),
 	};
 }
 
-/** Value of the month's entries per procedure label: `{ Limpeza: { entries, billed } }`. */
+/** Value of the month's appointments per procedure label: `{ Limpeza: { appointments, billed } }`. */
 export function valueByProcedure(
 	month: string,
-): Record<string, { entries: number; billed: number }> {
-	const lines: Record<string, { entries: number; billed: number }> = {};
-	for (const entry of ENTRIES) {
-		if (!entry.date.startsWith(month)) continue;
-		const label = entry.procedure ?? "Sem procedimento";
-		const line = lines[label] ?? { entries: 0, billed: 0 };
-		lines[label] = { entries: line.entries + 1, billed: line.billed + entry.amount };
+): Record<string, { appointments: number; billed: number }> {
+	const lines: Record<string, { appointments: number; billed: number }> = {};
+	for (const appointment of APPOINTMENTS) {
+		if (!appointment.date.startsWith(month)) continue;
+		const label = appointment.procedure ?? "Sem procedimento";
+		const line = lines[label] ?? { appointments: 0, billed: 0 };
+		lines[label] = {
+			appointments: line.appointments + 1,
+			billed: line.billed + appointment.amount,
+		};
 	}
 	return lines;
 }

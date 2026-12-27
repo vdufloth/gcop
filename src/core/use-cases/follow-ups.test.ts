@@ -7,15 +7,15 @@ import {
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, TEST_NOW, type TestApp } from "../../test-support/test-app.ts";
 import { newId } from "../domain/id.ts";
+import { deleteAppointment, getAppointment } from "./appointments.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
-import { deleteEntry, getEntry } from "./entries.ts";
 import {
 	type CreateFollowUpInput,
 	countOverdueFollowUps,
 	createFollowUp,
 	deleteFollowUp,
 	followUpAlerts,
-	listEntryFollowUps,
+	listAppointmentFollowUps,
 	listFollowUps,
 	listPatientFollowUps,
 	updateFollowUp,
@@ -55,7 +55,7 @@ describe("createFollowUp", () => {
 		expect(await stored(id)).toEqual({
 			id,
 			patientId: mine.patientId,
-			entryId: null,
+			appointmentId: null,
 			dueDate: null,
 			status: "unscheduled",
 			notes: "Reavaliar selante",
@@ -64,29 +64,37 @@ describe("createFollowUp", () => {
 	});
 
 	it("takes the patient from the origin appointment", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		const { id } = await createFollowUp(app.repos, context, {
-			entryId,
+			appointmentId,
 			dueDate: "2027-09-10",
 			status: "scheduled",
 		});
 		expect(await stored(id)).toMatchObject({
 			patientId: mine.patientId,
-			entryId,
+			appointmentId,
 			dueDate: "2027-09-10",
 			status: "scheduled",
 		});
 	});
 
-	it("refuses an origin entry of another patient", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+	it("refuses an origin appointment of another patient", async () => {
+		const appointmentId = await seedAppointment(app, context, mine);
 		const someoneElse = await seedPatient(app, context, "Paciente Dois");
 		await expect(
-			createFollowUp(app.repos, context, { entryId, patientId: someoneElse }),
+			createFollowUp(app.repos, context, { appointmentId, patientId: someoneElse }),
 		).rejects.toThrow("O atendimento é de outro paciente.");
 	});
 
-	it("needs a patient or an entry", async () => {
+	it("refuses the old name of the appointment instead of losing the link", async () => {
+		const appointmentId = await seedAppointment(app, context, mine);
+		const old = { patientId: mine.patientId, entryId: appointmentId };
+		await expect(
+			createFollowUp(app.repos, context, old as unknown as { patientId: string }),
+		).rejects.toThrow("Recarregue a página");
+	});
+
+	it("needs a patient or an appointment", async () => {
 		await expect(createFollowUp(app.repos, context, {})).rejects.toThrow(
 			"Escolha o paciente.",
 		);
@@ -95,8 +103,8 @@ describe("createFollowUp", () => {
 	it("refuses an inactive patient", async () => {
 		await setPatientActive(app.repos, context, { id: mine.patientId, active: false });
 		await expect(plan()).rejects.toThrow("Este paciente está inativo.");
-		const entryId = await seedAppointmentOfInactive();
-		await expect(createFollowUp(app.repos, context, { entryId })).rejects.toThrow(
+		const appointmentId = await seedAppointmentOfInactive();
+		await expect(createFollowUp(app.repos, context, { appointmentId })).rejects.toThrow(
 			"Este paciente está inativo.",
 		);
 	});
@@ -104,9 +112,9 @@ describe("createFollowUp", () => {
 	/** An appointment made while the patient was active, who is inactive again after. */
 	async function seedAppointmentOfInactive(): Promise<string> {
 		await setPatientActive(app.repos, context, { id: mine.patientId, active: true });
-		const entryId = await seedAppointment(app, context, mine);
+		const appointmentId = await seedAppointment(app, context, mine);
 		await setPatientActive(app.repos, context, { id: mine.patientId, active: false });
-		return entryId;
+		return appointmentId;
 	}
 
 	it("refuses 'scheduled' without a date, a new follow-up already closed and bad dates", async () => {
@@ -215,19 +223,19 @@ describe("updateFollowUp", () => {
 });
 
 describe("deleteFollowUp", () => {
-	it("removes it, and frees the entry and the patient to be deleted", async () => {
+	it("removes it, and frees the appointment and the patient to be deleted", async () => {
 		const patientId = await seedPatient(app, context, "Paciente Dois");
-		const entryId = await seedAppointment(app, context, mine, { patientId });
-		const { id } = await createFollowUp(app.repos, context, { entryId });
-		await expect(deleteEntry(app.repos, context, { id: entryId })).rejects.toThrow(
-			"Este atendimento tem retornos vinculados.",
-		);
-		const detail = await getEntry(app.repos, context, { id: entryId });
+		const appointmentId = await seedAppointment(app, context, mine, { patientId });
+		const { id } = await createFollowUp(app.repos, context, { appointmentId });
+		await expect(
+			deleteAppointment(app.repos, context, { id: appointmentId }),
+		).rejects.toThrow("Este atendimento tem retornos vinculados.");
+		const detail = await getAppointment(app.repos, context, { id: appointmentId });
 		expect(detail.followUps.map((followUp) => followUp.id)).toEqual([id]);
 
 		await deleteFollowUp(app.repos, context, { id });
 		expect(await stored(id)).toBeNull();
-		await deleteEntry(app.repos, context, { id: entryId });
+		await deleteAppointment(app.repos, context, { id: appointmentId });
 		await deletePatient(app.repos, context, { id: patientId });
 	});
 
@@ -323,13 +331,14 @@ describe("listFollowUps", () => {
 			],
 			allowDuplicate: true,
 		});
-		const entryId = await seedAppointment(app, context, mine, {
+		const appointmentId = await seedAppointment(app, context, mine, {
 			notes: "Aplicação de flúor",
 		});
-		await createFollowUp(app.repos, context, { entryId, dueDate: "2027-03-20" });
+		await createFollowUp(app.repos, context, { appointmentId, dueDate: "2027-03-20" });
 		await plan({ dueDate: "2027-03-21" });
-		const [fromEntry, direct] = (await listFollowUps(app.repos, context)).upcoming;
-		expect(fromEntry).toMatchObject({
+		const [fromAppointment, direct] = (await listFollowUps(app.repos, context))
+			.upcoming;
+		expect(fromAppointment).toMatchObject({
 			patientName: "Paciente Teste",
 			guardianName: "Responsável Teste",
 			whatsAppUrl: "https://wa.me/5511987654321",
@@ -397,10 +406,10 @@ describe("listFollowUps", () => {
 		]);
 	});
 
-	it("lists the follow-ups of a patient and of an entry, newest first", async () => {
-		const entryId = await seedAppointment(app, context, mine);
+	it("lists the follow-ups of a patient and of an appointment, newest first", async () => {
+		const appointmentId = await seedAppointment(app, context, mine);
 		const first = await plan({ dueDate: "2027-04-01" });
-		const { id: second } = await createFollowUp(app.repos, context, { entryId });
+		const { id: second } = await createFollowUp(app.repos, context, { appointmentId });
 		const someoneElse = await seedPatient(app, context, "Paciente Dois");
 		await plan({ patientId: someoneElse });
 
@@ -408,19 +417,21 @@ describe("listFollowUps", () => {
 			patientId: mine.patientId,
 		});
 		expect(ofPatient.map((item) => item.id).sort()).toEqual([first, second].sort());
-		const ofEntry = await listEntryFollowUps(app.repos, context, { entryId });
-		expect(ofEntry.map((item) => item.id)).toEqual([second]);
+		const ofAppointment = await listAppointmentFollowUps(app.repos, context, {
+			appointmentId,
+		});
+		expect(ofAppointment.map((item) => item.id)).toEqual([second]);
 	});
 });
 
 describe("tenant isolation", () => {
 	let id: string;
-	let entryId: string;
+	let appointmentId: string;
 
 	beforeEach(async () => {
-		entryId = await seedAppointment(app, context, mine);
+		appointmentId = await seedAppointment(app, context, mine);
 		({ id } = await createFollowUp(app.repos, context, {
-			entryId,
+			appointmentId,
 			dueDate: "2027-03-01",
 		}));
 	});
@@ -433,7 +444,7 @@ describe("tenant isolation", () => {
 			listPatientFollowUps(app.repos, other, { patientId: mine.patientId }),
 		).rejects.toMatchObject({ code: "not_found" });
 		await expect(
-			listEntryFollowUps(app.repos, other, { entryId }),
+			listAppointmentFollowUps(app.repos, other, { appointmentId }),
 		).rejects.toMatchObject({ code: "not_found" });
 	});
 
@@ -453,11 +464,11 @@ describe("tenant isolation", () => {
 		expect(await stored(id)).toMatchObject({ status: "unscheduled", version: 1 });
 	});
 
-	it("refuses a patient or an entry of another clinic", async () => {
+	it("refuses a patient or an appointment of another clinic", async () => {
 		await expect(
 			createFollowUp(app.repos, other, { patientId: mine.patientId }),
 		).rejects.toThrow("Paciente não encontrado.");
-		await expect(createFollowUp(app.repos, other, { entryId })).rejects.toThrow(
+		await expect(createFollowUp(app.repos, other, { appointmentId })).rejects.toThrow(
 			"Atendimento não encontrado.",
 		);
 		expect(await app.repos.followUps.count(other.clinic.id, {})).toBe(0);
@@ -476,7 +487,7 @@ describe("tenant isolation", () => {
 			app.repos.followUps.insert(other.clinic.id, {
 				id: newId(),
 				patientId: mine.patientId,
-				entryId: null,
+				appointmentId: null,
 				dueDate: null,
 				status: "unscheduled",
 				notes: null,

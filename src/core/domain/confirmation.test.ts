@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+	appointmentConcerns,
 	concernsKey,
-	entryConcerns,
 	mustConfirm,
 	receiptConcerns,
 } from "./confirmation.ts";
@@ -21,7 +21,7 @@ describe("receiptConcerns", () => {
 		]);
 	});
 
-	it("treats an already overpaid entry as having no balance", () => {
+	it("treats an already overpaid appointment as having no balance", () => {
 		expect(
 			receiptConcerns({ ...receipt, balanceCents: -500, amountCents: 100 }),
 		).toEqual([{ kind: "overpayment", excessCents: 100, balanceCents: 0 }]);
@@ -39,17 +39,22 @@ describe("receiptConcerns", () => {
 	});
 });
 
-describe("entryConcerns", () => {
-	const entry = { amountCents: 40_000, receivedCents: 30_000, date: today, today };
+describe("appointmentConcerns", () => {
+	const appointment = {
+		amountCents: 40_000,
+		receivedCents: 30_000,
+		date: today,
+		today,
+	};
 
 	it("has nothing to say while the amount covers what was received", () => {
-		expect(entryConcerns(entry)).toEqual([]);
-		expect(entryConcerns({ ...entry, amountCents: 30_000 })).toEqual([]);
+		expect(appointmentConcerns(appointment)).toEqual([]);
+		expect(appointmentConcerns({ ...appointment, amountCents: 30_000 })).toEqual([]);
 	});
 
 	it("warns when the amount goes below what was received", () => {
 		expect(
-			entryConcerns({ ...entry, amountCents: 25_000, date: "2030-01-01" }),
+			appointmentConcerns({ ...appointment, amountCents: 25_000, date: "2030-01-01" }),
 		).toEqual([
 			{ kind: "overpayment", excessCents: 5000, balanceCents: 0 },
 			{ kind: "far-date", date: "2030-01-01" },
@@ -97,9 +102,9 @@ describe("mustConfirm", () => {
 	describe("dates the save refuses anyway", () => {
 		it("are not asked about: the refusal has its own message", () => {
 			const input = { amountCents: 100, receivedCents: 0, today: "2027-03-15" };
-			expect(entryConcerns({ ...input, date: "1999-12-31" })).toEqual([]);
-			expect(entryConcerns({ ...input, date: "2032-03-16" })).toEqual([]);
-			expect(entryConcerns({ ...input, date: "2032-03-15" })).toHaveLength(1);
+			expect(appointmentConcerns({ ...input, date: "1999-12-31" })).toEqual([]);
+			expect(appointmentConcerns({ ...input, date: "2032-03-16" })).toEqual([]);
+			expect(appointmentConcerns({ ...input, date: "2032-03-15" })).toHaveLength(1);
 		});
 	});
 });

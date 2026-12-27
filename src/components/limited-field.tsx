@@ -90,7 +90,7 @@ export function LimitedInput({
  * A `Textarea` with a character limit and its counter. It grows with the
  * text up to a height, then scrolls inside (the dialog's buttons stay close).
  *
- * Example: `<LimitedTextarea id="entry-notes" name="notes" limit={TEXT_LIMITS.text} />`.
+ * Example: `<LimitedTextarea id="appointment-notes" name="notes" limit={TEXT_LIMITS.text} />`.
  */
 export function LimitedTextarea({
 	limit,

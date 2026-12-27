@@ -7,8 +7,12 @@ import {
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import {
+	createAppointment,
+	getAppointment,
+	updateAppointment,
+} from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, getEntry, updateEntry } from "./entries.ts";
 import { createFollowUp, listPatientFollowUps } from "./follow-ups.ts";
 import {
 	createPatient,
@@ -93,7 +97,7 @@ describe("deactivating and deleting a patient", () => {
 		});
 	});
 
-	it("refuses to delete a patient with entries or follow-ups", async () => {
+	it("refuses to delete a patient with appointments or follow-ups", async () => {
 		await seedAppointment(app, context, mine);
 		const refusal =
 			"Este paciente tem atendimentos, retornos, fichas de saúde, anotações clínicas ou odontograma. Desative-o em vez de excluir.";
@@ -107,7 +111,7 @@ describe("deactivating and deleting a patient", () => {
 		const withFollowUp = await seedPatient(app, context, "Paciente Retorno");
 		await app.seedFollowUp(context.clinic.id, {
 			patientId: withFollowUp,
-			entryId: null,
+			appointmentId: null,
 		});
 		await expect(
 			deletePatient(app.repos, context, { id: withFollowUp }),
@@ -123,7 +127,7 @@ describe("deactivating and deleting a patient", () => {
 	});
 
 	it("keeps the open follow-ups of a deactivated patient unless asked to close them", async () => {
-		const open = { patientId: mine.patientId, entryId: null };
+		const open = { patientId: mine.patientId, appointmentId: null };
 		await app.seedFollowUp(context.clinic.id, open);
 		await app.seedFollowUp(context.clinic.id, { ...open, status: "scheduled" });
 		await app.seedFollowUp(context.clinic.id, { ...open, status: "attended" });
@@ -156,11 +160,11 @@ describe("deactivating and deleting a patient", () => {
 		const someoneElse = await seedPatient(app, context, "Paciente Dois");
 		const kept = await app.seedFollowUp(context.clinic.id, {
 			patientId: someoneElse,
-			entryId: null,
+			appointmentId: null,
 		});
 		const closed = await app.seedFollowUp(context.clinic.id, {
 			patientId: mine.patientId,
-			entryId: null,
+			appointmentId: null,
 		});
 		await setPatientActive(app.repos, context, {
 			id: mine.patientId,
@@ -172,18 +176,20 @@ describe("deactivating and deleting a patient", () => {
 		expect(await find(closed)).toMatchObject({ status: "dropped", version: 2 });
 	});
 
-	it("refuses an inactive patient on a new entry but keeps old entries editable", async () => {
+	it("refuses an inactive patient on a new appointment but keeps old appointments editable", async () => {
 		const id = await seedAppointment(app, context, mine);
 		await setPatientActive(app.repos, context, { id: mine.patientId, active: false });
-		await expect(createEntry(app.repos, context, appointmentOf(mine))).rejects.toThrow(
-			"Esse paciente está inativo.",
-		);
-		await updateEntry(app.repos, context, {
+		await expect(
+			createAppointment(app.repos, context, appointmentOf(mine)),
+		).rejects.toThrow("Esse paciente está inativo.");
+		await updateAppointment(app.repos, context, {
 			id,
 			version: 1,
 			...appointmentOf(mine, { amountCents: 45_000 }),
 		});
-		expect((await getEntry(app.repos, context, { id })).entry.amountCents).toBe(45_000);
+		expect(
+			(await getAppointment(app.repos, context, { id })).appointment.amountCents,
+		).toBe(45_000);
 	});
 
 	it("does not let another clinic deactivate or delete a patient", async () => {
@@ -276,7 +282,7 @@ describe("the registry list's activity columns", () => {
 			dueDate: "2027-03-20",
 		});
 		const [visits, nextDue] = await Promise.all([
-			app.repos.entries.lastAppointments(
+			app.repos.appointments.lastAppointments(
 				context.clinic.id,
 				[theirs.patientId],
 				"2027-03-15",

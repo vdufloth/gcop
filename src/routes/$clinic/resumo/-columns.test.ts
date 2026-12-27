@@ -12,7 +12,7 @@ import {
 const terms = { commissionRateBps: 4000 };
 const march = monthlySummary({
 	month: "2027-03",
-	entries: [
+	appointments: [
 		{
 			date: "2027-03-10",
 			partnerId: "p1",
@@ -75,7 +75,7 @@ describe("statementColumns", () => {
 });
 
 describe("hasOverpayment", () => {
-	it("tells whether some month received more than an entry's amount", () => {
+	it("tells whether some month received more than an appointment's amount", () => {
 		expect(hasOverpayment({ months: [{ ...march, forecast: false }] })).toBe(false);
 		expect(
 			hasOverpayment({ months: [{ ...march, overpaidCents: 1, forecast: false }] }),
@@ -86,7 +86,7 @@ describe("hasOverpayment", () => {
 describe("isQuietMonth", () => {
 	const empty = monthlySummary({
 		month: "2027-04",
-		entries: [],
+		appointments: [],
 		receipts: [],
 		invoices: [],
 		expensesCents: 0,

@@ -61,7 +61,7 @@ export async function updatePayer(
 	});
 }
 
-/** Inactive payers leave the pickers but stay on their entries. */
+/** Inactive payers leave the pickers but stay on their appointments. */
 export async function setPayerActive(
 	repos: Repos,
 	context: ClinicContext,

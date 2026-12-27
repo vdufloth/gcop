@@ -35,11 +35,11 @@ import {
 
 type ReadRepos = Pick<Repositories, "followUps">;
 type WriteRepos = Pick<Repositories, "transaction">;
-type LinkRepos = Pick<Repositories, "patients" | "entries">;
+type LinkRepos = Pick<Repositories, "patients" | "appointments">;
 
 const NOT_FOUND = "Retorno não encontrado.";
 const PATIENT_NOT_FOUND = "Paciente não encontrado.";
-const ENTRY_NOT_FOUND = "Atendimento não encontrado.";
+const APPOINTMENT_NOT_FOUND = "Atendimento não encontrado.";
 const PATIENT = {
 	missing: PATIENT_NOT_FOUND,
 	inactive: "Este paciente está inativo. Reative o cadastro para agendar um retorno.",
@@ -63,7 +63,12 @@ export const createFollowUpInput = z.object({
 	id: clientId,
 	/** Either the patient or the appointment the follow-up comes from. */
 	patientId: optionalId,
-	entryId: optionalId,
+	appointmentId: optionalId,
+	/**
+	 * The name of `appointmentId` up to phase 13d. A page opened before that
+	 * deploy still sends it: ignored, the follow-up would lose its appointment.
+	 */
+	entryId: z.never({ error: "O app foi atualizado. Recarregue a página." }).optional(),
 	dueDate: optionalDueDate,
 	/** A new follow-up is open: "unscheduled" unless the visit is already booked. */
 	status: z
@@ -80,13 +85,13 @@ export const updateFollowUpInput = z.object({
 });
 export const followUpIdInput = z.object({ id: recordId });
 export const patientFollowUpsInput = z.object({ patientId: recordId });
-export const entryFollowUpsInput = z.object({ entryId: recordId });
+export const appointmentFollowUpsInput = z.object({ appointmentId: recordId });
 
 export type CreateFollowUpInput = z.input<typeof createFollowUpInput>;
 export type UpdateFollowUpInput = z.input<typeof updateFollowUpInput>;
 export type FollowUpIdInput = z.input<typeof followUpIdInput>;
 export type PatientFollowUpsInput = z.input<typeof patientFollowUpsInput>;
-export type EntryFollowUpsInput = z.input<typeof entryFollowUpsInput>;
+export type AppointmentFollowUpsInput = z.input<typeof appointmentFollowUpsInput>;
 
 /** A follow-up as the screens show it, with what today makes of it. */
 export interface FollowUpView extends FollowUpListItem {
@@ -269,17 +274,20 @@ export async function listPatientFollowUps(
 	return found.map(viewer(context));
 }
 
-/** The follow-ups that came from one entry, newest first. */
-export async function listEntryFollowUps(
-	repos: ReadRepos & Pick<Repositories, "entries">,
+/** The follow-ups that came from one appointment, newest first. */
+export async function listAppointmentFollowUps(
+	repos: ReadRepos & Pick<Repositories, "appointments">,
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<FollowUpView[]> {
-	const { entryId } = entryFollowUpsInput.parse(rawInput);
-	const entry = await repos.entries.findById(context.clinic.id, entryId);
-	if (!entry) throw new DomainError("not_found", ENTRY_NOT_FOUND);
+	const { appointmentId } = appointmentFollowUpsInput.parse(rawInput);
+	const appointment = await repos.appointments.findById(
+		context.clinic.id,
+		appointmentId,
+	);
+	if (!appointment) throw new DomainError("not_found", APPOINTMENT_NOT_FOUND);
 	const found = await repos.followUps.list(context.clinic.id, {
-		entryId,
+		appointmentId,
 		order: "created",
 	});
 	return found.map(viewer(context));
@@ -296,37 +304,37 @@ function assertSchedulable(status: FollowUpStatus, dueDate: IsoDate | null): voi
 }
 
 /**
- * The patient a new follow-up is for: the one of the origin entry when there
+ * The patient a new follow-up is for: the one of the origin appointment when there
  * is one (which must be an appointment), else the one sent. Both are looked up
  * within the clinic.
  */
 async function patientIdFor(
 	repos: LinkRepos,
 	clinicId: string,
-	input: { patientId: string | null; entryId: string | null },
+	input: { patientId: string | null; appointmentId: string | null },
 ): Promise<string> {
-	if (input.entryId === null) {
+	if (input.appointmentId === null) {
 		if (input.patientId === null)
 			throw new DomainError("invalid", "Escolha o paciente.");
 		return input.patientId;
 	}
-	const entry = await repos.entries.findById(clinicId, input.entryId);
-	if (!entry) throw new DomainError("invalid", ENTRY_NOT_FOUND);
-	if (input.patientId !== null && input.patientId !== entry.patientId) {
+	const appointment = await repos.appointments.findById(clinicId, input.appointmentId);
+	if (!appointment) throw new DomainError("invalid", APPOINTMENT_NOT_FOUND);
+	if (input.patientId !== null && input.patientId !== appointment.patientId) {
 		throw new DomainError("invalid", "O atendimento é de outro paciente.");
 	}
-	return entry.patientId;
+	return appointment.patientId;
 }
 
 /**
- * Plans the return of a patient, from an appointment (`entryId`) or directly
+ * Plans the return of a patient, from an appointment (`appointmentId`) or directly
  * (`patientId`). The patient must be active. Without a due date the follow-up
  * shows up under "Sem data".
  *
  * Idempotent on `id`: a repeat with an id this clinic already has answers that
  * follow-up and writes nothing. An id that belongs to another clinic is refused.
  *
- * Example: `createFollowUp(repos, context, { entryId, dueDate: "2027-09-10" })`
+ * Example: `createFollowUp(repos, context, { appointmentId, dueDate: "2027-09-10" })`
  * → `{ id }`.
  */
 export async function createFollowUp(
@@ -334,7 +342,7 @@ export async function createFollowUp(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<{ id: string }> {
-	const { id: sentId, ...input } = createFollowUpInput.parse(rawInput);
+	const { id: sentId, entryId: _, ...input } = createFollowUpInput.parse(rawInput);
 	if (input.dueDate !== null) assertRecordDate(input.dueDate, context);
 	assertSchedulable(input.status, input.dueDate);
 	const clinicId = context.clinic.id;
@@ -351,7 +359,7 @@ export async function createFollowUp(
 
 /**
  * Changes the due date, the status or the notes of a follow-up; the patient
- * and the origin entry never change. `version` must be the one the caller
+ * and the origin appointment never change. `version` must be the one the caller
  * loaded.
  *
  * Example: `updateFollowUp(repos, context, { id, version: 1, dueDate:

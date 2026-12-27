@@ -9,13 +9,13 @@ function receipt(
 	return {
 		date: "2027-03-10",
 		amountCents: 10_000,
-		entry: { id: "e1", date: "2027-03-10" },
+		appointment: { id: "e1", date: "2027-03-10" },
 		terms: { partnerId: "p1", ...terms },
 		...partial,
 	};
 }
 
-const materialEntry = (
+const materialAppointment = (
 	id: string,
 	date: string,
 	partnerId: string | null,
@@ -28,19 +28,19 @@ const materialEntry = (
 });
 
 describe("partnerReport", () => {
-	it("gives other revenue a line without an entry", () => {
+	it("gives other revenue a line without an appointment", () => {
 		const report = partnerReport({
 			partnerId: "p1",
 			month: "2027-03",
-			receipts: [receipt({ receiptId: "other", entry: null })],
-			entries: [],
+			receipts: [receipt({ receiptId: "other", appointment: null })],
+			appointments: [],
 		});
 		expect(report.commissions).toMatchObject([
-			{ entryId: null, entryDate: null, commissionCents: 4000 },
+			{ appointmentId: null, appointmentDate: null, commissionCents: 4000 },
 		]);
 	});
 
-	it("takes commissions by receipt month, whatever the entry's month", () => {
+	it("takes commissions by receipt month, whatever the appointment's month", () => {
 		const report = partnerReport({
 			partnerId: "p1",
 			month: "2027-04",
@@ -49,14 +49,14 @@ describe("partnerReport", () => {
 				receipt({ receiptId: "april", date: "2027-04-01", amountCents: 20_000 }),
 				receipt({ receiptId: "may", date: "2027-05-01" }),
 			],
-			entries: [],
+			appointments: [],
 		});
 		expect(report.commissions).toEqual([
 			{
 				receiptId: "april",
-				entryId: "e1",
+				appointmentId: "e1",
 				receiptDate: "2027-04-01",
-				entryDate: "2027-03-10",
+				appointmentDate: "2027-03-10",
 				receivedCents: 20_000,
 				commissionRateBps: 4000,
 				commissionCents: 8000,
@@ -78,13 +78,13 @@ describe("partnerReport", () => {
 			partnerId: "p1",
 			month: "2027-03",
 			receipts,
-			entries: [],
+			appointments: [],
 		});
 		const theirs = partnerReport({
 			partnerId: "p2",
 			month: "2027-03",
 			receipts,
-			entries: [],
+			appointments: [],
 		});
 		expect(mine.commissions.map((line) => line.receiptId)).toEqual(["mine"]);
 		expect(theirs.commissions).toMatchObject([
@@ -101,45 +101,45 @@ describe("partnerReport", () => {
 			receipts: ["a", "b", "c"].map((receiptId) =>
 				receipt({ receiptId, amountCents: 10, terms: third }),
 			),
-			entries: [],
+			appointments: [],
 		});
 		expect(report.commissions.map((line) => line.commissionCents)).toEqual([3, 3, 3]);
 		expect(report.commissionTotalCents).toBe(9);
 	});
 
-	it("pays commission on what was received, even beyond the entry's amount", () => {
+	it("pays commission on what was received, even beyond the appointment's amount", () => {
 		const report = partnerReport({
 			partnerId: "p1",
 			month: "2027-03",
 			receipts: [receipt({ receiptId: "over", amountCents: 50_000 })],
-			entries: [],
+			appointments: [],
 		});
 		expect(report.commissionTotalCents).toBe(20_000);
 	});
 
-	it("takes material by entry month and the entry's current partner", () => {
+	it("takes material by appointment month and the appointment's current partner", () => {
 		const report = partnerReport({
 			partnerId: "p1",
 			month: "2027-03",
 			receipts: [],
-			entries: [
-				materialEntry("late", "2027-03-20", "p1", 1500),
-				materialEntry("early", "2027-03-02", "p1", 500),
-				materialEntry("none", "2027-03-05", "p1", 0),
-				materialEntry("other-partner", "2027-03-05", "p2", 700),
-				materialEntry("other-month", "2027-04-01", "p1", 900),
-				materialEntry("no-partner", "2027-03-05", null, 300),
+			appointments: [
+				materialAppointment("late", "2027-03-20", "p1", 1500),
+				materialAppointment("early", "2027-03-02", "p1", 500),
+				materialAppointment("none", "2027-03-05", "p1", 0),
+				materialAppointment("other-partner", "2027-03-05", "p2", 700),
+				materialAppointment("other-month", "2027-04-01", "p1", 900),
+				materialAppointment("no-partner", "2027-03-05", null, 300),
 			],
 		});
 		expect(report.materials).toEqual([
 			{
-				entryId: "early",
-				entryDate: "2027-03-02",
+				appointmentId: "early",
+				appointmentDate: "2027-03-02",
 				materialCents: 500,
 			},
 			{
-				entryId: "late",
-				entryDate: "2027-03-20",
+				appointmentId: "late",
+				appointmentDate: "2027-03-20",
 				materialCents: 1500,
 			},
 		]);
@@ -154,7 +154,7 @@ describe("partnerReport", () => {
 				receipt({ receiptId: "b", date: "2027-03-12", amountCents: 33_333 }),
 				receipt({ receiptId: "a", date: "2027-03-02", amountCents: 12_345 }),
 			],
-			entries: [materialEntry("e1", "2027-03-10", "p1", 4321)],
+			appointments: [materialAppointment("e1", "2027-03-10", "p1", 4321)],
 		});
 		const commissions = report.commissions.reduce(
 			(total, line) => total + line.commissionCents,
@@ -171,7 +171,7 @@ describe("partnerReport", () => {
 			partnerId: "p9",
 			month: "2027-03",
 			receipts: [],
-			entries: [],
+			appointments: [],
 		});
 		expect(report).toMatchObject({ commissions: [], materials: [], totalCents: 0 });
 	});

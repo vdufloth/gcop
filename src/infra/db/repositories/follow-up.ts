@@ -8,12 +8,12 @@ import type {
 } from "../../../core/ports/follow-up.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { entries, followUps, patients, procedures } from "../schema.ts";
+import { appointments, followUps, patients, procedures } from "../schema.ts";
 
 const columns = {
 	id: followUps.id,
 	patientId: followUps.patientId,
-	entryId: followUps.entryId,
+	appointmentId: followUps.appointmentId,
 	dueDate: followUps.dueDate,
 	status: followUps.status,
 	notes: followUps.notes,
@@ -29,8 +29,8 @@ function conditionsOf(clinicId: string, filter: FollowUpFilter): SQL[] {
 	if (filter.patientId !== undefined) {
 		conditions.push(eq(followUps.patientId, filter.patientId));
 	}
-	if (filter.entryId !== undefined) {
-		conditions.push(eq(followUps.entryId, filter.entryId));
+	if (filter.appointmentId !== undefined) {
+		conditions.push(eq(followUps.appointmentId, filter.appointmentId));
 	}
 	// A follow-up without a due date is never "before" anything (NULL < x is unknown).
 	if (filter.dueBefore !== undefined) {
@@ -60,9 +60,9 @@ function selectListItems(db: Db) {
 			patientBirthDate: patients.birthDate,
 			guardianName: patients.guardianName,
 			guardianPhone: patients.guardianPhone,
-			originDate: entries.date,
+			originDate: appointments.date,
 			originProcedureName: procedures.name,
-			originNotes: entries.notes,
+			originNotes: appointments.notes,
 		})
 		.from(followUps)
 		.innerJoin(
@@ -73,14 +73,17 @@ function selectListItems(db: Db) {
 			),
 		)
 		.leftJoin(
-			entries,
-			and(eq(entries.id, followUps.entryId), eq(entries.clinicId, followUps.clinicId)),
+			appointments,
+			and(
+				eq(appointments.id, followUps.appointmentId),
+				eq(appointments.clinicId, followUps.clinicId),
+			),
 		)
 		.leftJoin(
 			procedures,
 			and(
-				eq(procedures.id, entries.procedureId),
-				eq(procedures.clinicId, entries.clinicId),
+				eq(procedures.id, appointments.procedureId),
+				eq(procedures.clinicId, appointments.clinicId),
 			),
 		);
 }

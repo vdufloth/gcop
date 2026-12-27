@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { interactive, receiptDialog } from "../support/entry-screens.ts";
+import { interactive, receiptDialog } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { openScreen, sectionOf, uniqueName } from "../support/screen.ts";
 import { settingsRow } from "../support/settings-screen.ts";

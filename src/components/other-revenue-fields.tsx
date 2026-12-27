@@ -1,6 +1,6 @@
 import { useState } from "react";
+import type { ReceiptTerms } from "../core/domain/appointment.ts";
 import type { IsoDate } from "../core/domain/dates.ts";
-import type { ReceiptTerms } from "../core/domain/entry.ts";
 import { type BasisPoints, type Cents, formatPercent } from "../core/domain/money.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { FormField } from "./form-field.tsx";

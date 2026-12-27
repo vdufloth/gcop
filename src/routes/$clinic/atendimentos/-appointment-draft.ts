@@ -1,5 +1,5 @@
 /**
- * What the entry form keeps while it is filled and how it becomes the input of
+ * What the appointment form keeps while it is filled and how it becomes the input of
  * the use cases. No React here: the form component only wires these.
  */
 import {
@@ -10,21 +10,27 @@ import {
 } from "../../../components/invoice-form.ts";
 import type { SelectOption } from "../../../components/option-select.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
-import { type Concern, entryConcerns } from "../../../core/domain/confirmation.ts";
-import type { IsoDate } from "../../../core/domain/dates.ts";
 import {
 	commissionRateToFreeze,
 	type Forecast,
 	forecast,
-} from "../../../core/domain/entry.ts";
+} from "../../../core/domain/appointment.ts";
+import {
+	appointmentConcerns,
+	type Concern,
+} from "../../../core/domain/confirmation.ts";
+import type { IsoDate } from "../../../core/domain/dates.ts";
 import {
 	type BasisPoints,
 	type Cents,
 	parsePercent,
 	readMoney,
 } from "../../../core/domain/money.ts";
-import type { CreateEntryInput, EntryView } from "../../../core/use-cases/entries.ts";
-import type { EntryChoices } from "../../../lib/device-choices.ts";
+import type {
+	AppointmentView,
+	CreateAppointmentInput,
+} from "../../../core/use-cases/appointments.ts";
+import type { AppointmentChoices } from "../../../lib/device-choices.ts";
 
 export interface Named {
 	id: string;
@@ -36,22 +42,22 @@ export interface PartnerOption extends Named {
 	commissionRateBps: BasisPoints;
 }
 
-export interface EntryFormOptions {
+export interface AppointmentFormOptions {
 	today: IsoDate;
-	/** The clinic's tax rate today; a new entry freezes it. */
+	/** The clinic's tax rate today; a new appointment freezes it. */
 	taxRateBps: BasisPoints;
 	partners: PartnerOption[];
 	procedures: Named[];
 	paymentMethods: Named[];
 }
 
-/** What a new entry starts with (shortcuts from other screens). */
-export interface EntryFormStart {
+/** What a new appointment starts with (shortcuts from other screens). */
+export interface AppointmentFormStart {
 	patient?: PickedPatient;
 }
 
 /** The fields the preview and the warnings depend on; the others are read on submit. */
-export interface EntryDraft {
+export interface AppointmentDraft {
 	date: IsoDate;
 	patient: PickedPatient | null;
 	partnerId: string;
@@ -62,11 +68,11 @@ export interface EntryDraft {
 	invoice: InvoiceDraft;
 	/** What was typed in the commission field; null while untouched. */
 	commissionText: string | null;
-	/** "Recebido agora": register a receipt together with the new entry. */
+	/** "Recebido agora": register a receipt together with the new appointment. */
 	receivedNow: boolean;
 	/**
 	 * What was typed as received; undefined while untouched (it then follows the
-	 * entry's amount), null when it is not an amount.
+	 * appointment's amount), null when it is not an amount.
 	 */
 	receivedCents: Cents | null | undefined;
 	paymentMethodId: string;
@@ -74,10 +80,10 @@ export interface EntryDraft {
 
 export type ReadResult<T> = { value: T } | { error: string };
 
-/** The fields of an entry as the use cases take them, without what identifies it. */
-export type EntryInputFields = Omit<CreateEntryInput, "id">;
+/** The fields of an appointment as the use cases take them, without what identifies it. */
+export type AppointmentInputFields = Omit<CreateAppointmentInput, "id">;
 
-/** Active records, plus the one the entry already points to. */
+/** Active records, plus the one the appointment already points to. */
 export function pickable(
 	items: Named[],
 	currentId: string | null | undefined,
@@ -88,25 +94,25 @@ export function pickable(
 }
 
 export function initialDraft(
-	entry: EntryView | undefined,
-	start: EntryFormStart,
+	appointment: AppointmentView | undefined,
+	start: AppointmentFormStart,
 	today: IsoDate,
-): EntryDraft {
-	const patient = entry
+): AppointmentDraft {
+	const patient = appointment
 		? {
-				id: entry.patientId,
-				name: entry.patientName,
+				id: appointment.patientId,
+				name: appointment.patientName,
 				guardianName: null,
 				birthDate: null,
 			}
 		: null;
 	return {
-		date: entry?.date ?? today,
+		date: appointment?.date ?? today,
 		patient: patient ?? start.patient ?? null,
-		partnerId: entry?.partnerId ?? "",
-		amountCents: entry?.amountCents ?? null,
-		materialCents: entry?.materialCents ?? null,
-		hasInvoice: entry?.hasInvoice ?? false,
+		partnerId: appointment?.partnerId ?? "",
+		amountCents: appointment?.amountCents ?? null,
+		materialCents: appointment?.materialCents ?? null,
+		hasInvoice: appointment?.hasInvoice ?? false,
 		invoice: newInvoiceDraft(today),
 		commissionText: null,
 		receivedNow: false,
@@ -116,17 +122,17 @@ export function initialDraft(
 }
 
 /**
- * The last choices made on this device, for a new entry to start with. A
+ * The last choices made on this device, for a new appointment to start with. A
  * partner or payment method that is no longer offered is left out.
  *
  * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options)` →
  * `{ partnerId: "p1", hasInvoice: true }` while "p1" is an active partner.
  */
 export function rememberedStart(
-	choices: Partial<EntryChoices>,
-	options: Pick<EntryFormOptions, "today" | "partners" | "paymentMethods">,
+	choices: Partial<AppointmentChoices>,
+	options: Pick<AppointmentFormOptions, "today" | "partners" | "paymentMethods">,
 ): Partial<
-	Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice" | "invoice">
+	Pick<AppointmentDraft, "partnerId" | "paymentMethodId" | "hasInvoice" | "invoice">
 > {
 	const offered = (items: Named[], id: string | undefined) =>
 		items.some((item) => item.active && item.id === id) ? id : undefined;
@@ -145,7 +151,7 @@ export function rememberedStart(
 }
 
 /**
- * The commission to send for this entry.
+ * The commission to send for this appointment.
  *
  * - no partner, or the field untouched: null (the server keeps the frozen rate
  *   or takes the partner's current one);
@@ -156,7 +162,7 @@ export function rememberedStart(
  * `{ value: 3750 }`.
  */
 export function typedCommission(
-	draft: Pick<EntryDraft, "commissionText">,
+	draft: Pick<AppointmentDraft, "commissionText">,
 	partner: PartnerOption | null,
 ): ReadResult<BasisPoints | null> {
 	if (partner === null || draft.commissionText === null) return { value: null };
@@ -178,15 +184,17 @@ function optionalMoney(value: FormDataEntryValue | null): ReadResult<Cents> {
 	return { value: cents };
 }
 
-/** What "recebido agora" will register: the amount typed, or the entry's own. */
+/** What "recebido agora" will register: the amount typed, or the appointment's own. */
 export function receivedNowCents(
-	draft: Pick<EntryDraft, "receivedNow" | "receivedCents" | "amountCents">,
+	draft: Pick<AppointmentDraft, "receivedNow" | "receivedCents" | "amountCents">,
 ): Cents | null {
 	if (!draft.receivedNow) return null;
 	return draft.receivedCents === undefined ? draft.amountCents : draft.receivedCents;
 }
 
-function receivedNowOf(draft: EntryDraft): ReadResult<EntryInputFields["receivedNow"]> {
+function receivedNowOf(
+	draft: AppointmentDraft,
+): ReadResult<AppointmentInputFields["receivedNow"]> {
 	if (!draft.receivedNow) return { value: null };
 	const amountCents = receivedNowCents(draft);
 	if (amountCents === null) {
@@ -197,25 +205,25 @@ function receivedNowOf(draft: EntryDraft): ReadResult<EntryInputFields["received
 
 /**
  * Whether the form asks for the invoice: "Com nota fiscal" was just ticked. An
- * entry that already had it, or that has invoices from when it did, keeps them
+ * appointment that already had it, or that has invoices from when it did, keeps them
  * on its own page.
  */
 export function asksForInvoice(
-	draft: Pick<EntryDraft, "hasInvoice">,
-	entry: Pick<EntryView, "hasInvoice"> | undefined,
+	draft: Pick<AppointmentDraft, "hasInvoice">,
+	appointment: Pick<AppointmentView, "hasInvoice"> | undefined,
 	invoiceCount = 0,
 ): boolean {
-	return draft.hasInvoice && !entry?.hasInvoice && invoiceCount === 0;
+	return draft.hasInvoice && !appointment?.hasInvoice && invoiceCount === 0;
 }
 
 /** Turns the form into what the use case takes; field rules stay in the use case. */
-export function readEntryInput(
+export function readAppointmentInput(
 	form: FormData,
-	draft: EntryDraft,
+	draft: AppointmentDraft,
 	partner: PartnerOption | null,
-	entry?: Pick<EntryView, "hasInvoice">,
+	appointment?: Pick<AppointmentView, "hasInvoice">,
 	invoiceCount = 0,
-): ReadResult<EntryInputFields> {
+): ReadResult<AppointmentInputFields> {
 	if (draft.amountCents === null) {
 		return { error: "Valor inválido. Use um número como 250,00." };
 	}
@@ -226,7 +234,7 @@ export function readEntryInput(
 	const received = receivedNowOf(draft);
 	if ("error" in received) return received;
 	const invoice = readInvoiceDraft(
-		asksForInvoice(draft, entry, invoiceCount) ? draft.invoice : null,
+		asksForInvoice(draft, appointment, invoiceCount) ? draft.invoice : null,
 		draft.amountCents,
 	);
 	if ("error" in invoice) return invoice;
@@ -266,13 +274,13 @@ export interface PreviewTerms {
  * domain functions the server uses (`commissionRateToFreeze`, `forecast`).
  */
 export function previewTerms(
-	draft: EntryDraft,
+	draft: AppointmentDraft,
 	partner: PartnerOption | null,
-	entry: EntryView | undefined,
+	appointment: AppointmentView | undefined,
 	clinicTaxRateBps: BasisPoints,
 ): PreviewTerms {
-	const untouchedRateBps = commissionRateToFreeze({ partner, previous: entry });
-	const taxRateBps = entry?.taxRateBps ?? clinicTaxRateBps;
+	const untouchedRateBps = commissionRateToFreeze({ partner, previous: appointment });
+	const taxRateBps = appointment?.taxRateBps ?? clinicTaxRateBps;
 	const base = {
 		untouchedRateBps,
 		partnerRateBps: partner?.commissionRateBps ?? null,
@@ -289,7 +297,7 @@ export function previewTerms(
 	}
 	const commissionRateBps = commissionRateToFreeze({
 		partner,
-		previous: entry,
+		previous: appointment,
 		overrideBps: typed.value,
 	});
 	const preview = forecast({
@@ -307,20 +315,20 @@ export function previewTerms(
  * received (already, or by "recebido agora"), a date far from today, and an
  * unusual invoice.
  *
- * Example: editing an entry with 300,00 received down to 250,00 → one
+ * Example: editing an appointment with 300,00 received down to 250,00 → one
  * "overpayment" of 50,00.
  */
 export function draftConcerns(
-	draft: EntryDraft,
-	entry: EntryView | undefined,
+	draft: AppointmentDraft,
+	appointment: AppointmentView | undefined,
 	today: IsoDate,
 	invoiceCount = 0,
 ): Concern[] {
 	const { amountCents, invoice } = draft;
 	if (amountCents === null) return [];
-	const already = entry?.settlement.receivedCents ?? 0;
-	const asked = asksForInvoice(draft, entry, invoiceCount) ? invoice : null;
-	const concerns = entryConcerns({
+	const already = appointment?.settlement.receivedCents ?? 0;
+	const asked = asksForInvoice(draft, appointment, invoiceCount) ? invoice : null;
+	const concerns = appointmentConcerns({
 		amountCents,
 		receivedCents: already + (receivedNowCents(draft) ?? 0),
 		date: draft.date,
@@ -337,7 +345,7 @@ export function draftConcerns(
  * Example: `materialWithoutPartner({ materialCents: 5000, partnerId: "" })` → `true`.
  */
 export function materialWithoutPartner(
-	draft: Pick<EntryDraft, "materialCents" | "partnerId">,
+	draft: Pick<AppointmentDraft, "materialCents" | "partnerId">,
 ): boolean {
 	return (draft.materialCents ?? 0) > 0 && draft.partnerId === "";
 }

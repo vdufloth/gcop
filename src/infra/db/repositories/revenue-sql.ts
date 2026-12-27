@@ -1,9 +1,9 @@
 import { and, between, eq, inArray, like, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { entries, partners, patients, procedures, receipts } from "../schema.ts";
+import { appointments, partners, patients, procedures, receipts } from "../schema.ts";
 
 /*
- * SQL pieces shared by the entry and the receipt repositories: how an entry
+ * SQL pieces shared by the appointment and the receipt repositories: how an appointment
  * joins the records it points to (always within the same clinic) and how the
  * total received is summed. Kept in one place so the two never disagree.
  */
@@ -12,77 +12,84 @@ import { entries, partners, patients, procedures, receipts } from "../schema.ts"
 export const receivedSum =
 	sql<number>`coalesce(sum(${receipts.amountCents}), 0)`.mapWith(Number);
 
-/** Join conditions from an entry to what it points to, clinic included. */
-export const entryJoins = {
+/** Join conditions from an appointment to what it points to, clinic included. */
+export const appointmentJoins = {
 	patient: and(
-		eq(patients.id, entries.patientId),
-		eq(patients.clinicId, entries.clinicId),
+		eq(patients.id, appointments.patientId),
+		eq(patients.clinicId, appointments.clinicId),
 	),
 	procedure: and(
-		eq(procedures.id, entries.procedureId),
-		eq(procedures.clinicId, entries.clinicId),
+		eq(procedures.id, appointments.procedureId),
+		eq(procedures.clinicId, appointments.clinicId),
 	),
 	partner: and(
-		eq(partners.id, entries.partnerId),
-		eq(partners.clinicId, entries.clinicId),
+		eq(partners.id, appointments.partnerId),
+		eq(partners.clinicId, appointments.clinicId),
 	),
 };
 
-/** Names an entry is listed with; needs the `entryJoins` patient and procedure. */
-export const entryNameColumns = {
+/** Names an appointment is listed with; needs the `appointmentJoins` patient and procedure. */
+export const appointmentNameColumns = {
 	patientName: patients.name,
 	procedureName: procedures.name,
 };
 
 /**
- * Total received per entry of one clinic, as a subquery to left-join on
- * `entryId`. An entry without receipts has no row: read `totalCents` as 0.
+ * Total received per appointment of one clinic, as a subquery to left-join on
+ * `appointmentId`. An appointment without receipts has no row: read `totalCents` as 0.
  *
- * `onlyEntries` narrows the sum to the entries the caller is about to list
- * (`receiptsOfEntriesWhere`, or a plain `eq(receipts.entryId, id)`), so a month
+ * `onlyAppointments` narrows the sum to the appointments the caller is about to list
+ * (`receiptsOfAppointmentsWhere`, or a plain `eq(receipts.appointmentId, id)`), so a month
  * does not group every receipt the clinic ever had. Without it, all of them.
  *
- * Example: `.leftJoin(received, eq(received.entryId, entries.id))`.
+ * Example: `.leftJoin(received, eq(received.appointmentId, appointments.id))`.
  */
-export function receivedPerEntry(db: Db, clinicId: string, onlyEntries?: SQL) {
+export function receivedPerAppointment(
+	db: Db,
+	clinicId: string,
+	onlyAppointments?: SQL,
+) {
 	return db
-		.select({ entryId: receipts.entryId, totalCents: receivedSum.as("total_cents") })
+		.select({
+			appointmentId: receipts.appointmentId,
+			totalCents: receivedSum.as("total_cents"),
+		})
 		.from(receipts)
-		.where(and(eq(receipts.clinicId, clinicId), onlyEntries))
-		.groupBy(receipts.entryId)
+		.where(and(eq(receipts.clinicId, clinicId), onlyAppointments))
+		.groupBy(receipts.appointmentId)
 		.as("received");
 }
 
 /**
- * Condition for `receivedPerEntry`: receipts of the clinic's entries that match
- * `entryConditions` (conditions on `entries` columns only).
+ * Condition for `receivedPerAppointment`: receipts of the clinic's appointments that match
+ * `appointmentConditions` (conditions on `appointments` columns only).
  *
- * Example: `receiptsOfEntriesWhere(db, clinicId, [between(entries.date, from, to)])`.
+ * Example: `receiptsOfAppointmentsWhere(db, clinicId, [between(appointments.date, from, to)])`.
  */
-export function receiptsOfEntriesWhere(
+export function receiptsOfAppointmentsWhere(
 	db: Db,
 	clinicId: string,
-	entryConditions: (SQL | undefined)[],
+	appointmentConditions: (SQL | undefined)[],
 ): SQL {
 	const wanted = db
-		.select({ id: entries.id })
-		.from(entries)
-		.where(and(eq(entries.clinicId, clinicId), ...entryConditions));
-	return inArray(receipts.entryId, wanted);
+		.select({ id: appointments.id })
+		.from(appointments)
+		.where(and(eq(appointments.clinicId, clinicId), ...appointmentConditions));
+	return inArray(receipts.appointmentId, wanted);
 }
 
 /**
- * Condition for `receivedPerEntry`: receipts of the entries that have a receipt
+ * Condition for `receivedPerAppointment`: receipts of the appointments that have a receipt
  * dated within [from, to] (what a list of that period's receipts shows).
  */
-export function receiptsOfEntriesPaidIn(
+export function receiptsOfAppointmentsPaidIn(
 	db: Db,
 	clinicId: string,
 	period: { from: string; to: string },
 ): SQL {
 	// The inner `receipts` is its own scope: it does not see the outer query.
 	const paid = db
-		.select({ entryId: receipts.entryId })
+		.select({ appointmentId: receipts.appointmentId })
 		.from(receipts)
 		.where(
 			and(
@@ -90,7 +97,7 @@ export function receiptsOfEntriesPaidIn(
 				between(receipts.date, period.from, period.to),
 			),
 		);
-	return inArray(receipts.entryId, paid);
+	return inArray(receipts.appointmentId, paid);
 }
 
 /**

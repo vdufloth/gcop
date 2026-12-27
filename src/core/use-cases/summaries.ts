@@ -39,7 +39,7 @@ import { currentYear, knownYear, optionalYear } from "./year.ts";
 
 type Repos = Pick<
 	Repositories,
-	"entries" | "receipts" | "invoices" | "expenses" | "chartOfAccounts"
+	"appointments" | "receipts" | "invoices" | "expenses" | "chartOfAccounts"
 >;
 type StatementRepos = Repos & Pick<Repositories, "partners">;
 type MonthRepos = StatementRepos & Pick<Repositories, "procedures" | "paymentMethods">;
@@ -88,8 +88,8 @@ async function readPeriod(
 
 /**
  * The statement of one month (default: the clinic's current month), reading
- * only that month's entries, receipts and invoices. Commissions come from the terms
- * frozen on each receipt and tax from the rate frozen on each invoice, so editing an entry never changes a past month.
+ * only that month's appointments, receipts and invoices. Commissions come from the terms
+ * frozen on each receipt and tax from the rate frozen on each invoice, so editing an appointment never changes a past month.
  * Net profit already has the month's expenses taken out (`resultExpensesIn`:
  * due in the month, of a group that counts in the result).
  *
@@ -101,14 +101,14 @@ export async function getMonthlySummary(
 	rawInput?: unknown,
 ): Promise<MonthlySummary> {
 	const month = getMonthlySummaryInput.parse(rawInput).month ?? currentMonth(context);
-	const { entries, receipts, invoices, expenses, kindOf } = await readPeriod(
+	const { appointments, receipts, invoices, expenses, kindOf } = await readPeriod(
 		repos,
 		context.clinic.id,
 		[month],
 	);
 	return monthlySummary({
 		month,
-		entries,
+		appointments,
 		receipts,
 		invoices,
 		expensesCents: resultExpensesIn(expenses, month, kindOf),
@@ -121,7 +121,7 @@ async function summariesOfYear(
 	year: number,
 ): Promise<MonthlySummary[]> {
 	const months = monthsOfYear(year) as [YearMonth, ...YearMonth[]];
-	const { entries, receipts, invoices, expenses, kindOf } = await readPeriod(
+	const { appointments, receipts, invoices, expenses, kindOf } = await readPeriod(
 		repos,
 		clinicId,
 		months,
@@ -135,7 +135,7 @@ async function summariesOfYear(
 	}
 	return monthlySummaries({
 		months,
-		entries,
+		appointments,
 		receipts,
 		invoices,
 		expensesOf: (month) => resultExpensesIn(byMonth.get(month) ?? [], month, kindOf),
@@ -254,9 +254,9 @@ export interface MonthStatement {
 	transfers: TransferRow[];
 	/** How many invoices `summary.invoicedCents` adds up. */
 	invoiceCount: number;
-	/** Received from entries and from other revenue. */
+	/** Received from appointments and from other revenue. */
 	bySource: SourceReceived[];
-	/** The value of the entries per procedure, largest first. */
+	/** The value of the appointments per procedure, largest first. */
 	byProcedure: NamedProcedureRevenue[];
 	/** Received per payment method, largest first. */
 	byMethod: MethodTotal[];
@@ -302,7 +302,7 @@ export function expensesByCategory(
 
 /**
  * One month in detail (default: the clinic's current month): the same figures
- * as the yearly table plus what was received by source, entries by procedure, receipts by payment
+ * as the yearly table plus what was received by source, appointments by procedure, receipts by payment
  * method, transfers by partner and the expenses by category.
  *
  * Example: `getMonthStatement(repos, context, { month: "2027-03" })`.
@@ -321,10 +321,10 @@ export async function getMonthStatement(
 		repos.procedures.list(clinicId),
 		repos.paymentMethods.list(clinicId),
 	]);
-	const { entries, receipts, invoices } = period;
+	const { appointments, receipts, invoices } = period;
 	const summary = monthlySummary({
 		month,
-		entries,
+		appointments,
 		receipts,
 		invoices,
 		expensesCents: resultExpensesIn(period.expenses, month, period.kindOf),
@@ -338,7 +338,7 @@ export async function getMonthStatement(
 		transfers: transferRows(partners, summary.partners),
 		invoiceCount: invoices.length,
 		bySource: receivedBySource(receipts),
-		byProcedure: billedByProcedure(entries).map((row) => ({
+		byProcedure: billedByProcedure(appointments).map((row) => ({
 			...row,
 			procedureName: procedureName(row.procedureId),
 		})),

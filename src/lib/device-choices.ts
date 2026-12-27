@@ -5,10 +5,10 @@
  */
 
 /**
- * The last choices made in the entry form: partner, payment method and the
+ * The last choices made in the appointment form: partner, payment method and the
  * invoice switch, with whether the invoice was already issued.
  */
-export interface EntryChoices {
+export interface AppointmentChoices {
 	partnerId: string;
 	paymentMethodId: string;
 	hasInvoice: boolean;
@@ -29,6 +29,7 @@ export interface ReportChoices {
 	hidePatientNames: boolean;
 }
 
+/** Part of the stored key: changing one forgets what every device remembers. */
 type ChoiceKind = "entry-choices" | "report-choices";
 
 function keyOf(kind: ChoiceKind, owner: ChoicesOwner): string {
@@ -59,13 +60,13 @@ function text(value: unknown): string | undefined {
 }
 
 /** Keeps only the fields that have the expected type; anything else is dropped. */
-function knownChoices(stored: unknown): Partial<EntryChoices> {
+function knownChoices(stored: unknown): Partial<AppointmentChoices> {
 	if (typeof stored !== "object" || stored === null) return {};
 	const { partnerId, paymentMethodId, hasInvoice, invoiceIssued } = stored as Record<
 		string,
 		unknown
 	>;
-	const known: Partial<EntryChoices> = {};
+	const known: Partial<AppointmentChoices> = {};
 	if (text(partnerId) !== undefined) known.partnerId = text(partnerId);
 	if (text(paymentMethodId) !== undefined)
 		known.paymentMethodId = text(paymentMethodId);
@@ -78,13 +79,13 @@ function knownChoices(stored: unknown): Partial<EntryChoices> {
  * The choices remembered for this clinic and user; empty when there are none,
  * the storage is unavailable or what is stored is not what this module wrote.
  *
- * Example: `readEntryChoices(window.localStorage, { clinic: "exemplo", userId })`
+ * Example: `readAppointmentChoices(window.localStorage, { clinic: "exemplo", userId })`
  * → `{ partnerId: "…", hasInvoice: true }`.
  */
-export function readEntryChoices(
+export function readAppointmentChoices(
 	storage: ChoicesStorage | null,
 	owner: ChoicesOwner,
-): Partial<EntryChoices> {
+): Partial<AppointmentChoices> {
 	return knownChoices(storedUnder(storage, keyOf("entry-choices", owner)));
 }
 
@@ -92,15 +93,18 @@ export function readEntryChoices(
  * Remembers the given choices on top of the ones already kept. A storage that
  * is full or blocked is ignored: remembering is a convenience.
  *
- * Example: `rememberEntryChoices(window.localStorage, owner, { hasInvoice: true })`.
+ * Example: `rememberAppointmentChoices(window.localStorage, owner, { hasInvoice: true })`.
  */
-export function rememberEntryChoices(
+export function rememberAppointmentChoices(
 	storage: ChoicesStorage | null,
 	owner: ChoicesOwner,
-	choices: Partial<EntryChoices>,
+	choices: Partial<AppointmentChoices>,
 ): void {
 	if (!storage) return;
-	const merged = { ...readEntryChoices(storage, owner), ...knownChoices(choices) };
+	const merged = {
+		...readAppointmentChoices(storage, owner),
+		...knownChoices(choices),
+	};
 	storeUnder(storage, keyOf("entry-choices", owner), merged);
 }
 

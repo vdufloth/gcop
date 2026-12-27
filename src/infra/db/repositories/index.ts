@@ -1,10 +1,10 @@
 import type { Repositories } from "../../../core/ports/index.ts";
 import { type Db, withConnection, withTransaction } from "../client.ts";
+import { createAppointmentRepository } from "./appointment.ts";
 import { createChartOfAccountsRepository } from "./chart-of-accounts.ts";
 import { createClinicRepository } from "./clinic.ts";
 import { createClinicLogoRepository } from "./clinic-logo.ts";
 import { createClinicalNoteRepository } from "./clinical-note.ts";
-import { createEntryRepository } from "./entry.ts";
 import { createExpenseRepository } from "./expense.ts";
 import { createExpenseSeriesRepository } from "./expense-series.ts";
 import { createFixedCostRepository } from "./fixed-cost.ts";
@@ -31,7 +31,7 @@ function aggregateRepositories(db: Db): AggregateRepositories {
 		paymentMethods: createPaymentMethodRepository(db),
 		patients: createPatientRepository(db),
 		payers: createPayerRepository(db),
-		entries: createEntryRepository(db),
+		appointments: createAppointmentRepository(db),
 		receipts: createReceiptRepository(db),
 		otherRevenues: createOtherRevenueRepository(db),
 		invoices: createInvoiceRepository(db),

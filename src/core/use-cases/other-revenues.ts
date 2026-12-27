@@ -1,6 +1,6 @@
 import { z } from "zod";
+import type { ReceiptTerms } from "../domain/appointment.ts";
 import type { IsoDate } from "../domain/dates.ts";
-import type { ReceiptTerms } from "../domain/entry.ts";
 import { newId } from "../domain/id.ts";
 import type { Cents } from "../domain/money.ts";
 import type {
@@ -38,7 +38,7 @@ import {
 } from "./shared.ts";
 
 /*
- * Other revenue ("outra receita"): money from a payer, outside any entry. It is
+ * Other revenue ("outra receita"): money from a payer, outside any appointment. It is
  * registered when it arrives or before, while it is expected ("a receber"), and
  * marked as received later. Only what arrived counts in lists and statements.
  */

@@ -35,17 +35,17 @@ describe("migration of contracts to other revenue", () => {
 			...stamps,
 		});
 		runMigrations(db);
-		expect(count(db, "entries")).toBe(1);
+		expect(count(db, "appointments")).toBe(1);
 		expect(count(db, "follow_ups")).toBe(1);
 		expect(rows(db, "r1")).toMatchObject({
-			entry_id: "app",
+			appointment_id: "app",
 			payer_id: null,
 			date: "2027-02-28",
 			expected_date: null,
 			notes: "sinal",
 		});
-		// The keys are back on, and still protect the entry.
-		expect(() => db.$client.exec("delete from entries")).toThrow(/FOREIGN KEY/);
+		// The keys are back on, and still protect the appointment.
+		expect(() => db.$client.exec("delete from appointments")).toThrow(/FOREIGN KEY/);
 	});
 
 	it("turns each payment of a contract into other revenue with its frozen terms", () => {
@@ -57,11 +57,11 @@ describe("migration of contracts to other revenue", () => {
 		});
 		receipt(db, "r2", "con", { date: "2027-03-10", has_invoice: 0 });
 		runMigrations(db);
-		expect(count(db, "entries")).toBe(0);
+		expect(count(db, "appointments")).toBe(0);
 		// Fully paid: nothing is left to receive.
 		expect(count(db, "receipts")).toBe(2);
 		expect(rows(db, "r1")).toMatchObject({
-			entry_id: null,
+			appointment_id: null,
 			payer_id: "pay",
 			description: "Horas de fevereiro",
 			date: "2027-02-28",
@@ -85,7 +85,7 @@ describe("migration of contracts to other revenue", () => {
 		});
 		runMigrations(db);
 		expect(rows(db, "con")).toMatchObject({
-			entry_id: null,
+			appointment_id: null,
 			payer_id: "pay",
 			date: null,
 			expected_date: "2027-02-03",
@@ -200,8 +200,8 @@ describe("migration of contracts to other revenue", () => {
 			...stamps,
 		};
 		const refused = [
-			{ id: "a", entry_id: "app", expected_date: "2027-03-01" },
-			{ id: "b", entry_id: "app", payer_id: "pay", date: "2027-03-01" },
+			{ id: "a", appointment_id: "app", expected_date: "2027-03-01" },
+			{ id: "b", appointment_id: "app", payer_id: "pay", date: "2027-03-01" },
 			{ id: "c", date: "2027-03-01" },
 			{ id: "d", payer_id: "pay", has_invoice: 0 },
 			{ id: "e", payer_id: "pay", date: "2027-03-01" },

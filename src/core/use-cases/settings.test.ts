@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import { createAppointment } from "./appointments.ts";
 import {
 	getClinicSettings,
 	getOwnAccount,
@@ -8,7 +9,6 @@ import {
 } from "./clinic-settings.ts";
 import type { ClinicContext } from "./context.ts";
 import { resolveClinicContext } from "./context.ts";
-import { createEntry } from "./entries.ts";
 import {
 	createPartner,
 	listPartners,
@@ -149,42 +149,42 @@ describe("partners", () => {
 		]);
 	});
 
-	it("keeps the frozen rate on existing entries when the commission changes", async () => {
+	it("keeps the frozen rate on existing appointments when the commission changes", async () => {
 		const { id: partnerId } = await createPartner(app.repos, context, {
 			name: "Parceira A",
 			commissionRateBps: 4000,
 		});
 		const patient = await createPatient(app.repos, context, { name: "Paciente Teste" });
 		if (patient.status !== "created") throw new Error("patient not created");
-		const entryInput = {
+		const appointmentInput = {
 			date: "2027-03-10",
 			patientId: patient.id,
 			partnerId,
 			amountCents: 40_000,
 			hasInvoice: false,
 		};
-		const before = await createEntry(app.repos, context, entryInput);
+		const before = await createAppointment(app.repos, context, appointmentInput);
 
 		await updatePartner(app.repos, context, {
 			id: partnerId,
 			name: "Parceira A",
 			commissionRateBps: 5000,
 		});
-		const after = await createEntry(app.repos, context, entryInput);
+		const after = await createAppointment(app.repos, context, appointmentInput);
 
 		const clinicId = context.clinic.id;
-		expect(await app.repos.entries.findById(clinicId, before.id)).toMatchObject({
+		expect(await app.repos.appointments.findById(clinicId, before.id)).toMatchObject({
 			commissionRateBps: 4000,
 		});
-		expect(await app.repos.entries.findById(clinicId, after.id)).toMatchObject({
+		expect(await app.repos.appointments.findById(clinicId, after.id)).toMatchObject({
 			commissionRateBps: 5000,
 		});
 	});
 
-	it("keeps the frozen tax rate on existing entries when the clinic rate changes", async () => {
+	it("keeps the frozen tax rate on existing appointments when the clinic rate changes", async () => {
 		const patient = await createPatient(app.repos, context, { name: "Paciente Teste" });
 		if (patient.status !== "created") throw new Error("patient not created");
-		const { id } = await createEntry(app.repos, context, {
+		const { id } = await createAppointment(app.repos, context, {
 			date: "2027-03-10",
 			patientId: patient.id,
 			amountCents: 40_000,
@@ -196,7 +196,7 @@ describe("partners", () => {
 			followUpAlertDays: 15,
 			theme: "lavanda",
 		});
-		expect(await app.repos.entries.findById(context.clinic.id, id)).toMatchObject({
+		expect(await app.repos.appointments.findById(context.clinic.id, id)).toMatchObject({
 			taxRateBps: 600,
 		});
 	});

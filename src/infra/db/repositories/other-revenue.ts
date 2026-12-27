@@ -9,7 +9,7 @@ import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
 import { partners, payers, receipts } from "../schema.ts";
 
-/* Other revenue lives in `receipts`: the rows with a payer instead of an entry. */
+/* Other revenue lives in `receipts`: the rows with a payer instead of an appointment. */
 
 function selectItems(db: Db) {
 	return db

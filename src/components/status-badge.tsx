@@ -1,4 +1,4 @@
-import type { SettlementStatus } from "../core/domain/entry.ts";
+import type { SettlementStatus } from "../core/domain/appointment.ts";
 import {
 	FOLLOW_UP_STATUS_LABELS,
 	type FollowUpStatus,
@@ -33,7 +33,7 @@ const SETTLEMENT: Record<SettlementStatus, { label: string; colors: string }> = 
 	paid: { label: "Pago", colors: "bg-status-paid text-status-paid-foreground" },
 };
 
-/** Settlement status of an entry: Em aberto, Parcial or Pago. */
+/** Settlement status of an appointment: Em aberto, Parcial or Pago. */
 export function SettlementBadge({ status }: { status: SettlementStatus }) {
 	const { label, colors } = SETTLEMENT[status];
 	return (
