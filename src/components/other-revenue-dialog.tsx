@@ -1,0 +1,106 @@
+import { type ReactNode, useState } from "react";
+import { newId } from "../core/domain/id.ts";
+import {
+	addOtherRevenue,
+	saveOtherRevenue,
+} from "../server/other-revenues.functions.ts";
+import {
+	FormDialog,
+	type FormExit,
+	failureOf,
+	type SubmitOutcome,
+} from "./form-dialog.tsx";
+import {
+	NotesField,
+	type OtherRevenueOptions,
+	type OtherRevenueValues,
+	PayerField,
+	TermsFields,
+	WhatFields,
+	WhenFields,
+} from "./other-revenue-fields.tsx";
+import { readRevenueFields, readTerms } from "./other-revenue-form.ts";
+
+/**
+ * Registers other revenue (received, or still expected), or edits `revenue`
+ * when it is given. What already arrived keeps its invoice, partner and
+ * commission, so those fields are not shown for it.
+ *
+ * Mount it only while it is open, like `ReceiptDialog`.
+ */
+export function OtherRevenueDialog({
+	clinic,
+	options,
+	revenue,
+	exits,
+	header,
+	onClose,
+	onSaved,
+}: {
+	clinic: string;
+	options: OtherRevenueOptions;
+	revenue?: OtherRevenueValues;
+	exits?: FormExit[];
+	/** Shown above the fields (the choice of where the money comes from). */
+	header?: ReactNode;
+	onClose: () => void;
+	/** Called after the save, with the payment method of money received now. */
+	onSaved: (message: string, paymentMethodId?: string) => Promise<void>;
+}) {
+	const [newRevenueId] = useState(() => newId());
+	const arrived = revenue !== undefined && revenue.date !== null;
+
+	async function submit(form: FormData): Promise<SubmitOutcome> {
+		const read = readRevenueFields(form);
+		if ("error" in read) return read;
+		const readT = arrived ? { terms: null } : readTerms(form);
+		if ("error" in readT) return readT;
+		const { fields } = read;
+		if (revenue) {
+			const { id, version } = revenue;
+			// The form does not show when received money had been expected: keep it.
+			const expectedDate = arrived ? revenue.expectedDate : fields.expectedDate;
+			const input = { ...fields, id, version, expectedDate, terms: readT.terms };
+			const result = await saveOtherRevenue({ data: { clinicSlug: clinic, input } });
+			if (!result.ok) return failureOf(result);
+			await onSaved("Recebimento salvo.");
+			return "done";
+		}
+		const input = {
+			...fields,
+			id: newRevenueId,
+			...(readT.terms ?? { hasInvoice: false }),
+		};
+		const result = await addOtherRevenue({ data: { clinicSlug: clinic, input } });
+		if (!result.ok) return failureOf(result);
+		if (fields.date === null) await onSaved("Registrado em “A receber”.");
+		else await onSaved("Recebimento registrado.", fields.paymentMethodId);
+		return "done";
+	}
+
+	return (
+		<FormDialog
+			open
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={titleOf(revenue)}
+			exits={exits}
+			onSubmit={submit}
+		>
+			{header}
+			<PayerField payers={options.payers} payerId={revenue?.payerId} />
+			<WhatFields revenue={revenue} />
+			<WhenFields revenue={revenue} options={options} />
+			{arrived ? null : (
+				<TermsFields terms={revenue?.terms} partners={options.partners} />
+			)}
+			<NotesField notes={revenue?.notes} />
+		</FormDialog>
+	);
+}
+
+function titleOf(revenue: OtherRevenueValues | undefined): string {
+	if (!revenue) return "Registrar recebimento";
+	return revenue.date === null ? "Editar valor a receber" : "Editar recebimento";
+}

@@ -15,9 +15,9 @@ const report = {
 };
 
 describe("entryOrigin", () => {
-	it("names an appointment and a contract by what they are", () => {
-		expect(entryOrigin("appointment", "2027-03-10")).toBe("Atendimento de 10/03/2027");
-		expect(entryOrigin("contract", "2027-03-10")).toBe("Contrato de 10/03/2027");
+	it("names an appointment with its date, and other revenue without one", () => {
+		expect(entryOrigin("2027-03-10")).toBe("Atendimento de 10/03/2027");
+		expect(entryOrigin(null)).toBe("Outra receita");
 	});
 });
 

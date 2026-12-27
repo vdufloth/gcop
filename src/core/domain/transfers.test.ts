@@ -67,7 +67,6 @@ const entries = [
 	{ id: "e4", date: "2027-02-28", partnerId: "old", materialCents: 999 },
 ].map((entry) => ({
 	...entry,
-	kind: "appointment" as const,
 	amountCents: 50_000,
 	receivedCents: 0,
 }));

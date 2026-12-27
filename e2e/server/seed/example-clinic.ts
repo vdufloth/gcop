@@ -15,6 +15,10 @@ import {
 	updateFollowUp,
 } from "../../../src/core/use-cases/follow-ups.ts";
 import {
+	createOtherRevenue,
+	receiveOtherRevenue,
+} from "../../../src/core/use-cases/other-revenues.ts";
+import {
 	createPartner,
 	setPartnerActive,
 } from "../../../src/core/use-cases/partners.ts";
@@ -30,9 +34,11 @@ import {
 	FOLLOW_UPS,
 	type ModelEntry,
 	type ModelFollowUp,
+	type ModelRevenue,
 	ONE_OFF_EXPENSES,
 	OTHER_CLINIC,
 	OTHER_CLINIC_DATA,
+	OTHER_REVENUES,
 	PARTNERS,
 	PATIENTS,
 	PAYER,
@@ -86,32 +92,18 @@ function entryInput(
 	entry: ModelEntry,
 	terms: { partner: string | null; invoice: boolean },
 ) {
-	const common = {
+	const procedureId = entry.procedure
+		? idOf(ids, `procedure:${entry.procedure}`)
+		: null;
+	return {
+		patientId: idOf(ids, `patient:${entry.patient}`),
+		procedureId,
 		date: entry.date,
 		partnerId: terms.partner ? idOf(ids, `partner:${terms.partner}`) : null,
 		amountCents: entry.amount,
 		hasInvoice: terms.invoice,
 		materialCents: entry.material,
 		commissionRateBps: entry.typedCommissionBps,
-	};
-	if (entry.kind === "contract") {
-		const { description, durationMinutes } = entry;
-		return {
-			kind: "contract",
-			payerId: idOf(ids, "payer"),
-			description,
-			durationMinutes,
-			...common,
-		};
-	}
-	const procedureId = entry.procedure
-		? idOf(ids, `procedure:${entry.procedure}`)
-		: null;
-	return {
-		kind: "appointment",
-		patientId: idOf(ids, `patient:${entry.patient}`),
-		procedureId,
-		...common,
 	};
 }
 
@@ -135,6 +127,38 @@ async function seedEntry(
 		const edited = entryInput(ids, entry, entry.editAfterFirstReceipt);
 		await updateEntry(repos, context, { id, version: saved.entry.version, ...edited });
 	}
+}
+
+/**
+ * Other revenue: registered as received, or expected and, when the model has
+ * both dates, received later.
+ */
+async function seedRevenue(
+	repos: Repos,
+	context: ClinicContext,
+	ids: Ids,
+	revenue: ModelRevenue,
+): Promise<void> {
+	const { partner } = revenue.terms;
+	const paymentMethodId = revenue.method ? idOf(ids, `method:${revenue.method}`) : null;
+	const { id } = await createOtherRevenue(repos, context, {
+		payerId: idOf(ids, "payer"),
+		description: revenue.description,
+		date: revenue.expected ? null : revenue.date,
+		expectedDate: revenue.expected,
+		amountCents: revenue.amount,
+		paymentMethodId,
+		partnerId: partner ? idOf(ids, `partner:${partner}`) : null,
+		hasInvoice: revenue.terms.invoice,
+	});
+	if (revenue.expected === null || revenue.date === null) return;
+	await receiveOtherRevenue(repos, context, {
+		id,
+		version: 1,
+		date: revenue.date,
+		amountCents: revenue.amount,
+		paymentMethodId,
+	});
 }
 
 async function categoryIds(repos: Repos, context: ClinicContext): Promise<Ids> {
@@ -254,7 +278,6 @@ async function seedOtherClinic(kit: SeedKit): Promise<void> {
 		name: OTHER_CLINIC_DATA.patient,
 	});
 	await createEntry(kit.repos, context, {
-		kind: "appointment",
 		patientId,
 		date: TODAY,
 		partnerId: partner.id,
@@ -271,6 +294,9 @@ export async function seedExampleClinics(kit: SeedKit): Promise<void> {
 	}
 	const ids = await seedRegistry(kit.repos, context);
 	for (const entry of ENTRIES) await seedEntry(kit.repos, context, ids, entry);
+	for (const revenue of OTHER_REVENUES) {
+		await seedRevenue(kit.repos, context, ids, revenue);
+	}
 	await seedExpenses(kit.repos, context);
 	for (const followUp of FOLLOW_UPS)
 		await seedFollowUp(kit.repos, context, ids, followUp);

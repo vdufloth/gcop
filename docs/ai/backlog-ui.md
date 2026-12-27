@@ -220,13 +220,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ### Resumo
 - [ ] Cartões de mês sem movimento poderiam ficar recolhidos (ou agrupados) no
       celular.
-- [ ] "Contratos e outras receitas" quebra em três linhas em 360 px na tabela
-      "Atendimentos e contratos".
 - [x] Tabelas largas (resumo do ano, grade de custos fixos) entre 1024 e 1279 px
       rolavam de lado dentro do contêiner: abaixo de `xl` vale a apresentação
       empilhada (rodada 7.2).
-- [ ] Tabela "Atendimentos e contratos" do mês: em 360 px, com valores de quatro
-      dígitos, a coluna "Recebido" fica cortada e a tabela rola dentro do contêiner.
 
 ### Custos fixos
 - [ ] Grade: agrupar por categoria, com subtotal.

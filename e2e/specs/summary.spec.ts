@@ -4,7 +4,7 @@ import {
 	type MonthSummary,
 	monthSummary,
 	receivedByMethod,
-	revenueByKind,
+	receivedBySource,
 	revenueByProcedure,
 	type TransferKey,
 	transferKeysOf,
@@ -346,7 +346,7 @@ test.describe("month detail", () => {
 		}) => {
 			await openMonth(page, month);
 			await expectTransfers(page, monthSummary(month));
-			await expectKinds(page, month);
+			await expectSources(page, month);
 			await expectBreakdowns(page, month);
 			await expectExpenses(page, month);
 		});
@@ -455,26 +455,14 @@ async function expectTransfers(page: Page, month: MonthSummary): Promise<void> {
 	await expect(transfers.getByRole("listitem")).toHaveCount(keys.length + 1);
 }
 
-async function expectKinds(page: Page, month: string): Promise<void> {
-	const kinds = revenueByKind(month);
-	const summary = monthSummary(month);
-	const table = sectionOf(page, "Atendimentos e contratos").getByRole("table");
-	const { rows } = await readTable(table);
-	const entries = (count: number) =>
-		count === 1 ? "1 lançamento" : `${count} lançamentos`;
-	expect(rows).toEqual([
-		[
-			`Atendimentos ${entries(kinds.appointment.entries)}`,
-			brl(kinds.appointment.billed),
-			brl(kinds.appointment.received),
-		],
-		[
-			`Contratos e outras receitas ${entries(kinds.contract.entries)}`,
-			brl(kinds.contract.billed),
-			brl(kinds.contract.received),
-		],
-		["Total", brl(summary.revenue), brl(summary.received)],
-	]);
+async function expectSources(page: Page, month: string): Promise<void> {
+	const { entry, other } = receivedBySource(month);
+	const section = sectionOf(page, "Recebido por origem");
+	await expect(lineOf(section, "Atendimentos", brl(entry.received))).toBeVisible();
+	await expect(lineOf(section, "Outras receitas", brl(other.received))).toBeVisible();
+	const total = brl(entry.received + other.received);
+	await expect(lineOf(section, "Total", total)).toBeVisible();
+	await expect(section.getByRole("listitem")).toHaveCount(3);
 }
 
 async function expectBreakdowns(page: Page, month: string): Promise<void> {

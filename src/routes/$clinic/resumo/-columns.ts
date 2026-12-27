@@ -47,7 +47,7 @@ export function statementColumns(
 			count: true,
 			value: (row) => row.entryCount,
 		},
-		{ key: "revenue", label: "Faturamento", value: (row) => row.revenueCents },
+		{ key: "revenue", label: "Faturamento", value: (row) => row.billedCents },
 		{ key: "received", label: "Recebido", value: (row) => row.receivedCents },
 		{ key: "tax", label: "Imposto", value: (row) => row.taxCents },
 		{ key: "commission", label: "Comissões", value: (row) => row.commissionCents },

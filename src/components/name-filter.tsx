@@ -1,16 +1,18 @@
 import { Input } from "./ui/input.tsx";
 
 /**
- * Narrows a list already on screen by patient or payer name. What is typed
+ * Narrows a list already on screen by name; `label` says whose. What is typed
  * stays in the page: it never goes to the address, where names must not be.
  *
- * Example: `<NameFilter value={name} onChange={setName} />`, then
- * `entries.filter((entry) => billedToMatches(entry, name))`.
+ * Example: `<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />`,
+ * then `entries.filter((entry) => nameMatches(entry.patientName, name))`.
  */
 export function NameFilter({
+	label,
 	value,
 	onChange,
 }: {
+	label: string;
 	value: string;
 	onChange: (value: string) => void;
 }) {
@@ -20,7 +22,7 @@ export function NameFilter({
 			value={value}
 			onChange={(event) => onChange(event.currentTarget.value)}
 			placeholder="Filtrar por nome"
-			aria-label="Filtrar por paciente ou pagador"
+			aria-label={label}
 			maxLength={120}
 			autoComplete="off"
 		/>

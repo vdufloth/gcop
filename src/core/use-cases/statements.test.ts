@@ -13,9 +13,10 @@ import {
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { MonthlySummary } from "../domain/summary.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, getEntry, updateEntry } from "./entries.ts";
+import { getEntry, updateEntry } from "./entries.ts";
 import { endExpenseSeries } from "./expense-series.ts";
 import { updateExpense } from "./expenses.ts";
+import { createOtherRevenue } from "./other-revenues.ts";
 import { setPartnerActive } from "./partners.ts";
 import { createPaymentMethod } from "./payment-methods.ts";
 import { createProcedure } from "./procedures.ts";
@@ -77,7 +78,7 @@ describe("getYearlyStatement", () => {
 		expect(months[MARCH]).toMatchObject({
 			month: "2027-03",
 			entryCount: 1,
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			openCents: 0,
 			receivedCents: 15_000,
 			taxCents: 900,
@@ -86,7 +87,7 @@ describe("getYearlyStatement", () => {
 		});
 		expect(months[APRIL]).toMatchObject({
 			entryCount: 0,
-			revenueCents: 0,
+			billedCents: 0,
 			receivedCents: 25_000,
 			taxCents: 1500,
 			commissionCents: 10_000,
@@ -209,7 +210,7 @@ describe("getYearlyStatement", () => {
 			months.reduce((total, month) => total + column(month), 0);
 
 		expect(totals.entryCount).toBe(3);
-		expect(totals.revenueCents).toBe(40_000 + 12_345 + 999);
+		expect(totals.billedCents).toBe(40_000 + 12_345 + 999);
 		expect(totals.receivedCents).toBe(56_789);
 		expect(totals.expensesCents).toBe(9 * 9990);
 		// The first entry was overpaid by 44,44: it does not reduce the open amount.
@@ -218,7 +219,7 @@ describe("getYearlyStatement", () => {
 		expect(months.every((month) => !month.forecast)).toBe(true);
 		for (const column of [
 			"entryCount",
-			"revenueCents",
+			"billedCents",
 			"receivedCents",
 			"taxCents",
 			"commissionCents",
@@ -258,7 +259,7 @@ describe("getYearlyStatement", () => {
 
 		expect(statement.totals).toMatchObject({
 			entryCount: 0,
-			revenueCents: 0,
+			billedCents: 0,
 			receivedCents: 10_000,
 			openCents: 0,
 		});
@@ -330,7 +331,7 @@ describe("getYearlyStatement", () => {
 		expect(statement.totalsThrough).toBe("2027-03");
 		expect(statement.totals).toMatchObject({
 			entryCount: 1,
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			receivedCents: 40_000,
 			expensesCents: 300_000,
 			// 400,00 − 24,00 of tax − 3 × 1.000,00
@@ -338,7 +339,7 @@ describe("getYearlyStatement", () => {
 		});
 		// The months ahead still carry their own figures.
 		expect(statement.months[4]).toMatchObject({
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			expensesCents: 100_000,
 		});
 	});
@@ -376,7 +377,7 @@ describe("getYearlyStatement", () => {
 
 		expect(entryYear.totals).toMatchObject({
 			entryCount: 1,
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			openCents: 0,
 			receivedCents: 0,
 			taxCents: 0,
@@ -385,7 +386,7 @@ describe("getYearlyStatement", () => {
 		});
 		expect(receiptYear.totals).toMatchObject({
 			entryCount: 0,
-			revenueCents: 0,
+			billedCents: 0,
 			openCents: 0,
 			receivedCents: 40_000,
 			taxCents: 2400,
@@ -427,7 +428,7 @@ describe("getYearlyStatement", () => {
 		expect(statement.partners).toEqual([]);
 		expect(statement.totals).toMatchObject({
 			entryCount: 0,
-			revenueCents: 0,
+			billedCents: 0,
 			receivedCents: 0,
 			expensesCents: 0,
 			netProfitCents: 0,
@@ -439,40 +440,34 @@ describe("getYearlyStatement", () => {
 });
 
 describe("getMonthStatement", () => {
-	it("splits appointments from contracts, billed and received", async () => {
+	it("splits what was received into appointments and other revenue", async () => {
 		const appointment = await seedAppointment(app, context, mine);
-		const { id: contract } = await createEntry(app.repos, context, {
-			kind: "contract",
-			date: "2027-03-01",
+		const revenue = {
 			payerId: mine.payerId,
 			description: "Horas contratadas",
-			amountCents: 900_000,
 			hasInvoice: true,
-		});
-		const { id: february } = await createEntry(app.repos, context, {
-			kind: "contract",
-			date: "2027-02-01",
-			payerId: mine.payerId,
-			amountCents: 50_000,
-			hasInvoice: false,
-		});
+		};
 		await receive(appointment, "2027-03-10", 10_000);
-		await receive(contract, "2027-04-10", 900_000);
-		await receive(february, "2027-03-05", 50_000);
+		await createOtherRevenue(app.repos, context, {
+			...revenue,
+			date: "2027-03-05",
+			amountCents: 50_000,
+		});
+		// Still expected: in no total until it arrives.
+		await createOtherRevenue(app.repos, context, {
+			...revenue,
+			expectedDate: "2027-03-01",
+			amountCents: 900_000,
+		});
 
 		const march = await getMonthStatement(app.repos, context, { month: "2027-03" });
 
-		expect(march.byKind).toEqual([
-			{
-				kind: "appointment",
-				entryCount: 1,
-				revenueCents: 40_000,
-				receivedCents: 10_000,
-			},
-			// Billed: this month's contract. Received: February's, paid in March.
-			{ kind: "contract", entryCount: 1, revenueCents: 900_000, receivedCents: 50_000 },
+		expect(march.bySource).toEqual([
+			{ source: "entry", count: 1, receivedCents: 10_000 },
+			{ source: "other", count: 1, receivedCents: 50_000 },
 		]);
-		expect(march.summary.revenueCents).toBe(940_000);
+		expect(march.summary.billedCents).toBe(40_000);
+		expect(march.summary.openCents).toBe(30_000);
 		expect(march.summary.receivedCents).toBe(60_000);
 	});
 
@@ -526,18 +521,16 @@ describe("getMonthStatement", () => {
 
 		expect(march.byProcedure).toEqual([
 			{
-				kind: "appointment",
 				procedureId: null,
 				procedureName: null,
 				entryCount: 1,
-				revenueCents: 60_000,
+				billedCents: 60_000,
 			},
 			{
-				kind: "appointment",
 				procedureId: procedure.id,
 				procedureName: "Limpeza",
 				entryCount: 2,
-				revenueCents: 50_000,
+				billedCents: 50_000,
 			},
 		]);
 		expect(march.byMethod).toEqual([

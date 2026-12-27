@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import { ExpectedRevenueList } from "../../../components/expected-revenue-list.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
@@ -10,7 +11,9 @@ import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { useProgressiveRows } from "../../../components/progressive-rows.ts";
 import { useReceiptDialogs } from "../../../components/receipt-dialogs.tsx";
+import { receiptWho, SOURCE_LABELS } from "../../../components/receipt-source.ts";
 import { ReceiptRows } from "../../../components/receipt-table.tsx";
+import { Section } from "../../../components/section.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
@@ -19,28 +22,43 @@ import { monthOf } from "../../../core/domain/dates.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
 import { counted } from "../../../core/domain/text.ts";
 import {
-	billedToMatches,
 	type MethodTotal,
+	nameMatches,
 	receiptTotals,
 	totalsByMethod,
 } from "../../../core/domain/totals.ts";
+import type { ReceiptSource } from "../../../core/ports/index.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
+import { getExpectedRevenue } from "../../../server/other-revenues.functions.ts";
 import { getReceipts } from "../../../server/receipts.functions.ts";
 
 interface ReceiptsSearch {
 	month?: string;
+	/** Only what paid entries, or only other revenue. */
+	source?: ReceiptSource["of"];
 	/** Opens the "registrar recebimento" dialog (shortcut from the home screen). */
 	new?: boolean;
 }
 
+const SOURCE_OPTIONS = (Object.keys(SOURCE_LABELS) as ReceiptSource["of"][]).map(
+	(value) => ({ value, label: SOURCE_LABELS[value] }),
+);
+
 export const Route = createFileRoute("/$clinic/recebimentos/")({
 	validateSearch: (search: Record<string, unknown>): ReceiptsSearch => ({
 		month: monthFromSearch(search),
+		source: SOURCE_OPTIONS.find((option) => option.value === search.source)?.value,
 		new: search.new === true || search.new === "true" || undefined,
 	}),
 	loaderDeps: ({ search }) => ({ month: search.month }),
-	loader: ({ params, deps }) =>
-		getReceipts({ data: { clinicSlug: params.clinic, input: deps } }),
+	loader: async ({ params, deps }) => {
+		const clinicSlug = params.clinic;
+		const [list, expected] = await Promise.all([
+			getReceipts({ data: { clinicSlug, input: deps } }),
+			getExpectedRevenue({ data: { clinicSlug } }),
+		]);
+		return { list, expected };
+	},
 	head: ({ match }) => clinicHead("Recebimentos", match),
 	component: Receipts,
 });
@@ -53,7 +71,7 @@ function methodKey(paymentMethodId: string | null): string {
 }
 
 function Receipts() {
-	const list = Route.useLoaderData();
+	const { list, expected } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
 	const options = useClinicOptions();
@@ -61,7 +79,7 @@ function Receipts() {
 	const [name, setName] = useState("");
 	const [method, setMethod] = useState("");
 	const { shown, show } = useSearchFilters<ReceiptsSearch>(
-		{ month: list.month },
+		{ month: list.month, source: search.source },
 		(next) =>
 			navigate({
 				to: "/$clinic/recebimentos",
@@ -78,7 +96,12 @@ function Receipts() {
 		},
 	});
 
-	const named = list.receipts.filter((receipt) => billedToMatches(receipt.entry, name));
+	const { source } = shown;
+	const named = list.receipts.filter(
+		(receipt) =>
+			nameMatches(receiptWho(receipt.source), name) &&
+			(source === undefined || receipt.source.of === source),
+	);
 	const byMethod = totalsByMethod(named);
 	// A method that left the list (another month, another name) stops filtering.
 	const methodShown = byMethod.some((row) => methodKey(row.paymentMethodId) === method)
@@ -88,12 +111,12 @@ function Receipts() {
 		(receipt) =>
 			methodShown === "" || methodKey(receipt.paymentMethodId) === methodShown,
 	);
-	const narrowed = name.trim() !== "" || methodShown !== "";
+	const narrowed = name.trim() !== "" || methodShown !== "" || source !== undefined;
 	const totals = narrowed ? receiptTotals(receipts) : list.totals;
 	// Another month or filter starts the list again from its first rows.
 	const rows = useProgressiveRows(
 		receipts,
-		[list.month, name.trim(), methodShown].join("|"),
+		[list.month, name.trim(), methodShown, source].join("|"),
 	);
 
 	return (
@@ -104,13 +127,40 @@ function Receipts() {
 					Registrar recebimento
 				</Button>
 			</PageHeader>
+			{expected.items.length > 0 ? (
+				<Section
+					title="Outras receitas a receber"
+					note={`${formatBRL(expected.totalCents)}, de qualquer mês. Só entra nos números quando for recebido.`}
+				>
+					<ExpectedRevenueList
+						items={expected.items}
+						actions={receiptDialogs.revenues}
+					/>
+				</Section>
+			) : null}
 			<MonthPicker
 				month={shown.month ?? list.month}
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
-			<div className="grid gap-2 sm:grid-cols-2">
-				<NameFilter value={name} onChange={setName} />
+			<div className="grid gap-2 sm:grid-cols-3">
+				<NameFilter
+					label="Filtrar por paciente ou pagador"
+					value={name}
+					onChange={setName}
+				/>
+				<OptionSelect
+					aria-label="Filtrar por origem"
+					value={source ?? ""}
+					emptyLabel="Atendimentos e outras receitas"
+					options={SOURCE_OPTIONS}
+					onChange={(event) =>
+						show({
+							source: (event.currentTarget.value ||
+								undefined) as ReceiptsSearch["source"],
+						})
+					}
+				/>
 				<OptionSelect
 					aria-label="Filtrar por forma de pagamento"
 					value={methodShown}

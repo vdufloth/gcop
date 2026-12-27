@@ -44,13 +44,9 @@ const NO_TERMS = {
 function appointmentFor(patientId: string): NewEntry {
 	return {
 		id: newId(),
-		kind: "appointment",
 		date: "2027-03-10",
 		patientId,
-		payerId: null,
 		procedureId: null,
-		description: null,
-		durationMinutes: null,
 		partnerId: null,
 		amountCents: 40_000,
 		hasInvoice: false,
@@ -134,10 +130,43 @@ describe("a patient's guardians", () => {
 
 describe("check constraints", () => {
 	it("refuses an appointment without a patient", async () => {
-		const entry = { ...appointmentFor("unused"), patientId: null };
-		await expect(repos.entries.insert(mine.clinic.id, entry)).rejects.toThrow(
-			/entries_kind_check/,
-		);
+		const { patientId: _none, ...columns } = appointmentFor("unused");
+		await expect(
+			app.db.insert(schema.entries).values({
+				...columns,
+				patientId: null as unknown as string,
+				clinicId: mine.clinic.id,
+				version: 1,
+			}),
+		).rejects.toThrow(/NOT NULL/);
+	});
+
+	it("refuses a receipt with no source, with two, or without its date", async () => {
+		const patientId = await seedPatient(mine.clinic.id);
+		const entry = appointmentFor(patientId);
+		await repos.entries.insert(mine.clinic.id, entry);
+		const payer = { id: newId(), name: "Prefeitura Exemplo", notes: null };
+		await repos.payers.insert(mine.clinic.id, { ...payer, active: true });
+		const insert = (columns: Partial<typeof schema.receipts.$inferInsert>) =>
+			app.db.insert(schema.receipts).values({
+				id: newId(),
+				clinicId: mine.clinic.id,
+				amountCents: 1000,
+				version: 1,
+				...NO_TERMS,
+				...columns,
+			});
+		const date = "2027-03-11";
+		const refused = [
+			{ date },
+			{ date, entryId: entry.id, payerId: payer.id },
+			{ entryId: entry.id },
+			{ payerId: payer.id },
+		];
+		for (const columns of refused) {
+			await expect(insert(columns)).rejects.toThrow(/receipts_source_check/);
+		}
+		await insert({ payerId: payer.id, expectedDate: date });
 	});
 
 	it("refuses negative money and rates out of range", async () => {

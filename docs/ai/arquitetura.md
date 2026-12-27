@@ -53,18 +53,19 @@ paralelo sem editar os mesmos arquivos.
 | Componente usado por mais de uma tela | `components/<nome>.tsx` |
 
 Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
-`patient`, `payer`, `entry`, `receipt`, `follow-up`, `chart-of-accounts`, `expense`,
+`patient`, `payer`, `entry`, `receipt`, `other-revenue`, `follow-up`, `chart-of-accounts`, `expense`,
 `expense-series`, `fixed-cost` (só leitura, até a 11c), mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
 `clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
-`entries`, `receipts`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
+`entries`, `receipts`, `other-revenues`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
 `cash-flow`, `summaries` e `partner-reports`. Casos de uso de lançamento:
 `entry-queries.ts` (leituras), `entry-commands.ts` (criar, editar, excluir) e
 `entry-inputs.ts` (esquemas de entrada), reexportados por `entries.ts`; os de
-recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário).
+recebimento em `receipts.ts` (lançamentos importam de `receipts`, nunca o contrário) e os
+de outra receita em `other-revenues.ts` (mesma tabela, porta `otherRevenues` à parte).
 O repasse por parceiro tem uma implementação só, em `core/domain/transfers.ts`, usada
 pelo resumo (`summary.ts`) e pelo relatório do parceiro (`partner-report.ts`); os dois
 leem o período com `use-cases/period-records.ts` (`readPeriodRecords`, consultas
@@ -473,6 +474,9 @@ de `infra/db` muda.
   conhece o banco.
 - As migrations pendentes são aplicadas na subida do container e por
   `mise run db:migrate`.
+- `runMigrations` desliga `foreign_keys` enquanto as migrations rodam (o SQLite pede isso
+  para refazer uma tabela, e o `PRAGMA` não vale dentro da transação do Drizzle), roda
+  `foreign_key_check` em seguida e liga de novo.
 - Dado que o SQL sozinho não calcula (tirar acentos como `searchKey`) é preenchido
   por `infra/db/backfills.ts`, que `runMigrations` roda depois das migrations; cada
   passo só toca linhas ainda sem o valor, então rodar de novo não faz nada. Hoje:
@@ -649,7 +653,7 @@ servidor, e passa `now` a `resolveClinicContext`.
 **Dados.** `model/dataset.ts` descreve a clínica `exemplo` (parceiras com percentuais
 diferentes, lançamentos com e sem nota e parceiro, parcial, pago, em aberto, pago a
 mais, recebimento em outro mês e em outro ano, troca de parceiro depois do primeiro
-recebimento, material sem parceiro, parceira inativa com movimento, contrato, custos
+recebimento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber, custos
 fixos com valor do mês, sucessor e item encerrado, retornos em todos os grupos,
 homônimos, paciente inativo) e `seed/example-clinic.ts` grava isso **pelos casos de
 uso**, nunca por SQL. A clínica `outra`, de outro usuário, serve para conferir o
@@ -873,7 +877,7 @@ e logo depois de entrar. Regras (`core/domain/return-path.ts`, com testes):
 - o primeiro segmento precisa ser um slug válido (`isClinicSlug`, que já recusa
   `login`, `api` e os outros reservados) **e** uma clínica do usuário;
 - da consulta ficam só os parâmetros conhecidos das telas (`month`, `year`, `status`,
-  `kind`, `tab`, `show`, `partner`, `names`, `patient`, `new`), cada um com valor de
+  `source`, `tab`, `show`, `partner`, `names`, `patient`, `new`), cada um com valor de
   até 64 caracteres em `[A-Za-z0-9_-]` (ids, meses, anos, códigos), uma vez; o resto e
   o `#` são descartados. Nenhum deles leva nome (nome nunca vai para o endereço; a
   busca é POST). Parâmetro novo de tela só volta depois de entrar na lista;

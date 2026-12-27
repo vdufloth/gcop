@@ -1,13 +1,10 @@
 import type { IsoDate } from "../domain/dates.ts";
-import type { Entry, EntryKind } from "../domain/entry.ts";
+import type { Entry } from "../domain/entry.ts";
 import type { Cents } from "../domain/money.ts";
 
 export interface NewEntry extends Entry {
-	patientId: string | null;
-	payerId: string | null;
+	patientId: string;
 	procedureId: string | null;
-	description: string | null;
-	durationMinutes: number | null;
 	notes: string | null;
 }
 
@@ -17,15 +14,14 @@ export interface EntryRecord extends NewEntry {
 }
 
 /**
- * What an edit may change. The kind and the frozen tax rate are left out on
- * purpose: they never change after the entry is created.
+ * What an edit may change. The frozen tax rate is left out on purpose: it
+ * never changes after the entry is created.
  */
-export type EntryChanges = Omit<NewEntry, "id" | "kind" | "taxRateBps">;
+export type EntryChanges = Omit<NewEntry, "id" | "taxRateBps">;
 
 /** An entry with the names of what it points to and its total received so far. */
 export interface EntryListItem extends EntryRecord {
-	patientName: string | null;
-	payerName: string | null;
+	patientName: string;
 	procedureName: string | null;
 	partnerName: string | null;
 	receivedCents: Cents;
@@ -35,14 +31,12 @@ export interface EntryFilter {
 	/** Entry date within [from, to]; both or neither. */
 	from?: IsoDate;
 	to?: IsoDate;
-	kind?: EntryKind;
 	partnerId?: string;
 	patientId?: string;
-	payerId?: string;
 	/** Only entries whose amount is greater than what was received. */
 	withBalance?: boolean;
 	/**
-	 * Part of the patient's or payer's name, already normalized with
+	 * Part of the patient's name, already normalized with
 	 * `searchKey`; empty or absent matches everyone.
 	 */
 	nameTerm?: string;
@@ -58,7 +52,7 @@ export interface EntryFilter {
  */
 export type StatementEntry = Pick<
 	EntryRecord,
-	"id" | "kind" | "date" | "partnerId" | "procedureId" | "amountCents" | "materialCents"
+	"id" | "date" | "partnerId" | "procedureId" | "amountCents" | "materialCents"
 > & {
 	/** Everything received for the entry so far, in any month. */
 	receivedCents: Cents;

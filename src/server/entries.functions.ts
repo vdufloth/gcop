@@ -8,11 +8,9 @@ import {
 	type ListEntriesInput,
 	type ListEntriesOfInput,
 	type ListOpenEntriesInput,
-	type ListPayerEntriesInput,
 	listEntries,
 	listEntriesOf,
 	listOpenEntries,
-	listPayerEntries,
 	type UpdateEntryInput,
 	updateEntry,
 } from "../core/use-cases/entries.ts";
@@ -27,20 +25,12 @@ export const getEntries = createServerFn({ method: "GET" })
 		return listEntries(repositories(), context, data.input);
 	});
 
-/** The entries of one patient or of one payer. */
+/** The entries of one patient. */
 export const getEntriesOf = createServerFn({ method: "GET" })
 	.middleware([withClinic])
 	.validator(clinicRequest<ListEntriesOfInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return orNotFound(() => listEntriesOf(repositories(), context, data.input));
-	});
-
-/** The latest entries of every payer (Contratos). */
-export const getPayerEntries = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicRequest<ListPayerEntriesInput>())
-	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return listPayerEntries(repositories(), context, data.input);
 	});
 
 /**

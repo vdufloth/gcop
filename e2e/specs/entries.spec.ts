@@ -281,7 +281,7 @@ async function expectListed(page: Page, entries: SeededEntry[], counted: string)
 }
 
 test.describe("month list", () => {
-	const [paid, partial, contract, overpaid] = FILTER_ENTRIES;
+	const [paid, partial, open, overpaid] = FILTER_ENTRIES;
 
 	test.beforeEach(async ({ page }) => {
 		await openReady(page, `/${SLUG}/lancamentos?month=${FILTER_MONTH}`, "Lançamentos");
@@ -324,7 +324,7 @@ test.describe("month list", () => {
 			page.getByRole("table", { name: "Lançamentos" }).getByRole("columnheader"),
 		).toHaveText([
 			"Data",
-			"Paciente / pagador",
+			"Paciente",
 			"Procedimento",
 			"Parceiro",
 			"Valor",
@@ -358,7 +358,7 @@ test.describe("month list", () => {
 		await expectStatus(page, "Parcial");
 	});
 
-	test("filters by status, partner and kind, and keeps them in the address", async ({
+	test("filters by status and partner, and keeps them in the address", async ({
 		page,
 	}) => {
 		await page.getByLabel("Situação").selectOption({ label: "Pago" });
@@ -370,12 +370,6 @@ test.describe("month list", () => {
 		await expectListed(page, [partial], "1 lançamento no filtro");
 		await expect(page).toHaveURL(/partner=/);
 
-		await page.getByLabel("Parceiro").selectOption({ label: "Todos os parceiros" });
-		await page.getByLabel("Tipo").selectOption({ label: "Contrato / outra receita" });
-		await expectListed(page, [contract], "1 lançamento no filtro");
-		await expect(listRows(page)).toContainText("Prefeitura Exemplo");
-		await expect(page).toHaveURL(/kind=contract/);
-
 		await page.getByLabel("Situação").selectOption({ label: "Pago" });
 		await expect(page.getByText("Nenhum lançamento com esses filtros.")).toBeVisible();
 	});
@@ -383,14 +377,14 @@ test.describe("month list", () => {
 	test("the name filter narrows the list without going to the address", async ({
 		page,
 	}) => {
-		await page.getByLabel("Filtrar por paciente ou pagador").fill("filtro dois");
+		await page.getByLabel("Filtrar por paciente").fill("filtro dois");
 		await expectListed(page, [partial], "1 lançamento no filtro");
 		expect(page.url()).not.toMatch(/filtro|dois/i);
 
-		// Accents and case do not matter; a payer is found like a patient.
-		await page.getByLabel("Filtrar por paciente ou pagador").fill("PREFEITURA");
-		await expectListed(page, [contract], "1 lançamento no filtro");
-		expect(page.url()).not.toMatch(/prefeitura/i);
+		// Accents and case do not matter.
+		await page.getByLabel("Filtrar por paciente").fill("JOAO");
+		await expectListed(page, [open], "1 lançamento no filtro");
+		expect(page.url()).not.toMatch(/joao/i);
 	});
 
 	test("an unknown partner or month in the address falls back to the default", async ({
@@ -429,7 +423,7 @@ test("a new appointment is listed in its month and found by name", async ({
 	await expect(
 		page.getByRole("heading", { name: "Lançamentos", level: 1 }),
 	).toBeVisible();
-	await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
+	await page.getByLabel("Filtrar por paciente").fill(patient);
 	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
 	const row = listRows(page);
 	await expect(row).toContainText("15/03/2027");
@@ -471,15 +465,13 @@ test.describe("a long month", () => {
 
 	test("the header row stays in sight while the table scrolls", async ({ page }) => {
 		await listRows(page).nth(40).scrollIntoViewIfNeeded();
-		await expect(
-			page.getByRole("columnheader", { name: "Paciente / pagador" }),
-		).toBeInViewport();
+		await expect(page.getByRole("columnheader", { name: "Paciente" })).toBeInViewport();
 	});
 
 	test("a filter starts the list again from its first rows", async ({ page }) => {
 		await showMore(page);
 		await expect(listRows(page)).toHaveCount(total);
-		await page.getByLabel("Filtrar por paciente ou pagador").fill("lista longa");
+		await page.getByLabel("Filtrar por paciente").fill("lista longa");
 		await expect(page.getByText(`${total} lançamentos no filtro`)).toBeVisible();
 		await expect(listRows(page)).toHaveCount(50);
 	});

@@ -6,10 +6,8 @@ import type { SelectOption } from "../../../components/option-select.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
 import { type Concern, entryConcerns } from "../../../core/domain/confirmation.ts";
 import type { IsoDate } from "../../../core/domain/dates.ts";
-import { parseHours } from "../../../core/domain/duration.ts";
 import {
 	commissionRateToFreeze,
-	type EntryKind,
 	type Forecast,
 	forecast,
 } from "../../../core/domain/entry.ts";
@@ -38,20 +36,16 @@ export interface EntryFormOptions {
 	taxRateBps: BasisPoints;
 	partners: PartnerOption[];
 	procedures: Named[];
-	payers: Named[];
 	paymentMethods: Named[];
 }
 
 /** What a new entry starts with (shortcuts from other screens). */
 export interface EntryFormStart {
-	kind?: EntryKind;
-	payerId?: string;
 	patient?: PickedPatient;
 }
 
 /** The fields the preview and the warnings depend on; the others are read on submit. */
 export interface EntryDraft {
-	kind: EntryKind;
 	date: IsoDate;
 	patient: PickedPatient | null;
 	partnerId: string;
@@ -73,10 +67,7 @@ export interface EntryDraft {
 export type ReadResult<T> = { value: T } | { error: string };
 
 /** The fields of an entry as the use cases take them, without what identifies it. */
-export type EntryInputFields = DistributiveOmit<CreateEntryInput, "id">;
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-	? Omit<T, K>
-	: never;
+export type EntryInputFields = Omit<CreateEntryInput, "id">;
 
 /** Active records, plus the one the entry already points to. */
 export function pickable(
@@ -93,17 +84,15 @@ export function initialDraft(
 	start: EntryFormStart,
 	today: IsoDate,
 ): EntryDraft {
-	const patient =
-		entry?.patientId && entry.patientName
-			? {
-					id: entry.patientId,
-					name: entry.patientName,
-					guardianName: null,
-					birthDate: null,
-				}
-			: null;
+	const patient = entry
+		? {
+				id: entry.patientId,
+				name: entry.patientName,
+				guardianName: null,
+				birthDate: null,
+			}
+		: null;
 	return {
-		kind: entry?.kind ?? start.kind ?? "appointment",
 		date: entry?.date ?? today,
 		patient: patient ?? start.patient ?? null,
 		partnerId: entry?.partnerId ?? "",
@@ -119,29 +108,21 @@ export function initialDraft(
 
 /**
  * The last choices made on this device, for a new entry to start with. A
- * partner or payment method that is no longer offered is left out. The partner
- * and the invoice switch are habits of appointments: a contract (opened from
- * the Contratos shortcut) starts without them and keeps only the payment
- * method.
+ * partner or payment method that is no longer offered is left out.
  *
- * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options,
- * "appointment")` → `{ partnerId: "p1", hasInvoice: true }` while "p1" is an
- * active partner; with `"contract"` → `{}`.
+ * Example: `rememberedStart({ partnerId: "p1", hasInvoice: true }, options)` →
+ * `{ partnerId: "p1", hasInvoice: true }` while "p1" is an active partner.
  */
 export function rememberedStart(
 	choices: Partial<EntryChoices>,
 	options: Pick<EntryFormOptions, "partners" | "paymentMethods">,
-	kind: EntryKind,
 ): Partial<Pick<EntryDraft, "partnerId" | "paymentMethodId" | "hasInvoice">> {
 	const offered = (items: Named[], id: string | undefined) =>
 		items.some((item) => item.active && item.id === id) ? id : undefined;
-	const ofAppointments = kind === "appointment";
 	const start = {
-		partnerId: ofAppointments
-			? offered(options.partners, choices.partnerId)
-			: undefined,
+		partnerId: offered(options.partners, choices.partnerId),
 		paymentMethodId: offered(options.paymentMethods, choices.paymentMethodId),
-		hasInvoice: ofAppointments ? choices.hasInvoice : undefined,
+		hasInvoice: choices.hasInvoice,
 	};
 	return Object.fromEntries(
 		Object.entries(start).filter(([, value]) => value !== undefined),
@@ -182,16 +163,6 @@ function optionalMoney(value: FormDataEntryValue | null): ReadResult<Cents> {
 	return { value: cents };
 }
 
-/** The contracted hours as minutes; empty is "not informed". */
-function optionalHours(value: FormDataEntryValue | null): ReadResult<number | null> {
-	if (typeof value !== "string" || value.trim() === "") return { value: null };
-	const minutes = parseHours(value);
-	if (minutes === null) {
-		return { error: "Horas inválidas. Use 20, 1,5 ou 1:30 (no máximo 744 horas)." };
-	}
-	return { value: minutes };
-}
-
 /** What "recebido agora" will register: the amount typed, or the entry's own. */
 export function receivedNowCents(
 	draft: Pick<EntryDraft, "receivedNow" | "receivedCents" | "amountCents">,
@@ -222,39 +193,21 @@ export function readEntryInput(
 	if ("error" in material) return material;
 	const commission = typedCommission(draft, partner);
 	if ("error" in commission) return commission;
-	const hours = optionalHours(form.get("hours"));
-	if ("error" in hours) return hours;
 	const received = receivedNowOf(draft);
 	if ("error" in received) return received;
 	const text = (name: string) => String(form.get(name) ?? "");
-	const common = {
-		date: draft.date,
-		partnerId: draft.partnerId,
-		amountCents: draft.amountCents,
-		hasInvoice: draft.hasInvoice,
-		materialCents: material.value,
-		commissionRateBps: commission.value,
-		notes: text("notes"),
-		receivedNow: received.value,
-	};
-	if (draft.kind === "appointment") {
-		const patientId = draft.patient?.id ?? "";
-		return {
-			value: {
-				...common,
-				kind: "appointment",
-				patientId,
-				procedureId: text("procedureId"),
-			},
-		};
-	}
 	return {
 		value: {
-			...common,
-			kind: "contract",
-			payerId: text("payerId"),
-			description: text("description"),
-			durationMinutes: hours.value,
+			date: draft.date,
+			patientId: draft.patient?.id ?? "",
+			procedureId: text("procedureId"),
+			partnerId: draft.partnerId,
+			amountCents: draft.amountCents,
+			hasInvoice: draft.hasInvoice,
+			materialCents: material.value,
+			commissionRateBps: commission.value,
+			notes: text("notes"),
+			receivedNow: received.value,
 		},
 	};
 }

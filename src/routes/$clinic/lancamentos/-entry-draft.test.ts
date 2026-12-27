@@ -42,18 +42,13 @@ function savedEntry(receivedCents = 0): EntryView {
 	return {
 		id: "entry-1",
 		version: 3,
-		kind: "appointment",
 		date: "2027-03-01",
 		patientId: "patient-1",
 		patientName: "Paciente Teste",
-		payerId: null,
-		payerName: null,
 		procedureId: null,
 		procedureName: null,
 		partnerId: partner.id,
 		partnerName: partner.name,
-		description: null,
-		durationMinutes: null,
 		amountCents: 10_000,
 		materialCents: 0,
 		hasInvoice: true,
@@ -101,7 +96,6 @@ describe("readEntryInput", () => {
 		const form = formOf({ material: "12,50", procedureId: "proc-1", notes: "obs" });
 		expect(readEntryInput(form, draft, partner)).toEqual({
 			value: {
-				kind: "appointment",
 				date: TODAY,
 				patientId: "patient-1",
 				procedureId: "proc-1",
@@ -114,22 +108,6 @@ describe("readEntryInput", () => {
 				receivedNow: null,
 			},
 		});
-	});
-
-	it("builds a contract, reading the hours as 1,5 or 1:30", () => {
-		const draft = draftOf({ kind: "contract", partnerId: "" });
-		const read = (hours: string) =>
-			readEntryInput(
-				formOf({ payerId: "payer-1", description: "Aulas", hours }),
-				draft,
-				null,
-			);
-		expect(read("1,5")).toMatchObject({
-			value: { kind: "contract", payerId: "payer-1", durationMinutes: 90 },
-		});
-		expect(read("1:30")).toMatchObject({ value: { durationMinutes: 90 } });
-		expect(read("")).toMatchObject({ value: { durationMinutes: null } });
-		expect(read("uma")).toHaveProperty("error");
 	});
 
 	it("refuses an invalid amount, material or commission", () => {
@@ -237,23 +215,12 @@ describe("rememberedStart", () => {
 
 	it("starts with the choices still offered", () => {
 		const choices = { partnerId: partner.id, paymentMethodId: "pix", hasInvoice: true };
-		expect(rememberedStart(choices, options, "appointment")).toEqual(choices);
-	});
-
-	it("gives a contract only the payment method", () => {
-		const choices = { partnerId: partner.id, paymentMethodId: "pix", hasInvoice: true };
-		expect(rememberedStart(choices, options, "contract")).toEqual({
-			paymentMethodId: "pix",
-		});
+		expect(rememberedStart(choices, options)).toEqual(choices);
 	});
 
 	it("leaves out a partner or payment method that is inactive or gone", () => {
 		expect(
-			rememberedStart(
-				{ partnerId: "old", paymentMethodId: "gone" },
-				options,
-				"appointment",
-			),
+			rememberedStart({ partnerId: "old", paymentMethodId: "gone" }, options),
 		).toEqual({});
 	});
 });

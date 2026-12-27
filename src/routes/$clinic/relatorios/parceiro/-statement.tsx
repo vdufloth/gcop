@@ -162,8 +162,8 @@ function CommissionItem({ line }: { line: CommissionRow }) {
 						.join(" · ")}
 				</span>
 				<span className="text-sm text-muted-foreground tabular-nums">
-					{entryOrigin(line.entryKind, line.entryDate)} ·{" "}
-					{formatBRL(line.receivedCents)} × {formatPercent(line.commissionRateBps)}
+					{entryOrigin(line.entryDate)} · {formatBRL(line.receivedCents)} ×{" "}
+					{formatPercent(line.commissionRateBps)}
 				</span>
 			</span>
 			<span className={`shrink-0 font-medium ${MONEY}`}>
@@ -191,7 +191,7 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 						Paciente / pagador
 					</th>
 					<th scope="col" className={HEAD}>
-						Procedimento / contrato
+						Procedimento / descrição
 					</th>
 					<th scope="col" className={HEAD}>
 						Lançado em
@@ -216,7 +216,7 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 						<td className={CELL}>{line.billedTo}</td>
 						<td className={CELL}>{line.what ?? "—"}</td>
 						<td className={`${CELL} whitespace-nowrap`}>
-							{formatDate(line.entryDate)}
+							{line.entryDate === null ? "—" : formatDate(line.entryDate)}
 						</td>
 						<td className={`${CELL} ${MONEY}`}>{formatBRL(line.receivedCents)}</td>
 						<td className={`${CELL} ${MONEY}`}>
@@ -272,9 +272,7 @@ function MaterialItem({ line }: { line: MaterialRow }) {
 			<span className="flex min-w-0 flex-col gap-0.5">
 				<span className="font-medium break-words">{line.billedTo}</span>
 				<span className="text-sm break-words text-muted-foreground">
-					{[entryOrigin(line.entryKind, line.entryDate), line.what]
-						.filter(Boolean)
-						.join(" · ")}
+					{[entryOrigin(line.entryDate), line.what].filter(Boolean).join(" · ")}
 				</span>
 			</span>
 			<span className={`shrink-0 font-medium ${MONEY}`}>
@@ -294,10 +292,10 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 						Lançado em
 					</th>
 					<th scope="col" className={HEAD}>
-						Paciente / pagador
+						Paciente
 					</th>
 					<th scope="col" className={HEAD}>
-						Procedimento / contrato
+						Procedimento
 					</th>
 					<th scope="col" className={`${HEAD} text-right`}>
 						Material

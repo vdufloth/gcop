@@ -41,7 +41,6 @@ let context: ClinicContext;
 let entryId: string;
 
 const appointment = (patientId: string) => ({
-	kind: "appointment",
 	date: "2027-03-10",
 	patientId,
 	amountCents: 40_000,

@@ -17,29 +17,25 @@ import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
-import type { EntryKind, SettlementStatus } from "../../../core/domain/entry.ts";
+import type { SettlementStatus } from "../../../core/domain/entry.ts";
 import { counted } from "../../../core/domain/text.ts";
-import { billedToMatches, entryTotals } from "../../../core/domain/totals.ts";
+import { entryTotals, nameMatches } from "../../../core/domain/totals.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getEntries } from "../../../server/entries.functions.ts";
-import { ENTRY_KIND_OPTIONS } from "./-entry-kinds.ts";
 
 interface EntriesSearch {
 	month?: string;
 	status?: SettlementStatus;
-	kind?: EntryKind;
 	partner?: string;
 }
 
 /** Keeps only the filter values this screen knows. */
 function validateSearch(search: Record<string, unknown>): EntriesSearch {
 	const status = SETTLEMENT_OPTIONS.find((option) => option.value === search.status);
-	const kind = ENTRY_KIND_OPTIONS.find((option) => option.value === search.kind);
 	const partner = typeof search.partner === "string" ? search.partner.slice(0, 64) : "";
 	return {
 		month: monthFromSearch(search),
 		status: status?.value,
-		kind: kind?.value,
 		partner: partner || undefined,
 	};
 }
@@ -69,7 +65,6 @@ function Entries() {
 	const applied: EntriesSearch = {
 		month: list.month,
 		status: search.status,
-		kind: search.kind,
 		partner: list.partnerId ?? undefined,
 	};
 	const { shown, show } = useSearchFilters(applied, (next) =>
@@ -80,13 +75,13 @@ function Entries() {
 			replace: true,
 		}),
 	);
-	const entries = list.entries.filter((entry) => billedToMatches(entry, name));
+	const entries = list.entries.filter((entry) => nameMatches(entry.patientName, name));
 	const totals = name.trim() === "" ? list.totals : entryTotals(entries);
-	const filtered = Boolean(shown.status || shown.kind || shown.partner || name.trim());
+	const filtered = Boolean(shown.status || shown.partner || name.trim());
 	// Another month or filter starts the list again from its first rows.
 	const rows = useProgressiveRows(
 		entries,
-		[list.month, search.status, search.kind, list.partnerId, name.trim()].join("|"),
+		[list.month, search.status, list.partnerId, name.trim()].join("|"),
 	);
 
 	return (
@@ -110,7 +105,7 @@ function Entries() {
 					O parceiro do endereço não existe nesta clínica; mostrando todos.
 				</p>
 			) : null}
-			<NameFilter value={name} onChange={setName} />
+			<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />
 			<StatCards
 				cards={[
 					{ label: "Faturado", valueCents: totals.billedCents },
@@ -166,7 +161,7 @@ function EntryFilters({
 	onChange: (changes: Partial<EntriesSearch>) => void;
 }) {
 	return (
-		<div className="grid gap-2 sm:grid-cols-3">
+		<div className="grid gap-2 sm:grid-cols-2">
 			<OptionSelect
 				aria-label="Situação"
 				value={shown.status ?? ""}
@@ -185,17 +180,6 @@ function EntryFilters({
 				options={partners.map(({ id, name }) => ({ value: id, label: name }))}
 				onChange={(event) =>
 					onChange({ partner: event.currentTarget.value || undefined })
-				}
-			/>
-			<OptionSelect
-				aria-label="Tipo"
-				value={shown.kind ?? ""}
-				emptyLabel="Todos os tipos"
-				options={ENTRY_KIND_OPTIONS}
-				onChange={(event) =>
-					onChange({
-						kind: (event.currentTarget.value || undefined) as EntriesSearch["kind"],
-					})
 				}
 			/>
 		</div>

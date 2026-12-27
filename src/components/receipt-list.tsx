@@ -1,30 +1,23 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
-import { formatDate, type IsoDate } from "../core/domain/dates.ts";
-import type { ReceiptBreakdown } from "../core/domain/entry.ts";
-import { type Cents, formatBRL } from "../core/domain/money.ts";
-import { entryWhat, entryWho } from "./entry-list.tsx";
+import { formatDate } from "../core/domain/dates.ts";
+import type { ReceiptBreakdown, ReceiptTerms } from "../core/domain/entry.ts";
+import { formatBRL } from "../core/domain/money.ts";
+import type { ReceiptSource } from "../core/ports/index.ts";
 import type { ReceiptFormValues } from "./receipt-dialog.tsx";
+import { receiptWhat, receiptWho } from "./receipt-source.ts";
 import { Button } from "./ui/button.tsx";
 
 /**
  * What the lists show of a receipt (a subset of the use cases' `ReceiptView`).
- * It carries what the edit dialog needs of the entry, so opening it takes no
+ * It carries what the edit dialog needs of where it came from, so opening it takes no
  * round trip.
  */
 export interface ReceiptRow extends ReceiptFormValues {
-	entryId: string;
 	breakdown: ReceiptBreakdown;
-	entry: {
-		date: IsoDate;
-		amountCents: Cents;
-		/** Everything received for the entry, this receipt included. */
-		receivedCents: Cents;
-		patientName: string | null;
-		payerName: string | null;
-		procedureName: string | null;
-		description: string | null;
-	};
+	terms: ReceiptTerms;
+	/** The entry it pays or, for other revenue, the payer. */
+	source: ReceiptSource;
 }
 
 /**
@@ -99,23 +92,45 @@ function ReceiptHeadline({
 			</span>
 		);
 	}
-	const details = [formatDate(receipt.date), entryWhat(receipt.entry)];
+	const details = [formatDate(receipt.date), receiptWhat(receipt.source)];
 	return (
 		<>
-			<Link
-				to="/$clinic/lancamentos/$entryId"
-				params={{ clinic, entryId: receipt.entryId }}
-				preload={false}
-				className="font-medium break-words underline-offset-4 hover:underline"
-			>
-				{entryWho(receipt.entry)}
-			</Link>
+			<ReceiptWho clinic={clinic} source={receipt.source} />
 			<span className="text-sm break-words text-muted-foreground">
 				{details.filter(Boolean).join(" · ")}
 			</span>
 			{/* On its own line: the payment method is never cut on a phone. */}
 			<span className="text-sm break-words">{method}</span>
 		</>
+	);
+}
+
+/**
+ * Who paid: a link to the entry, or the plain name of a payer, which has no
+ * page. `link` goes to the entry's link (the table's rows add theirs).
+ */
+export function ReceiptWho({
+	clinic,
+	source,
+	link = {},
+}: {
+	clinic: string;
+	source: ReceiptSource;
+	link?: Record<string, unknown>;
+}) {
+	const who = receiptWho(source);
+	if (source.of === "other")
+		return <span className="font-medium break-words">{who}</span>;
+	return (
+		<Link
+			{...link}
+			to="/$clinic/lancamentos/$entryId"
+			params={{ clinic, entryId: source.entryId }}
+			preload={false}
+			className="font-medium break-words underline-offset-4 hover:underline"
+		>
+			{who}
+		</Link>
 	);
 }
 

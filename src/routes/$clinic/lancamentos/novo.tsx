@@ -3,15 +3,12 @@ import { BackLink } from "../../../components/back-link.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import type { PickedPatient } from "../../../components/patient-picker.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
-import type { EntryKind } from "../../../core/domain/entry.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getPatientRecord } from "../../../server/patients.functions.ts";
 import { EntryForm } from "./-entry-form.tsx";
 
-/** Shortcuts from other screens preselect the kind, the payer or the patient. */
+/** Shortcuts from other screens preselect the patient. */
 interface NewEntrySearch {
-	kind?: EntryKind;
-	payer?: string;
 	patient?: string;
 }
 
@@ -19,11 +16,6 @@ function validateSearch(search: Record<string, unknown>): NewEntrySearch {
 	const id = (value: unknown) =>
 		typeof value === "string" && value !== "" ? value.slice(0, 64) : undefined;
 	return {
-		kind:
-			search.kind === "contract" || search.kind === "appointment"
-				? search.kind
-				: undefined,
-		payer: id(search.payer),
 		patient: id(search.patient),
 	};
 }
@@ -59,7 +51,6 @@ export const Route = createFileRoute("/$clinic/lancamentos/novo")({
 function NewEntry() {
 	const patient = Route.useLoaderData();
 	const { clinic } = Route.useParams();
-	const search = Route.useSearch();
 	const options = useClinicOptions();
 	return (
 		<section>
@@ -70,11 +61,7 @@ function NewEntry() {
 			<EntryForm
 				clinic={clinic}
 				options={options}
-				start={{
-					kind: search.kind ?? (search.payer ? "contract" : undefined),
-					payerId: search.payer,
-					patient: patient ?? undefined,
-				}}
+				start={{ patient: patient ?? undefined }}
 			/>
 		</section>
 	);

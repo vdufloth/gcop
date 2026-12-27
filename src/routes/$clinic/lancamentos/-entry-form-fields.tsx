@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ForecastSummary } from "../../../components/forecast-summary.tsx";
 import { FormField } from "../../../components/form-field.tsx";
-import { LimitedInput } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
 import { OptionSelect, type SelectOption } from "../../../components/option-select.tsx";
 import {
@@ -10,12 +9,9 @@ import {
 } from "../../../components/patient-picker.tsx";
 import { PercentInput } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
-import { hoursInputValue } from "../../../core/domain/duration.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
-import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
 import {
 	type EntryDraft,
@@ -59,60 +55,6 @@ export function AppointmentFields({
 					options={procedures}
 				/>
 			</FormField>
-		</>
-	);
-}
-
-export function ContractFields({
-	payers,
-	payerId,
-	description,
-	durationMinutes,
-}: {
-	payers: SelectOption[];
-	payerId: string;
-	description: string;
-	durationMinutes: number | null;
-}) {
-	return (
-		<>
-			<FormField
-				label="Pagador"
-				htmlFor="entry-payer"
-				hint="Pagadores são cadastrados em Contratos."
-			>
-				<OptionSelect
-					id="entry-payer"
-					name="payerId"
-					defaultValue={payerId}
-					emptyLabel="Escolha o pagador"
-					options={payers}
-					required
-				/>
-			</FormField>
-			<div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-				<FormField label="Descrição" htmlFor="entry-description">
-					<LimitedInput
-						id="entry-description"
-						name="description"
-						defaultValue={description}
-						limit={TEXT_LIMITS.text}
-						autoComplete="off"
-					/>
-				</FormField>
-				<FormField label="Horas" htmlFor="entry-hours" hint="Ex.: 20, 1,5 ou 1:30">
-					<Input
-						id="entry-hours"
-						name="hours"
-						type="text"
-						inputMode="text"
-						defaultValue={
-							durationMinutes === null ? "" : hoursInputValue(durationMinutes)
-						}
-						autoComplete="off"
-					/>
-				</FormField>
-			</div>
 		</>
 	);
 }

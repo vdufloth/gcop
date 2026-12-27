@@ -9,7 +9,7 @@ function receipt(
 	return {
 		date: "2027-03-10",
 		amountCents: 10_000,
-		entry: { id: "e1", date: "2027-03-10", kind: "appointment" },
+		entry: { id: "e1", date: "2027-03-10" },
 		terms: { partnerId: "p1", ...terms },
 		...partial,
 	};
@@ -22,13 +22,24 @@ const materialEntry = (
 	cents: number,
 ) => ({
 	id,
-	kind: "appointment" as const,
 	date,
 	partnerId,
 	materialCents: cents,
 });
 
 describe("partnerReport", () => {
+	it("gives other revenue a line without an entry", () => {
+		const report = partnerReport({
+			partnerId: "p1",
+			month: "2027-03",
+			receipts: [receipt({ receiptId: "other", entry: null })],
+			entries: [],
+		});
+		expect(report.commissions).toMatchObject([
+			{ entryId: null, entryDate: null, commissionCents: 4000 },
+		]);
+	});
+
 	it("takes commissions by receipt month, whatever the entry's month", () => {
 		const report = partnerReport({
 			partnerId: "p1",
@@ -44,7 +55,6 @@ describe("partnerReport", () => {
 			{
 				receiptId: "april",
 				entryId: "e1",
-				entryKind: "appointment",
 				receiptDate: "2027-04-01",
 				entryDate: "2027-03-10",
 				receivedCents: 20_000,
@@ -124,13 +134,11 @@ describe("partnerReport", () => {
 		expect(report.materials).toEqual([
 			{
 				entryId: "early",
-				entryKind: "appointment",
 				entryDate: "2027-03-02",
 				materialCents: 500,
 			},
 			{
 				entryId: "late",
-				entryKind: "appointment",
 				entryDate: "2027-03-20",
 				materialCents: 1500,
 			},

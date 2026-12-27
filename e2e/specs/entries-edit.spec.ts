@@ -57,7 +57,6 @@ test.describe("editing", () => {
 		await expect(page.getByRole("note")).toHaveText(
 			"As mudanças valem para os próximos recebimentos; o recebimento já registrado mantém imposto e comissão.",
 		);
-		await expect(page.getByLabel("Tipo")).toBeDisabled();
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("40");
 		await fillEntry(page, { partner: "Parceira B", invoice: false });
 		await expect(page.getByLabel("Comissão", { exact: true })).toHaveValue("25");
@@ -172,7 +171,7 @@ test.describe("editing", () => {
 /** How many entries the current month lists for a patient. */
 async function expectListedOnce(page: Page, patient: string): Promise<void> {
 	await openReady(page, `/${SLUG}/lancamentos`, "Lançamentos");
-	await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
+	await page.getByLabel("Filtrar por paciente").fill(patient);
 	await expect(page.getByText("1 lançamento no filtro")).toBeVisible();
 	await expect(listRows(page)).toHaveCount(1);
 }
@@ -303,7 +302,7 @@ test.describe("deleting", () => {
 		await expect(
 			page.getByRole("heading", { name: "Lançamentos", level: 1 }),
 		).toBeVisible();
-		await page.getByLabel("Filtrar por paciente ou pagador").fill(patient);
+		await page.getByLabel("Filtrar por paciente").fill(patient);
 		await expect(page.getByText("Nenhum lançamento com esses filtros.")).toBeVisible();
 	});
 });

@@ -21,6 +21,7 @@ import {
 	type UpdatePartnerInput,
 	updatePartner,
 } from "../core/use-cases/partners.ts";
+import { listPayers } from "../core/use-cases/payers.ts";
 import {
 	type CreatePaymentMethodInput,
 	createPaymentMethod,
@@ -55,9 +56,10 @@ export const getSettings = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [partners, procedures, paymentMethods, members, logoToken, chart] =
+		const [partners, payers, procedures, paymentMethods, members, logoToken, chart] =
 			await Promise.all([
 				listPartners(repos, context),
+				listPayers(repos, context),
 				listProcedures(repos, context),
 				listPaymentMethods(repos, context),
 				listClinicMembers(repos, context),
@@ -68,6 +70,7 @@ export const getSettings = createServerFn({ method: "GET" })
 			clinic: getClinicSettings(context),
 			logoUrl: logoToken === null ? null : publicLogoPath(logoToken),
 			partners,
+			payers,
 			procedures,
 			paymentMethods,
 			members: members.map(({ name, email, role }) => ({ name, email, role })),

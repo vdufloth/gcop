@@ -6,7 +6,7 @@ import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { ConfirmDialog, NoticeDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
-import { entryWho, overpaidNote } from "../../../../components/entry-list.tsx";
+import { overpaidNote } from "../../../../components/entry-list.tsx";
 import type { FollowUpTarget } from "../../../../components/follow-up-dialog.tsx";
 import { useFollowUpDialogs } from "../../../../components/follow-up-dialogs.tsx";
 import { FollowUpList } from "../../../../components/follow-up-list.tsx";
@@ -21,14 +21,12 @@ import { StatCards } from "../../../../components/stat-cards.tsx";
 import { SettlementBadge } from "../../../../components/status-badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { formatDate, monthOf } from "../../../../core/domain/dates.ts";
-import { formatHours } from "../../../../core/domain/duration.ts";
 import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { EntryView } from "../../../../core/use-cases/entries.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
 import { getClinicalSideOf } from "../../../../server/clinical-notes.functions.ts";
 import { getEntryDetail, removeEntry } from "../../../../server/entries.functions.ts";
-import { ENTRY_KIND_LABELS } from "../-entry-kinds.ts";
 import { EntryNote } from "./-clinical-note.tsx";
 
 export const Route = createFileRoute("/$clinic/lancamentos/$entryId/")({
@@ -51,9 +49,6 @@ function EntryDetail() {
 	const { clinic } = Route.useParams();
 	const receiptDialogs = useReceiptDialogs(clinic);
 	const followUpDialogs = useFollowUpDialogs(clinic);
-	const planFollowUp = entry.patientId
-		? () => followUpDialogs.add(followUpTargetOf(entry))
-		: undefined;
 
 	return (
 		<section className="flex flex-col gap-4">
@@ -66,33 +61,31 @@ function EntryDetail() {
 					Lançamentos
 				</BackLink>
 				<PageHeader
-					title={entryWho(entry)}
-					description={`${ENTRY_KIND_LABELS[entry.kind]} · ${formatDate(entry.date)}`}
+					title={entry.patientName}
+					description={`Atendimento · ${formatDate(entry.date)}`}
 				>
 					<SettlementBadge status={entry.settlement.status} />
 				</PageHeader>
-				{clinical ? <HealthAlerts warnings={clinical.warnings} /> : null}
+				<HealthAlerts warnings={clinical.warnings} />
 				<EntryActions
 					clinic={clinic}
 					entry={entry}
 					blockers={{
 						receipts: receipts.length,
 						followUps: followUps.length,
-						note: clinical?.note ?? null,
+						note: clinical.note,
 					}}
 					onReceive={() => receiptDialogs.add(receiptTargetOf(entry))}
-					onPlanFollowUp={planFollowUp}
+					onPlanFollowUp={() => followUpDialogs.add(followUpTargetOf(entry))}
 				/>
 			</div>
-			{clinical ? (
-				<EntryNote
-					clinic={clinic}
-					entryId={entry.id}
-					patientId={entry.patientId}
-					date={entry.date}
-					note={clinical.note}
-				/>
-			) : null}
+			<EntryNote
+				clinic={clinic}
+				entryId={entry.id}
+				patientId={entry.patientId}
+				date={entry.date}
+				note={clinical.note}
+			/>
 			<StatCards
 				cards={[
 					{ label: "Valor", valueCents: entry.amountCents },
@@ -123,21 +116,17 @@ function EntryDetail() {
 					onDelete={receiptDialogs.remove}
 				/>
 			)}
-			{entry.kind === "appointment" ? (
-				<>
-					<h2 className="font-medium">Retornos</h2>
-					{followUps.length === 0 ? (
-						<EmptyState title="Nenhum retorno a partir deste atendimento." />
-					) : (
-						<FollowUpList
-							clinic={clinic}
-							followUps={followUps}
-							actions={followUpDialogs}
-							hidePatient
-						/>
-					)}
-				</>
-			) : null}
+			<h2 className="font-medium">Retornos</h2>
+			{followUps.length === 0 ? (
+				<EmptyState title="Nenhum retorno a partir deste atendimento." />
+			) : (
+				<FollowUpList
+					clinic={clinic}
+					followUps={followUps}
+					actions={followUpDialogs}
+					hidePatient
+				/>
+			)}
 			{receiptDialogs.dialogs}
 			{followUpDialogs.dialogs}
 		</section>
@@ -149,11 +138,11 @@ function listSearchOf(entry: EntryView): { month: string } {
 	return { month: monthOf(entry.date) };
 }
 
-/** The entry as the origin of a new follow-up; only appointments have a patient. */
+/** The entry as the origin of a new follow-up. */
 function followUpTargetOf(entry: EntryView): FollowUpTarget {
 	return {
-		patientId: entry.patientId ?? "",
-		patientName: entry.patientName ?? "",
+		patientId: entry.patientId,
+		patientName: entry.patientName,
 		entry: { id: entry.id, date: entry.date, procedureName: entry.procedureName },
 	};
 }
@@ -201,8 +190,7 @@ function EntryActions({
 	entry: EntryView;
 	blockers: DeleteBlockers;
 	onReceive: () => void;
-	/** Absent for contracts: only appointments have follow-ups. */
-	onPlanFollowUp: (() => void) | undefined;
+	onPlanFollowUp: () => void;
 }) {
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -220,12 +208,10 @@ function EntryActions({
 					Editar
 				</Link>
 			</Button>
-			{onPlanFollowUp ? (
-				<Button size="sm" variant="outline" onClick={onPlanFollowUp}>
-					<CalendarPlus aria-hidden="true" />
-					Agendar retorno
-				</Button>
-			) : null}
+			<Button size="sm" variant="outline" onClick={onPlanFollowUp}>
+				<CalendarPlus aria-hidden="true" />
+				Agendar retorno
+			</Button>
 			<DeleteEntryButton clinic={clinic} entry={entry} blockers={blockers} />
 		</div>
 	);
@@ -293,24 +279,9 @@ function DeleteEntryButton({
 }
 
 function EntryData({ clinic, entry }: { clinic: string; entry: EntryView }) {
-	const fields: { label: string; value: ReactNode }[] =
-		entry.kind === "appointment"
-			? [
-					{ label: "Paciente", value: <PatientLink clinic={clinic} entry={entry} /> },
-					{ label: "Procedimento", value: entry.procedureName },
-				]
-			: [
-					{ label: "Pagador", value: entry.payerName },
-					{ label: "Descrição", value: entry.description },
-					{
-						label: "Horas",
-						value:
-							entry.durationMinutes === null
-								? null
-								: formatHours(entry.durationMinutes),
-					},
-				];
-	fields.push(
+	const fields: { label: string; value: ReactNode }[] = [
+		{ label: "Paciente", value: <PatientLink clinic={clinic} entry={entry} /> },
+		{ label: "Procedimento", value: entry.procedureName },
 		{ label: "Parceiro", value: entry.partnerName },
 		{
 			label: "Nota fiscal",
@@ -318,7 +289,7 @@ function EntryData({ clinic, entry }: { clinic: string; entry: EntryView }) {
 		},
 		{ label: "Material a repassar", value: formatBRL(entry.materialCents) },
 		{ label: "Observações", value: entry.notes },
-	);
+	];
 	return (
 		<dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
 			{fields.map((field) => (
@@ -334,7 +305,6 @@ function EntryData({ clinic, entry }: { clinic: string; entry: EntryView }) {
 }
 
 function PatientLink({ clinic, entry }: { clinic: string; entry: EntryView }) {
-	if (!entry.patientId) return null;
 	return (
 		<Link
 			to="/$clinic/pacientes/$patientId"

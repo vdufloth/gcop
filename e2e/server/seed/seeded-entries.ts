@@ -18,25 +18,13 @@ function entryInput(
 ): Record<string, unknown> {
 	const partners = { A: registry.partnerA, B: registry.partnerB };
 	const procedures = { Limpeza: registry.cleaning, Restauração: registry.filling };
-	const common = {
+	return {
+		patientId: patients.get(entry.patient),
+		procedureId: entry.procedure ? procedures[entry.procedure] : null,
 		date: entry.date,
 		partnerId: entry.partner ? partners[entry.partner] : null,
 		amountCents: entry.amount,
 		hasInvoice: entry.invoice,
-	};
-	if (entry.kind === "contract") {
-		return {
-			kind: "contract",
-			payerId: registry.payer,
-			description: entry.description,
-			...common,
-		};
-	}
-	return {
-		kind: "appointment",
-		patientId: patients.get(entry.patient ?? ""),
-		procedureId: entry.procedure ? procedures[entry.procedure] : null,
-		...common,
 	};
 }
 

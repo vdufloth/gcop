@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
-import { EntryList, type EntryRow, entryWhat, entryWho } from "./entry-list.tsx";
+import { EntryList, type EntryRow } from "./entry-list.tsx";
 import {
 	LinkedRow,
 	NAME_CELL,
@@ -41,7 +41,7 @@ export function EntryTable({
 			head={
 				<>
 					<RecordHead>Data</RecordHead>
-					{hideWho ? null : <RecordHead>Paciente / pagador</RecordHead>}
+					{hideWho ? null : <RecordHead>Paciente</RecordHead>}
 					<RecordHead>Procedimento</RecordHead>
 					<RecordHead>Parceiro</RecordHead>
 					<RecordHead numeric>Valor</RecordHead>
@@ -68,7 +68,7 @@ function EntryTableRow({
 	entry: EntryRow;
 	hideWho: boolean;
 }) {
-	const what = entryWhat(entry);
+	const what = entry.procedureName;
 	const link = (text: string) => (
 		<Link
 			{...rowLinkProps}
@@ -84,7 +84,7 @@ function EntryTableRow({
 		<LinkedRow>
 			<TableCell className="tabular-nums">{formatDate(entry.date)}</TableCell>
 			{hideWho ? null : (
-				<TableCell className={NAME_CELL}>{link(entryWho(entry))}</TableCell>
+				<TableCell className={NAME_CELL}>{link(entry.patientName)}</TableCell>
 			)}
 			<TableCell className={TEXT_CELL}>
 				{hideWho ? link(what ?? "Lançamento") : (what ?? "—")}

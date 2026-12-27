@@ -200,10 +200,10 @@ test("statement: the moved entry, the 0% receipt, the overpayment and the cross-
 	// Guards the cases the statements above are meant to cover: if the dataset
 	// loses one of them, this fails instead of the coverage shrinking silently.
 	const lines = (partner: "A" | "B", month: string) => partnerReport(partner, month);
-	expect(lines("A", "2027-02").commissions.map((line) => line.entry)).toContain(
+	expect(lines("A", "2027-02").commissions.map((line) => line.key)).toContain(
 		"movedPartner",
 	);
-	expect(lines("B", "2027-03").commissions.map((line) => line.entry)).toContain(
+	expect(lines("B", "2027-03").commissions.map((line) => line.key)).toContain(
 		"movedPartner",
 	);
 	expect(lines("B", "2027-02").materials.map((line) => line.entry)).toEqual([
@@ -212,10 +212,10 @@ test("statement: the moved entry, the 0% receipt, the overpayment and the cross-
 	expect(
 		lines("A", "2027-03").commissions.some((line) => line.commissionBps === 0),
 	).toBe(true);
-	expect(lines("B", "2027-02").commissions.map((line) => line.entry)).toContain(
+	expect(lines("B", "2027-02").commissions.map((line) => line.key)).toContain(
 		"overpaid",
 	);
-	expect(lines("A", "2027-01").commissions.map((line) => line.entry)).toContain(
+	expect(lines("A", "2027-01").commissions.map((line) => line.key)).toContain(
 		"lastYear",
 	);
 });
@@ -265,7 +265,7 @@ test("names: initials on the statement, remembered on the device, never on the o
 	else await expectTables(page, hidden);
 	const report = page.getByRole("article");
 	await expect(report).toContainText("P. T.");
-	// The payer of a contract keeps its name.
+	// The payer of other revenue keeps its name.
 	await expect(report).toContainText(PAYER);
 	for (const name of FULL_NAMES) await expect(report).not.toContainText(name);
 

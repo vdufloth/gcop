@@ -10,7 +10,6 @@ export type {
 	ListEntriesInput,
 	ListEntriesOfInput,
 	ListOpenEntriesInput,
-	ListPayerEntriesInput,
 	UpdateEntryInput,
 } from "./entry-inputs.ts";
 export { OPEN_ENTRIES_LIMIT, OPEN_ENTRIES_MAX } from "./entry-inputs.ts";
@@ -20,12 +19,10 @@ export type {
 	EntryTotals,
 	EntryView,
 	OpenEntries,
-	PayerEntries,
 } from "./entry-queries.ts";
 export {
 	getEntry,
 	listEntries,
 	listEntriesOf,
 	listOpenEntries,
-	listPayerEntries,
 } from "./entry-queries.ts";

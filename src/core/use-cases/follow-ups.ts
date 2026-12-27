@@ -312,9 +312,6 @@ async function patientIdFor(
 	}
 	const entry = await repos.entries.findById(clinicId, input.entryId);
 	if (!entry) throw new DomainError("invalid", ENTRY_NOT_FOUND);
-	if (entry.patientId === null) {
-		throw new DomainError("invalid", "Só atendimentos de pacientes têm retorno.");
-	}
 	if (input.patientId !== null && input.patientId !== entry.patientId) {
 		throw new DomainError("invalid", "O lançamento é de outro paciente.");
 	}

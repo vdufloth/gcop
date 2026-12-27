@@ -6,13 +6,13 @@ import {
 	seedWorkshopRegistry,
 	type WorkshopRegistry,
 } from "./seed-kit.ts";
-import { seedContractsWorkshop } from "./workshop-contracts.ts";
 import { seedEntriesWorkshop } from "./workshop-entries.ts";
 import { seedEntriesEditWorkshop } from "./workshop-entries-edit.ts";
 import { seedExpensesWorkshop } from "./workshop-expenses.ts";
 import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
 import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
+import { seedOtherRevenueWorkshop } from "./workshop-other-revenue.ts";
 import { seedPatientsWorkshop } from "./workshop-patients.ts";
 import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
 import { seedSettingsWorkshop } from "./workshop-settings.ts";
@@ -32,7 +32,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	entries: seedEntriesWorkshop,
 	entriesEdit: seedEntriesEditWorkshop,
 	receipts: seedReceiptsWorkshop,
-	contracts: seedContractsWorkshop,
+	otherRevenue: seedOtherRevenueWorkshop,
 	followUps: seedFollowUpsWorkshop,
 	expenses: seedExpensesWorkshop,
 	logo: seedLogoWorkshop,

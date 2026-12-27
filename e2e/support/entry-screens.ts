@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { figureOf, openScreen, recordRows } from "./screen.ts";
 
 /*
- * What the entry, receipt and contract specs do over and over: open a screen
+ * What the entry and receipt specs do over and over: open a screen
  * ready for typing, fill the entry form, register a receipt.
  */
 
@@ -56,8 +56,6 @@ export interface EntryFields {
 	/** As typed; "" empties the field (the partner's standard rate). */
 	commission?: string;
 	invoice?: boolean;
-	description?: string;
-	hours?: string;
 	notes?: string;
 }
 
@@ -80,8 +78,6 @@ async function choose(form: Scope, label: string, option: string | undefined) {
 export async function fillEntry(page: Page, fields: EntryFields): Promise<void> {
 	await fillText(page, "Data", fields.date);
 	await choose(page, "Procedimento", fields.procedure);
-	await fillText(page, "Descrição", fields.description);
-	await fillText(page, "Horas", fields.hours);
 	await fillText(page, "Valor", fields.amount);
 	await fillText(page, "Material a repassar", fields.material);
 	await choose(page, "Parceiro", fields.partner);

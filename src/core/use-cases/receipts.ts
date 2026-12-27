@@ -131,7 +131,8 @@ async function findReceiptWithEntry(repos: Repos, clinicId: string, receiptId: s
 }
 
 /**
- * Receipts of a month (by receipt date; default: the clinic's current month),
+ * Money received in a month, from entries and from other revenue (by receipt
+ * date; default: the clinic's current month),
  * newest first, with the month's totals and the totals per payment method.
  *
  * Example: `listReceipts(repos, context, { month: "2027-03" })`.

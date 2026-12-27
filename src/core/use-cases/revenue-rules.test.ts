@@ -13,7 +13,6 @@ import {
 	getEntry,
 	listEntries,
 	listOpenEntries,
-	listPayerEntries,
 	updateEntry,
 } from "./entries.ts";
 import { createPatient } from "./patients.ts";
@@ -88,20 +87,6 @@ describe("bounds", () => {
 				receivedNow: { amountCents: max + 1 },
 			}),
 		).rejects.toThrow(TOO_MUCH);
-	});
-
-	it("caps the contracted time at 31 days", async () => {
-		const contract = (durationMinutes: number) =>
-			createEntry(app.repos, context, {
-				kind: "contract",
-				date: "2027-03-10",
-				payerId: mine.payerId,
-				amountCents: 100_000,
-				hasInvoice: false,
-				durationMinutes,
-			});
-		await expect(contract(44_641)).rejects.toThrow("A duração máxima é de 744 horas");
-		await expect(contract(44_640)).resolves.toBeDefined();
 	});
 
 	it("refuses a birth date before 1900", async () => {
@@ -274,23 +259,5 @@ describe("listEntries and listPayerEntries", () => {
 			partnerId: mine.otherPartnerId,
 		});
 		expect(known).toMatchObject({ partnerId: mine.otherPartnerId, entries: [] });
-	});
-
-	it("gives the latest entries of each payer and whether there are more", async () => {
-		for (const day of ["01", "02", "03"]) {
-			await createEntry(app.repos, context, {
-				kind: "contract",
-				date: `2027-03-${day}`,
-				payerId: mine.payerId,
-				amountCents: 100_000,
-				hasInvoice: false,
-			});
-		}
-		const [payer] = await listPayerEntries(app.repos, context, { perPayer: 2 });
-		expect(payer?.entries.map((entry) => entry.date)).toEqual([
-			"2027-03-03",
-			"2027-03-02",
-		]);
-		expect(payer?.hasMore).toBe(true);
 	});
 });

@@ -18,8 +18,8 @@ Disponível hoje:
 - Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
   líquido, que levam ao resumo do mês), os lançamentos em aberto, os retornos
   atrasados e próximos e atalhos para lançar e receber.
-- Lançamentos (atendimentos, contratos e outras receitas): lista por mês com filtros
-  por situação, parceiro, tipo e nome (tabela no computador, cartões no celular,
+- Lançamentos (os atendimentos): lista por mês com filtros
+  por situação, parceiro e nome (tabela no computador, cartões no celular,
   50 por vez com rolagem infinita), visão "Em aberto" de todos os meses,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
@@ -46,7 +46,7 @@ Disponível hoje:
 - Resumo mensal: os números do Início (faturamento, recebido, em aberto e lucro
   líquido) em cada mês do ano, numa grade, com os detalhes (imposto, comissões,
   material, repasse por parceiro, despesas e pago a mais) a um toque, e o detalhe de cada
-  mês, por tipo, procedimento, forma de pagamento e parceiro. O total do ano soma só
+  mês, por origem, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
   pacientes, compartilhamento do resumo e impressão ou PDF direto do navegador, com
@@ -77,10 +77,11 @@ Disponível hoje:
   (depois, complementos), e o histórico do paciente numa linha do tempo.
 - Odontograma com dentes de leite e permanentes, marcações por face e evolução de cada
   dente.
-- Pagadores de contratos e outras receitas: cadastro, edição, ativar/desativar e os
-  lançamentos de cada um.
+- Outras receitas (ex.: uma prefeitura que contrata horas): recebimentos sem atendimento,
+  registrados quando o dinheiro entra ou antes, como "a receber", com aviso das
+  atrasadas e recebimento parcial.
 - Configurações: nome, tema e logo da clínica, alíquota de nota fiscal, antecedência do
-  alerta de retorno, parceiros e % de comissão, procedimentos, formas de pagamento e
+  alerta de retorno, parceiros e % de comissão, pagadores, procedimentos, formas de pagamento e
   lista de usuários com acesso.
 - Navegação pensada para celular: barra inferior com os destinos principais e "Mais";
   campos de 16 px (sem zoom no iPhone) e toques de 44 px, abas que rolam de lado,

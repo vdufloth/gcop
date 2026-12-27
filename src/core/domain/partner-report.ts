@@ -1,5 +1,5 @@
 import { type IsoDate, isInMonth, type YearMonth } from "./dates.ts";
-import type { Entry, EntryKind, ReceiptTerms } from "./entry.ts";
+import type { Entry, ReceiptTerms } from "./entry.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { commissionOf, hasMaterial } from "./transfers.ts";
 
@@ -7,22 +7,20 @@ export interface ReportReceipt {
 	receiptId: string;
 	date: IsoDate;
 	amountCents: Cents;
-	entry: Pick<Entry, "id" | "date" | "kind">;
+	/** The entry it pays; null for other revenue. */
+	entry: Pick<Entry, "id" | "date"> | null;
 	/** Frozen on the receipt: the partner and the rate of when it was registered. */
 	terms: ReceiptTerms;
 }
 
-export type ReportEntry = Pick<
-	Entry,
-	"id" | "date" | "kind" | "partnerId" | "materialCents"
->;
+export type ReportEntry = Pick<Entry, "id" | "date" | "partnerId" | "materialCents">;
 
 export interface CommissionLine {
 	receiptId: string;
-	entryId: string;
-	entryKind: EntryKind;
+	/** Null for other revenue, which has no entry. */
+	entryId: string | null;
 	receiptDate: IsoDate;
-	entryDate: IsoDate;
+	entryDate: IsoDate | null;
 	receivedCents: Cents;
 	commissionRateBps: BasisPoints;
 	commissionCents: Cents;
@@ -30,7 +28,6 @@ export interface CommissionLine {
 
 export interface MaterialLine {
 	entryId: string;
-	entryKind: EntryKind;
 	entryDate: IsoDate;
 	materialCents: Cents;
 }
@@ -48,10 +45,9 @@ export interface PartnerReport {
 function commissionLineOf(receipt: ReportReceipt): CommissionLine {
 	return {
 		receiptId: receipt.receiptId,
-		entryId: receipt.entry.id,
-		entryKind: receipt.entry.kind,
+		entryId: receipt.entry?.id ?? null,
 		receiptDate: receipt.date,
-		entryDate: receipt.entry.date,
+		entryDate: receipt.entry?.date ?? null,
 		receivedCents: receipt.amountCents,
 		commissionRateBps: receipt.terms.commissionRateBps,
 		commissionCents: commissionOf(receipt),
@@ -84,7 +80,6 @@ function materialLines(
 		if (!isInMonth(entry.date, month)) continue;
 		lines.push({
 			entryId: entry.id,
-			entryKind: entry.kind,
 			entryDate: entry.date,
 			materialCents: entry.materialCents,
 		});

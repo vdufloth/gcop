@@ -7,7 +7,7 @@ import {
 	type Settlement,
 	settlementOf,
 } from "../model/calculator.ts";
-import { CLINIC, ENTRIES, type ModelEntry, PATIENTS, PAYER } from "../model/dataset.ts";
+import { CLINIC, ENTRIES, type ModelEntry, PATIENTS } from "../model/dataset.ts";
 import { brDate, brl, percent } from "../model/money.ts";
 import { expectForecast, expectStatus, listRows } from "../support/entry-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
@@ -26,9 +26,7 @@ function entryOf(key: string): ModelEntry {
 	return entry;
 }
 
-/** The patient of an appointment, or the payer of a contract. */
 function whoOf(entry: ModelEntry): string {
-	if (entry.kind === "contract") return PAYER;
 	const patient = PATIENTS.find((each) => each.key === entry.patient);
 	if (!patient) throw new Error(`Entry "${entry.key}" has no patient in PATIENTS.`);
 	return patient.name;
@@ -78,14 +76,9 @@ const openTotal = open.reduce((total, entry) => total + entry.open, 0);
 test("the open-entries view lists every entry with a balance, oldest first @phone", async ({
 	page,
 }) => {
-	// The old partial one, the contract of February, the one without receipts
+	// The old partial one, the one without receipts
 	// in March and the one dated next month.
-	expect(open.map((entry) => entry.key)).toEqual([
-		"oldOpen",
-		"contractFebruary",
-		"noPartner",
-		"nextMonth",
-	]);
+	expect(open.map((entry) => entry.key)).toEqual(["oldOpen", "noPartner", "nextMonth"]);
 	await openScreen(page, `/${SLUG}/lancamentos/em-aberto`, "Em aberto");
 	await expect(figureOf(page, "A receber")).toHaveText(brl(openTotal));
 	await expect(page.getByText(`${open.length} lançamentos com saldo.`)).toBeVisible();
@@ -188,7 +181,6 @@ const DETAILED = [
 	"overpaid",
 	"movedPartner",
 	"zeroCommission",
-	"contractFebruary",
 	"noPartner",
 ];
 

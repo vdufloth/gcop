@@ -10,10 +10,10 @@ import {
 import { resultExpensesIn } from "../domain/expense.ts";
 import type { Cents } from "../domain/money.ts";
 import {
-	type KindRevenue,
+	billedByProcedure,
 	type ProcedureRevenue,
-	revenueByKind,
-	revenueByProcedure,
+	receivedBySource,
+	type SourceReceived,
 } from "../domain/statement.ts";
 import {
 	isForecastMonth,
@@ -250,9 +250,9 @@ export interface MonthStatement {
 	 * active, then the line without partner. Adds up to `summary.transferTotalCents`.
 	 */
 	transfers: TransferRow[];
-	/** Appointments and contracts, billed and received. */
-	byKind: KindRevenue[];
-	/** Billed per kind and procedure, largest first. */
+	/** Received from entries and from other revenue. */
+	bySource: SourceReceived[];
+	/** The value of the entries per procedure, largest first. */
 	byProcedure: NamedProcedureRevenue[];
 	/** Received per payment method, largest first. */
 	byMethod: MethodTotal[];
@@ -298,7 +298,7 @@ export function expensesByCategory(
 
 /**
  * One month in detail (default: the clinic's current month): the same figures
- * as the yearly table plus revenue by kind and procedure, receipts by payment
+ * as the yearly table plus what was received by source, entries by procedure, receipts by payment
  * method, transfers by partner and the expenses by category.
  *
  * Example: `getMonthStatement(repos, context, { month: "2027-03" })`.
@@ -331,8 +331,8 @@ export async function getMonthStatement(
 		forecast: isForecastMonth(month, today),
 		summary,
 		transfers: transferRows(partners, summary.partners),
-		byKind: revenueByKind(entries, receipts),
-		byProcedure: revenueByProcedure(entries).map((row) => ({
+		bySource: receivedBySource(receipts),
+		byProcedure: billedByProcedure(entries).map((row) => ({
 			...row,
 			procedureName: procedureName(row.procedureId),
 		})),

@@ -8,7 +8,8 @@ import {
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
-import { createEntry, getEntry, updateEntry } from "./entries.ts";
+import { getEntry, updateEntry } from "./entries.ts";
+import { createOtherRevenue } from "./other-revenues.ts";
 import { getPartnerReport, listPartnerTransfers } from "./partner-reports.ts";
 import { createPartner, setPartnerActive } from "./partners.ts";
 import { registerReceipt } from "./receipts.ts";
@@ -93,7 +94,6 @@ describe("getPartnerReport", () => {
 			{
 				receiptId,
 				entryId,
-				entryKind: "appointment",
 				receiptDate: "2027-03-05",
 				entryDate: "2027-02-20",
 				receivedCents: 10_000,
@@ -151,7 +151,6 @@ describe("getPartnerReport", () => {
 		expect(march.materials).toEqual([
 			{
 				entryId,
-				entryKind: "appointment",
 				entryDate: "2027-03-10",
 				materialCents: 5000,
 				billedTo: "Paciente Teste",
@@ -243,17 +242,15 @@ describe("getPartnerReport", () => {
 		await expectSummaryAgrees(MARCH);
 	});
 
-	it("names the payer and the description on a contract's line", async () => {
-		const { id: entryId } = await createEntry(app.repos, context, {
-			kind: "contract",
-			date: "2027-03-08",
+	it("names the payer and the description on a line of other revenue", async () => {
+		await createOtherRevenue(app.repos, context, {
+			date: "2027-03-09",
 			payerId: mine.payerId,
 			description: "Horas de atendimento",
 			partnerId: mine.partnerId,
 			amountCents: 100_000,
 			hasInvoice: true,
 		});
-		await receive(entryId, "2027-03-09", 100_000);
 
 		const report = await getPartnerReport(app.repos, context, {
 			month: MARCH,
@@ -262,8 +259,9 @@ describe("getPartnerReport", () => {
 		});
 
 		expect(report.commissions).toMatchObject([
-			{ billedTo: "Prefeitura Exemplo", what: "Horas de atendimento" },
+			{ billedTo: "Prefeitura Exemplo", what: "Horas de atendimento", entryDate: null },
 		]);
+		await expectSummaryAgrees(MARCH);
 	});
 
 	it("shows initials instead of patient names when asked to hide them", async () => {

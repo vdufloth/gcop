@@ -3,18 +3,18 @@ import {
 	formatMonth,
 	type IsoDate,
 } from "../../../../core/domain/dates.ts";
-import type { EntryKind } from "../../../../core/domain/entry.ts";
 import { formatBRL } from "../../../../core/domain/money.ts";
 import type { PartnerReportView } from "../../../../core/use-cases/partner-reports.ts";
 
 /**
- * Where a report line came from: an appointment or a contract, and its date.
+ * Where a report line came from: an appointment with its date, or other
+ * revenue, which has none.
  *
- * Example: `entryOrigin("contract", "2027-03-10")` → `"Contrato de 10/03/2027"`.
+ * Example: `entryOrigin("2027-03-10")` → `"Atendimento de 10/03/2027"`;
+ * `entryOrigin(null)` → `"Outra receita"`.
  */
-export function entryOrigin(kind: EntryKind, date: IsoDate): string {
-	const noun = kind === "contract" ? "Contrato" : "Atendimento";
-	return `${noun} de ${formatDate(date)}`;
+export function entryOrigin(date: IsoDate | null): string {
+	return date === null ? "Outra receita" : `Atendimento de ${formatDate(date)}`;
 }
 
 type Named = Pick<PartnerReportView, "partner" | "month">;

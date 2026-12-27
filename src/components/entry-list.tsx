@@ -8,26 +8,12 @@ import { SettlementBadge } from "./status-badge.tsx";
 export interface EntryRow {
 	id: string;
 	date: IsoDate;
-	patientName: string | null;
-	payerName: string | null;
+	patientName: string;
 	procedureName: string | null;
-	description: string | null;
 	partnerName: string | null;
 	hasInvoice: boolean;
 	amountCents: Cents;
 	settlement: Settlement;
-}
-
-/** Who an entry is billed to: the patient, or the payer of a contract. */
-export function entryWho(entry: Pick<EntryRow, "patientName" | "payerName">): string {
-	return entry.patientName ?? entry.payerName ?? "—";
-}
-
-/** What an entry is about: the procedure, or the description of a contract. */
-export function entryWhat(
-	entry: Pick<EntryRow, "procedureName" | "description">,
-): string | null {
-	return entry.procedureName ?? entry.description;
 }
 
 /**
@@ -50,8 +36,8 @@ export function overpaidNote(overpaidCents: Cents): string | undefined {
 }
 
 /**
- * Entries as a list of links to their detail: date, patient or payer,
- * procedure or description, partner and invoice, amount, received and the
+ * Entries as a list of links to their detail: date, patient,
+ * procedure, partner and invoice, amount, received and the
  * status badge (the phone's form; wide screens use `EntryTable` where the
  * list can be long). The rows do not preload the detail on hover or touch: a
  * list has dozens of them.
@@ -65,7 +51,7 @@ export function EntryList({
 }: {
 	clinic: string;
 	entries: EntryRow[];
-	/** On a patient's or payer's own page the name would only repeat. */
+	/** On a patient's own page the name would only repeat. */
 	hideWho?: boolean;
 }) {
 	return (
@@ -93,8 +79,8 @@ export function EntryList({
 }
 
 function EntryRowText({ entry, hideWho }: { entry: EntryRow; hideWho: boolean }) {
-	const what = entryWhat(entry);
-	const title = hideWho ? (what ?? "Lançamento") : entryWho(entry);
+	const what = entry.procedureName;
+	const title = hideWho ? (what ?? "Lançamento") : entry.patientName;
 	const details = [
 		formatDate(entry.date),
 		hideWho ? null : what,

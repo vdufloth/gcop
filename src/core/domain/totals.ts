@@ -113,16 +113,12 @@ export function totalsByMethod(
 }
 
 /**
- * Whether the patient or payer name contains what was typed, ignoring case and
- * accents. An empty search matches everything.
+ * Whether a patient's or payer's name contains what was typed, ignoring case
+ * and accents. An empty search matches everything.
  *
- * Example: `billedToMatches({ patientName: "João", payerName: null }, "joa")` → `true`.
+ * Example: `nameMatches("João", "joa")` → `true`.
  */
-export function billedToMatches(
-	who: { patientName: string | null; payerName: string | null },
-	typed: string,
-): boolean {
+export function nameMatches(name: string, typed: string): boolean {
 	const term = searchKey(typed);
-	if (term === "") return true;
-	return searchKey(who.patientName ?? who.payerName ?? "").includes(term);
+	return term === "" || searchKey(name).includes(term);
 }

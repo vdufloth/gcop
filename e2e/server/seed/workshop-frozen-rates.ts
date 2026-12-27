@@ -23,7 +23,6 @@ export async function seedFrozenRatesWorkshop(
 	registry: WorkshopRegistry,
 ): Promise<void> {
 	const invoiced = await createEntry(kit.repos, context, {
-		kind: "appointment",
 		patientId: await seedPatient(kit.repos, context, { name: FROZEN_PATIENT }),
 		procedureId: registry.cleaning,
 		partnerId: registry.partnerA,
@@ -39,7 +38,6 @@ export async function seedFrozenRatesWorkshop(
 		paymentMethodId: registry.pix,
 	});
 	await createEntry(kit.repos, context, {
-		kind: "appointment",
 		patientId: await seedPatient(kit.repos, context, { name: UNINVOICED_PATIENT }),
 		partnerId: null,
 		date: UNINVOICED_ENTRY.date,

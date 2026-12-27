@@ -28,7 +28,6 @@ async function seedEntry(clinic: ClinicContext): Promise<string> {
 		commissionRateBps: 4000,
 	});
 	const entry = await createEntry(app.repos, clinic, {
-		kind: "appointment",
 		date: "2027-03-10",
 		patientId: patient.id,
 		partnerId: partner.id,
@@ -214,7 +213,7 @@ describe("listReceipts", () => {
 				amountCents: 15_000,
 				paymentMethodName: "Pix",
 				partnerName: "Parceira A",
-				entry: { patientName: "Paciente Teste", receivedCents: 40_000 },
+				source: { entry: { patientName: "Paciente Teste", receivedCents: 40_000 } },
 				breakdown: { taxCents: 900, commissionCents: 6000, profitCents: 8100 },
 			},
 		]);

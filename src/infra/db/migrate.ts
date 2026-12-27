@@ -4,13 +4,70 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { backfillGuardianSearchNames, syncPatientContacts } from "./backfills.ts";
 import type { Db } from "./client.ts";
 
+/** The first migration without contracts in `entries` (`0008_other_revenue`). */
+const CONTRACTS_LEAVE_ENTRIES = 9;
+
+function hasTable(db: Db, name: string): boolean {
+	const found = db.get<{ total: number }>(
+		sql`select count(*) as total from sqlite_master where type = 'table' and name = ${name}`,
+	);
+	return Number(found?.total ?? 0) > 0;
+}
+
+/**
+ * Migration 0008 turns contracts into other revenue, which has no material, no
+ * follow-up and no clinical note. Nothing is thrown away silently: a contract
+ * with one of them stops the migration before anything is written. The message
+ * has counts only, never a record.
+ */
+function assertContractsCanLeave(db: Db): void {
+	const applied = appliedMigrationCount(db);
+	if (applied === 0 || applied >= CONTRACTS_LEAVE_ENTRIES) return;
+	const contractsWith = (condition: string): number => {
+		const row = db.get<{ total: number }>(
+			sql.raw(
+				`select count(*) as total from entries e where e.kind = 'contract' and ${condition}`,
+			),
+		);
+		return Number(row?.total ?? 0);
+	};
+	const linkedIn = (table: string) =>
+		`exists (select 1 from ${table} t where t.entry_id = e.id and t.clinic_id = e.clinic_id)`;
+	const hasNotes = hasTable(db, "clinical_notes");
+	const material = contractsWith("e.material_cents > 0");
+	const followUps = contractsWith(linkedIn("follow_ups"));
+	const notes = hasNotes ? contractsWith(linkedIn("clinical_notes")) : 0;
+	if (material + followUps + notes === 0) return;
+	throw new Error(
+		`Migração interrompida, nada foi gravado. Contratos com material: ${material}; com retorno: ${followUps}; com anotação clínica: ${notes}.`,
+	);
+}
+
+/** Refuses to go on when a migration left a row pointing to nothing. */
+function assertForeignKeys(db: Db): void {
+	const broken = db.$client.pragma("foreign_key_check") as unknown[];
+	if (broken.length === 0) return;
+	throw new Error(`Foreign keys broken after the migrations: ${broken.length} rows.`);
+}
+
 /**
  * Applies every pending migration from the `drizzle/` folder, then the data
  * steps SQL cannot do (`backfills.ts`; each one only touches rows still
  * missing its value).
+ *
+ * Foreign keys are off while the migrations run, as SQLite asks for when a
+ * table is rebuilt (dropping it would otherwise count as deleting its rows),
+ * and are checked before anything else happens.
  */
 export function runMigrations(db: Db, migrationsFolder = "./drizzle"): void {
-	migrate(db, { migrationsFolder });
+	assertContractsCanLeave(db);
+	db.$client.pragma("foreign_keys = OFF");
+	try {
+		migrate(db, { migrationsFolder });
+		assertForeignKeys(db);
+	} finally {
+		db.$client.pragma("foreign_keys = ON");
+	}
 	backfillGuardianSearchNames(db);
 	syncPatientContacts(db);
 }

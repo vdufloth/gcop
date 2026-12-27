@@ -4,12 +4,10 @@ import { toast } from "sonner";
 import { ConcernWarnings, SAVE_ANYWAY } from "../../../components/concern-warnings.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedTextarea } from "../../../components/limited-field.tsx";
-import { OptionSelect } from "../../../components/option-select.tsx";
 import { Input } from "../../../components/ui/input.tsx";
 import { useEntryChoices } from "../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
 import { concernsKey, mustConfirm } from "../../../core/domain/confirmation.ts";
-import type { EntryKind } from "../../../core/domain/entry.ts";
 import { newId } from "../../../core/domain/id.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { EntryView } from "../../../core/use-cases/entries.ts";
@@ -29,12 +27,10 @@ import {
 } from "./-entry-draft.ts";
 import {
 	AppointmentFields,
-	ContractFields,
 	FormFooter,
 	MoneyTermsFields,
 	ReceivedNowFields,
 } from "./-entry-form-fields.tsx";
-import { ENTRY_KIND_OPTIONS } from "./-entry-kinds.ts";
 
 type Saved = { id: string } | { error: string; conflict: boolean };
 
@@ -94,7 +90,7 @@ export function EntryForm({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only once, when the form opens
 	useEffect(() => {
 		if (!isNew) return;
-		const remembered = rememberedStart(choices.read(), options, draft.kind);
+		const remembered = rememberedStart(choices.read(), options);
 		setDraft((current) => ({ ...current, ...remembered }));
 	}, []);
 
@@ -120,14 +116,9 @@ export function EntryForm({
 
 	function remember() {
 		if (!isNew) return;
-		// A contract's partner and invoice are not what the next appointment
-		// should start with (see `rememberedStart`).
-		const ofAppointments =
-			draft.kind === "appointment"
-				? { partnerId: draft.partnerId, hasInvoice: draft.hasInvoice }
-				: {};
 		choices.remember({
-			...ofAppointments,
+			partnerId: draft.partnerId,
+			hasInvoice: draft.hasInvoice,
 			...(draft.receivedNow ? { paymentMethodId: draft.paymentMethodId } : {}),
 		});
 	}
@@ -201,38 +192,14 @@ export function EntryForm({
 						required
 					/>
 				</FormField>
-				<FormField
-					label="Tipo"
-					htmlFor="entry-kind"
-					hint={entry ? "O tipo não muda depois de criado." : undefined}
-				>
-					<OptionSelect
-						id="entry-kind"
-						value={draft.kind}
-						disabled={entry !== undefined}
-						options={ENTRY_KIND_OPTIONS}
-						onChange={(event) =>
-							change({ kind: event.currentTarget.value as EntryKind })
-						}
-					/>
-				</FormField>
 			</div>
-			{draft.kind === "appointment" ? (
-				<AppointmentFields
-					clinic={clinic}
-					patient={draft.patient}
-					onPatient={(patient) => change({ patient })}
-					procedures={pickable(options.procedures, entry?.procedureId)}
-					procedureId={entry?.procedureId ?? ""}
-				/>
-			) : (
-				<ContractFields
-					payers={pickable(options.payers, entry?.payerId)}
-					payerId={entry?.payerId ?? start.payerId ?? ""}
-					description={entry?.description ?? ""}
-					durationMinutes={entry?.durationMinutes ?? null}
-				/>
-			)}
+			<AppointmentFields
+				clinic={clinic}
+				patient={draft.patient}
+				onPatient={(patient) => change({ patient })}
+				procedures={pickable(options.procedures, entry?.procedureId)}
+				procedureId={entry?.procedureId ?? ""}
+			/>
 			<MoneyTermsFields
 				entry={entry}
 				draft={draft}

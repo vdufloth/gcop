@@ -86,12 +86,9 @@ export interface ModelReceipt {
 
 export interface ModelEntry {
 	key: string;
-	kind: "appointment" | "contract";
 	date: string;
-	patient?: PatientKey;
+	patient: PatientKey;
 	procedure?: string | null;
-	description?: string;
-	durationMinutes?: number;
 	/** The partner, invoice flag and commission the entry was created with. */
 	partner: PartnerKey | null;
 	invoice: boolean;
@@ -116,7 +113,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Old and still partly open: heads the open-entries list.
 	{
 		key: "oldOpen",
-		kind: "appointment",
 		date: "2026-11-10",
 		patient: "dois",
 		procedure: "Restauração",
@@ -129,7 +125,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Billed last year, paid in January: the money counts in 2027, the entry in 2026.
 	{
 		key: "lastYear",
-		kind: "appointment",
 		date: "2026-12-20",
 		patient: "teste1",
 		procedure: "Limpeza",
@@ -144,7 +139,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Paid in two months. R$ 150,09 makes tax (9,0054) and commission (60,036) round.
 	{
 		key: "twoMonths",
-		kind: "appointment",
 		date: "2027-01-12",
 		patient: "teste1",
 		procedure: "Limpeza",
@@ -160,7 +154,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Overpaid by R$ 16,67, in the month after the entry.
 	{
 		key: "overpaid",
-		kind: "appointment",
 		date: "2027-01-20",
 		patient: "dois",
 		procedure: "Restauração",
@@ -170,27 +163,10 @@ export const ENTRIES: ModelEntry[] = [
 		material: 0,
 		receipts: [{ date: "2027-02-02", amount: 35000, method: "Pix", terms: B_PLAIN }],
 	},
-	// Contract without partner, partly paid, one receipt without payment method.
-	{
-		key: "contractFebruary",
-		kind: "contract",
-		date: "2027-02-03",
-		description: "Horas de fevereiro",
-		durationMinutes: 1200,
-		partner: null,
-		invoice: true,
-		amount: 200000,
-		material: 0,
-		receipts: [
-			{ date: "2027-02-28", amount: 100000, method: null, terms: NOBODY_INVOICED },
-			{ date: "2027-03-10", amount: 50000, method: "Pix", terms: NOBODY_INVOICED },
-		],
-	},
 	// Moves from Parceira A (with invoice) to Parceira B (without) after the
 	// first receipt: each receipt keeps its own terms, the material follows B.
 	{
 		key: "movedPartner",
-		kind: "appointment",
 		date: "2027-02-12",
 		patient: "teste1",
 		procedure: "Limpeza",
@@ -207,7 +183,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Material without partner ("Sem parceiro"), nothing received.
 	{
 		key: "noPartner",
-		kind: "appointment",
 		date: "2027-03-01",
 		patient: "teste2",
 		procedure: null,
@@ -220,7 +195,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Parceira C is inactive but has this movement in March.
 	{
 		key: "inactivePartner",
-		kind: "appointment",
 		date: "2027-03-02",
 		patient: "dois",
 		procedure: "Limpeza",
@@ -240,7 +214,6 @@ export const ENTRIES: ModelEntry[] = [
 	// Commission typed as 0% for this entry.
 	{
 		key: "zeroCommission",
-		kind: "appointment",
 		date: "2027-03-03",
 		patient: "teste1",
 		procedure: "Limpeza",
@@ -258,23 +231,9 @@ export const ENTRIES: ModelEntry[] = [
 			},
 		],
 	},
-	{
-		key: "contractMarch",
-		kind: "contract",
-		date: "2027-03-09",
-		description: "Horas de março",
-		partner: "A",
-		invoice: true,
-		amount: 150000,
-		material: 0,
-		receipts: [
-			{ date: "2027-03-09", amount: 150000, method: "Pix", terms: A_INVOICED },
-		],
-	},
 	// Dated in a month that has not come yet: a forecast month with revenue.
 	{
 		key: "nextMonth",
-		kind: "appointment",
 		date: "2027-04-05",
 		patient: "dois",
 		procedure: "Restauração",
@@ -283,6 +242,71 @@ export const ENTRIES: ModelEntry[] = [
 		amount: 50000,
 		material: 0,
 		receipts: [],
+	},
+];
+
+/**
+ * Other revenue: what the payer (`PAYER`) pays outside any appointment. With
+ * `date` it arrived; without, it is still expected and counts nowhere.
+ */
+export interface ModelRevenue {
+	key: string;
+	description: string;
+	date: string | null;
+	expected: string | null;
+	amount: number;
+	method: string | null;
+	terms: ReceiptTerms;
+}
+
+export const OTHER_REVENUES: ModelRevenue[] = [
+	// Without partner and without payment method.
+	{
+		key: "hoursFebruary",
+		description: "Horas de fevereiro",
+		date: "2027-02-28",
+		expected: null,
+		amount: 100000,
+		method: null,
+		terms: NOBODY_INVOICED,
+	},
+	// Expected in February, arrived in March: it counts in March.
+	{
+		key: "hoursLate",
+		description: "Horas extras de fevereiro",
+		date: "2027-03-10",
+		expected: "2027-02-20",
+		amount: 50000,
+		method: "Pix",
+		terms: NOBODY_INVOICED,
+	},
+	{
+		key: "hoursMarch",
+		description: "Horas de março",
+		date: "2027-03-09",
+		expected: null,
+		amount: 150000,
+		method: "Pix",
+		terms: A_INVOICED,
+	},
+	// Still expected: one is late, the other is for next month.
+	{
+		key: "hoursOverdue",
+		description: "Saldo de fevereiro",
+		date: null,
+		expected: "2027-03-03",
+		amount: 50000,
+		method: null,
+		terms: NOBODY_INVOICED,
+	},
+	{
+		key: "hoursApril",
+		description: "Horas de abril",
+		date: null,
+		expected: "2027-04-10",
+		amount: 120000,
+		method: null,
+		terms: A_INVOICED,
 	},
 ];
 

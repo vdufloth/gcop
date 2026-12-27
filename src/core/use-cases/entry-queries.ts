@@ -15,7 +15,6 @@ import {
 	listEntriesInput,
 	listEntriesOfInput,
 	listOpenEntriesInput,
-	listPayerEntriesInput,
 } from "./entry-inputs.ts";
 import { type FollowUpView, followUpViewer } from "./follow-ups.ts";
 import { type ReceiptView, receiptView } from "./receipts.ts";
@@ -78,7 +77,7 @@ async function knownPartnerId(
 
 /**
  * Entries of a month (by entry date; default: the clinic's current month),
- * newest first, optionally filtered by settlement status, kind and partner. A
+ * newest first, optionally filtered by settlement status and partner. A
  * partner id the clinic does not have is ignored, and the answer says so
  * (`partnerId: null`), so the screen shows the filter that was really applied.
  *
@@ -89,14 +88,13 @@ export async function listEntries(
 	context: ClinicContext,
 	rawInput?: unknown,
 ): Promise<EntryMonth> {
-	const { status, kind, ...input } = listEntriesInput.parse(rawInput);
+	const { status, ...input } = listEntriesInput.parse(rawInput);
 	const month = input.month ?? currentMonth(context);
 	const clinicId = context.clinic.id;
 	const partnerId = await knownPartnerId(repos, clinicId, input.partnerId);
 	const found = await repos.entries.list(clinicId, {
 		from: firstDayOf(month),
 		to: lastDayOf(month),
-		kind,
 		partnerId,
 		order: "newest",
 	});
@@ -107,7 +105,7 @@ export async function listEntries(
 }
 
 /**
- * Every entry of one patient or of one payer, newest first.
+ * Every entry of one patient, newest first.
  *
  * Example: `listEntriesOf(repos, context, { patientId })`.
  */
@@ -116,55 +114,18 @@ export async function listEntriesOf(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<EntryView[]> {
-	const owner = listEntriesOfInput.parse(rawInput);
+	const { patientId } = listEntriesOfInput.parse(rawInput);
 	const found = await repos.entries.list(context.clinic.id, {
-		...owner,
+		patientId,
 		order: "newest",
 	});
 	return found.map(entryView);
 }
 
-export interface PayerEntries {
-	payerId: string;
-	/** The newest ones, at most `perPayer`. */
-	entries: EntryView[];
-	hasMore: boolean;
-}
-
-/**
- * The latest entries of each payer of the clinic (the Contratos screen); the
- * rest of a payer's entries come from `listEntriesOf`.
- *
- * Example: `listPayerEntries(repos, context, { perPayer: 5 })`.
- */
-export async function listPayerEntries(
-	repos: Pick<Repositories, "entries" | "payers">,
-	context: ClinicContext,
-	rawInput?: unknown,
-): Promise<PayerEntries[]> {
-	const { perPayer } = listPayerEntriesInput.parse(rawInput);
-	const clinicId = context.clinic.id;
-	const payers = await repos.payers.list(clinicId);
-	return Promise.all(
-		payers.map(async (payer): Promise<PayerEntries> => {
-			const found = await repos.entries.list(clinicId, {
-				payerId: payer.id,
-				order: "newest",
-				limit: perPayer + 1,
-			});
-			return {
-				payerId: payer.id,
-				entries: found.slice(0, perPayer).map(entryView),
-				hasMore: found.length > perPayer,
-			};
-		}),
-	);
-}
-
 /**
  * Entries of any month that still have a balance to receive (open and
  * partial; paid and overpaid ones are out), oldest first, optionally narrowed
- * by the patient's or payer's name (case and accents are ignored). The
+ * by the patient's name (case and accents are ignored). The
  * database filters and cuts the list; `hasMore` tells it was cut at `limit`,
  * and `total` covers every match.
  *

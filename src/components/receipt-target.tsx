@@ -3,13 +3,13 @@ import { formatDate, type IsoDate } from "../core/domain/dates.ts";
 import { nettedBalanceCents } from "../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
 import { findOpenEntries } from "../server/entries.functions.ts";
-import { type EntryRow, entryWhat, entryWho } from "./entry-list.tsx";
+import type { EntryRow } from "./entry-list.tsx";
 import { SearchPicker } from "./search-picker.tsx";
 
 /** The entry a receipt goes to, as the receipt dialog needs it. */
 export interface ReceiptTarget {
 	id: string;
-	/** Patient or payer. */
+	/** The patient. */
 	who: string;
 	date: IsoDate;
 	/**
@@ -23,7 +23,7 @@ export interface ReceiptTarget {
 export function receiptTargetOf(entry: EntryRow): ReceiptTarget {
 	return {
 		id: entry.id,
-		who: entryWho(entry),
+		who: entry.patientName,
 		date: entry.date,
 		balanceCents: nettedBalanceCents(entry.settlement),
 	};
@@ -56,7 +56,7 @@ interface OpenEntry extends EntryRow {
 
 /**
  * Picks one of the entries that still have a balance, of any month, searching
- * by patient or payer.
+ * by patient.
  *
  * Example: `<OpenEntryPicker clinic={clinic} selected={target} onSelect={setTarget} />`.
  */
@@ -81,7 +81,7 @@ export function OpenEntryPicker({
 	return (
 		<SearchPicker
 			id="receipt-entry"
-			placeholder="Paciente ou pagador"
+			placeholder="Nome do paciente"
 			selected={selected ? picked : null}
 			onSelect={(entry) => {
 				setPicked(entry);
@@ -96,7 +96,7 @@ export function OpenEntryPicker({
 }
 
 function OpenEntryLine({ entry }: { entry: OpenEntry }) {
-	const details = [formatDate(entry.date), entryWhat(entry)]
+	const details = [formatDate(entry.date), entry.procedureName]
 		.filter(Boolean)
 		.join(" · ");
 	return (

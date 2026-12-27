@@ -1,10 +1,12 @@
-import { and, asc, between, eq, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, isNotNull, type SQL } from "drizzle-orm";
 import type {
 	NewReceipt,
 	ReceiptFilter,
 	ReceiptListItem,
 	ReceiptRecord,
 	ReceiptRepository,
+	ReceiptSource,
+	StatementReceipt,
 } from "../../../core/ports/receipt.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
@@ -27,7 +29,6 @@ import {
 
 const columns = {
 	id: receipts.id,
-	entryId: receipts.entryId,
 	date: receipts.date,
 	amountCents: receipts.amountCents,
 	paymentMethodId: receipts.paymentMethodId,
@@ -41,9 +42,9 @@ const columns = {
 	},
 };
 
-/** The conditions of a filter, always starting with the clinic. */
+/** The conditions of a filter, always starting with the clinic. Only money that arrived. */
 function conditionsOf(clinicId: string, filter: ReceiptFilter): SQL[] {
-	const conditions: SQL[] = [eq(receipts.clinicId, clinicId)];
+	const conditions: SQL[] = [eq(receipts.clinicId, clinicId), isNotNull(receipts.date)];
 	if (filter.from !== undefined && filter.to !== undefined) {
 		conditions.push(between(receipts.date, filter.from, filter.to));
 	}
@@ -60,38 +61,95 @@ function entriesOf(db: Db, clinicId: string, filter: ReceiptFilter): SQL | undef
 }
 
 /**
- * Receipts with their entry, the names it points to and its total received,
- * all within the clinic. The partner is the one frozen on the receipt.
+ * Receipts with where they came from (the entry with its names and its total
+ * received, or the payer), all within the clinic. The partner is the one
+ * frozen on the receipt.
  */
 function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
 	const received = receivedPerEntry(db, clinicId, entriesOf(db, clinicId, filter));
-	const inClinic = (table: typeof entries | typeof partners | typeof paymentMethods) =>
-		eq(table.clinicId, receipts.clinicId);
+	const inClinic = (
+		table: typeof entries | typeof payers | typeof partners | typeof paymentMethods,
+	) => eq(table.clinicId, receipts.clinicId);
 	return db
 		.select({
 			...columns,
 			paymentMethodName: paymentMethods.name,
 			partnerName: partners.name,
-			entry: {
-				kind: entries.kind,
-				date: entries.date,
-				amountCents: entries.amountCents,
-				receivedCents: received.totalCents,
-				description: entries.description,
-				...entryNameColumns,
-			},
+			entryId: receipts.entryId,
+			entryDate: entries.date,
+			entryAmountCents: entries.amountCents,
+			entryReceivedCents: received.totalCents,
+			...entryNameColumns,
+			payerId: receipts.payerId,
+			payerName: payers.name,
+			description: receipts.description,
+			expectedDate: receipts.expectedDate,
 		})
 		.from(receipts)
-		.innerJoin(entries, and(eq(entries.id, receipts.entryId), inClinic(entries)))
+		.leftJoin(entries, and(eq(entries.id, receipts.entryId), inClinic(entries)))
 		.leftJoin(patients, entryJoins.patient)
-		.leftJoin(payers, entryJoins.payer)
 		.leftJoin(procedures, entryJoins.procedure)
+		.leftJoin(payers, and(eq(payers.id, receipts.payerId), inClinic(payers)))
 		.leftJoin(partners, and(eq(partners.id, receipts.partnerId), inClinic(partners)))
 		.leftJoin(
 			paymentMethods,
 			and(eq(paymentMethods.id, receipts.paymentMethodId), inClinic(paymentMethods)),
 		)
 		.leftJoin(received, eq(received.entryId, receipts.entryId));
+}
+
+/**
+ * Whether the money of a row arrived. The queries here already ask for it
+ * (`conditionsOf`); this tells the compiler, since the column is null for other
+ * revenue still expected.
+ */
+function hasArrived<Row extends { date: string | null }>(
+	row: Row,
+): row is Row & { date: string } {
+	return row.date !== null;
+}
+
+type ListRow = Awaited<ReturnType<typeof selectListItems>>[number] & { date: string };
+
+/** The table's checks and foreign keys guarantee one of the two sources. */
+function sourceOf(row: ListRow): ReceiptSource {
+	if (row.entryId !== null) {
+		return {
+			of: "entry",
+			entryId: row.entryId,
+			entry: {
+				date: row.entryDate ?? row.date,
+				amountCents: row.entryAmountCents ?? 0,
+				receivedCents: Number(row.entryReceivedCents ?? 0),
+				patientName: row.patientName ?? "—",
+				procedureName: row.procedureName,
+			},
+		};
+	}
+	return {
+		of: "other",
+		payerId: row.payerId ?? "",
+		payerName: row.payerName ?? "—",
+		description: row.description,
+		expectedDate: row.expectedDate,
+	};
+}
+
+function listItemOf(row: ListRow): ReceiptListItem {
+	const { id, date, amountCents, paymentMethodId, notes, version, terms } = row;
+	const { paymentMethodName, partnerName } = row;
+	return {
+		id,
+		date,
+		amountCents,
+		paymentMethodId,
+		notes,
+		version,
+		terms,
+		paymentMethodName,
+		partnerName,
+		source: sourceOf(row),
+	};
 }
 
 /** The receipt as the table stores it: the terms are four columns. */
@@ -101,7 +159,11 @@ function rowOf(clinicId: string, { terms, ...receipt }: NewReceipt) {
 
 export function createReceiptRepository(db: Db): ReceiptRepository {
 	const byId = (clinicId: string, receiptId: string) =>
-		and(eq(receipts.clinicId, clinicId), eq(receipts.id, receiptId));
+		and(
+			eq(receipts.clinicId, clinicId),
+			eq(receipts.id, receiptId),
+			isNotNull(receipts.entryId),
+		);
 	const ofEntry = (clinicId: string, entryId: string) =>
 		and(eq(receipts.clinicId, clinicId), eq(receipts.entryId, entryId));
 
@@ -114,37 +176,33 @@ export function createReceiptRepository(db: Db): ReceiptRepository {
 			);
 		},
 		async findById(clinicId, receiptId) {
-			const [row]: ReceiptRecord[] = await db
-				.select(columns)
+			const [row] = await db
+				.select({ ...columns, entryId: receipts.entryId })
 				.from(receipts)
 				.where(byId(clinicId, receiptId));
-			return row ?? null;
+			if (!row || row.entryId === null || !hasArrived(row)) return null;
+			const record: ReceiptRecord = { ...row, entryId: row.entryId };
+			return record;
 		},
 		async list(clinicId, filter) {
 			const rows = await selectListItems(db, clinicId, filter)
 				.where(and(...conditionsOf(clinicId, filter)))
 				.orderBy(asc(receipts.date), asc(receipts.id));
-			return rows.map(
-				(row): ReceiptListItem => ({
-					...row,
-					entry: { ...row.entry, receivedCents: Number(row.entry.receivedCents ?? 0) },
-				}),
-			);
+			return rows.filter(hasArrived).map(listItemOf);
 		},
 		async listForStatement(clinicId, { from, to }) {
 			const { notes: _notes, version: _version, ...lean } = columns;
-			return db
-				.select({ ...lean, entry: { kind: entries.kind } })
+			const rows = await db
+				.select({ ...lean, entryId: receipts.entryId })
 				.from(receipts)
-				.innerJoin(
-					entries,
-					and(
-						eq(entries.id, receipts.entryId),
-						eq(entries.clinicId, receipts.clinicId),
-					),
-				)
 				.where(and(eq(receipts.clinicId, clinicId), between(receipts.date, from, to)))
 				.orderBy(asc(receipts.date), asc(receipts.id));
+			return rows.filter(hasArrived).map(
+				({ entryId, ...receipt }): StatementReceipt => ({
+					...receipt,
+					source: entryId === null ? "other" : "entry",
+				}),
+			);
 		},
 		async update(clinicId, receiptId, changes, expectedVersion) {
 			const saved = await db

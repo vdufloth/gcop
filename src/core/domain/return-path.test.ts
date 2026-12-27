@@ -82,11 +82,11 @@ describe("returnPath", () => {
 
 	it("keeps every parameter the screens' links and shortcuts use", () => {
 		for (const address of [
-			"/exemplo/lancamentos?month=2027-03&status=open&kind=contract&partner=0190a1b2-c3d4",
-			"/exemplo/lancamentos/novo?kind=contract&payer=0190a1b2-c3d4",
+			"/exemplo/lancamentos?month=2027-03&status=open&partner=0190a1b2-c3d4",
 			"/exemplo/lancamentos/novo?patient=0190a1b2-c3d4",
 			"/exemplo/lancamentos/em-aberto?show=40",
-			"/exemplo/recebimentos?month=2027-03&new=true",
+			"/exemplo/recebimentos?month=2027-03&source=other&new=true",
+			"/exemplo/configuracoes?tab=payment-methods",
 			"/exemplo/retornos?tab=overdue",
 			"/exemplo/resumo?year=2027",
 			"/exemplo/custos-fixos?year=2027&month=2027-03",

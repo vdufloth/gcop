@@ -13,10 +13,10 @@ import { clinicHead } from "../../../lib/page-title.ts";
 import { getMonthDetail } from "../../../server/summaries.functions.ts";
 import {
 	ExpenseLines,
-	KindLines,
 	MethodLines,
 	ProcedureLines,
 	ResultLines,
+	SourceLines,
 	TransferLines,
 } from "./-month-sections.tsx";
 
@@ -77,7 +77,7 @@ function MonthDetail() {
 			) : null}
 			<StatCards
 				cards={[
-					{ label: "Faturamento", valueCents: summary.revenueCents },
+					{ label: "Faturamento", valueCents: summary.billedCents },
 					{ label: "Recebido", valueCents: summary.receivedCents },
 					{
 						label: "Em aberto",
@@ -98,11 +98,11 @@ function MonthDetail() {
 				rows={statement.transfers}
 				totalCents={summary.transferTotalCents}
 			/>
-			<KindLines
+			<SourceLines
 				clinic={clinic}
 				month={month}
-				byKind={statement.byKind}
-				summary={summary}
+				rows={statement.bySource}
+				totalCents={summary.receivedCents}
 			/>
 			<ProcedureLines rows={statement.byProcedure} />
 			<MethodLines rows={statement.byMethod} />

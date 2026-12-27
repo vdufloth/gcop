@@ -5,9 +5,10 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Português (interface) | Código | Observação |
 |---|---|---|
 | Clínica | `clinic` | o slug aparece na URL |
-| Lançamento | `entry` | receita; tipos `appointment` e `contract` |
-| Atendimento | `appointment` | lançamento ligado a paciente |
-| Contrato / outra receita | `contract` | lançamento ligado a pagador |
+| Lançamento | `entry` | o atendimento de um paciente, com valor, procedimento e saldo |
+| Outra receita | `otherRevenue` | recebimento de um pagador, sem atendimento; guardado em `receipts` com `payer_id` |
+| A receber (outra receita) | `expectedDate`, `listExpectedRevenue` | combinada e ainda não paga: sem `date`, fora de todos os números |
+| Origem (do recebimento) | `source` (`entry` / `other`) | de um atendimento ou outra receita |
 | Recebimento | `receipt` | pagamento ou parcela |
 | Paciente | `patient` | |
 | Responsável | `guardian` (`GuardianDetails`) | mãe, pai e outros; o parentesco é `relationship` |
@@ -77,5 +78,4 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Saldo (a receber) | `openCents` / `balanceCents` | valor − recebido; negativo se pagaram a mais |
 | Recebido a mais | `overpaymentCents()` | permitido, com aviso na tela |
 | Prévia | `forecast()` no formulário | mesmos cálculos do previsto |
-| Horas (contrato) | `durationMinutes` | guardado em minutos; `parseHours` / `formatHours` |
 | Hoje | `context.today` | data no fuso da clínica, lida uma vez por requisição |

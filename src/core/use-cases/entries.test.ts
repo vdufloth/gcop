@@ -16,7 +16,6 @@ import {
 } from "./entries.ts";
 import { createPartner, setPartnerActive, updatePartner } from "./partners.ts";
 import { createPatient } from "./patients.ts";
-import { createPayer, setPayerActive } from "./payers.ts";
 import { createProcedure, setProcedureActive } from "./procedures.ts";
 import { deleteReceipt, registerReceipt } from "./receipts.ts";
 
@@ -25,11 +24,7 @@ interface Registry {
 	patientId: string;
 	partnerId: string;
 	procedureId: string;
-	payerId: string;
 }
-
-type AppointmentInput = Extract<CreateEntryInput, { kind: "appointment" }>;
-type ContractInput = Extract<CreateEntryInput, { kind: "contract" }>;
 
 let app: TestApp;
 let context: ClinicContext;
@@ -54,36 +49,21 @@ async function seedRegistry(clinic: ClinicContext, suffix: string): Promise<Regi
 	const procedure = await createProcedure(app.repos, clinic, {
 		name: `Procedimento ${suffix}`,
 	});
-	const payer = await createPayer(app.repos, clinic, { name: `Prefeitura ${suffix}` });
 	return {
 		patientId: await seedPatient(clinic, `Paciente Teste ${suffix}`),
 		partnerId: partner.id,
 		procedureId: procedure.id,
-		payerId: payer.id,
 	};
 }
 
 /** An appointment of 400,00 with invoice and partner, unless overridden. */
-function appointment(overrides: Partial<AppointmentInput> = {}): AppointmentInput {
+function appointment(overrides: Partial<CreateEntryInput> = {}): CreateEntryInput {
 	return {
-		kind: "appointment",
 		date: "2027-03-10",
 		patientId: mine.patientId,
 		partnerId: mine.partnerId,
 		amountCents: 40_000,
 		hasInvoice: true,
-		...overrides,
-	};
-}
-
-/** A contract of 1.000,00 without invoice, unless overridden. */
-function contract(overrides: Partial<ContractInput> = {}): ContractInput {
-	return {
-		kind: "contract",
-		date: "2027-03-31",
-		payerId: mine.payerId,
-		amountCents: 100_000,
-		hasInvoice: false,
 		...overrides,
 	};
 }
@@ -103,7 +83,7 @@ beforeEach(async () => {
 });
 
 describe("createEntry", () => {
-	it("stores an appointment with the frozen rates and no contract fields", async () => {
+	it("stores an appointment with the frozen rates", async () => {
 		const { id } = await createEntry(
 			app.repos,
 			context,
@@ -114,10 +94,8 @@ describe("createEntry", () => {
 			}),
 		);
 		expect(await stored(id)).toMatchObject({
-			kind: "appointment",
 			patientId: mine.patientId,
 			procedureId: mine.procedureId,
-			payerId: null,
 			taxRateBps: 600,
 			commissionRateBps: 4000,
 			materialCents: 5000,
@@ -166,25 +144,21 @@ describe("createEntry", () => {
 	});
 
 	it("answers invalid fields with a message in Portuguese", async () => {
-		const attempt = (overrides: Partial<AppointmentInput>) =>
+		const attempt = (overrides: Partial<CreateEntryInput>) =>
 			createEntry(app.repos, context, appointment(overrides));
 		await expect(attempt({ patientId: "" })).rejects.toThrow("Escolha o paciente.");
 		await expect(attempt({ date: "2027-02-30" })).rejects.toThrow("Data inválida.");
 		await expect(attempt({ commissionRateBps: 10_001 })).rejects.toThrow(
 			"O percentual deve ficar entre 0% e 100%.",
 		);
-		await expect(
-			createEntry(app.repos, context, { kind: "outro" } as unknown as CreateEntryInput),
-		).rejects.toThrow("Tipo de lançamento inválido.");
 	});
 
-	it("rejects inactive partner, procedure and payer", async () => {
+	it("rejects inactive partner and procedure", async () => {
 		await setPartnerActive(app.repos, context, { id: mine.partnerId, active: false });
 		await setProcedureActive(app.repos, context, {
 			id: mine.procedureId,
 			active: false,
 		});
-		await setPayerActive(app.repos, context, { id: mine.payerId, active: false });
 		await expect(createEntry(app.repos, context, appointment())).rejects.toThrow(
 			"Esse parceiro está inativo.",
 		);
@@ -195,9 +169,6 @@ describe("createEntry", () => {
 				appointment({ partnerId: null, procedureId: mine.procedureId }),
 			),
 		).rejects.toThrow("Esse procedimento está inativo.");
-		await expect(createEntry(app.repos, context, contract())).rejects.toThrow(
-			"Esse pagador está inativo.",
-		);
 	});
 });
 
@@ -205,7 +176,7 @@ describe("updateEntry: frozen rates", () => {
 	let entryId: string;
 
 	/** The entry as an edit form would send it back, plus the changes. */
-	async function edit(changes: Partial<AppointmentInput>): Promise<void> {
+	async function edit(changes: Partial<CreateEntryInput>): Promise<void> {
 		const { version } = await stored(entryId);
 		await updateEntry(app.repos, context, {
 			id: entryId,
@@ -313,43 +284,6 @@ describe("updateEntry: frozen rates", () => {
 			"O material a repassar não pode ser maior que o valor do lançamento.",
 		);
 	});
-
-	it("does not change the kind", async () => {
-		await expect(
-			updateEntry(app.repos, context, { id: entryId, version: 1, ...contract() }),
-		).rejects.toThrow("O tipo do lançamento não pode ser alterado.");
-		expect((await stored(entryId)).kind).toBe("appointment");
-	});
-});
-
-describe("contract entries", () => {
-	it("stores payer, description and duration, and edits them", async () => {
-		const input = contract({
-			description: "Horas de março",
-			durationMinutes: 1200,
-			hasInvoice: true,
-		});
-		const { id } = await createEntry(app.repos, context, input);
-		expect(await stored(id)).toMatchObject({ durationMinutes: 1200, patientId: null });
-		await setPayerActive(app.repos, context, { id: mine.payerId, active: false });
-		await updateEntry(app.repos, context, {
-			id,
-			version: 1,
-			...input,
-			durationMinutes: null,
-		});
-		const detail = await getEntry(app.repos, context, { id });
-		expect(detail.entry).toMatchObject({
-			kind: "contract",
-			payerName: "Prefeitura A",
-			patientName: null,
-			description: "Horas de março",
-			durationMinutes: null,
-			commissionRateBps: 0,
-		});
-		const ofPayer = await listEntriesOf(app.repos, context, { payerId: mine.payerId });
-		expect(ofPayer.map((entry) => entry.id)).toEqual([id]);
-	});
 });
 
 describe("listing", () => {
@@ -367,7 +301,11 @@ describe("listing", () => {
 		({ id: paidId } = await createEntry(
 			app.repos,
 			context,
-			contract({ date: "2027-03-05" }),
+			appointment({
+				date: "2027-03-05",
+				partnerId: null,
+				amountCents: 100_000,
+			}),
 		));
 		await createEntry(app.repos, context, appointment({ date: "2027-04-01" }));
 		await registerReceipt(app.repos, context, {
@@ -405,7 +343,7 @@ describe("listing", () => {
 		});
 	});
 
-	it("filters by status, kind and partner", async () => {
+	it("filters by status and partner", async () => {
 		const idsOf = async (filter: ListEntriesInput) => {
 			const month = await listEntries(app.repos, context, {
 				month: "2027-03",
@@ -416,7 +354,6 @@ describe("listing", () => {
 		expect(await idsOf({ status: "open" })).toEqual([openId]);
 		expect(await idsOf({ status: "partial" })).toEqual([partialId]);
 		expect(await idsOf({ status: "paid" })).toEqual([paidId]);
-		expect(await idsOf({ kind: "contract" })).toEqual([paidId]);
 		expect(await idsOf({ partnerId: mine.partnerId })).toEqual([openId]);
 		expect(await idsOf({ partnerId: mine.partnerId, status: "paid" })).toEqual([]);
 	});
@@ -441,17 +378,13 @@ describe("listing", () => {
 		expect(capped.hasMore).toBe(true);
 	});
 
-	it("searches open entries by patient or payer name, ignoring accents", async () => {
+	it("searches open entries by patient name, ignoring accents", async () => {
 		const joana = await seedPatient(context, "Joana Sebastião");
 		await createEntry(app.repos, context, appointment({ patientId: joana }));
 		const found = await listOpenEntries(app.repos, context, { query: "SEBASTIAO" });
 		expect(found.entries.map((entry) => entry.patientName)).toEqual([
 			"Joana Sebastião",
 		]);
-		const paidPayer = await listOpenEntries(app.repos, context, {
-			query: "prefeitura",
-		});
-		expect(paidPayer.entries).toEqual([]);
 	});
 
 	it("gives the history of a patient", async () => {
@@ -462,6 +395,7 @@ describe("listing", () => {
 			"2027-04-01",
 			"2027-03-20",
 			"2027-03-10",
+			"2027-03-05",
 		]);
 	});
 
@@ -523,11 +457,9 @@ describe("deleteEntry", () => {
 
 describe("tenant isolation", () => {
 	let entryId: string;
-	let contractId: string;
 
 	beforeEach(async () => {
 		({ id: entryId } = await createEntry(app.repos, context, appointment()));
-		({ id: contractId } = await createEntry(app.repos, context, contract()));
 	});
 
 	it("does not let another clinic read an entry", async () => {
@@ -545,9 +477,6 @@ describe("tenant isolation", () => {
 		expect(
 			await listEntriesOf(app.repos, other, { patientId: mine.patientId }),
 		).toEqual([]);
-		expect(await listEntriesOf(app.repos, other, { payerId: mine.payerId })).toEqual(
-			[],
-		);
 	});
 
 	it("does not let another clinic edit or delete an entry", async () => {
@@ -570,7 +499,7 @@ describe("tenant isolation", () => {
 	});
 
 	it("refuses records of another clinic in a new entry", async () => {
-		const attempt = (overrides: Partial<AppointmentInput>) =>
+		const attempt = (overrides: Partial<CreateEntryInput>) =>
 			createEntry(
 				app.repos,
 				other,
@@ -588,16 +517,12 @@ describe("tenant isolation", () => {
 			code: "invalid",
 			message: "Procedimento não encontrado.",
 		});
-		await expect(createEntry(app.repos, other, contract())).rejects.toMatchObject({
-			code: "invalid",
-			message: "Pagador não encontrado.",
-		});
 		const month = await listEntries(app.repos, other, { month: "2027-03" });
 		expect(month.entries).toEqual([]);
 	});
 
 	it("refuses records of another clinic when editing", async () => {
-		const edit = (overrides: Partial<AppointmentInput>) =>
+		const edit = (overrides: Partial<CreateEntryInput>) =>
 			updateEntry(app.repos, context, {
 				id: entryId,
 				version: 1,
@@ -612,18 +537,10 @@ describe("tenant isolation", () => {
 		await expect(edit({ procedureId: theirs.procedureId })).rejects.toThrow(
 			"Procedimento não encontrado.",
 		);
-		await expect(
-			updateEntry(app.repos, context, {
-				id: contractId,
-				version: 1,
-				...contract({ payerId: theirs.payerId }),
-			}),
-		).rejects.toThrow("Pagador não encontrado.");
 		expect(await stored(entryId)).toMatchObject({
 			patientId: mine.patientId,
 			partnerId: mine.partnerId,
 			procedureId: null,
 		});
-		expect((await stored(contractId)).payerId).toBe(mine.payerId);
 	});
 });

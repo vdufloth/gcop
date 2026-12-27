@@ -11,11 +11,10 @@ import {
 const terms = { hasInvoice: true, taxRateBps: 600, commissionRateBps: 4000 };
 
 /** A stored entry has more than a statement reads; the extras must not matter. */
-type StoredEntry = SummaryEntry & { id: string; kind: "appointment" } & typeof terms;
+type StoredEntry = SummaryEntry & { id: string } & typeof terms;
 
 const entry = (partial: Partial<StoredEntry>): StoredEntry => ({
 	id: "e",
-	kind: "appointment",
 	date: "2027-03-10",
 	partnerId: "p1",
 	amountCents: 40_000,
@@ -36,7 +35,7 @@ describe("monthlySummary", () => {
 		{ date: "2027-04-05", amountCents: 20_000, terms: { partnerId: "p1", ...terms } },
 	];
 
-	it("books revenue and material by entry date, cash by receipt date", () => {
+	it("books the entries' value and material by entry date, cash by receipt date", () => {
 		const march = monthlySummary({
 			month: "2027-03",
 			entries,
@@ -44,7 +43,7 @@ describe("monthlySummary", () => {
 			expensesCents: 3000,
 		});
 		expect(march).toMatchObject({
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			entryCount: 1,
 			openCents: 0,
 			materialCents: 5000,
@@ -74,7 +73,7 @@ describe("monthlySummary", () => {
 			expensesCents: 0,
 		});
 		expect(april).toMatchObject({
-			revenueCents: 40_000,
+			billedCents: 40_000,
 			openCents: 40_000,
 			entryCount: 1,
 			materialCents: 0,
@@ -94,7 +93,7 @@ describe("monthlySummary", () => {
 			receipts,
 			expensesCents: 0,
 		});
-		expect(empty.revenueCents).toBe(0);
+		expect(empty.billedCents).toBe(0);
 		expect(empty.netProfitCents).toBe(0);
 		expect(empty.partners).toEqual([]);
 	});
@@ -110,28 +109,26 @@ describe("partnerReport", () => {
 					receiptId: "r1",
 					date: "2027-04-05",
 					amountCents: 20_000,
-					entry: { id: "e1", date: "2027-03-10", kind: "appointment" },
+					entry: { id: "e1", date: "2027-03-10" },
 					terms: { partnerId: "p1", ...terms },
 				},
 				{
 					receiptId: "r2",
 					date: "2027-04-06",
 					amountCents: 10_000,
-					entry: { id: "e9", date: "2027-04-06", kind: "appointment" },
+					entry: { id: "e9", date: "2027-04-06" },
 					terms: { partnerId: "p2", ...terms },
 				},
 			],
 			entries: [
 				{
 					id: "e1",
-					kind: "appointment",
 					date: "2027-03-10",
 					partnerId: "p1",
 					materialCents: 5000,
 				},
 				{
 					id: "e3",
-					kind: "contract",
 					date: "2027-04-20",
 					partnerId: "p1",
 					materialCents: 1500,
@@ -146,7 +143,6 @@ describe("partnerReport", () => {
 		expect(report.materials).toEqual([
 			{
 				entryId: "e3",
-				entryKind: "contract",
 				entryDate: "2027-04-20",
 				materialCents: 1500,
 			},
@@ -169,7 +165,7 @@ describe("realizedTotals", () => {
 		const totals = realizedTotals(months, "2027-03");
 		expect(totals).toMatchObject({
 			entryCount: 2,
-			revenueCents: 80_000,
+			billedCents: 80_000,
 			expensesCents: 2000,
 			netProfitCents: -2200,
 		});

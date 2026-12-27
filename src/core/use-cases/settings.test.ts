@@ -157,7 +157,6 @@ describe("partners", () => {
 		const patient = await createPatient(app.repos, context, { name: "Paciente Teste" });
 		if (patient.status !== "created") throw new Error("patient not created");
 		const entryInput = {
-			kind: "appointment" as const,
 			date: "2027-03-10",
 			patientId: patient.id,
 			partnerId,
@@ -186,7 +185,6 @@ describe("partners", () => {
 		const patient = await createPatient(app.repos, context, { name: "Paciente Teste" });
 		if (patient.status !== "created") throw new Error("patient not created");
 		const { id } = await createEntry(app.repos, context, {
-			kind: "appointment",
 			date: "2027-03-10",
 			patientId: patient.id,
 			amountCents: 40_000,

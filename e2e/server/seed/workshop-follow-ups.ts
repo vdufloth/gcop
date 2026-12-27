@@ -19,7 +19,6 @@ export async function seedFollowUpsWorkshop(
 		name: FOLLOW_UP_ORIGIN.patient,
 	});
 	await createEntry(kit.repos, context, {
-		kind: "appointment",
 		patientId,
 		procedureId: registry.cleaning,
 		date: FOLLOW_UP_ORIGIN.date,

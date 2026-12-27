@@ -152,7 +152,7 @@ export interface AppointmentRecord {
 
 /**
  * The clinical side of an entry: its note and what the patient's health form
- * warns about. Null for a contract, which has no patient.
+ * warns about.
  *
  * Example: `getAppointmentRecord(repos, context, { entryId })`.
  */
@@ -160,11 +160,10 @@ export async function getAppointmentRecord(
 	repos: Pick<Repositories, "clinicalNotes" | "entries" | "healthForms">,
 	context: ClinicContext,
 	rawInput: unknown,
-): Promise<AppointmentRecord | null> {
+): Promise<AppointmentRecord> {
 	const { entryId } = entryNoteInput.parse(rawInput);
 	const entry = await repos.entries.findById(context.clinic.id, entryId);
 	if (!entry) throw new DomainError("not_found", "Lançamento não encontrado.");
-	if (entry.patientId === null) return null;
 	const [notes, warnings] = await Promise.all([
 		notesOf(repos, context, entry.patientId),
 		healthWarningsOf(repos, context, entry.patientId),
@@ -184,9 +183,7 @@ async function appointmentOrigin(
 	entryId: string,
 ): Promise<NoteOrigin> {
 	const entry = await tx.entries.findById(context.clinic.id, entryId);
-	if (!entry?.patientId) {
-		throw new DomainError("invalid", "Atendimento não encontrado.");
-	}
+	if (!entry) throw new DomainError("invalid", "Atendimento não encontrado.");
 	const { patientId, date } = entry;
 	if (date > context.today) {
 		throw new DomainError(

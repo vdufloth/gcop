@@ -37,7 +37,7 @@ const PARTNER_NOT_FOUND = "Parceiro não encontrado.";
 export const getPartnerReportInput = z.object({
 	month: optionalMonth,
 	partnerId: recordId,
-	/** Patients appear as initials ("P. T."); payers of contracts keep their name. */
+	/** Patients appear as initials ("P. T."); payers of other revenue keep their name. */
 	hidePatientNames: z.boolean({ error: "Opção inválida." }).default(false),
 });
 export const listPartnerTransfersInput = z.object({ month: optionalMonth }).default({});
@@ -47,9 +47,9 @@ export type ListPartnerTransfersInput = z.input<typeof listPartnerTransfersInput
 
 /** Who and what a report line is about, as the partner reads it. */
 interface LineSubject {
-	/** The patient (or initials, when names are hidden) or the contract's payer. */
+	/** The patient (or initials, when names are hidden) or the payer of other revenue. */
 	billedTo: string;
-	/** The procedure, or the description of a contract. */
+	/** The procedure, or the description of other revenue. */
 	what: string | null;
 }
 
@@ -113,11 +113,13 @@ async function monthRecords(
 }
 
 function reportReceiptOf(receipt: ReceiptListItem): ReportReceipt {
+	const { source } = receipt;
 	return {
 		receiptId: receipt.id,
 		date: receipt.date,
 		amountCents: receipt.amountCents,
-		entry: { id: receipt.entryId, date: receipt.entry.date, kind: receipt.entry.kind },
+		entry:
+			source.of === "entry" ? { id: source.entryId, date: source.entry.date } : null,
 		terms: receipt.terms,
 	};
 }
@@ -131,21 +133,28 @@ function reportOf(records: MonthRecords, partnerId: string): PartnerReport {
 	});
 }
 
-type Named = Pick<
-	EntryListItem,
-	"patientName" | "payerName" | "procedureName" | "description"
->;
+type Named = Pick<EntryListItem, "patientName" | "procedureName">;
 
-function subjectOf(named: Named | undefined, hidePatientNames: boolean): LineSubject {
-	if (!named) return { billedTo: "—", what: null };
-	const patient =
-		named.patientName !== null && hidePatientNames
-			? nameInitials(named.patientName)
-			: named.patientName;
+const UNKNOWN: LineSubject = { billedTo: "—", what: null };
+
+function entrySubject(named: Named | undefined, hidePatientNames: boolean) {
+	if (!named) return UNKNOWN;
+	const { patientName, procedureName } = named;
 	return {
-		billedTo: patient ?? named.payerName ?? "—",
-		what: named.procedureName ?? named.description,
+		billedTo: hidePatientNames ? nameInitials(patientName) : patientName,
+		what: procedureName,
 	};
+}
+
+function receiptSubject(
+	receipt: ReceiptListItem | undefined,
+	hidePatientNames: boolean,
+): LineSubject {
+	if (!receipt) return UNKNOWN;
+	const { source } = receipt;
+	return source.of === "entry"
+		? entrySubject(source.entry, hidePatientNames)
+		: { billedTo: source.payerName, what: source.description };
 }
 
 function sumOf<Line>(lines: Line[], cents: (line: Line) => Cents): Cents {
@@ -200,16 +209,16 @@ function reportLines(
 	hide: boolean,
 ): ReportLines {
 	const report = reportOf(records, partnerId);
-	const entryOfReceipt = new Map(records.receipts.map((item) => [item.id, item.entry]));
+	const receiptById = new Map(records.receipts.map((item) => [item.id, item]));
 	const entryById = new Map(records.entries.map((item) => [item.id, item]));
 	return {
 		commissions: report.commissions.map((line) => ({
 			...line,
-			...subjectOf(entryOfReceipt.get(line.receiptId), hide),
+			...receiptSubject(receiptById.get(line.receiptId), hide),
 		})),
 		materials: report.materials.map((line) => ({
 			...line,
-			...subjectOf(entryById.get(line.entryId), hide),
+			...entrySubject(entryById.get(line.entryId), hide),
 		})),
 		receivedTotalCents: sumOf(report.commissions, (line) => line.receivedCents),
 		commissionTotalCents: report.commissionTotalCents,

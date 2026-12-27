@@ -51,7 +51,7 @@ export function FigureList({
 }
 
 const HEADLINES: { label: string; value: (month: MonthlySummary) => number }[] = [
-	{ label: "Faturamento", value: (month) => month.revenueCents },
+	{ label: "Faturamento", value: (month) => month.billedCents },
 	{ label: "Recebido", value: (month) => month.receivedCents },
 	{ label: "Em aberto", value: (month) => month.openCents },
 	{ label: "Lucro líquido", value: (month) => month.netProfitCents },

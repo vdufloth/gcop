@@ -25,7 +25,6 @@ const DESTINATIONS = [
 	"Fluxo de caixa",
 	"Retornos",
 	"Relatórios",
-	"Contratos",
 	"Configurações",
 	"Minha conta",
 ];

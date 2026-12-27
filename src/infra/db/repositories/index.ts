@@ -10,6 +10,7 @@ import { createExpenseSeriesRepository } from "./expense-series.ts";
 import { createFixedCostRepository } from "./fixed-cost.ts";
 import { createFollowUpRepository } from "./follow-up.ts";
 import { createHealthFormRepository } from "./health-form.ts";
+import { createOtherRevenueRepository } from "./other-revenue.ts";
 import { createPartnerRepository } from "./partner.ts";
 import { createPatientRepository } from "./patient.ts";
 import { createPayerRepository } from "./payer.ts";
@@ -31,6 +32,7 @@ function aggregateRepositories(db: Db): AggregateRepositories {
 		payers: createPayerRepository(db),
 		entries: createEntryRepository(db),
 		receipts: createReceiptRepository(db),
+		otherRevenues: createOtherRevenueRepository(db),
 		followUps: createFollowUpRepository(db),
 		healthForms: createHealthFormRepository(db),
 		clinicalNotes: createClinicalNoteRepository(db),

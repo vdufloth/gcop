@@ -22,31 +22,20 @@ import type {
 } from "../../../core/ports/entry.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
+import { entries, partners, patients, procedures, receipts } from "../schema.ts";
 import {
-	entries,
-	partners,
-	patients,
-	payers,
-	procedures,
-	receipts,
-} from "../schema.ts";
-import {
-	billedToLike,
 	entryJoins,
 	entryNameColumns,
+	patientLike,
 	receiptsOfEntriesWhere,
 	receivedPerEntry,
 } from "./revenue-sql.ts";
 
 const columns = {
 	id: entries.id,
-	kind: entries.kind,
 	date: entries.date,
 	patientId: entries.patientId,
-	payerId: entries.payerId,
 	procedureId: entries.procedureId,
-	description: entries.description,
-	durationMinutes: entries.durationMinutes,
 	partnerId: entries.partnerId,
 	amountCents: entries.amountCents,
 	hasInvoice: entries.hasInvoice,
@@ -60,7 +49,6 @@ const columns = {
 /** What `listForStatement` reads of an entry. */
 const statementColumns = {
 	id: entries.id,
-	kind: entries.kind,
 	date: entries.date,
 	partnerId: entries.partnerId,
 	procedureId: entries.procedureId,
@@ -83,15 +71,12 @@ function ownConditionsOf(filter: Filter): SQL[] {
 	if (filter.from !== undefined && filter.to !== undefined) {
 		conditions.push(between(entries.date, filter.from, filter.to));
 	}
-	if (filter.kind !== undefined) conditions.push(eq(entries.kind, filter.kind));
 	if (filter.partnerId !== undefined) {
 		conditions.push(eq(entries.partnerId, filter.partnerId));
 	}
 	if (filter.patientId !== undefined) {
 		conditions.push(eq(entries.patientId, filter.patientId));
 	}
-	if (filter.payerId !== undefined)
-		conditions.push(eq(entries.payerId, filter.payerId));
 	return conditions;
 }
 
@@ -105,7 +90,7 @@ function conditionsOf(
 		eq(entries.clinicId, clinicId),
 		...ownConditionsOf(filter),
 		filter.withBalance ? hasBalance(received) : undefined,
-		billedToLike(filter.nameTerm),
+		patientLike(filter.nameTerm),
 	];
 }
 
@@ -133,8 +118,7 @@ function selectListItems(db: Db, received: Received) {
 			receivedCents: received.totalCents,
 		})
 		.from(entries)
-		.leftJoin(patients, entryJoins.patient)
-		.leftJoin(payers, entryJoins.payer)
+		.innerJoin(patients, entryJoins.patient)
 		.leftJoin(procedures, entryJoins.procedure)
 		.leftJoin(partners, entryJoins.partner)
 		.leftJoin(received, eq(received.entryId, entries.id));
@@ -209,14 +193,13 @@ export function createEntryRepository(db: Db): EntryRepository {
 				.where(
 					and(
 						eq(entries.clinicId, clinicId),
-						eq(entries.kind, "appointment"),
 						inArray(entries.patientId, [...patientIds]),
 						lte(entries.date, onOrBefore),
 					),
 				)
 				.groupBy(entries.patientId);
 			return rows.flatMap(({ patientId, date }) =>
-				patientId !== null && date !== null ? [{ patientId, date }] : [],
+				date !== null ? [{ patientId, date }] : [],
 			);
 		},
 		async openBalance(clinicId, nameTerm) {
@@ -229,8 +212,7 @@ export function createEntryRepository(db: Db): EntryRepository {
 					receivedCents: sum(received.totalCents),
 				})
 				.from(entries)
-				.leftJoin(patients, entryJoins.patient)
-				.leftJoin(payers, entryJoins.payer)
+				.innerJoin(patients, entryJoins.patient)
 				.leftJoin(received, eq(received.entryId, entries.id))
 				.where(and(...conditionsOf(clinicId, filter, received)));
 			const billedCents = Number(row?.billedCents ?? 0);

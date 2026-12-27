@@ -15,6 +15,7 @@ import {
 import {
 	CASH_ENTRIES,
 	CASH_MONTH,
+	CASH_REVENUE,
 	LONG_ENTRIES,
 	LONG_MONTH,
 	type SeededEntry,
@@ -50,8 +51,11 @@ interface Figures {
 	profit: number;
 }
 
-/** Tax, commission and profit of a seeded receipt, from its entry's terms. */
-function figuresOf(entry: SeededEntry, receipt: SeededReceipt): Figures {
+/** Tax, commission and profit of a seeded receipt, from the terms of its source. */
+function figuresOf(
+	entry: Pick<SeededEntry, "invoice" | "partner">,
+	receipt: SeededReceipt,
+): Figures {
 	const tax = entry.invoice ? share(receipt.amount, TAX_BPS) : 0;
 	const rate = entry.partner ? RATE_BPS[entry.partner] : 0;
 	const commission = share(receipt.amount, rate);
@@ -112,10 +116,22 @@ async function expectTotals(
 }
 
 test.describe("month list", () => {
-	const [twoReceipts, single, contract] = CASH_ENTRIES;
-	const all = CASH_ENTRIES.flatMap((entry) =>
-		entry.receipts.map((receipt) => figuresOf(entry, receipt)),
-	);
+	const [twoReceipts, single] = CASH_ENTRIES;
+	const rowsOfMonth = [
+		...CASH_ENTRIES.flatMap((entry) =>
+			entry.receipts.map((receipt) => ({
+				who: entry.patient,
+				receipt,
+				figures: figuresOf(entry, receipt),
+			})),
+		),
+		{
+			who: "Prefeitura Exemplo",
+			receipt: CASH_REVENUE.receipt,
+			figures: figuresOf(CASH_REVENUE, CASH_REVENUE.receipt),
+		},
+	];
+	const all = rowsOfMonth.map((row) => row.figures);
 
 	test.beforeEach(async ({ page }) => {
 		await openReady(page, `/${SLUG}/recebimentos?month=${CASH_MONTH}`, "Recebimentos");
@@ -135,14 +151,12 @@ test.describe("month list", () => {
 		});
 		await expectTotals(page, totalOf(all), "4 recebimentos no mês");
 		await expect(receiptRows(page)).toHaveCount(4);
-		for (const entry of CASH_ENTRIES) {
-			for (const receipt of entry.receipts) {
-				const row = receiptRows(page).filter({ hasText: brDate(receipt.date) });
-				await expect(row).toContainText(entry.patient ?? "Prefeitura Exemplo");
-				await expect(row).toContainText(receipt.method ?? "Forma não informada");
-				await expectFigures(row, figuresOf(entry, receipt), isPhone);
-				await expect(row).toContainText(brl(receipt.amount));
-			}
+		for (const { who, receipt, figures } of rowsOfMonth) {
+			const row = receiptRows(page).filter({ hasText: brDate(receipt.date) });
+			await expect(row).toContainText(who);
+			await expect(row).toContainText(receipt.method ?? "Forma não informada");
+			await expectFigures(row, figures, isPhone);
+			await expect(row).toContainText(brl(receipt.amount));
 		}
 	});
 
@@ -155,7 +169,7 @@ test.describe("month list", () => {
 		]);
 	});
 
-	test("filters by name and by payment method, with the totals of what is listed", async ({
+	test("filters by name, by payment method and by source, with the totals of what is listed", async ({
 		page,
 	}) => {
 		await page.getByLabel("Filtrar por paciente ou pagador").fill("caixa dois");
@@ -174,9 +188,17 @@ test.describe("month list", () => {
 		await expectTotals(page, totalOf(byPix), "2 recebimentos no filtro");
 
 		await method.selectOption({ label: "Forma não informada" });
-		const unnamed = [figuresOf(contract, contract.receipts[0])];
+		const unnamed = [figuresOf(CASH_REVENUE, CASH_REVENUE.receipt)];
 		await expectTotals(page, totalOf(unnamed), "1 recebimento no filtro");
 		await expect(receiptRows(page)).toContainText("Prefeitura Exemplo");
+
+		await method.selectOption({ label: "Todas as formas de pagamento" });
+		const source = page.getByLabel("Filtrar por origem");
+		await source.selectOption({ label: "Outras receitas" });
+		await expectTotals(page, totalOf(unnamed), "1 recebimento no filtro");
+		await expect(page).toHaveURL(/source=other/);
+		await source.selectOption({ label: "Atendimentos" });
+		await expect(page.getByText("3 recebimentos no filtro")).toBeVisible();
 	});
 
 	test("from `md` on, the list is a table with one figure per column", async ({
@@ -187,7 +209,7 @@ test.describe("month list", () => {
 		).toHaveText([
 			"Data",
 			"Paciente / pagador",
-			"Procedimento / observações",
+			"Procedimento / descrição",
 			"Forma de pagamento",
 			"Valor",
 			"Imposto",
@@ -198,9 +220,15 @@ test.describe("month list", () => {
 		const row = receiptRows(page).filter({ hasText: "15/06/2026" });
 		await expect(row.getByRole("cell").nth(2)).toHaveText("Horas de junho");
 		await expect(row.getByRole("cell").nth(3)).toHaveText("Forma não informada");
+		// Other revenue has no page: nothing in its row leads anywhere.
+		await expect(row.getByRole("link")).toHaveCount(0);
 		// A click on the row (not on its buttons) opens the entry it pays.
-		await row.getByRole("cell").nth(3).click();
-		await expectStatus(page, "Parcial");
+		await receiptRows(page)
+			.filter({ hasText: "10/06/2026" })
+			.getByRole("cell")
+			.nth(3)
+			.click();
+		await expectStatus(page, "Pago");
 	});
 
 	test("links to the month's summary, where the net profit is", async ({ page }) => {

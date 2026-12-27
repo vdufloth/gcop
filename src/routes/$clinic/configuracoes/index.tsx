@@ -18,8 +18,27 @@ import { LogoForm } from "./-logo-form.tsx";
 import { MembersList } from "./-members.tsx";
 import { NameList } from "./-name-list.tsx";
 import { PartnersList } from "./-partners.tsx";
+import { PayersList } from "./-payers.tsx";
+
+/** The tabs of the screen; `?tab=` opens one of them. */
+const TABS = [
+	"clinic",
+	"partners",
+	"payers",
+	"procedures",
+	"payment-methods",
+	"chart",
+	"members",
+] as const;
+
+interface SettingsSearch {
+	tab?: (typeof TABS)[number];
+}
 
 export const Route = createFileRoute("/$clinic/configuracoes/")({
+	validateSearch: (search: Record<string, unknown>): SettingsSearch => ({
+		tab: TABS.find((tab) => tab === search.tab),
+	}),
 	loader: ({ params }) => getSettings({ data: { clinicSlug: params.clinic } }),
 	head: ({ match }) => clinicHead("Configurações", match),
 	component: Settings,
@@ -28,14 +47,16 @@ export const Route = createFileRoute("/$clinic/configuracoes/")({
 function Settings() {
 	const settings = Route.useLoaderData();
 	const { clinic } = Route.useParams();
+	const { tab } = Route.useSearch();
 
 	return (
 		<section>
 			<PageHeader title="Configurações" />
-			<Tabs defaultValue="clinic">
+			<Tabs defaultValue={tab ?? "clinic"}>
 				<ScrollTabsList aria-label="Áreas das configurações">
 					<TabsTrigger value="clinic">Clínica</TabsTrigger>
 					<TabsTrigger value="partners">Parceiros</TabsTrigger>
+					<TabsTrigger value="payers">Pagadores</TabsTrigger>
 					<TabsTrigger value="procedures">Procedimentos</TabsTrigger>
 					<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
 					<TabsTrigger value="chart">Plano de contas</TabsTrigger>
@@ -51,6 +72,9 @@ function Settings() {
 				</TabPanel>
 				<TabPanel value="partners" className="mt-4">
 					<PartnersList clinic={clinic} partners={settings.partners} />
+				</TabPanel>
+				<TabPanel value="payers" className="mt-4">
+					<PayersList clinic={clinic} payers={settings.payers} />
 				</TabPanel>
 				<TabPanel value="procedures" className="mt-4">
 					<NameList

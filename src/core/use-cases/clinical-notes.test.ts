@@ -20,7 +20,6 @@ import {
 	getPatient,
 	setPatientActive,
 } from "./patients.ts";
-import { createPayer } from "./payers.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -34,7 +33,7 @@ async function patient(name: string): Promise<string> {
 	return made.id;
 }
 
-const ENTRY = { kind: "appointment", amountCents: 10_000, hasInvoice: false } as const;
+const ENTRY = { amountCents: 10_000, hasInvoice: false } as const;
 
 beforeEach(async () => {
 	app = createTestApp();
@@ -171,23 +170,6 @@ describe("a note about an appointment", () => {
 		const read = JSON.stringify(await record());
 		expect(read).toContain("Remédio Teste");
 		expect(read).not.toContain("Doença reservada");
-	});
-
-	it("does not exist on a contract", async () => {
-		const { id: payerId } = await createPayer(app.repos, context, {
-			name: "Prefeitura Exemplo",
-		});
-		const { id } = await createEntry(app.repos, context, {
-			kind: "contract",
-			date: "2027-03-10",
-			payerId,
-			amountCents: 10_000,
-			hasInvoice: true,
-		});
-		expect(await getAppointmentRecord(app.repos, context, { entryId: id })).toBeNull();
-		await expect(
-			addNote(app.repos, context, { about: "entry", entryId: id, text: "x" }),
-		).rejects.toThrow("Atendimento não encontrado");
 	});
 });
 

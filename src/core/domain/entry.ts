@@ -2,12 +2,10 @@ import type { IsoDate } from "./dates.ts";
 import { applyRate, type BasisPoints, type Cents } from "./money.ts";
 
 /**
- * A revenue entry ("lançamento"): either a patient appointment or a contract /
- * other revenue billed to a payer. Rates are frozen on the entry when it is
- * created, so later changes to clinic settings never rewrite history.
+ * What an entry ("lançamento", a patient's appointment) charges. Rates are
+ * frozen on it when it is created, so later changes to clinic settings never
+ * rewrite history.
  */
-export type EntryKind = "appointment" | "contract";
-
 export interface EntryFinancials {
 	amountCents: Cents;
 	hasInvoice: boolean;
@@ -18,7 +16,6 @@ export interface EntryFinancials {
 
 export interface Entry extends EntryFinancials {
 	id: string;
-	kind: EntryKind;
 	date: IsoDate;
 	partnerId: string | null;
 }

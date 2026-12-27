@@ -35,6 +35,11 @@ commit.
 | 12b | Ficha de saúde: questionário por data, rascunho e conclusão, alertas na página do paciente, impressão para assinar e arquivar (`health_forms`) | feito |
 | 12c | Anotações clínicas por atendimento e histórico do paciente em linha do tempo (`clinical_notes`) | feito |
 | 12d | Odontograma: arcadas, dentes decíduos e permanentes, condições por face e evolução (`tooth_records`) | feito |
+| 13a | Remoção do importador da planilha de 2026 e da conferência de paridade | feito |
+| 13b | Contratos viram outras receitas: recebimento de um pagador, sem lançamento, que pode ficar "a receber"; pagadores em Configurações; `/contratos` redireciona | feito |
+| 13c | Telas e endereços de Lançamentos passam a Atendimentos | pendente |
+| 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir" | pendente |
+| 13e | Código e banco: `entry` → `appointment` | pendente |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja

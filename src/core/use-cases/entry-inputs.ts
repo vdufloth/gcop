@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MAX_DURATION_MINUTES } from "../domain/duration.ts";
 import {
 	clientId,
 	isoDate,
@@ -7,7 +6,6 @@ import {
 	notesText,
 	optionalId,
 	optionalMonth,
-	optionalText,
 	rateBps,
 	recordId,
 	recordVersion,
@@ -24,10 +22,10 @@ export const OPEN_ENTRIES_LIMIT = 20;
 /** The most open entries one request may ask for. */
 export const OPEN_ENTRIES_MAX = 500;
 
-const INVALID_KIND = "Tipo de lançamento inválido.";
-
-const commonFields = {
+const entryFields = {
 	date: isoDate,
+	patientId: requiredId("Escolha o paciente."),
+	procedureId: optionalId,
 	partnerId: optionalId,
 	/** Positive: an entry of zero would stay "em aberto" forever. */
 	amountCents: moneyCents("Informe o valor.").positive(
@@ -43,27 +41,6 @@ const commonFields = {
 	 */
 	commissionRateBps: rateBps.nullish(),
 	notes: notesText,
-};
-
-const appointmentFields = {
-	kind: z.literal("appointment", { error: INVALID_KIND }),
-	patientId: requiredId("Escolha o paciente."),
-	procedureId: optionalId,
-	...commonFields,
-};
-
-const contractFields = {
-	kind: z.literal("contract", { error: INVALID_KIND }),
-	payerId: requiredId("Escolha o pagador."),
-	description: optionalText("A descrição deve"),
-	durationMinutes: z
-		.number({ error: "Duração inválida." })
-		.int("Duração inválida.")
-		.positive("Duração inválida.")
-		.max(MAX_DURATION_MINUTES, "A duração máxima é de 744 horas (31 dias).")
-		.nullish()
-		.transform((value) => value ?? null),
-	...commonFields,
 };
 
 /**
@@ -86,22 +63,8 @@ const createOnly = { id: clientId, receivedNow };
 /** What only an edit carries: which entry and the version the form loaded. */
 const updateOnly = { id: recordId, version: recordVersion };
 
-export const createEntryInput = z.discriminatedUnion(
-	"kind",
-	[
-		z.object({ ...createOnly, ...appointmentFields }),
-		z.object({ ...createOnly, ...contractFields }),
-	],
-	{ error: INVALID_KIND },
-);
-export const updateEntryInput = z.discriminatedUnion(
-	"kind",
-	[
-		z.object({ ...updateOnly, ...appointmentFields }),
-		z.object({ ...updateOnly, ...contractFields }),
-	],
-	{ error: INVALID_KIND },
-);
+export const createEntryInput = z.object({ ...createOnly, ...entryFields });
+export const updateEntryInput = z.object({ ...updateOnly, ...entryFields });
 export const entryIdInput = z.object({ id: recordId });
 export const listEntriesInput = z
 	.object({
@@ -109,27 +72,13 @@ export const listEntriesInput = z
 		status: z
 			.enum(["open", "partial", "paid"], { error: "Situação inválida." })
 			.optional(),
-		kind: z.enum(["appointment", "contract"], { error: INVALID_KIND }).optional(),
 		partnerId: recordId.optional(),
 	})
 	.default({});
-export const listEntriesOfInput = z.union(
-	[z.object({ patientId: recordId }), z.object({ payerId: recordId })],
-	{ error: "Informe o paciente ou o pagador." },
-);
-export const listPayerEntriesInput = z
-	.object({
-		perPayer: z
-			.number({ error: "Limite inválido." })
-			.int("Limite inválido.")
-			.min(1, "Limite inválido.")
-			.max(50, "Limite inválido.")
-			.default(5),
-	})
-	.default({ perPayer: 5 });
+export const listEntriesOfInput = z.object({ patientId: recordId });
 export const listOpenEntriesInput = z
 	.object({
-		/** Part of the patient's or payer's name; empty lists everything. */
+		/** Part of the patient's name; empty lists everything. */
 		query: z
 			.string({ error: "Busca inválida." })
 			.max(120, "Busca longa demais.")
@@ -148,14 +97,9 @@ export type UpdateEntryInput = z.input<typeof updateEntryInput>;
 export type EntryIdInput = z.input<typeof entryIdInput>;
 export type ListEntriesInput = z.input<typeof listEntriesInput>;
 export type ListEntriesOfInput = z.input<typeof listEntriesOfInput>;
-export type ListPayerEntriesInput = z.input<typeof listPayerEntriesInput>;
 export type ListOpenEntriesInput = z.input<typeof listOpenEntriesInput>;
 
 /** The fields a create and an edit share, after validation. */
-export type EntryFields = WithoutCreateOnly<z.output<typeof createEntryInput>>;
-/** `Omit` applied to each kind, so the union of kinds survives. */
-type WithoutCreateOnly<Fields> = Fields extends unknown
-	? Omit<Fields, "id" | "receivedNow">
-	: never;
+export type EntryFields = Omit<z.output<typeof createEntryInput>, "id" | "receivedNow">;
 /** The receipt of a "recebido agora", after validation. */
 export type ReceivedNow = NonNullable<z.output<typeof receivedNow>>;

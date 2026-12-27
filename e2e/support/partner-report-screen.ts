@@ -10,6 +10,7 @@ import {
 	CLINIC,
 	ENTRIES,
 	type ModelEntry,
+	OTHER_REVENUES,
 	PARTNERS,
 	PATIENTS,
 	PAYER,
@@ -55,23 +56,17 @@ function entryOf(key: string): ModelEntry {
 	return entry;
 }
 
-/** Who a line is about: the patient (or her initials), or the contract's payer. */
-function billedTo(entry: ModelEntry, initials: boolean): string {
-	if (entry.kind === "contract") return PAYER;
+/** Who an entry's line is about: the patient, or the initials. */
+function patientOf(entry: ModelEntry, initials: boolean): string {
 	const patient = PATIENTS.find((each) => each.key === entry.patient);
 	if (!patient) throw new Error(`Entry "${entry.key}" has no patient in PATIENTS.`);
 	return initials ? initialsOf(patient.name) : patient.name;
 }
 
-function originOf(entry: ModelEntry): string {
-	const noun = entry.kind === "contract" ? "Contrato" : "Atendimento";
-	return `${noun} de ${brDate(entry.date)}`;
-}
-
 export interface ExpectedCommissionLine {
 	receivedOn: string;
 	billedTo: string;
-	/** Procedure or contract description; "—" in the table when there is none. */
+	/** Procedure, or the description of other revenue; "—" in the table when there is none. */
 	what: string | null;
 	launchedOn: string;
 	origin: string;
@@ -101,10 +96,22 @@ export interface ExpectedStatement {
 
 function describe(entry: ModelEntry, initials: boolean) {
 	return {
-		billedTo: billedTo(entry, initials),
-		what: entry.procedure ?? entry.description ?? null,
+		billedTo: patientOf(entry, initials),
+		what: entry.procedure ?? null,
 		launchedOn: brDate(entry.date),
-		origin: originOf(entry),
+		origin: `Atendimento de ${brDate(entry.date)}`,
+	};
+}
+
+/** A commission line's source: other revenue has a payer and no date of its own. */
+function describeSource(key: string, initials: boolean) {
+	const revenue = OTHER_REVENUES.find((each) => each.key === key);
+	if (!revenue) return describe(entryOf(key), initials);
+	return {
+		billedTo: PAYER,
+		what: revenue.description,
+		launchedOn: "—",
+		origin: "Outra receita",
 	};
 }
 
@@ -124,7 +131,7 @@ export function expectedStatement(
 		partner: partnerName(partner),
 		month,
 		commissions: report.commissions.map((line) => ({
-			...describe(entryOf(line.entry), initials),
+			...describeSource(line.key, initials),
 			receivedOn: brDate(line.receivedOn),
 			received: brl(line.amount),
 			rate: percent(line.commissionBps),

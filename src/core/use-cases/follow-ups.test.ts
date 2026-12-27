@@ -8,7 +8,7 @@ import {
 import { createTestApp, TEST_NOW, type TestApp } from "../../test-support/test-app.ts";
 import { newId } from "../domain/id.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
-import { createEntry, deleteEntry, getEntry } from "./entries.ts";
+import { deleteEntry, getEntry } from "./entries.ts";
 import {
 	type CreateFollowUpInput,
 	countOverdueFollowUps,
@@ -78,22 +78,12 @@ describe("createFollowUp", () => {
 		});
 	});
 
-	it("refuses an origin entry of another patient or without a patient", async () => {
+	it("refuses an origin entry of another patient", async () => {
 		const entryId = await seedAppointment(app, context, mine);
 		const someoneElse = await seedPatient(app, context, "Paciente Dois");
 		await expect(
 			createFollowUp(app.repos, context, { entryId, patientId: someoneElse }),
 		).rejects.toThrow("O lançamento é de outro paciente.");
-		const contract = await createEntry(app.repos, context, {
-			kind: "contract",
-			date: "2027-03-10",
-			payerId: mine.payerId,
-			amountCents: 10_000,
-			hasInvoice: false,
-		});
-		await expect(
-			createFollowUp(app.repos, context, { entryId: contract.id }),
-		).rejects.toThrow("Só atendimentos de pacientes têm retorno.");
 	});
 
 	it("needs a patient or an entry", async () => {

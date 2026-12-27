@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { formatDate } from "../core/domain/dates.ts";
+import { newId } from "../core/domain/id.ts";
+import { type Cents, formatBRL } from "../core/domain/money.ts";
+import { markOtherRevenueReceived } from "../server/other-revenues.functions.ts";
+import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import { FormField } from "./form-field.tsx";
+import { MoneyInput } from "./money-input.tsx";
+import {
+	type OtherRevenueOptions,
+	type OtherRevenueValues,
+	PaymentMethodField,
+} from "./other-revenue-fields.tsx";
+import { Input } from "./ui/input.tsx";
+
+/**
+ * Marks expected money as received: the day, the amount that arrived and how.
+ * With less than expected it offers to keep the difference to receive.
+ */
+export function ReceiveRevenueDialog({
+	clinic,
+	options,
+	revenue,
+	payerName,
+	onClose,
+	onSaved,
+}: {
+	clinic: string;
+	options: OtherRevenueOptions;
+	revenue: OtherRevenueValues;
+	payerName: string;
+	onClose: () => void;
+	onSaved: (message: string, paymentMethodId?: string) => Promise<void>;
+}) {
+	const [restId] = useState(() => newId());
+	const [typed, setTyped] = useState<Cents | null>(revenue.amountCents);
+	const [keepRest, setKeepRest] = useState(true);
+	const restCents = typed === null ? 0 : revenue.amountCents - typed;
+
+	async function submit(form: FormData): Promise<SubmitOutcome> {
+		if (typed === null) return { error: "Valor inválido. Use um número como 150,00." };
+		const paymentMethodId = String(form.get("paymentMethodId") ?? "");
+		const input = {
+			id: revenue.id,
+			version: revenue.version,
+			date: String(form.get("date") ?? ""),
+			amountCents: typed,
+			paymentMethodId,
+			keepRest: restCents > 0 && keepRest,
+			restId,
+		};
+		const result = await markOtherRevenueReceived({
+			data: { clinicSlug: clinic, input },
+		});
+		if (!result.ok) return failureOf(result);
+		await onSaved("Recebimento registrado.", paymentMethodId);
+		return "done";
+	}
+
+	return (
+		<FormDialog
+			open
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={`Recebido de ${payerName}`}
+			description={
+				revenue.expectedDate
+					? `${formatBRL(revenue.amountCents)} previstos para ${formatDate(revenue.expectedDate)}.`
+					: undefined
+			}
+			submitLabel="Registrar recebimento"
+			pendingLabel="Registrando…"
+			onSubmit={submit}
+		>
+			<FormField label="Recebido em" htmlFor="receive-date">
+				<Input
+					id="receive-date"
+					name="date"
+					type="date"
+					defaultValue={options.today}
+					required
+				/>
+			</FormField>
+			<FormField label="Valor recebido" htmlFor="receive-amount">
+				<MoneyInput
+					id="receive-amount"
+					name="amount"
+					defaultCents={revenue.amountCents}
+					onCentsChange={setTyped}
+					required
+				/>
+			</FormField>
+			{restCents > 0 ? (
+				<label className="flex min-h-10 shrink-0 items-start gap-3 text-sm">
+					<input
+						type="checkbox"
+						checked={keepRest}
+						onChange={(event) => setKeepRest(event.currentTarget.checked)}
+						className="mt-0.5 size-5 shrink-0"
+					/>
+					<span>
+						Manter {formatBRL(restCents)} a receber
+						<span className="block text-muted-foreground">
+							Desmarcado, a diferença deixa de ser cobrada.
+						</span>
+					</span>
+				</label>
+			) : null}
+			<PaymentMethodField options={options} methodId={undefined} />
+		</FormDialog>
+	);
+}

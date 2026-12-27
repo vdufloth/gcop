@@ -1,7 +1,8 @@
 import type { IsoDate } from "../domain/dates.ts";
-import type { EntryKind, ReceiptTerms } from "../domain/entry.ts";
+import type { ReceiptTerms } from "../domain/entry.ts";
 import type { Cents } from "../domain/money.ts";
 
+/** A payment (or installment) of an entry. */
 export interface NewReceipt {
 	id: string;
 	entryId: string;
@@ -29,34 +30,45 @@ export type ReceiptChanges = Pick<
 
 /** The entry a receipt belongs to, as far as lists and dialogs need it. */
 export interface ReceiptEntry {
-	kind: EntryKind;
 	date: IsoDate;
 	amountCents: Cents;
 	/** Everything received for the entry so far, this receipt included. */
 	receivedCents: Cents;
-	patientName: string | null;
-	payerName: string | null;
+	patientName: string;
 	procedureName: string | null;
-	description: string | null;
 }
 
-export interface ReceiptListItem extends ReceiptRecord {
+/**
+ * Where received money came from: an entry, or a payer directly ("outra
+ * receita", see `other-revenue.ts`).
+ */
+export type ReceiptSource =
+	| { of: "entry"; entryId: string; entry: ReceiptEntry }
+	| {
+			of: "other";
+			payerId: string;
+			payerName: string;
+			description: string | null;
+			/** When it had been expected, if it was registered before it arrived. */
+			expectedDate: IsoDate | null;
+	  };
+
+/** Money that arrived, from an entry or from a payer. Never what is still expected. */
+export interface ReceiptListItem extends Omit<ReceiptRecord, "entryId"> {
 	paymentMethodName: string | null;
 	/** Name of the partner frozen on the receipt (`terms.partnerId`). */
 	partnerName: string | null;
-	entry: ReceiptEntry;
+	source: ReceiptSource;
 }
 
 /** A receipt as far as statements and transfers need it, without any name. */
 export interface StatementReceipt {
 	id: string;
-	entryId: string;
 	date: IsoDate;
 	amountCents: Cents;
 	paymentMethodId: string | null;
 	terms: ReceiptTerms;
-	/** The kind of the entry it pays. */
-	entry: { kind: EntryKind };
+	source: ReceiptSource["of"];
 }
 
 export interface ReceiptFilter {
@@ -66,6 +78,11 @@ export interface ReceiptFilter {
 	entryId?: string;
 }
 
+/**
+ * The lists cover all money that arrived; everything about one receipt
+ * (insert, find, update, delete) is only for payments of an entry. Other
+ * revenue is written through `OtherRevenueRepository`.
+ */
 export interface ReceiptRepository {
 	/**
 	 * Stores a new receipt at version 1. An id already in use (by this clinic

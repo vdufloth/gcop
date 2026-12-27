@@ -90,7 +90,7 @@ test.describe("axe", () => {
 			`${patient}?tab=financeiro`,
 			`${patient}/editar`,
 			`${HOME}/retornos`,
-			`${HOME}/contratos`,
+			`${HOME}/configuracoes?tab=payers`,
 			`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
 			report,
 			`${HOME}/despesas`,
@@ -130,6 +130,21 @@ test.describe("axe", () => {
 		await page.getByRole("button", { name: "Novo paciente" }).click();
 		await expect(page.getByRole("dialog", { name: "Novo paciente" })).toBeVisible();
 		expect(await axeViolations(page), "Novo paciente").toEqual([]);
+		await page.keyboard.press("Escape");
+
+		await page.goto(`${HOME}/recebimentos`);
+		await screenReady(page);
+		await page.getByRole("button", { name: "Registrar recebimento" }).click();
+		await page.getByRole("button", { name: "Outra receita", exact: true }).click();
+		await expect(page.getByLabel("Pagador", { exact: true })).toBeVisible();
+		expect(await axeViolations(page), "Outra receita").toEqual([]);
+		await page.keyboard.press("Escape");
+		await page
+			.getByRole("button", { name: /^Recebi / })
+			.first()
+			.click();
+		await expect(page.getByRole("dialog", { name: /^Recebido de/ })).toBeVisible();
+		expect(await axeViolations(page), "Recebi").toEqual([]);
 		await page.keyboard.press("Escape");
 
 		await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();

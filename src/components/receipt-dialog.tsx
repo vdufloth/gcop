@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	concernsKey,
 	mustConfirm,
@@ -72,6 +72,8 @@ interface ReceiptDialogProps {
 	options: ReceiptOptions;
 	entry?: ReceiptTarget;
 	receipt?: ReceiptFormValues;
+	/** Shown above the fields (the choice of where the money comes from). */
+	header?: ReactNode;
 	onClose: () => void;
 	/** Called after the save, with the payment method that was chosen. */
 	onSaved: (saved: { paymentMethodId: string }) => void | Promise<void>;
@@ -94,6 +96,7 @@ export function ReceiptDialog({
 	options,
 	entry,
 	receipt,
+	header,
 	onClose,
 	onSaved,
 }: ReceiptDialogProps) {
@@ -173,6 +176,7 @@ export function ReceiptDialog({
 			}
 			onSubmit={submit}
 		>
+			{header}
 			{entry ? (
 				<TargetSummary target={entry} />
 			) : (

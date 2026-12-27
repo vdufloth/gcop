@@ -15,8 +15,6 @@ export interface RevenueFixture {
 	payerId: string;
 }
 
-type AppointmentInput = Extract<CreateEntryInput, { kind: "appointment" }>;
-
 export async function seedPatient(
 	app: TestApp,
 	clinic: ClinicContext,
@@ -59,10 +57,9 @@ export async function seedRevenueFixture(
 /** An appointment of 400,00 on 10/03/2027 with invoice and "Parceira A", unless overridden. */
 export function appointmentOf(
 	fixture: RevenueFixture,
-	overrides: Partial<AppointmentInput> = {},
-): AppointmentInput {
+	overrides: Partial<CreateEntryInput> = {},
+): CreateEntryInput {
 	return {
-		kind: "appointment",
 		date: "2027-03-10",
 		patientId: fixture.patientId,
 		partnerId: fixture.partnerId,
@@ -77,7 +74,7 @@ export async function seedAppointment(
 	app: TestApp,
 	clinic: ClinicContext,
 	fixture: RevenueFixture,
-	overrides: Partial<AppointmentInput> = {},
+	overrides: Partial<CreateEntryInput> = {},
 ): Promise<string> {
 	const { id } = await createEntry(
 		app.repos,

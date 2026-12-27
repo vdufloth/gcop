@@ -28,13 +28,12 @@ const SAFE_QUERY_KEYS: readonly string[] = [
 	"month",
 	"year",
 	"status",
-	"kind",
+	"source",
 	"tab",
 	"show",
 	"partner",
 	"names",
 	"patient",
-	"payer",
 	"new",
 ];
 

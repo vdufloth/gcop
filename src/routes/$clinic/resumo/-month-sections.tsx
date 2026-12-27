@@ -1,19 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SOURCE_LABELS } from "../../../components/receipt-source.ts";
 import { Section } from "../../../components/section.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import type { YearMonth } from "../../../core/domain/dates.ts";
-import type { EntryKind } from "../../../core/domain/entry.ts";
 import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary } from "../../../core/domain/summary.ts";
 import { counted } from "../../../core/domain/text.ts";
 import type { MonthStatement } from "../../../core/use-cases/summaries.ts";
-
-const KIND_PLURALS: Record<EntryKind, string> = {
-	appointment: "Atendimentos",
-	contract: "Contratos e outras receitas",
-};
 
 const linkStyle = "underline underline-offset-4";
 
@@ -103,79 +98,44 @@ export function ResultLines({ summary }: { summary: MonthlySummary }) {
 	);
 }
 
-/** Appointments against contracts: billed and received, with the month's lists. */
-export function KindLines({
+/** What came in from entries against other revenue, each a link to its receipts. */
+export function SourceLines({
 	clinic,
 	month,
-	byKind,
-	summary,
+	rows,
+	totalCents,
 }: {
 	clinic: string;
 	month: YearMonth;
-	byKind: MonthStatement["byKind"];
-	summary: MonthlySummary;
+	rows: MonthStatement["bySource"];
+	totalCents: Cents;
 }) {
 	return (
-		<Section title="Atendimentos e contratos">
-			<div className="overflow-x-auto rounded-lg border">
-				<table className="w-full text-sm tabular-nums">
-					<caption className="sr-only">Atendimentos e contratos</caption>
-					<thead>
-						<tr className="border-b text-left text-xs text-muted-foreground">
-							<th scope="col" className="px-4 py-2 font-medium">
-								Tipo
-							</th>
-							<th scope="col" className="px-2 py-2 text-right font-medium">
-								Faturado
-							</th>
-							<th scope="col" className="py-2 pr-4 pl-2 text-right font-medium">
-								Recebido
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{byKind.map((row) => (
-							<tr key={row.kind} className="border-b">
-								<th scope="row" className="px-4 py-2 text-left font-normal">
-									<Link
-										to="/$clinic/lancamentos"
-										params={{ clinic }}
-										search={{ month, kind: row.kind }}
-										className={linkStyle}
-									>
-										{KIND_PLURALS[row.kind]}
-									</Link>
-									<span className="block text-xs text-muted-foreground">
-										{counted(row.entryCount, "lançamento", "lançamentos")}
-									</span>
-								</th>
-								<td className="px-2 py-2 text-right whitespace-nowrap">
-									{formatBRL(row.revenueCents)}
-								</td>
-								<td className="py-2 pr-4 pl-2 text-right whitespace-nowrap">
-									{formatBRL(row.receivedCents)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-					<tfoot>
-						<tr className="font-semibold">
-							<th scope="row" className="px-4 py-2 text-left">
-								Total
-							</th>
-							<td className="px-2 py-2 text-right whitespace-nowrap">
-								{formatBRL(summary.revenueCents)}
-							</td>
-							<td className="py-2 pr-4 pl-2 text-right whitespace-nowrap">
-								{formatBRL(summary.receivedCents)}
-							</td>
-						</tr>
-					</tfoot>
-				</table>
-			</div>
-			<p className="text-sm text-muted-foreground">
-				Faturado: lançamentos com data no mês. Recebido: pagamentos que entraram no mês,
-				de lançamentos de qualquer mês.{" "}
+		<Section
+			title="Recebido por origem"
+			note="Pagamentos que entraram no mês, de atendimentos de qualquer mês."
+		>
+			<Lines>
+				{rows.map((row) => (
+					<Line
+						key={row.source}
+						label={
+							<Link
+								to="/$clinic/recebimentos"
+								params={{ clinic }}
+								search={{ month, source: row.source }}
+								className={linkStyle}
+							>
+								{SOURCE_LABELS[row.source]}
+							</Link>
+						}
+						note={counted(row.count, "recebimento", "recebimentos")}
+						cents={row.receivedCents}
+					/>
+				))}
+				<Line label="Total" cents={totalCents} strong />
+			</Lines>
+			<p className="text-sm">
 				<Link
 					to="/$clinic/lancamentos"
 					params={{ clinic }}
@@ -184,25 +144,9 @@ export function KindLines({
 				>
 					Lançamentos do mês
 				</Link>
-				{" · "}
-				<Link
-					to="/$clinic/recebimentos"
-					params={{ clinic }}
-					search={{ month }}
-					className={linkStyle}
-				>
-					Recebimentos do mês
-				</Link>
 			</p>
 		</Section>
 	);
-}
-
-function procedureLabel(row: MonthStatement["byProcedure"][number]): string {
-	if (row.procedureName !== null) return row.procedureName;
-	return row.kind === "contract"
-		? "Contratos e outras receitas sem procedimento"
-		: "Atendimentos sem procedimento";
 }
 
 export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }) {
@@ -212,10 +156,10 @@ export function ProcedureLines({ rows }: { rows: MonthStatement["byProcedure"] }
 			<Lines>
 				{rows.map((row) => (
 					<Line
-						key={`${row.kind}:${row.procedureId ?? ""}`}
-						label={procedureLabel(row)}
+						key={row.procedureId ?? ""}
+						label={row.procedureName ?? "Sem procedimento"}
 						note={counted(row.entryCount, "lançamento", "lançamentos")}
-						cents={row.revenueCents}
+						cents={row.billedCents}
 					/>
 				))}
 			</Lines>

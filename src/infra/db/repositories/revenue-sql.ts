@@ -1,13 +1,6 @@
-import { and, between, eq, inArray, like, or, type SQL, sql } from "drizzle-orm";
+import { and, between, eq, inArray, like, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import {
-	entries,
-	partners,
-	patients,
-	payers,
-	procedures,
-	receipts,
-} from "../schema.ts";
+import { entries, partners, patients, procedures, receipts } from "../schema.ts";
 
 /*
  * SQL pieces shared by the entry and the receipt repositories: how an entry
@@ -25,7 +18,6 @@ export const entryJoins = {
 		eq(patients.id, entries.patientId),
 		eq(patients.clinicId, entries.clinicId),
 	),
-	payer: and(eq(payers.id, entries.payerId), eq(payers.clinicId, entries.clinicId)),
 	procedure: and(
 		eq(procedures.id, entries.procedureId),
 		eq(procedures.clinicId, entries.clinicId),
@@ -36,10 +28,9 @@ export const entryJoins = {
 	),
 };
 
-/** Names an entry is listed with; needs the `entryJoins` patient, payer and procedure. */
+/** Names an entry is listed with; needs the `entryJoins` patient and procedure. */
 export const entryNameColumns = {
 	patientName: patients.name,
-	payerName: payers.name,
 	procedureName: procedures.name,
 };
 
@@ -103,12 +94,10 @@ export function receiptsOfEntriesPaidIn(
 }
 
 /**
- * Patient or payer whose normalized name contains `nameTerm` (from
- * `searchKey`: only [a-z0-9 ], so there are no LIKE wildcards to escape).
- * Undefined when the term is empty. Needs the patient and payer joins.
+ * Patient whose normalized name contains `nameTerm` (from `searchKey`: only
+ * [a-z0-9 ], so there are no LIKE wildcards to escape). Undefined when the
+ * term is empty. Needs the patient join.
  */
-export function billedToLike(nameTerm: string | undefined): SQL | undefined {
-	if (!nameTerm) return undefined;
-	const pattern = `%${nameTerm}%`;
-	return or(like(patients.searchName, pattern), like(payers.nameKey, pattern));
+export function patientLike(nameTerm: string | undefined): SQL | undefined {
+	return nameTerm ? like(patients.searchName, `%${nameTerm}%`) : undefined;
 }

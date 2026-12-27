@@ -32,8 +32,8 @@ export interface SummaryReceipt {
 
 export interface MonthlySummary {
 	month: YearMonth;
-	/** By entry date. */
-	revenueCents: Cents;
+	/** The value of the entries, by entry date. */
+	billedCents: Cents;
 	/** Sum of the balances still to receive; overpaid entries count as zero. */
 	openCents: Cents;
 	/** Sum of what was received beyond the amount of overpaid entries. */
@@ -56,13 +56,13 @@ export interface MonthlySummary {
 
 type Billed = Pick<
 	MonthlySummary,
-	"revenueCents" | "openCents" | "overpaidCents" | "entryCount" | "materialCents"
+	"billedCents" | "openCents" | "overpaidCents" | "entryCount" | "materialCents"
 >;
 
 /** What follows the entry date: billed, balances, count and material. */
 function billedIn(month: YearMonth, entries: Iterable<SummaryEntry>): Billed {
 	const billed: Billed = {
-		revenueCents: 0,
+		billedCents: 0,
 		openCents: 0,
 		overpaidCents: 0,
 		entryCount: 0,
@@ -71,7 +71,7 @@ function billedIn(month: YearMonth, entries: Iterable<SummaryEntry>): Billed {
 	for (const entry of entries) {
 		if (!isInMonth(entry.date, month)) continue;
 		const settled = settlement(entry.amountCents, entry.receivedCents);
-		billed.revenueCents += entry.amountCents;
+		billed.billedCents += entry.amountCents;
 		billed.openCents += settled.openCents;
 		billed.overpaidCents += settled.overpaidCents;
 		billed.entryCount += 1;
@@ -178,7 +178,7 @@ export function monthlySummaries(input: {
 export type SummaryTotals = Omit<MonthlySummary, "month">;
 
 const SUMMED_COLUMNS = [
-	"revenueCents",
+	"billedCents",
 	"openCents",
 	"overpaidCents",
 	"entryCount",

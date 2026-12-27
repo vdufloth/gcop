@@ -15,7 +15,9 @@ import {
 	type ModelEntry,
 	type ModelFollowUp,
 	type ModelReceipt,
+	type ModelRevenue,
 	ONE_OFF_EXPENSES,
+	OTHER_REVENUES,
 	PARTNERS,
 	type PartnerKey,
 	type PatientKey,
@@ -107,6 +109,25 @@ export function receiptBreakdown(receipt: ModelReceipt): {
 	const tax = receipt.terms.invoice ? share(receipt.amount, TAX_RATE_BPS) : 0;
 	const commission = share(receipt.amount, receipt.terms.commissionBps);
 	return { tax, commission, profit: receipt.amount - tax - commission };
+}
+
+/** The other revenue that arrived, as receipts. */
+function arrivedRevenues(): (ModelReceipt & { key: string })[] {
+	return OTHER_REVENUES.flatMap(({ key, date, amount, method, terms }) =>
+		date === null ? [] : [{ key, date, amount, method, terms }],
+	);
+}
+
+/** Every receipt: those of the entries, then other revenue that arrived. */
+function allReceipts(): ModelReceipt[] {
+	return [...ENTRIES.flatMap((entry) => entry.receipts), ...arrivedRevenues()];
+}
+
+/** Other revenue still to arrive, the earliest expected first. */
+export function expectedRevenues(): (ModelRevenue & { overdue: boolean })[] {
+	return OTHER_REVENUES.filter((revenue) => revenue.date === null)
+		.map((revenue) => ({ ...revenue, overdue: (revenue.expected ?? "") < TODAY }))
+		.sort((a, b) => (a.expected ?? "").localeCompare(b.expected ?? ""));
 }
 
 /** Entries that still have a balance, oldest first. */
@@ -413,9 +434,9 @@ export function monthSummary(month: string): MonthSummary {
 	};
 	for (const entry of ENTRIES) {
 		if (entry.date.startsWith(month)) addEntry(summary, entry);
-		for (const receipt of entry.receipts) {
-			if (receipt.date.startsWith(month)) addReceipt(summary, receipt);
-		}
+	}
+	for (const receipt of allReceipts()) {
+		if (receipt.date.startsWith(month)) addReceipt(summary, receipt);
 	}
 	summary.transferTotal = summary.commission + summary.material;
 	summary.profitBeforeExpenses =
@@ -508,7 +529,8 @@ export function transferKeysOf(months: MonthSummary[]): TransferKey[] {
 }
 
 export interface CommissionLine {
-	entry: string;
+	/** The key of the entry or of the other revenue. */
+	key: string;
 	receivedOn: string;
 	amount: number;
 	commissionBps: number;
@@ -527,18 +549,24 @@ export interface PartnerReport {
 export function partnerReport(partner: PartnerKey, month: string): PartnerReport {
 	const commissions: CommissionLine[] = [];
 	const materials: { entry: string; amount: number }[] = [];
+	const paid = [
+		...ENTRIES.flatMap((entry) =>
+			entry.receipts.map((receipt) => ({ ...receipt, key: entry.key })),
+		),
+		...arrivedRevenues(),
+	];
+	for (const receipt of paid) {
+		if (receipt.terms.partner !== partner || !receipt.date.startsWith(month)) continue;
+		commissions.push({
+			key: receipt.key,
+			receivedOn: receipt.date,
+			amount: receipt.amount,
+			commissionBps: receipt.terms.commissionBps,
+			commission: receiptBreakdown(receipt).commission,
+		});
+	}
+	commissions.sort((a, b) => a.receivedOn.localeCompare(b.receivedOn));
 	for (const entry of ENTRIES) {
-		for (const receipt of entry.receipts) {
-			if (receipt.terms.partner !== partner || !receipt.date.startsWith(month))
-				continue;
-			commissions.push({
-				entry: entry.key,
-				receivedOn: receipt.date,
-				amount: receipt.amount,
-				commissionBps: receipt.terms.commissionBps,
-				commission: receiptBreakdown(receipt).commission,
-			});
-		}
 		const hers = currentTerms(entry).partner === partner;
 		if (hers && entry.material > 0 && entry.date.startsWith(month)) {
 			materials.push({ entry: entry.key, amount: entry.material });
@@ -598,8 +626,7 @@ export interface PatientVisits {
 
 export function patientVisits(patient: PatientKey): PatientVisits {
 	const visits = ENTRIES.filter(
-		(entry) =>
-			entry.kind === "appointment" && entry.patient === patient && entry.date <= TODAY,
+		(entry) => entry.patient === patient && entry.date <= TODAY,
 	).map((entry) => entry.date);
 	const open = FOLLOW_UPS.filter(
 		(followUp) => followUp.patient === patient && followUpGroupOf(followUp) !== "done",
@@ -627,35 +654,25 @@ export function ageText(birthDate: string): string {
 	return years === 1 ? "1 ano" : `${years} anos`;
 }
 
-export interface KindLine {
-	entries: number;
-	billed: number;
+export interface SourceLine {
+	receipts: number;
 	received: number;
 }
 
-/** Billed by the entry's date and received by the receipt's date, per kind of entry. */
-export function revenueByKind(month: string): Record<ModelEntry["kind"], KindLine> {
-	const kinds: Record<ModelEntry["kind"], KindLine> = {
-		appointment: { entries: 0, billed: 0, received: 0 },
-		contract: { entries: 0, billed: 0, received: 0 },
+/** What came in in a month, from entries and from other revenue. */
+export function receivedBySource(month: string): Record<"entry" | "other", SourceLine> {
+	const lineFor = (receipts: ModelReceipt[]): SourceLine => {
+		const ofMonth = receipts.filter((receipt) => receipt.date.startsWith(month));
+		return {
+			receipts: ofMonth.length,
+			received: sum(ofMonth.map((receipt) => receipt.amount)),
+		};
 	};
-	for (const entry of ENTRIES) {
-		const line = kinds[entry.kind];
-		if (entry.date.startsWith(month)) {
-			line.entries += 1;
-			line.billed += entry.amount;
-		}
-		const paid = entry.receipts.filter((receipt) => receipt.date.startsWith(month));
-		line.received += sum(paid.map((receipt) => receipt.amount));
-	}
-	return kinds;
+	return {
+		entry: lineFor(ENTRIES.flatMap((entry) => entry.receipts)),
+		other: lineFor(arrivedRevenues()),
+	};
 }
-
-/** How the month detail names the entries of a kind that have no procedure. */
-const WITHOUT_PROCEDURE: Record<ModelEntry["kind"], string> = {
-	appointment: "Atendimentos sem procedimento",
-	contract: "Contratos e outras receitas sem procedimento",
-};
 
 /** Revenue of the month's entries per procedure label: `{ Limpeza: { entries, billed } }`. */
 export function revenueByProcedure(
@@ -664,7 +681,7 @@ export function revenueByProcedure(
 	const lines: Record<string, { entries: number; billed: number }> = {};
 	for (const entry of ENTRIES) {
 		if (!entry.date.startsWith(month)) continue;
-		const label = entry.procedure ?? WITHOUT_PROCEDURE[entry.kind];
+		const label = entry.procedure ?? "Sem procedimento";
 		const line = lines[label] ?? { entries: 0, billed: 0 };
 		lines[label] = { entries: line.entries + 1, billed: line.billed + entry.amount };
 	}
@@ -676,7 +693,7 @@ export function receivedByMethod(
 	month: string,
 ): Record<string, { receipts: number; received: number }> {
 	const lines: Record<string, { receipts: number; received: number }> = {};
-	for (const receipt of ENTRIES.flatMap((entry) => entry.receipts)) {
+	for (const receipt of allReceipts()) {
 		if (!receipt.date.startsWith(month)) continue;
 		const label = receipt.method ?? "Forma não informada";
 		const line = lines[label] ?? { receipts: 0, received: 0 };

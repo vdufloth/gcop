@@ -197,7 +197,7 @@ describe("editing over an old copy", () => {
 		const id = await seedAppointment(app, context, mine);
 		const stored = await app.repos.entries.findById(context.clinic.id, id);
 		if (!stored) throw new Error("The seeded entry is missing");
-		const { id: _id, kind: _kind, taxRateBps: _tax, version, ...changes } = stored;
+		const { id: _id, taxRateBps: _tax, version, ...changes } = stored;
 		expect(
 			await app.repos.entries.update(context.clinic.id, id, changes, version),
 		).toBe(true);

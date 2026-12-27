@@ -3,7 +3,9 @@ import { CirclePlus, Plus } from "lucide-react";
 import { MONEY_IN } from "../../components/clinic-nav.tsx";
 import { EmptyState } from "../../components/empty-state.tsx";
 import { EntryList, overpaidNote } from "../../components/entry-list.tsx";
+import { ExpectedRevenueList } from "../../components/expected-revenue-list.tsx";
 import { FollowUpList } from "../../components/follow-up-list.tsx";
+import { useOtherRevenueDialogs } from "../../components/other-revenue-dialogs.tsx";
 import { StatCards } from "../../components/stat-cards.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { formatMonth } from "../../core/domain/dates.ts";
@@ -13,6 +15,7 @@ import { clinicHead } from "../../lib/page-title.ts";
 import { getCurrentMonthSummary } from "../../server/clinic.functions.ts";
 import { findOpenEntries } from "../../server/entries.functions.ts";
 import { getFollowUpAlerts } from "../../server/follow-ups.functions.ts";
+import { getExpectedRevenue } from "../../server/other-revenues.functions.ts";
 
 /** How many open entries the home screen lists. */
 const OPEN_ENTRIES_SHOWN = 10;
@@ -20,21 +23,22 @@ const OPEN_ENTRIES_SHOWN = 10;
 export const Route = createFileRoute("/$clinic/")({
 	loader: async ({ params }) => {
 		const clinicSlug = params.clinic;
-		const [summary, open, followUps] = await Promise.all([
+		const [summary, open, expected, followUps] = await Promise.all([
 			getCurrentMonthSummary({ data: { clinicSlug } }),
 			findOpenEntries({
 				data: { clinicSlug, input: { limit: OPEN_ENTRIES_SHOWN } },
 			}),
+			getExpectedRevenue({ data: { clinicSlug } }),
 			getFollowUpAlerts({ data: { clinicSlug } }),
 		]);
-		return { summary, open, followUps };
+		return { summary, open, expected, followUps };
 	},
 	head: ({ match }) => clinicHead("Início", match),
 	component: Dashboard,
 });
 
 function Dashboard() {
-	const { summary, open, followUps } = Route.useLoaderData();
+	const { summary, open, expected, followUps } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 
 	return (
@@ -53,7 +57,7 @@ function Dashboard() {
 				/>
 				<StatCards
 					cards={[
-						{ label: "Faturamento", valueCents: summary.revenueCents },
+						{ label: "Faturamento", valueCents: summary.billedCents },
 						{ label: "Recebido", valueCents: summary.receivedCents },
 						{
 							label: "Em aberto",
@@ -116,8 +120,31 @@ function Dashboard() {
 				</p>
 			) : null}
 
+			<ExpectedRevenue clinic={clinic} expected={expected} />
 			<FollowUpAlerts clinic={clinic} alerts={followUps} />
 		</section>
+	);
+}
+
+/** What payers still have to pay; nothing at all when they owe nothing. */
+function ExpectedRevenue({
+	clinic,
+	expected,
+}: {
+	clinic: string;
+	expected: Awaited<ReturnType<typeof getExpectedRevenue>>;
+}) {
+	const revenues = useOtherRevenueDialogs(clinic);
+	return (
+		<>
+			{expected.items.length > 0 ? (
+				<>
+					<h2 className="mt-2 font-medium">Outras receitas a receber</h2>
+					<ExpectedRevenueList items={expected.items} actions={revenues} />
+				</>
+			) : null}
+			{revenues.dialogs}
+		</>
 	);
 }
 

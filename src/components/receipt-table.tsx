@@ -1,13 +1,13 @@
-import { Link } from "@tanstack/react-router";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
-import { entryWhat, entryWho } from "./entry-list.tsx";
 import {
 	methodText,
 	ReceiptButtons,
 	ReceiptList,
 	type ReceiptRow,
+	ReceiptWho,
 } from "./receipt-list.tsx";
+import { receiptWhat } from "./receipt-source.ts";
 import {
 	LinkedRow,
 	NAME_CELL,
@@ -54,7 +54,7 @@ export function ReceiptTable({
 				<>
 					<RecordHead>Data</RecordHead>
 					<RecordHead>Paciente / pagador</RecordHead>
-					<RecordHead>Procedimento / observações</RecordHead>
+					<RecordHead>Procedimento / descrição</RecordHead>
 					<RecordHead>Forma de pagamento</RecordHead>
 					<RecordHead numeric>Valor</RecordHead>
 					<RecordHead numeric>Imposto</RecordHead>
@@ -67,18 +67,14 @@ export function ReceiptTable({
 			}
 		>
 			{receipts.map((receipt) => (
-				<LinkedRow key={receipt.id}>
+				<LinkedRow
+					// Other revenue has no page to open.
+					className={receipt.source.of === "other" ? "cursor-default" : undefined}
+					key={receipt.id}
+				>
 					<TableCell className="tabular-nums">{formatDate(receipt.date)}</TableCell>
 					<TableCell className={NAME_CELL}>
-						<Link
-							{...rowLinkProps}
-							to="/$clinic/lancamentos/$entryId"
-							params={{ clinic, entryId: receipt.entryId }}
-							preload={false}
-							className="font-medium underline-offset-4 hover:underline"
-						>
-							{entryWho(receipt.entry)}
-						</Link>
+						<ReceiptWho clinic={clinic} source={receipt.source} link={rowLinkProps} />
 					</TableCell>
 					<TableCell className={TEXT_CELL}>
 						<WhatAndNotes receipt={receipt} />
@@ -109,7 +105,7 @@ export function ReceiptTable({
 function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
 	return (
 		<>
-			<span className="block">{entryWhat(receipt.entry) ?? "—"}</span>
+			<span className="block">{receiptWhat(receipt.source) ?? "—"}</span>
 			{receipt.notes ? (
 				<span
 					className="line-clamp-2 text-xs text-muted-foreground"

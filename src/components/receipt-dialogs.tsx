@@ -1,31 +1,45 @@
 import { type ReactNode, useState } from "react";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
+import type { ReceiptSource } from "../core/ports/index.ts";
 import { removeReceipt } from "../server/receipts.functions.ts";
+import { ChoiceChips } from "./choice-chips.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
-import { entryWho } from "./entry-list.tsx";
 import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
+import {
+	type OtherRevenueDialogs,
+	type OtherRevenueRow,
+	useOtherRevenueDialogs,
+} from "./other-revenue-dialogs.tsx";
 import { ReceiptDialog } from "./receipt-dialog.tsx";
 import type { ReceiptRow } from "./receipt-list.tsx";
 import type { ReceiptTarget } from "./receipt-target.tsx";
 import { useClinicOptions, useEntryChoices } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
-/**
- * The entry of a listed receipt as a target for editing it: the receipt's own
- * amount goes back into the balance.
- *
- * Example: a receipt of 100,00 on an entry of 400,00 with 150,00 received →
- * `balanceCents: 35_000`.
- */
-export function editTargetOf(receipt: ReceiptRow): ReceiptTarget {
-	const { entry } = receipt;
+const NEW_SOURCES: { value: ReceiptSource["of"]; label: string }[] = [
+	{ value: "entry", label: "Atendimento" },
+	{ value: "other", label: "Outra receita" },
+];
+
+type EntrySource = Extract<ReceiptRow["source"], { of: "entry" }>;
+
+/** The entry of the receipt being edited: the receipt's own amount goes back into the balance. */
+function editTargetOf(receipt: ReceiptRow, source: EntrySource): ReceiptTarget {
+	const { entry, entryId } = source;
 	return {
-		id: receipt.entryId,
-		who: entryWho(entry),
+		id: entryId,
+		who: entry.patientName,
 		date: entry.date,
 		balanceCents: entry.amountCents - entry.receivedCents + receipt.amountCents,
 	};
+}
+
+/** A listed receipt of other revenue, as its dialogs take it; null when it pays an entry. */
+function otherRevenueOf({ source, ...receipt }: ReceiptRow): OtherRevenueRow | null {
+	if (source.of === "entry") return null;
+	const { payerId, payerName, description, expectedDate } = source;
+	return { ...receipt, payerId, payerName, description, expectedDate };
 }
 
 type Open =
@@ -35,12 +49,14 @@ type Open =
 	| null;
 
 export interface ReceiptDialogs {
-	/** Opens "registrar recebimento"; without a target the dialog asks for the entry. */
+	/** Opens "registrar recebimento"; without a target the dialog asks where the money comes from. */
 	add: (target?: ReceiptTarget) => void;
 	edit: (receipt: ReceiptRow) => void;
 	remove: (receipt: ReceiptRow) => void;
 	/** Render this once in the screen. */
 	dialogs: ReactNode;
+	/** The dialogs of other revenue, for the lists of what is still expected. */
+	revenues: OtherRevenueDialogs;
 }
 
 /**
@@ -67,6 +83,28 @@ export function useReceiptDialogs(
 		startAdding ? { kind: "new", target: undefined } : null,
 	);
 
+	const revenues = useOtherRevenueDialogs(clinic, { onClosed });
+
+	/** Where new money comes from; choosing the other one swaps the form. */
+	function sourceChoice(chosen: ReceiptSource["of"]) {
+		return (
+			<ChoiceChips
+				legend="Recebimento de"
+				choices={NEW_SOURCES}
+				isOn={(value) => value === chosen}
+				onPick={(value) => {
+					if (value === chosen) return;
+					if (value === "other") {
+						setOpen(null);
+						return revenues.add(sourceChoice("other"));
+					}
+					revenues.close();
+					setOpen({ kind: "new", target: undefined });
+				}}
+			/>
+		);
+	}
+
 	function close() {
 		setOpen(null);
 		onClosed?.();
@@ -87,6 +125,7 @@ export function useReceiptDialogs(
 	}
 
 	const editing = open?.kind === "edit" ? open.receipt : undefined;
+	const newTarget = open?.kind === "new" ? open.target : undefined;
 	const deleting = open?.kind === "delete" ? open.receipt : null;
 	const dialogs = (
 		<>
@@ -95,13 +134,12 @@ export function useReceiptDialogs(
 					clinic={clinic}
 					options={{ ...options, lastPaymentMethodId: choices.read().paymentMethodId }}
 					entry={
-						editing
-							? editTargetOf(editing)
-							: open?.kind === "new"
-								? open.target
-								: undefined
+						editing && editing.source.of === "entry"
+							? editTargetOf(editing, editing.source)
+							: newTarget
 					}
 					receipt={editing}
+					header={editing || newTarget ? undefined : sourceChoice("entry")}
 					onClose={close}
 					onSaved={({ paymentMethodId }) =>
 						saved(
@@ -126,13 +164,23 @@ export function useReceiptDialogs(
 				pendingLabel="Excluindo…"
 				onConfirm={async () => (deleting ? remove(deleting) : "done")}
 			/>
+			{revenues.dialogs}
 		</>
 	);
 
 	return {
 		add: (target) => setOpen({ kind: "new", target }),
-		edit: (receipt) => setOpen({ kind: "edit", receipt }),
-		remove: (receipt) => setOpen({ kind: "delete", receipt }),
+		edit: (receipt) => {
+			const other = otherRevenueOf(receipt);
+			if (other) return revenues.edit(other);
+			setOpen({ kind: "edit", receipt });
+		},
+		remove: (receipt) => {
+			const other = otherRevenueOf(receipt);
+			if (other) return revenues.remove(other);
+			setOpen({ kind: "delete", receipt });
+		},
 		dialogs,
+		revenues,
 	};
 }

@@ -1,12 +1,12 @@
-import { commissionRateToFreeze, receiptTermsOf } from "../domain/entry.ts";
+import { receiptTermsOf } from "../domain/entry.ts";
 import { newId } from "../domain/id.ts";
-import type { BasisPoints } from "../domain/money.ts";
 import type {
 	EntryChanges,
 	EntryRecord,
 	NewEntry,
 	Repositories,
 } from "../ports/index.ts";
+import { commissionRateFor } from "./commission-rate.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
 	createEntryInput,
@@ -34,37 +34,19 @@ type WriteRepos = Pick<
 	| "clinicalNotes"
 	| "partners"
 	| "patients"
-	| "payers"
 	| "procedures"
 	| "paymentMethods"
 >;
 type Transactional = Pick<Repositories, "transaction">;
 
-const PARTNER = {
-	missing: "Parceiro não encontrado.",
-	inactive: "Esse parceiro está inativo. Escolha outro.",
-};
 const PROCEDURE = {
 	missing: "Procedimento não encontrado.",
 	inactive: "Esse procedimento está inativo. Escolha outro.",
-};
-const PAYER = {
-	missing: "Pagador não encontrado.",
-	inactive: "Esse pagador está inativo. Escolha outro.",
 };
 const PATIENT = {
 	missing: "Paciente não encontrado.",
 	inactive: "Esse paciente está inativo. Reative o cadastro ou escolha outro.",
 };
-
-/** A commission typed for an entry without a partner has no one to go to. */
-function assertNoCommissionOverride(overrideBps: BasisPoints | null | undefined): void {
-	if (overrideBps === null || overrideBps === undefined) return;
-	throw new DomainError(
-		"invalid",
-		"Comissão informada sem parceiro. Escolha o parceiro ou apague a comissão.",
-	);
-}
 
 /** Material is passed on out of what was billed, so it cannot be more than that. */
 function assertMaterialFits(input: EntryFields): void {
@@ -75,82 +57,24 @@ function assertMaterialFits(input: EntryFields): void {
 	);
 }
 
-/**
- * The commission rate to store. The partner must be of the clinic, and active
- * unless the entry already had it.
- */
-async function commissionRateFor(
+/** The patient and the procedure must be of the clinic, and active unless already linked. */
+async function assertLinks(
 	repos: WriteRepos,
 	clinicId: string,
 	input: EntryFields,
 	previous: EntryRecord | null,
-): Promise<BasisPoints> {
-	if (input.partnerId === null) {
-		assertNoCommissionOverride(input.commissionRateBps);
-		return 0;
-	}
-	const partner = linkable(
-		await repos.partners.findById(clinicId, input.partnerId),
-		previous?.partnerId === input.partnerId,
-		PARTNER,
-	);
-	return commissionRateToFreeze({
-		partner,
-		overrideBps: input.commissionRateBps,
-		previous,
-	});
-}
-
-type KindFields = Pick<
-	EntryChanges,
-	"patientId" | "procedureId" | "payerId" | "description" | "durationMinutes"
->;
-
-async function appointmentFieldsOf(
-	repos: WriteRepos,
-	clinicId: string,
-	input: Extract<EntryFields, { kind: "appointment" }>,
-	previous: EntryRecord | null,
-): Promise<KindFields> {
+): Promise<void> {
 	linkable(
 		await repos.patients.findById(clinicId, input.patientId),
 		previous?.patientId === input.patientId,
 		PATIENT,
 	);
-	if (input.procedureId !== null) {
-		linkable(
-			await repos.procedures.findById(clinicId, input.procedureId),
-			previous?.procedureId === input.procedureId,
-			PROCEDURE,
-		);
-	}
-	return {
-		patientId: input.patientId,
-		procedureId: input.procedureId,
-		payerId: null,
-		description: null,
-		durationMinutes: null,
-	};
-}
-
-async function contractFieldsOf(
-	repos: WriteRepos,
-	clinicId: string,
-	input: Extract<EntryFields, { kind: "contract" }>,
-	previous: EntryRecord | null,
-): Promise<KindFields> {
+	if (input.procedureId === null) return;
 	linkable(
-		await repos.payers.findById(clinicId, input.payerId),
-		previous?.payerId === input.payerId,
-		PAYER,
+		await repos.procedures.findById(clinicId, input.procedureId),
+		previous?.procedureId === input.procedureId,
+		PROCEDURE,
 	);
-	return {
-		patientId: null,
-		procedureId: null,
-		payerId: input.payerId,
-		description: input.description,
-		durationMinutes: input.durationMinutes,
-	};
 }
 
 /**
@@ -164,19 +88,17 @@ async function entryChanges(
 	previous: EntryRecord | null,
 ): Promise<EntryChanges> {
 	assertMaterialFits(input);
-	const kindFields =
-		input.kind === "appointment"
-			? await appointmentFieldsOf(repos, clinicId, input, previous)
-			: await contractFieldsOf(repos, clinicId, input, previous);
+	await assertLinks(repos, clinicId, input, previous);
 	return {
 		date: input.date,
+		patientId: input.patientId,
+		procedureId: input.procedureId,
 		partnerId: input.partnerId,
 		amountCents: input.amountCents,
 		hasInvoice: input.hasInvoice,
 		materialCents: input.materialCents,
 		notes: input.notes,
 		commissionRateBps: await commissionRateFor(repos, clinicId, input, previous),
-		...kindFields,
 	};
 }
 
@@ -208,8 +130,8 @@ async function receiveNow(
  * entry and writes nothing (a double tap, a retry after a lost answer). An id
  * that belongs to another clinic is refused.
  *
- * Example: `createEntry(repos, context, { kind: "appointment", date: "2027-03-10",
- * patientId, partnerId, amountCents: 40_000, hasInvoice: true })` → `{ id }`.
+ * Example: `createEntry(repos, context, { date: "2027-03-10", patientId,
+ * partnerId, amountCents: 40_000, hasInvoice: true })` → `{ id }`.
  */
 export async function createEntry(
 	repos: Transactional,
@@ -225,7 +147,6 @@ export async function createEntry(
 		const changes = await entryChanges(tx, clinicId, input, null);
 		const entry: NewEntry = {
 			id,
-			kind: input.kind,
 			taxRateBps: context.clinic.taxRateBps,
 			...changes,
 		};
@@ -239,7 +160,7 @@ export async function createEntry(
  * Edits an entry. The tax rate frozen at creation never changes (turning the
  * invoice on or off applies that same rate). The commission rate stays frozen
  * while the partner is the same; another partner brings its current rate; a
- * rate typed for this entry wins. The kind cannot change.
+ * rate typed for this entry wins.
  *
  * Receipts already registered keep the terms they froze: the edit changes the
  * forecast and the receipts registered from now on. `version` must be the one
@@ -257,12 +178,6 @@ export async function updateEntry(
 		const previous = await tx.entries.findById(clinicId, id);
 		if (!previous) throw new DomainError("not_found", ENTRY_NOT_FOUND);
 		assertSameVersion(previous.version, version);
-		if (previous.kind !== input.kind) {
-			throw new DomainError(
-				"invalid",
-				"O tipo do lançamento não pode ser alterado. Exclua e lance de novo.",
-			);
-		}
 		const changes = await entryChanges(tx, clinicId, input, previous);
 		await assertNoteStaysWithPatient(tx, context, previous, changes.patientId);
 		assertSaved(await tx.entries.update(clinicId, id, changes, version));
@@ -274,7 +189,7 @@ async function assertNoteStaysWithPatient(
 	repos: Pick<Repositories, "clinicalNotes">,
 	{ clinic, today }: ClinicContext,
 	previous: EntryRecord,
-	patientId: string | null,
+	patientId: string,
 ): Promise<void> {
 	if (previous.patientId === patientId) return;
 	const note = await repos.clinicalNotes.findByEntry(clinic.id, previous.id);

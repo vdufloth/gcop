@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { receiptBreakdown, settlement } from "./entry.ts";
-import {
-	billedToMatches,
-	entryTotals,
-	receiptTotals,
-	totalsByMethod,
-} from "./totals.ts";
+import { entryTotals, nameMatches, receiptTotals, totalsByMethod } from "./totals.ts";
 
 describe("entryTotals", () => {
 	it("sums open balances and overpayments apart", () => {
@@ -61,17 +56,13 @@ describe("totalsByMethod", () => {
 	});
 });
 
-describe("billedToMatches", () => {
-	const patient = { patientName: "João d'Ávila", payerName: null };
-	const payer = { patientName: null, payerName: "Prefeitura Exemplo" };
-
+describe("nameMatches", () => {
 	it("ignores case, accents and punctuation", () => {
-		expect(billedToMatches(patient, "JOAO D AVI")).toBe(true);
-		expect(billedToMatches(payer, "prefeit")).toBe(true);
-		expect(billedToMatches(patient, "prefeit")).toBe(false);
+		expect(nameMatches("João d'Ávila", "JOAO D AVI")).toBe(true);
+		expect(nameMatches("João d'Ávila", "prefeit")).toBe(false);
 	});
 
 	it("matches everything for an empty search", () => {
-		expect(billedToMatches(patient, "  ")).toBe(true);
+		expect(nameMatches("João d'Ávila", "  ")).toBe(true);
 	});
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
-import { createEntryInput } from "./entry-inputs.ts";
 import { createNamedItemInput } from "./named-items.ts";
+import { createOtherRevenueInput } from "./other-revenues.ts";
 import {
 	listFilter,
 	notesText,
@@ -38,9 +38,8 @@ describe("optional texts", () => {
 		expect(notesText.parse("a".repeat(2000))).toHaveLength(2000);
 	});
 
-	it("tell a contract's description from its notes", () => {
-		const result = createEntryInput.safeParse({
-			kind: "contract",
+	it("tell a description from the notes", () => {
+		const result = createOtherRevenueInput.safeParse({
 			description: "a".repeat(2001),
 			notes: "b".repeat(2001),
 		});

@@ -56,7 +56,6 @@ async function seedWidePatient(
 		birthDate,
 	});
 	await createEntry(kit.repos, context, {
-		kind: "appointment",
 		date: WIDE_PATIENT.visit,
 		patientId,
 		procedureId: registry.cleaning,
