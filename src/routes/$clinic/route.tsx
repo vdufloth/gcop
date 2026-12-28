@@ -91,6 +91,10 @@ function ClinicLayout() {
 		select: (matches) =>
 			matches.find((match) => match.staticData.widePanel === true)?.routeId ?? null,
 	});
+	// Screens made of white cards (the home) sit on the page, without the panel.
+	const cards = useMatches({
+		select: (matches) => matches.some((match) => match.staticData.cardsPage === true),
+	});
 	const sidebar = useSidebarOpen(shell.sidebarOpen, grid);
 	useScreenFocus();
 
@@ -117,7 +121,7 @@ function ClinicLayout() {
 	return (
 		<SidebarProvider
 			{...sidebar}
-			className="app-backdrop print:block"
+			className={`${cards ? "app-backdrop-cards" : "app-backdrop"} print:block`}
 			style={SIDEBAR_WIDTH}
 		>
 			<SkipToContent />
@@ -154,7 +158,7 @@ function ClinicLayout() {
 				<main
 					id={MAIN_ID}
 					tabIndex={-1}
-					className={`app-panel mx-auto w-full flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] outline-none xl:mt-[calc(1.5rem+env(safe-area-inset-top))] xl:mb-6 xl:pt-6 xl:pb-8 ${grid === null ? "max-w-5xl xl:px-8" : GRID_PANEL}`}
+					className={`${cards ? "" : "app-panel"} mx-auto w-full flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] outline-none xl:mt-[calc(1.5rem+env(safe-area-inset-top))] xl:mb-6 xl:pt-6 xl:pb-8 ${grid === null ? "max-w-5xl xl:px-8" : GRID_PANEL}`}
 				>
 					<Outlet />
 				</main>

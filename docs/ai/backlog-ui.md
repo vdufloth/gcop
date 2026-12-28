@@ -19,7 +19,7 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
   - seletor com pré-visualização na tela de configurações;
   - fontes hospedadas no próprio app (sem Google Fonts: privacidade e uso offline do
     web-app), carregando só a família do tema escolhido;
-  - conteúdo sempre em painel branco; papel de parede (flores) só nas margens e no
+  - conteúdo sempre em painel branco (no Início, cartões brancos, 14b); papel de parede (flores) só nas margens e no
     cabeçalho;
   - tela de login no tema da clínica quando ela é conhecida, senão no padrão;
   - conferir cada tema em todas as telas: contraste, etiquetas de situação, vermelho
@@ -266,7 +266,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
       custos em uma tela só).
 - [ ] Marcar o repasse como pago (ver "repasse pago em <data>" no roadmap).
-- [ ] "Compareceu" direto nos blocos de retornos do Início (hoje as ações ficam na
+- [ ] "Compareceu" direto nos próximos atendimentos do Início (hoje as ações ficam na
       tela de Retornos).
 - [ ] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;
       ver roadmap).
@@ -420,7 +420,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ## Outras receitas (revisão de interface, dez/2026)
 
 - [ ] Recebimento salvo fora do mês mostrado: o aviso poderia dizer o mês.
-- [ ] "Outras receitas a receber" no Início sem o total (em Recebimentos tem).
+- [x] "Outras receitas a receber" no Início sem o total: agora somam em "Cobranças em
+      aberto" (14b).
 - [ ] "Com nota fiscal" e "Já recebido" são caixas de seleção; no atendimento são chaves.
 - [ ] Celular: alinhar valor, "Recebi" e lápis à direita na lista "a receber".
 - [ ] "Novo pagador…" poderia levar o foco para "Nome do pagador".
@@ -438,6 +439,20 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
 - [ ] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde.
 - [ ] O erro do servidor continua na tela depois de corrigir o campo.
+
+## Início (fase 14b, dez/2026)
+
+- [ ] A 320 px, com valores de milhões, os quatro números ficam com 12 px para caber.
+- [ ] No celular, a cobrança com valor de milhares pode levar valor e botão para uma
+      segunda linha.
+- [ ] As linhas do Início não diferenciam homônimos (a tela "Próximos atendimentos" sim).
+- [ ] "Notas a emitir" saiu do Início e não tem aviso no menu.
+- [ ] "Não agendado" chama menos atenção que "Agendado", o contrário do desenho. O selo
+      (`FollowUpStatusBadge`) é o mesmo de Retornos: mudar um muda os dois.
+- [ ] "Próximos atendimentos" quebra em duas linhas no cartão a 390 e a 768 px.
+- [ ] Menta a 390 px: "Atrasada há 64 dias" quebra ao lado de valor de quatro dígitos.
+- [ ] Listas que crescem aos poucos (`useProgressiveRows`) recomeçam em 50 linhas ao
+      voltar: a rolagem para antes de onde estava.
 
 ## Navegação (revisão de interface da 14a, dez/2026)
 

@@ -245,8 +245,9 @@ Casos de uso (`core/use-cases/summaries.ts`):
   categoria (`expensesByCategory`: só grupos "entra no resultado", da maior para a menor).
 - `getYearlySummary` (só os doze meses) continua disponível.
 
-Início, tabela do ano e detalhe do mês usam a mesma função (`monthlySummary`) sobre os
-mesmos dados: os números são iguais ao centavo.
+O lucro líquido e a contagem de atendimentos do Início, a tabela do ano e o detalhe do mês
+usam a mesma função (`monthlySummary`) sobre os mesmos dados: os números são iguais ao
+centavo.
 
 Recebimento de um ano para atendimento de outro: o atendimento conta (valor, em
 aberto já descontando tudo que foi recebido, material) no ano da sua data; o dinheiro
@@ -373,6 +374,27 @@ Resultado: o total de despesas de cada mês no Resumo é **igual** ao dos custos
 antes da migração. `verifyExpenseMigration` (`mise run expenses:verify -- --clinic
 <slug>`) confere mês a mês no banco real e diz só "igual" ou "diferente".
 
+## Início — `core/domain/home.ts`, `core/use-cases/home.ts`
+
+- **Próximos atendimentos** (`listUpcomingVisits`): retornos abertos com data de hoje até
+  hoje + `followUpAlertDays`, mais atendimentos com data de amanhã até o mesmo dia
+  (`upcomingWindow`; o de hoje está sendo registrado, não esperado). Com antecedência 0,
+  só os retornos de hoje.
+- O mesmo paciente no mesmo dia conta uma vez (`mergeUpcoming`): fica o atendimento,
+  com o WhatsApp e o responsável que o retorno trazia; entre dois retornos, o agendado.
+  Ordem: data, depois nome.
+- Paciente desativado com retorno ou atendimento nesse prazo continua na lista, com
+  "Inativo" (`patientActive`).
+- **Cobranças em aberto** (`chargeTotals`): saldos dos atendimentos de qualquer mês,
+  inclusive futuros, mais as outras receitas a receber. Início e "Em aberto" usam esta
+  mesma função.
+- **Atrasada** é só a outra receita cuja data prevista passou. Atendimento não tem
+  vencimento: mostra "Desde" (passado), "Para hoje" ou "Para" (futuro), nunca atrasado.
+- Ordem das cobranças (`orderCharges`): atrasadas primeiro, depois por data.
+- **Clínica nova** (`isNew`): nenhum atendimento, nenhum retorno e nenhuma outra receita,
+  de qualquer data e situação (um valor já recebido ou um retorno atrasado contam). Só é
+  consultado quando as duas listas estão vazias.
+
 ## Retornos — `urgency`, `openUrgency`, `groupByUrgency`, `core/use-cases/follow-ups.ts`
 
 Status: Não agendado, Agendado, Compareceu, Desistiu. Os dois primeiros são "abertos".
@@ -389,10 +411,10 @@ marcada com o responsável.
 - Dias restantes = data prevista − hoje; negativo quando atrasado (`daysRemaining`,
   texto em `dueText`).
 - As abas da tela e suas contagens saem de `listFollowUps` (`groupByUrgency` sobre os
-  abertos + contagem dos concluídos); o Início usa `followUpAlerts` (duas contagens
-  e duas consultas limitadas aos 5 primeiros atrasados e próximos, em vez de ler todos
-  os abertos); o selo do menu usa `countOverdueFollowUps` (a mesma regra de
-  "atrasado", contada no banco; testes conferem que as três leituras batem).
+  abertos + contagem dos concluídos); o Início e "Próximos
+  atendimentos" usam `listUpcomingVisits` (ver "Início"); o selo do menu usa
+  `countOverdueFollowUps` (a mesma regra de "atrasado", contada no banco). Testes
+  conferem que as leituras batem.
   `followUpPanel` (contagem por status) continua no domínio, sem tela.
 - "Hoje" vem de `context.today` (fuso da clínica).
 
@@ -513,7 +535,8 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 - **Percentuais** (alíquota de nota fiscal e comissão): de 0% a 100%, até duas casas
   decimais, guardados em pontos-base (`rateBps`). Mudar a alíquota ou a comissão não
   altera atendimentos existentes (ver "Valores congelados no atendimento").
-- **Antecedência do alerta de retorno:** inteiro de 0 a 365 dias.
+- **Antecedência do alerta de retorno:** inteiro de 0 a 365 dias. Vale para os retornos
+  próximos e para os atendimentos de "Próximos atendimentos".
 - **Paciente:** só o nome é obrigatório. Nascimento não pode ser data futura (no fuso da
   clínica) nem anterior a 1900. O WhatsApp do responsável aceita qualquer pontuação e é guardado só com
   dígitos (10 a 13: DDD + número, com ou sem 55) — `normalizePhone`.

@@ -1,6 +1,12 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import { interactive, receiptDialog } from "../support/appointment-screens.ts";
+import { receiptDialog } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
+import {
+	openReceiptList,
+	openRevenueForm,
+	type RevenueFields,
+	registerRevenue,
+} from "../support/revenue-screen.ts";
 import { openScreen, sectionOf, uniqueName } from "../support/screen.ts";
 import { settingsRow } from "../support/settings-screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
@@ -12,47 +18,9 @@ import { WORKSHOPS } from "../support/workshops.ts";
 
 const SLUG = WORKSHOPS.otherRevenue.slug;
 
-interface RevenueFields {
-	amount: string;
-	description?: string;
-	/** ISO date it is expected on; absent: it already arrived, today. */
-	expected?: string;
-	partner?: string;
-	invoice?: boolean;
-}
-
-async function openReceipts(page: Page): Promise<void> {
-	await openScreen(page, `/${SLUG}/recebimentos`, "Recebimentos");
-}
-
-/** Opens "Registrar recebimento" on its "Outra receita" side. */
-async function openRevenueForm(page: Page): Promise<Locator> {
-	await page.getByRole("button", { name: "Registrar recebimento" }).click();
-	const dialog = receiptDialog(page);
-	await dialog.getByRole("button", { name: "Outra receita", exact: true }).click();
-	await interactive(dialog.getByLabel("Pagador"));
-	return dialog;
-}
-
-/** Registers other revenue of a payer created in the same form; ends on the list. */
-async function register(page: Page, payer: string, fields: RevenueFields) {
-	await openReceipts(page);
-	const dialog = await openRevenueForm(page);
-	await dialog.getByLabel("Pagador").selectOption({ label: "Novo pagador…" });
-	await dialog.getByLabel("Nome do pagador").fill(payer);
-	await dialog.getByLabel("Descrição").fill(fields.description ?? "");
-	await dialog.getByLabel("Valor", { exact: true }).fill(fields.amount);
-	if (fields.expected) {
-		await dialog.getByLabel("Já recebido").uncheck();
-		await dialog.getByLabel("Previsto para").fill(fields.expected);
-	}
-	if (fields.invoice) await dialog.getByLabel("Com nota fiscal").check();
-	if (fields.partner) {
-		await dialog.getByLabel("Parceiro").selectOption({ label: fields.partner });
-	}
-	await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
-	await expect(dialog).toBeHidden();
-}
+const openReceipts = (page: Page) => openReceiptList(page, SLUG);
+const register = (page: Page, payer: string, fields: RevenueFields) =>
+	registerRevenue(page, SLUG, payer, fields);
 
 function expectedRow(page: Page, payer: string): Locator {
 	return sectionOf(page, "Outras receitas a receber")

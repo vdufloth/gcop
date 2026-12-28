@@ -15,7 +15,6 @@ import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
 import { listPaymentMethods } from "../core/use-cases/payment-methods.ts";
 import { listProcedures } from "../core/use-cases/procedures.ts";
-import { getMonthlySummary } from "../core/use-cases/summaries.ts";
 import { clinicOnly } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { readLastClinic, rememberLastClinic } from "./last-clinic.ts";
@@ -161,10 +160,3 @@ export const getClinicOptions = createServerFn({ method: "GET" })
 			paymentMethods,
 		};
 	});
-
-export const getCurrentMonthSummary = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicOnly)
-	.handler(async ({ context: { clinicContext: context } }) =>
-		getMonthlySummary(repositories(), context),
-	);

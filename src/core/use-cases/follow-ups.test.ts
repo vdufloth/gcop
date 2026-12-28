@@ -14,7 +14,6 @@ import {
 	countOverdueFollowUps,
 	createFollowUp,
 	deleteFollowUp,
-	followUpAlerts,
 	listAppointmentFollowUps,
 	listFollowUps,
 	listPatientFollowUps,
@@ -347,41 +346,6 @@ describe("listFollowUps", () => {
 		expect(direct?.origin).toBeNull();
 	});
 
-	it("gives the home screen the counts and the first five of each list", async () => {
-		await seedBoard();
-		for (let day = 1; day <= 5; day++) await plan({ dueDate: `2027-02-0${day}` });
-		const alerts = await followUpAlerts(app.repos, context);
-		expect(alerts.overdueCount).toBe(7);
-		expect(alerts.upcomingCount).toBe(2);
-		expect(alerts.overdue.map((item) => item.dueDate)).toEqual([
-			"2027-01-10",
-			"2027-02-01",
-			"2027-02-02",
-			"2027-02-03",
-			"2027-02-04",
-		]);
-		expect(alerts.upcoming).toHaveLength(2);
-		// The same items, in the same order, as the tabs of the follow-up screen.
-		const board = await listFollowUps(app.repos, context);
-		expect(alerts.overdue).toEqual(board.overdue.slice(0, 5));
-		expect(alerts.upcoming).toEqual(board.upcoming);
-		expect(alerts.overdueCount).toBe(board.counts.overdue);
-		expect(alerts.upcomingCount).toBe(board.counts.upcoming);
-	});
-
-	it("counts today and the last day of the alert window as upcoming", async () => {
-		// TEST_NOW is 15/03/2027 and the window is 15 days: up to 30/03.
-		for (const dueDate of ["2027-03-14", "2027-03-15", "2027-03-30", "2027-03-31"]) {
-			await plan({ dueDate });
-		}
-		const alerts = await followUpAlerts(app.repos, context);
-		expect(alerts.overdue.map((item) => item.dueDate)).toEqual(["2027-03-14"]);
-		expect(alerts.upcoming.map((item) => item.dueDate)).toEqual([
-			"2027-03-15",
-			"2027-03-30",
-		]);
-	});
-
 	it("tells homonyms apart and flags an inactive patient", async () => {
 		await plan({ dueDate: "2027-04-01" });
 		const twin = await seedPatient(app, context, "Paciente Teste");
@@ -439,7 +403,6 @@ describe("tenant isolation", () => {
 	it("does not show another clinic's follow-ups", async () => {
 		const board = await listFollowUps(app.repos, other);
 		expect(Object.values(board.counts)).toEqual([0, 0, 0, 0, 0]);
-		expect((await followUpAlerts(app.repos, other)).overdueCount).toBe(0);
 		await expect(
 			listPatientFollowUps(app.repos, other, { patientId: mine.patientId }),
 		).rejects.toMatchObject({ code: "not_found" });

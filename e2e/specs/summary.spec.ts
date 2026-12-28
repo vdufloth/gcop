@@ -354,17 +354,17 @@ test.describe("month detail", () => {
 		});
 	}
 
-	test("the home cards, the year grid and the month detail agree to the cent", async ({
+	test("the home profit, the year grid and the month detail agree to the cent", async ({
 		page,
 	}) => {
-		await openScreen(page, `/${CLINIC.slug}`, "Resumo de março de 2027");
-		const home = await cardTexts(page);
-		await page.getByRole("link", { name: "Ver o resumo do mês" }).click();
+		await openScreen(page, `/${CLINIC.slug}`, "Início");
+		const homeProfit = await figureOf(page, "Lucro líquido").innerText();
+		await page.getByRole("link", { name: "Lucro líquido" }).click();
 		await expect(
 			page.getByRole("heading", { name: "Resumo de março de 2027" }),
 		).toBeVisible();
 		const detail = await cardTexts(page);
-		expect(detail).toEqual(home);
+		expect(detail.at(-1)).toBe(homeProfit);
 
 		await openYear(page, CURRENT_YEAR);
 		const { headers, rows } = await readTable(page.getByRole("table"));
@@ -375,7 +375,7 @@ test.describe("month detail", () => {
 				return cell === "—" ? "R$ 0,00" : `R$ ${cell}`.replace("R$ -", "-R$ ");
 			},
 		);
-		expect(inTable).toEqual(home.map((text) => text.replace(/\s+/g, " ")));
+		expect(inTable).toEqual(detail.map((text) => text.replace(/\s+/g, " ")));
 	});
 
 	test("the overpaid note shows only in the month of the overpaid appointment", async ({

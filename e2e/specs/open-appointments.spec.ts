@@ -1,8 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 import {
 	currentTerms,
+	expectedRevenues,
 	forecastOf,
 	openAppointments,
+	openCharges,
 	receiptCommission,
 	type Settlement,
 	settlementOf,
@@ -20,7 +22,7 @@ import {
 	listRows,
 } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, loosely, openScreen } from "../support/screen.ts";
+import { figureOf, loosely, openScreen, sectionOf } from "../support/screen.ts";
 
 /*
  * The seeded appointments of "exemplo" as the lists and the appointment pages show them,
@@ -87,9 +89,8 @@ async function expectTableRow(
 }
 
 const open = openAppointments();
-const openTotal = open.reduce((total, appointment) => total + appointment.open, 0);
 
-test("the open-appointments view lists every appointment with a balance, oldest first @phone", async ({
+test("the open view lists other revenue and every appointment with a balance, oldest first @phone", async ({
 	page,
 }) => {
 	// The old partial one, the one without receipts
@@ -100,37 +101,24 @@ test("the open-appointments view lists every appointment with a balance, oldest 
 		"nextMonth",
 	]);
 	await openScreen(page, `/${SLUG}/atendimentos/em-aberto`, "Em aberto");
-	await expect(figureOf(page, "A receber")).toHaveText(brl(openTotal));
-	await expect(page.getByText(`${open.length} atendimentos com saldo.`)).toBeVisible();
-	const rows = listRows(page);
+	await expect(figureOf(page, "A receber")).toHaveText(brl(openCharges().total));
+	const revenues = expectedRevenues();
+	await expect(
+		page.getByText(`${open.length} atendimentos e ${revenues.length} outras receitas.`),
+	).toBeVisible();
+	const rows = sectionOf(page, "Atendimentos com saldo").getByRole("listitem");
 	await expect(rows).toHaveCount(open.length);
 	for (const [index, { key }] of open.entries()) {
 		await expectRow(rows.nth(index), appointmentOf(key));
+	}
+	const others = sectionOf(page, "Outras receitas a receber").getByRole("listitem");
+	await expect(others).toHaveCount(revenues.length);
+	for (const [index, revenue] of revenues.entries()) {
+		await expect(others.nth(index)).toContainText(revenue.description);
+		await expect(others.nth(index)).toContainText(brl(revenue.amount));
 	}
 	// Nothing paid or overpaid in this view.
 	await expect(page.getByRole("main")).not.toContainText("pago a mais");
-});
-
-test("the home lists the same open appointments and links to the view with the same total @phone", async ({
-	page,
-}) => {
-	await openScreen(page, `/${SLUG}`, /^Resumo de/);
-	// The list right under its heading: the home has follow-up lists too.
-	const rows = page
-		.getByRole("heading", { name: "Atendimentos em aberto" })
-		.locator("xpath=following-sibling::ul[1]")
-		.getByRole("listitem");
-	await expect(rows).toHaveCount(open.length);
-	for (const [index, { key }] of open.entries()) {
-		await expectRow(rows.nth(index), appointmentOf(key));
-	}
-	const link = page.getByRole("link", {
-		name: `Ver ${open.length === 1 ? "o" : "os"} ${open.length} ${open.length === 1 ? "atendimento" : "atendimentos"} em aberto de todos os meses`,
-	});
-	await expect(link).toBeVisible();
-	await expect(page.getByText(`(${brl(openTotal)} a receber)`)).toBeVisible();
-	await link.click();
-	await expect(figureOf(page, "A receber")).toHaveText(brl(openTotal));
 });
 
 const MONTHS = [

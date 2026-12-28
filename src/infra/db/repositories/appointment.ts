@@ -121,6 +121,7 @@ function selectListItems(db: Db, received: Received) {
 		.select({
 			...columns,
 			...appointmentNameColumns,
+			patientActive: patients.active,
 			partnerName: partners.name,
 			receivedCents: received.totalCents,
 		})
@@ -214,6 +215,14 @@ export function createAppointmentRepository(db: Db): AppointmentRepository {
 			return rows.flatMap(({ patientId, date }) =>
 				date !== null ? [{ patientId, date }] : [],
 			);
+		},
+		async hasAny(clinicId) {
+			const found = await db
+				.select({ id: appointments.id })
+				.from(appointments)
+				.where(eq(appointments.clinicId, clinicId))
+				.limit(1);
+			return found.length > 0;
 		},
 		async openBalance(clinicId, nameTerm) {
 			const received = receivedPerAppointment(db, clinicId);

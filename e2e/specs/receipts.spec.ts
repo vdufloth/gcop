@@ -239,7 +239,7 @@ test.describe("registering", () => {
 			invoice: true,
 		});
 
-		await openReady(page, `/${SLUG}`, /^Resumo de/);
+		await openReady(page, `/${SLUG}`, "Início");
 		await page.getByRole("link", { name: "Registrar recebimento" }).click();
 		const dialog = receiptDialog(page);
 		await dialog.getByLabel("Atendimento").fill(patient);

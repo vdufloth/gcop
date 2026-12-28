@@ -49,7 +49,7 @@ function YearStatement() {
 		<section className="flex flex-col gap-4">
 			<PageHeader
 				title="Resumo mensal"
-				description="Os números do Início em cada mês do ano. Abra um mês para ver de onde vem cada número."
+				description="Faturamento, recebido, em aberto e lucro líquido de cada mês do ano. Abra um mês para ver de onde vem cada número."
 			/>
 			<YearPicker
 				year={shown.year ?? statement.year}

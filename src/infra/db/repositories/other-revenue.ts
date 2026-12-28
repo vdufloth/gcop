@@ -93,6 +93,14 @@ export function createOtherRevenueRepository(db: Db): OtherRevenueRepository {
 				.orderBy(asc(receipts.expectedDate), asc(receipts.id));
 			return rows.map(itemOf).filter(isExpected);
 		},
+		async hasAny(clinicId) {
+			const found = await db
+				.select({ id: receipts.id })
+				.from(receipts)
+				.where(and(eq(receipts.clinicId, clinicId), isNotNull(receipts.payerId)))
+				.limit(1);
+			return found.length > 0;
+		},
 		async update(clinicId, revenueId, changes, expectedVersion) {
 			const saved = await db
 				.update(receipts)

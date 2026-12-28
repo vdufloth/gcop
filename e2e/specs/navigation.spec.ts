@@ -452,6 +452,8 @@ test.describe("document titles", () => {
 		await expect(page).toHaveTitle(titleOf("Novo atendimento"));
 		await page.goto(`${HOME}/atendimentos/em-aberto`);
 		await expect(page).toHaveTitle(titleOf("Em aberto"));
+		await page.goto(`${HOME}/atendimentos/proximos`);
+		await expect(page).toHaveTitle(titleOf("Próximos atendimentos"));
 		await page.goto(`${HOME}/resumo/${CURRENT_MONTH}`);
 		await expect(page).toHaveTitle(titleOf("Resumo de março de 2027"));
 

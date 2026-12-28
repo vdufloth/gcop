@@ -17,6 +17,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ClinicAtendimentosIndexRouteImport } from './routes/$clinic/atendimentos/index'
 import { Route as ClinicAtendimentosEmAbertoRouteImport } from './routes/$clinic/atendimentos/em-aberto'
 import { Route as ClinicAtendimentosNovoRouteImport } from './routes/$clinic/atendimentos/novo'
+import { Route as ClinicAtendimentosProximosRouteImport } from './routes/$clinic/atendimentos/proximos'
 import { Route as ClinicConfiguracoesIndexRouteImport } from './routes/$clinic/configuracoes/index'
 import { Route as ClinicContaIndexRouteImport } from './routes/$clinic/conta/index'
 import { Route as ClinicContratosIndexRouteImport } from './routes/$clinic/contratos/index'
@@ -81,6 +82,12 @@ const ClinicAtendimentosNovoRoute = ClinicAtendimentosNovoRouteImport.update({
   path: '/atendimentos/novo',
   getParentRoute: () => ClinicRouteRoute,
 } as any)
+const ClinicAtendimentosProximosRoute =
+  ClinicAtendimentosProximosRouteImport.update({
+    id: '/atendimentos/proximos',
+    path: '/atendimentos/proximos',
+    getParentRoute: () => ClinicRouteRoute,
+  } as any)
 const ClinicConfiguracoesIndexRoute =
   ClinicConfiguracoesIndexRouteImport.update({
     id: '/configuracoes/',
@@ -208,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/$clinic/': typeof ClinicIndexRoute
   '/$clinic/atendimentos/em-aberto': typeof ClinicAtendimentosEmAbertoRoute
   '/$clinic/atendimentos/novo': typeof ClinicAtendimentosNovoRoute
+  '/$clinic/atendimentos/proximos': typeof ClinicAtendimentosProximosRoute
   '/$clinic/lancamentos/$': typeof ClinicLancamentosSplatRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -239,6 +247,7 @@ export interface FileRoutesByTo {
   '/$clinic': typeof ClinicIndexRoute
   '/$clinic/atendimentos/em-aberto': typeof ClinicAtendimentosEmAbertoRoute
   '/$clinic/atendimentos/novo': typeof ClinicAtendimentosNovoRoute
+  '/$clinic/atendimentos/proximos': typeof ClinicAtendimentosProximosRoute
   '/$clinic/lancamentos/$': typeof ClinicLancamentosSplatRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -272,6 +281,7 @@ export interface FileRoutesById {
   '/$clinic/': typeof ClinicIndexRoute
   '/$clinic/atendimentos/em-aberto': typeof ClinicAtendimentosEmAbertoRoute
   '/$clinic/atendimentos/novo': typeof ClinicAtendimentosNovoRoute
+  '/$clinic/atendimentos/proximos': typeof ClinicAtendimentosProximosRoute
   '/$clinic/lancamentos/$': typeof ClinicLancamentosSplatRoute
   '/$clinic/resumo/$month': typeof ClinicResumoMonthRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/$clinic/'
     | '/$clinic/atendimentos/em-aberto'
     | '/$clinic/atendimentos/novo'
+    | '/$clinic/atendimentos/proximos'
     | '/$clinic/lancamentos/$'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/$clinic'
     | '/$clinic/atendimentos/em-aberto'
     | '/$clinic/atendimentos/novo'
+    | '/$clinic/atendimentos/proximos'
     | '/$clinic/lancamentos/$'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
@@ -369,6 +381,7 @@ export interface FileRouteTypes {
     | '/$clinic/'
     | '/$clinic/atendimentos/em-aberto'
     | '/$clinic/atendimentos/novo'
+    | '/$clinic/atendimentos/proximos'
     | '/$clinic/lancamentos/$'
     | '/$clinic/resumo/$month'
     | '/api/auth/$'
@@ -459,6 +472,13 @@ declare module '@tanstack/react-router' {
       path: '/atendimentos/novo'
       fullPath: '/$clinic/atendimentos/novo'
       preLoaderRoute: typeof ClinicAtendimentosNovoRouteImport
+      parentRoute: typeof ClinicRouteRoute
+    }
+    '/$clinic/atendimentos/proximos': {
+      id: '/$clinic/atendimentos/proximos'
+      path: '/atendimentos/proximos'
+      fullPath: '/$clinic/atendimentos/proximos'
+      preLoaderRoute: typeof ClinicAtendimentosProximosRouteImport
       parentRoute: typeof ClinicRouteRoute
     }
     '/$clinic/configuracoes/': {
@@ -622,6 +642,7 @@ interface ClinicRouteRouteChildren {
   ClinicIndexRoute: typeof ClinicIndexRoute
   ClinicAtendimentosEmAbertoRoute: typeof ClinicAtendimentosEmAbertoRoute
   ClinicAtendimentosNovoRoute: typeof ClinicAtendimentosNovoRoute
+  ClinicAtendimentosProximosRoute: typeof ClinicAtendimentosProximosRoute
   ClinicLancamentosSplatRoute: typeof ClinicLancamentosSplatRoute
   ClinicResumoMonthRoute: typeof ClinicResumoMonthRoute
   ClinicAtendimentosIndexRoute: typeof ClinicAtendimentosIndexRoute
@@ -649,6 +670,7 @@ const ClinicRouteRouteChildren: ClinicRouteRouteChildren = {
   ClinicIndexRoute: ClinicIndexRoute,
   ClinicAtendimentosEmAbertoRoute: ClinicAtendimentosEmAbertoRoute,
   ClinicAtendimentosNovoRoute: ClinicAtendimentosNovoRoute,
+  ClinicAtendimentosProximosRoute: ClinicAtendimentosProximosRoute,
   ClinicLancamentosSplatRoute: ClinicLancamentosSplatRoute,
   ClinicResumoMonthRoute: ClinicResumoMonthRoute,
   ClinicAtendimentosIndexRoute: ClinicAtendimentosIndexRoute,

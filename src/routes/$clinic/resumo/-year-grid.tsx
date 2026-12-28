@@ -117,7 +117,7 @@ function legend(statement: YearlyStatement): string {
 }
 
 /**
- * Wide screens: the year as a grid, the home screen's four figures in the
+ * Wide screens: the year as a grid, the month's four headline figures in the
  * first rows and one column per month, with the total of what has already
  * happened last. "Detalhes" opens every other figure of the statement. A
  * month's name opens its detail.

@@ -58,5 +58,10 @@ declare module "@tanstack/react-router" {
 		 * grows to fit it (see `src/routes/$clinic/route.tsx`).
 		 */
 		widePanel?: boolean;
+		/**
+		 * The screen is made of white cards: it sits on the theme's muted page,
+		 * without the white panel around the content nor the flowers behind it.
+		 */
+		cardsPage?: boolean;
 	}
 }

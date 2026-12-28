@@ -18,8 +18,8 @@ import { SIGNED_OUT } from "../support/sessions.ts";
 test.use({ serviceWorkers: "allow" });
 
 const HOME = clinicPath(CLINIC.slug);
-/** Home shows the summary of the current month. */
-const HOME_HEADING = /^Resumo de/;
+/** The title of the home; on a phone, for screen readers only. */
+const HOME_HEADING = "Início";
 const APPOINTMENTS = clinicPath(CLINIC.slug, "/atendimentos");
 const ACCOUNT = clinicPath(CLINIC.slug, "/conta");
 const IPHONE_SAFARI =

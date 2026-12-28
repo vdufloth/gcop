@@ -5,6 +5,7 @@ import {
 	addYears,
 	daysBetween,
 	formatDate,
+	formatLongDate,
 	formatMonth,
 	isFarFromToday,
 	isIsoDate,
@@ -15,6 +16,7 @@ import {
 	monthOf,
 	monthsOfYear,
 	todayIn,
+	weekdayOf,
 	yearOf,
 } from "./dates.ts";
 
@@ -86,6 +88,16 @@ describe("record dates", () => {
 		expect(isFarFromToday("2026-03-15", "2027-03-15")).toBe(false);
 		expect(isFarFromToday("2026-03-14", "2027-03-15")).toBe(true);
 		expect(isFarFromToday("2028-03-16", "2027-03-15")).toBe(true);
+	});
+});
+
+describe("weekdayOf and formatLongDate", () => {
+	it("name the day of the calendar date, whatever the server's time zone", () => {
+		expect(weekdayOf("2027-03-15")).toBe("segunda-feira");
+		expect(weekdayOf("2027-03-20")).toBe("sábado");
+		expect(weekdayOf("2028-02-29")).toBe("terça-feira");
+		expect(formatLongDate("2027-03-01")).toBe("Segunda-feira, 1 de março");
+		expect(formatLongDate("2026-12-27")).toBe("Domingo, 27 de dezembro");
 	});
 });
 

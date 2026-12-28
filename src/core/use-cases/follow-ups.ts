@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addDays, type IsoDate } from "../domain/dates.ts";
+import type { IsoDate } from "../domain/dates.ts";
 import {
 	DONE_FOLLOW_UP_STATUSES,
 	daysRemaining,
@@ -47,8 +47,6 @@ const PATIENT = {
 
 /** How many closed follow-ups the screen lists (the newest ones). */
 export const DONE_FOLLOW_UPS_SHOWN = 100;
-/** How many overdue and how many upcoming follow-ups the home screen lists. */
-export const FOLLOW_UP_ALERTS_SHOWN = 5;
 
 /** "" and null both mean "no date yet". */
 const optionalDueDate = z
@@ -130,14 +128,6 @@ export interface FollowUpBoard {
 	done: FollowUpView[];
 }
 
-/** What the home screen shows: the counts and the first few of each list. */
-export interface FollowUpAlerts {
-	overdueCount: number;
-	upcomingCount: number;
-	overdue: FollowUpView[];
-	upcoming: FollowUpView[];
-}
-
 /**
  * Turns stored follow-ups into what the screens show, seen from the clinic's
  * today.
@@ -207,40 +197,6 @@ export async function listFollowUps(
 		},
 		...groups,
 		done: done.map(viewer(context)),
-	};
-}
-
-/**
- * Overdue and upcoming follow-ups for the home screen: how many there are and
- * the first `FOLLOW_UP_ALERTS_SHOWN` of each (most overdue, then soonest). The
- * database counts and cuts: the home screen never loads every open follow-up.
- * Same rules as `urgency`: overdue is due before today; upcoming is due from
- * today to today plus the clinic's alert window.
- */
-export async function followUpAlerts(
-	repos: ReadRepos,
-	context: ClinicContext,
-): Promise<FollowUpAlerts> {
-	const clinicId = context.clinic.id;
-	const { today } = context;
-	const open = { statuses: OPEN_FOLLOW_UP_STATUSES };
-	const overdue = { ...open, dueBefore: today };
-	const upcoming = {
-		...open,
-		dueWithin: { from: today, to: addDays(today, context.clinic.followUpAlertDays) },
-	};
-	const first = { order: "due", limit: FOLLOW_UP_ALERTS_SHOWN } as const;
-	const [overdueCount, upcomingCount, overdueFirst, upcomingFirst] = await Promise.all([
-		repos.followUps.count(clinicId, overdue),
-		repos.followUps.count(clinicId, upcoming),
-		repos.followUps.list(clinicId, { ...overdue, ...first }),
-		repos.followUps.list(clinicId, { ...upcoming, ...first }),
-	]);
-	return {
-		overdueCount,
-		upcomingCount,
-		overdue: overdueFirst.map(viewer(context)),
-		upcoming: upcomingFirst.map(viewer(context)),
 	};
 }
 

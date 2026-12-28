@@ -49,6 +49,8 @@ export interface OtherRevenueRepository {
 	findById(clinicId: string, revenueId: string): Promise<OtherRevenueItem | null>;
 	/** What is still to arrive, the earliest expected first. */
 	listExpected(clinicId: string): Promise<ExpectedRevenueItem[]>;
+	/** Whether the clinic has any, expected or received. */
+	hasAny(clinicId: string): Promise<boolean>;
 	/**
 	 * Writes only if the record is still at `expectedVersion`, and moves it to
 	 * the next one. False: nothing was written.

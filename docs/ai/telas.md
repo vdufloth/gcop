@@ -8,7 +8,7 @@ no tema da clínica (`arquitetura.md`, "Tema por clínica").
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
 | 1 | Início | `/$clinic` | — | feito |
-| 2 | Atendimentos | `/$clinic/atendimentos`, `/novo`, `/em-aberto`, `/$appointmentId`, `/$appointmentId/editar` (`/lancamentos/...` redireciona, com os filtros) | Atendimentos | feito |
+| 2 | Atendimentos | `/$clinic/atendimentos`, `/novo`, `/proximos`, `/em-aberto`, `/$appointmentId`, `/$appointmentId/editar` (`/lancamentos/...` redireciona, com os filtros) | Atendimentos | feito |
 | 3 | Recebimentos | `/$clinic/recebimentos` | Recebimentos | feito |
 | 4 | Retornos | `/$clinic/retornos` | Retornos | feito |
 | 5 | Pacientes | `/$clinic/pacientes`, `/$clinic/pacientes/$patientId`, `/$clinic/pacientes/$patientId/editar`, `/fichas/$formId`, `/fichas/$formId/preencher` | (nome digitado); ficha de saúde em papel | feito |
@@ -89,7 +89,8 @@ logo, ou se a imagem falhar, só o nome. O cabeçalho é a faixa do tema (a cor 
 tema sobre as flores). De `xl` para cima não há cabeçalho: o logo e o nome ficam no
 alto do menu lateral (um logo largo vai acima do nome), e as iniciais, com o nome da
 pessoa, no pé dele. O conteúdo fica
-num painel branco (com o menu lateral, há flores nas margens).
+num painel branco (com o menu lateral, há flores nas margens); no Início, em cartões
+brancos sobre o fundo do tema, sem painel nem flores.
 
 As iniciais abrem o **menu da conta** (`components/account-menu.tsx`): "Minha conta" e
 "Sair", o único da tela em qualquer largura, que pergunta "Sair da conta?" antes; Esc
@@ -155,19 +156,36 @@ para endereços sem tela e `ClinicNotFound` em cada tela cujo carregamento pode
 responder "não encontrado". Clínica inexistente ou sem acesso cai na página da raiz.
 
 ## 1. Início
-Números do mês corrente (faturamento, recebido, em aberto — com "pago a mais" à parte
-— e lucro líquido, "após material e despesas"): os quatro cartões são um link para
-o Resumo daquele mês (`/$clinic/resumo/$month`), que mostra os mesmos números ao
-centavo, e a nota abaixo deles (Faturamento são as notas emitidas; Recebido, a data do pagamento) repete o
-link como "Ver o resumo do mês"; atalhos "Novo atendimento" e "Registrar recebimento" (abre
-Recebimentos com o diálogo aberto); os 10 atendimentos mais antigos com saldo a
-receber, de qualquer mês, e o link para a visão "Em aberto" com a contagem e o total; "Outras receitas a receber",
-só quando há alguma (atrasadas primeiro, com "Recebi"); "Notas a emitir", as 5 mais antigas
-com "Emitida hoje" e o link para todas, também só quando há. Depois,
-"Retornos atrasados" e "Próximos retornos": os 5 primeiros de cada (mais atrasado e
-mais próximo primeiro), em duas linhas cada (paciente e situação; data prevista com
-quanto falta ou o atraso, sem "Previsto para", e o WhatsApp como ícone), com a contagem e o link para a tela de Retornos (as ações, o
-atendimento de origem e as observações ficam lá).
+Quatro cartões iguais e duas listas, em cartões brancos direto sobre o fundo do tema
+(sem o painel). Os quatro números têm o mesmo tamanho (`KpiCards`, uma fonte só, a que
+faz caber o mais longo), só ficam vermelhos quando negativos, e cada cartão inteiro é um
+link:
+
+| Cartão | Número | No canto | Leva a |
+|---|---|---|---|
+| Lucro líquido | o do mês corrente, igual ao do Resumo | "em março" | `/resumo/$month` |
+| Atendimentos | quantos no mês corrente | "em março" | `/atendimentos` |
+| Próximos atendimentos | quem vem na antecedência de alerta da clínica | "1 é hoje" ou "até 30/03" | `/atendimentos/proximos` |
+| Cobranças em aberto | tudo que falta receber, de qualquer mês | "1 atrasada" ou "5 cobranças" | `/atendimentos/em-aberto` |
+
+Dois por linha no celular, os quatro em uma linha a partir de `md`. Abaixo, lado a lado a
+partir de `lg`, os 5 primeiros de cada lista (3 no celular):
+
+- **Próximos atendimentos**: dia, paciente, "Sábado · Retorno" com a situação, ou
+  "Segunda-feira · Restauração" com o parceiro. A linha abre a ficha do paciente
+  (retorno) ou o atendimento; paciente desativado leva "Inativo". Embaixo do título,
+  "Mostrando próximos 15 dias" (o número configurado; com 1, "Mostrando hoje e amanhã";
+  com 0, "Mostrando só hoje") e, ao lado, "Ver todos".
+- **Cobranças em aberto**: atrasadas primeiro ("Atrasada há 12 dias"), depois por data
+  ("Desde" ou "Para"). "Receber" abre o recebimento do atendimento; "Recebi", o da outra
+  receita. "Ver as N" leva a Em aberto.
+
+De `xl` para cima, o título "Início" com a data e os botões "Registrar recebimento" (abre
+Recebimentos com o diálogo aberto) e "Novo atendimento"; abaixo disso o título fica só
+para leitor de tela e o "+" da barra faz o papel dos botões. Vazios: "Nada previsto para
+os próximos 15 dias." (com "Ver retornos"), "Nenhuma cobrança em aberto." e, na clínica
+que nunca teve atendimento, retorno nem outra receita, "Comece por aqui" no lugar das duas listas. Retornos atrasados não
+aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
 
 ## 2. Atendimentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
@@ -188,9 +206,16 @@ atendimento de origem e as observações ficam lá).
   às primeiras 50 (`useProgressiveRows`, `LoadMore`). Totais do que está listado:
   valor, "recebido destes atendimentos" (tudo que já entrou deles, em qualquer
   mês) e em aberto.
-- Em aberto (`/em-aberto`): atendimentos de qualquer mês com saldo (em aberto e
-  parciais), do mais antigo ao mais novo, com o total a receber; 50 por vez, "Ver
-  mais" (`?show=`), até 500. Ligada do Início e da lista.
+- Próximos atendimentos (`/proximos`): todos os retornos em aberto de hoje em diante e os
+  atendimentos já lançados com data futura, dentro da antecedência de alerta, com
+  "Mostrando próximos X dias". Cada linha de retorno, ou de atendimento que também tem
+  retorno no dia, traz o que diferencia homônimos e o WhatsApp do responsável; paciente
+  desativado leva "Inativo"; 50 por vez. As ações do retorno e os atrasados ficam em
+  Retornos, com link no pé. Ligada do Início.
+- Em aberto (`/em-aberto`): tudo que falta receber, de qualquer mês, com o mesmo total do
+  Início. Primeiro as outras receitas a receber (com "Recebi" e editar), depois os
+  atendimentos com saldo (em aberto e parciais), do mais antigo ao mais novo, 50 por
+  vez, "Ver mais" (`?show=`), até 500. Ligada do Início e da lista.
 - Formulário (`/novo` e `/$appointmentId/editar`, `-appointment-form.tsx`): data, paciente (busca enquanto digita, com "Cadastrar novo
   paciente" abrindo o `PatientDialog`), procedimento, valor, material a
   repassar, parceiro, comissão (% deste atendimento), nota fiscal, observações. A prévia de imposto, comissão, repasse e lucro usa
@@ -445,11 +470,11 @@ com a contagem e o total): quem, o quê, a data e quanto falta; "Emitida hoje" r
 um toque (com "Desfazer") e o lápis abre data, valor, número e alíquota. Depois, o mês
 (`?month=`, `MonthPicker`): Faturamento e Imposto ("vence no mês seguinte") e as notas
 emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
-(`components/invoice-dialogs.tsx`), também no Início, no atendimento e na outra receita.
+(`components/invoice-dialogs.tsx`), também no atendimento e na outra receita.
 
 ## 8. Resumo mensal
 - **Ano** (`/$clinic/resumo`, `?year=`; painel largo, `staticData.widePanel`): os
-  números dos cartões do Início em cada mês do ano. A partir de `xl`, uma grade
+  números do mês (faturamento, recebido, em aberto e lucro líquido) em cada mês do ano. A partir de `xl`, uma grade
   (`-year-grid.tsx`) com uma coluna por mês e a coluna "Total" (com "<ano> até <mês
   atual>" no ano corrente, "<ano>" em ano passado, vazia em ano que ainda não
   começou); as linhas são Faturamento, Recebido, Em aberto e Lucro líquido, na
@@ -465,11 +490,11 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   (`-month-cards.tsx`): "Total de <ano> até <mês>" como lista com todas as figuras
   (em ano futuro, a frase "O ano ainda não começou: não há total realizado…"), "Mês
   a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente;
-  os quatro números na ordem do Início) e, à parte, "Previsão" com os meses futuros;
+  os quatro números do mês) e, à parte, "Previsão" com os meses futuros;
   o cartão abre o detalhe, que tem todas as figuras. O cartão de um mês com pagamento
   a mais diz "Pago a mais R$ …" abaixo dos quatro números, como o cartão "Em aberto"
   do detalhe.
-- **Mês** (`/$clinic/resumo/$month`): os quatro cartões do Início; "Resultado do mês"
+- **Mês** (`/$clinic/resumo/$month`): os quatro cartões (faturamento, recebido, em aberto e lucro líquido); "Resultado do mês"
   (recebido − imposto − comissões − material = lucro antes das despesas; − despesas
   = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
   rótulo); logo depois, "Repasse por parceiro" (comissão + material; a linha inteira
@@ -484,7 +509,7 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   traz o aviso de que é previsão. Mês fora de 2000–2099 ou malformado na URL mostra
   "Página não encontrada".
 
-Os cartões do Início levam ao detalhe do mês corrente e mostram os mesmos números, ao
+O "Lucro líquido" do Início leva ao detalhe do mês corrente e mostra o mesmo número, ao
 centavo (mesmo cálculo: `monthlySummary`).
 
 ## 9. Relatório do parceiro
@@ -533,8 +558,8 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
   imprime o mesmo documento.
 
 ## 10. Configurações
-Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno,
-tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos, Formas de pagamento, Plano de contas e Usuários (lista
+Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno, que
+vale também para os atendimentos de "Próximos atendimentos", tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos, Formas de pagamento, Plano de contas e Usuários (lista
 somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
 troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento

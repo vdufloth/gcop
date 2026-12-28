@@ -58,7 +58,7 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
-`clinic` (casca e início), `settings` (inclui o logo), `account` (a conta de quem
+`clinic` (casca), `home` (início e próximos atendimentos), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
 `appointments`, `receipts`, `other-revenues`, `invoices`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
 `cash-flow`, `summaries` e `partner-reports`. Casos de uso de atendimento:
@@ -78,6 +78,9 @@ do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comu
 Leituras que cruzam agregados não têm porta própria; são casos de uso sobre as portas
 que já existem:
 
+- `home.ts`: o Início inteiro em uma leitura (`getHomeOverview`) e os próximos
+  atendimentos (`listUpcomingVisits`), com as regras de junção e ordem em
+  `domain/home.ts`;
 - `summaries.ts`: resumo do mês e do ano (`getMonthlySummary`, `getYearlySummary`) e
   os extratos das telas de Resumo (`getYearlyStatement`, `getMonthStatement`), com as
   quebras de `domain/statement.ts` (por tipo e por procedimento);
@@ -181,7 +184,15 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 | `focusFirstInvalid` (`lib/focus-invalid.ts`) | depois de um salvar com erro, foco no primeiro campo inválido |
 | `reloadOnStaleBuild` (`lib/stale-build.ts`) | recarrega uma vez no `vite:preloadError` |
 | `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
-| `FollowUpList` com `compact` | retornos em duas linhas (Início) |
+
+Desde a fase 14b (Início):
+
+| Componente | Para quê |
+|---|---|
+| `KpiCards` (`routes/$clinic/-kpi-card.tsx`) | os quatro indicadores: ícone sobre a flor (`--kpi-*`), número, contexto no canto; o link do rótulo cobre o cartão |
+| `ListCard`, `NothingHere` (`-list-card.tsx`) | cartão de lista do Início, com título, dica e link para tudo; o texto de quando está vazio |
+| `ChargeList` (`-charge-list.tsx`) | cobranças com "Receber" / "Recebi", com os diálogos de `useReceiptDialogs` |
+| `UpcomingList` (`upcoming-list.tsx`) | próximos atendimentos, no Início e, com `detailed`, na tela própria |
 
 Desde a fase 14a (navegação):
 
@@ -222,7 +233,8 @@ Padrões de tela que as próximas fases devem repetir:
 - **Carregador de detalhe:** `orNotFound(() => ...)` (`server/action.ts`) transforma id
   malformado ou registro inexistente em 404 dentro do layout.
 - **Links de linhas de lista:** `preload={false}`.
-- **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte).
+- **Dinheiro em cartões** nunca é truncado (`StatCards` reduz a fonte;
+  os `KpiCards` do Início usam uma fonte só para os quatro, a que faz caber o mais longo).
 - **Tabela larga** (fluxo de caixa, resumo do ano): no celular não há tabela,
   e sim outra apresentação dos mesmos dados (um mês por vez, cartões por mês), trocada
   por `WideOrStacked` em um ponto só: **`xl`** (1280 px). Abaixo disso, inclusive em
@@ -715,7 +727,7 @@ isolamento.
   logo) são só leitura, para o login e o axe de cada tema.
 - **Valores esperados independentes:** os specs não importam `src/core`. Os números
   saem de `model/calculator.ts`, escrito a partir de `regras-de-negocio.md`, e o
-  mesmo número é comparado entre telas (Início × Resumo do mês × tabela do ano;
+  mesmo número é comparado entre telas (o lucro do Início × Resumo do mês × tabela do ano; cobranças do Início × Em aberto;
   Resumo × relatório do parceiro).
 
 **Sessões.** O login tem limite de 10 tentativas por minuto por endereço (e a marca
@@ -944,9 +956,10 @@ diálogos, e o foco ia para o `<body>`. `useReturnFocus`
 (`components/use-return-focus.ts`) guarda o elemento focado ao abrir
 (`onOpenAutoFocus`) e volta a ele ao fechar (`onCloseAutoFocus`); se ele sumiu,
 tenta quem abriu o diálogo em que ele estava (saídas como "Excluir…") e depois o
-título da tela (`main h1`, com `tabindex="-1"`). Se o elemento sai da página logo
+título do bloco de onde a pessoa partiu (`section` ou `region`) ou, sem ele, o da tela
+(`main h1`), com `tabindex="-1"` e sem rolar a página. Se o elemento sai da página logo
 depois de receber o foco (a lista ainda não tinha tirado a linha excluída), um
-`MutationObserver` de 2 s leva o foco ao título. Se outro diálogo abriu no lugar, ele
+`MutationObserver` de 2 s leva o foco a esse título. Se outro diálogo abriu no lugar, ele
 fica com o foco. O `FormDialog` (e, com ele, `ConfirmDialog` e `NoticeDialog`) usa o
 hook; diálogo novo feito direto com `DialogContent` deve usá-lo também. As folhas
 "Mais" e "Registrar" e o menu da conta têm gatilho próprio e o Radix já devolve o foco;
@@ -1059,7 +1072,11 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   o mesmo para o `theme-color`. O `preload` da fonte de texto do tema vai só no
   primeiro HTML (`RootDocument`, guardado no primeiro render): posto pelo `head` a
   cada troca de tema, chegava depois da fonte e o navegador avisava que não foi usado.
-- **Moldura.** Conteúdo sempre em painel branco. `.app-band` (cabeçalho, e o topo do
+- **Moldura.** Conteúdo sempre em branco: num painel ou, no Início, em cartões sobre a
+  página. A rota feita de cartões declara `staticData: { cardsPage: true }` (tipo em
+  `src/router.tsx`): o layout tira o `.app-panel` e troca o fundo por
+  `.app-backdrop-cards`, `--muted` liso em qualquer largura, sem flores, porque o título
+  é escrito direto nele. `.app-band` (cabeçalho, e o topo do
   cartão do login com o logo e o nome): `--secondary` a 70% sobre as flores.
   `.app-backdrop` (a página): branca até `xl`; de `xl` em diante, `--muted` com as
   flores nas margens, em volta do `.app-panel` (o `main`, cantos de 1,4rem e sombra
@@ -1079,7 +1096,9 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   cabeçalho com flores; branco sobre `--primary`; `--primary` sobre branco), anel de
   foco 3:1 sobre todas essas superfícies e sobre cada cor das flores do cabeçalho, e o
   contorno dos campos (`--input`) 3:1. As cores comuns (situação, urgência, alerta)
-  4,5:1 sobre o próprio fundo e sobre branco. Também: branco sobre o hover do
+  4,5:1 sobre o próprio fundo e sobre branco. Os ícones do Início (`--kpi-*`, um par por
+  indicador, iguais nos quatro temas) 4,5:1 sobre a flor e sobre branco. Também:
+  `--primary` sobre `--muted`, branco sobre o hover do
   primário, a primária sobre `--accent` e `--secondary` (link ou item ativo sobre linha
   em hover), o texto suave sobre o cabeçalho com flores (subtítulo do login) e os textos e o anel
   do menu lateral. Para

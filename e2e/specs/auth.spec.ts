@@ -134,7 +134,7 @@ test.describe("signed out", () => {
 			await page.getByLabel("E-mail").fill(MAIN_USER.email);
 			await page.getByLabel("Senha").fill(SUITE_PASSWORD);
 			await page.getByRole("button", { name: "Entrar" }).click();
-			await expect(page.getByRole("heading", { name: /^Resumo de / })).toBeVisible();
+			await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 			const landed = new URL(page.url());
 			expect(landed.origin, redirect).toBe(suiteBaseUrl());
 			expect(landed.pathname, redirect).toBe(`/${CLINIC.slug}`);
@@ -151,7 +151,7 @@ test.describe("signed out", () => {
 		const asking = await askToSignOut(page);
 		await asking.getByRole("button", { name: "Cancelar" }).click();
 		await expect(asking).toBeHidden();
-		await expect(page.getByRole("heading", { name: /^Resumo de / })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 
 		await signOut(page);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
@@ -198,9 +198,7 @@ test("the login screen with a session open goes on to the clinic @phone", async 
 	page,
 }) => {
 	await page.goto("/login");
-	await expect(
-		page.getByRole("heading", { name: "Resumo de março de 2027" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 	await expect(page).toHaveTitle(`Início · ${CLINIC.name} · GCOP`);
 	await expect(page.getByRole("button", { name: "Entrar" })).toHaveCount(0);
 	expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}`);
@@ -217,9 +215,7 @@ test("the login screen with a session open follows a way back only inside the us
 	).toBeVisible();
 	expect(new URL(page.url()).search).toBe("?year=2026");
 	await page.goto(`/login?redirect=${encodeURIComponent("//evil.example/x")}`);
-	await expect(
-		page.getByRole("heading", { name: "Resumo de março de 2027" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 	expect(new URL(page.url()).origin).toBe(suiteBaseUrl());
 });
 

@@ -678,6 +678,64 @@ export function followUpGroups(): Record<FollowUpGroup, ModelFollowUp[]> {
 	return groups;
 }
 
+export interface UpcomingVisitModel {
+	date: string;
+	patient: PatientKey;
+	/** Absent for an appointment. */
+	followUp?: ModelFollowUp;
+}
+
+/**
+ * Who comes from today to the last day of the alert: open follow-ups, and
+ * appointments from tomorrow on. One patient on one day counts once.
+ */
+export function upcomingVisits(): UpcomingVisitModel[] {
+	const visits: UpcomingVisitModel[] = [];
+	for (const { date, patient } of APPOINTMENTS) {
+		const days = daysFromToday(date);
+		if (days >= 1 && days <= FOLLOW_UP_ALERT_DAYS) visits.push({ date, patient });
+	}
+	for (const followUp of followUpGroups().upcoming) {
+		const { dueDate: date, patient } = followUp;
+		const planned = visits.some(
+			(each) => each.date === date && each.patient === patient,
+		);
+		if (date !== null && !planned) visits.push({ date, patient, followUp });
+	}
+	return visits.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface OpenChargeModel {
+	date: string;
+	amount: number;
+	overdue: boolean;
+	/** The patient of an appointment; absent for other revenue. */
+	patient?: PatientKey;
+}
+
+/** All that is still to be received, late revenue first, and its total. */
+export function openCharges(): { charges: OpenChargeModel[]; total: number } {
+	const charges: OpenChargeModel[] = [
+		...openAppointments().map(({ key, open }) => {
+			const { date, patient } = appointmentOf(key);
+			return { date, patient, amount: open, overdue: false };
+		}),
+		...expectedRevenues().map(({ expected, amount, overdue }) => ({
+			date: expected ?? "",
+			amount,
+			overdue,
+		})),
+	];
+	const late = charges.filter((charge) => charge.overdue);
+	const others = charges.filter((charge) => !charge.overdue);
+	const byDate = (a: OpenChargeModel, b: OpenChargeModel) =>
+		a.date.localeCompare(b.date);
+	return {
+		charges: [...late.sort(byDate), ...others.sort(byDate)],
+		total: sum(charges.map((charge) => charge.amount)),
+	};
+}
+
 /** What the patient list says of a patient's visits. */
 export interface PatientVisits {
 	/** The latest appointment dated up to today; null with none. */

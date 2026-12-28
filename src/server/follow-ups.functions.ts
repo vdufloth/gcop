@@ -4,7 +4,6 @@ import {
 	createFollowUp,
 	deleteFollowUp,
 	type FollowUpIdInput,
-	followUpAlerts,
 	listFollowUps,
 	listPatientFollowUps,
 	type PatientFollowUpsInput,
@@ -21,14 +20,6 @@ export const getFollowUps = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		return listFollowUps(repositories(), context);
-	});
-
-/** Overdue and upcoming follow-ups for the home screen. */
-export const getFollowUpAlerts = createServerFn({ method: "GET" })
-	.middleware([withClinic])
-	.validator(clinicOnly)
-	.handler(async ({ context: { clinicContext: context } }) => {
-		return followUpAlerts(repositories(), context);
 	});
 
 export const getPatientFollowUps = createServerFn({ method: "GET" })

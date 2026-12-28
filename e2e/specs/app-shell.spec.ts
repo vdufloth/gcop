@@ -75,9 +75,7 @@ test("before the app starts, taps, keys and Enter do nothing and nothing reaches
 	await page.getByLabel("E-mail").fill(MAIN_USER.email);
 	await page.getByLabel("Senha").fill(SUITE_PASSWORD);
 	await page.getByRole("button", { name: "Entrar" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Resumo de março de 2027" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 });
 
 test("before the app starts, the arrow keys do not change the month on screen", async ({

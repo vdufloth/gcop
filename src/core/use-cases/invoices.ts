@@ -85,16 +85,12 @@ export const updateInvoiceInput = z.object({
 export const invoiceIdInput = z.object({ id: recordId });
 export const listInvoicesInput = z.object({ month: optionalMonth }).default({});
 export const listInvoicesOfInput = invoiceSource;
-export const listPendingInvoicesInput = z
-	.object({ limit: z.number().int().min(1).optional() })
-	.default({});
 
 export type CreateInvoiceInput = z.input<typeof createInvoiceInput>;
 export type UpdateInvoiceInput = z.input<typeof updateInvoiceInput>;
 export type InvoiceIdInput = z.input<typeof invoiceIdInput>;
 export type ListInvoicesInput = z.input<typeof listInvoicesInput>;
 export type ListInvoicesOfInput = z.input<typeof listInvoicesOfInput>;
-export type ListPendingInvoicesInput = z.input<typeof listPendingInvoicesInput>;
 
 /** An invoice is a document that exists: it is never dated ahead. */
 function assertIssueDate(date: IsoDate, context: ClinicContext): void {
@@ -302,10 +298,9 @@ export interface PendingInvoiceView extends PendingInvoice {
 }
 
 export interface PendingInvoices {
-	/** The oldest first, up to the limit asked for. */
+	/** The oldest first. */
 	items: PendingInvoiceView[];
-	/** How many there are, and what they miss, also beyond the limit. */
-	count: number;
+	/** How much they miss together. */
 	missingCents: Cents;
 }
 
@@ -314,14 +309,12 @@ export interface PendingInvoices {
  * not add up to its value yet, of any month.
  *
  * Example: `listPendingInvoices(repos, context)` → `{ items: [{ who, missingCents:
- * 30_000, ... }], count: 1, missingCents: 30_000 }`.
+ * 30_000, ... }], missingCents: 30_000 }`.
  */
 export async function listPendingInvoices(
 	repos: Pick<Repositories, "invoices">,
 	context: ClinicContext,
-	rawInput?: unknown,
 ): Promise<PendingInvoices> {
-	const { limit } = listPendingInvoicesInput.parse(rawInput);
 	const found = await repos.invoices.listPending(context.clinic.id, context.today);
 	const items = found.map((item) => ({
 		...item,
@@ -331,8 +324,7 @@ export async function listPendingInvoices(
 		),
 	}));
 	return {
-		items: items.slice(0, limit),
-		count: items.length,
+		items,
 		missingCents: items.reduce((total, item) => total + item.missingCents, 0),
 	};
 }

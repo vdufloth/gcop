@@ -219,8 +219,6 @@ describe("listPendingInvoices", () => {
 			{ source: { of: "appointment", appointmentId: partly }, missingCents: 25_000 },
 		]);
 		expect(missingCents).toBe(225_000);
-		const first = await listPendingInvoices(app.repos, context, { limit: 1 });
-		expect(first).toEqual({ items: items.slice(0, 1), count: 2, missingCents });
 	});
 });
 

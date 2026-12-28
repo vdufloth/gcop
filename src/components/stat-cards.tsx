@@ -27,7 +27,7 @@ export function amountFontSize(amount: string): string {
 }
 
 /**
- * Row of money totals (month figures on the home, totals of a list).
+ * Row of money totals (the figures of a month, the totals of a list).
  *
  * Example: `<StatCards cards={[{ label: "Recebido", valueCents: 20_000 }]} />`.
  */

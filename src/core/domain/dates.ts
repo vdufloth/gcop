@@ -125,6 +125,32 @@ export function formatMonth(month: YearMonth): string {
 	return `${MONTH_NAMES[Number(monthNumber) - 1]} de ${year}`;
 }
 
+const WEEKDAY_NAMES = [
+	"domingo",
+	"segunda-feira",
+	"terça-feira",
+	"quarta-feira",
+	"quinta-feira",
+	"sexta-feira",
+	"sábado",
+];
+
+/** The day of the week, for display: `weekdayOf("2027-03-15")` → `"segunda-feira"`. */
+export function weekdayOf(date: IsoDate): string {
+	return WEEKDAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? "";
+}
+
+/**
+ * A date written out, without the year: the heading of the home.
+ *
+ * Example: `formatLongDate("2027-03-15")` → `"Segunda-feira, 15 de março"`.
+ */
+export function formatLongDate(date: IsoDate): string {
+	const weekday = weekdayOf(date);
+	const month = MONTH_NAMES[Number(date.slice(5, 7)) - 1];
+	return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${Number(date.slice(8))} de ${month}`;
+}
+
 /**
  * The same day `count` years later (or earlier); 29/02 lands on 28/02 when the
  * target year is not a leap year.

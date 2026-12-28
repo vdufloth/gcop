@@ -163,7 +163,7 @@ describe("monthCardGroups", () => {
 });
 
 describe("gridRows", () => {
-	it("puts the home cards' figures first and keeps every other column as details", () => {
+	it("puts the month's headline figures first and keeps every other column as details", () => {
 		const columns = statementColumns([{ partnerId: "p1", name: "Parceira A" }], {
 			overpaid: true,
 		});

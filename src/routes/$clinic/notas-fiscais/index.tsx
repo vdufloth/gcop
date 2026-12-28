@@ -30,7 +30,7 @@ export const Route = createFileRoute("/$clinic/notas-fiscais/")({
 		const clinicSlug = params.clinic;
 		const [issued, pending] = await Promise.all([
 			getInvoices({ data: { clinicSlug, input: deps } }),
-			getPendingInvoices({ data: { clinicSlug, input: {} } }),
+			getPendingInvoices({ data: { clinicSlug } }),
 		]);
 		return { issued, pending };
 	},

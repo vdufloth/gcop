@@ -15,12 +15,12 @@ Disponível hoje:
   da conta).
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
-- Tela inicial com os números do mês (faturamento, recebido, em aberto e lucro
-  líquido, que levam ao resumo do mês), os atendimentos em aberto, as notas a emitir, os retornos
-  atrasados e próximos e atalhos para registrar atendimentos e recebimentos.
+- Tela inicial com quatro indicadores (lucro líquido e atendimentos do mês, próximos
+  atendimentos e cobranças em aberto), cada um levando à sua tela, a lista de quem vem
+  nos próximos dias e a do que falta receber, com o recebimento a um toque.
 - Atendimentos: lista por mês com filtros
   por situação, parceiro e nome (tabela no computador, cartões no celular,
-  50 por vez com rolagem infinita), visão "Em aberto" de todos os meses,
+  50 por vez com rolagem infinita), visão "Em aberto" de tudo que falta receber, próximos atendimentos,
   formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
 - Recebimentos parcelados: lista por mês com a comissão de cada um
@@ -46,8 +46,8 @@ Disponível hoje:
   grupo e categoria, saldo do mês e acumulado no ano; o que foi pago conta no dia do
   pagamento e os meses futuros aparecem como previsão. Por grupo ou geral, com a grade
   do ano no computador e um mês por vez no celular.
-- Resumo mensal: os números do Início (faturamento, recebido, em aberto e lucro
-  líquido) em cada mês do ano, numa grade, com os detalhes (imposto, comissões,
+- Resumo mensal: faturamento, recebido, em aberto e lucro
+  líquido em cada mês do ano, numa grade, com os detalhes (imposto, comissões,
   material, repasse por parceiro, despesas e pago a mais) a um toque, e o detalhe de cada
   mês, por origem, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão.
@@ -59,7 +59,7 @@ Disponível hoje:
   de entrada o mostra antes do login), num endereço impossível de adivinhar que muda
   a cada envio.
 - Tema por clínica, escolhido em Configurações: Lavanda (padrão), Rosa Algodão, Menta
-  ou Céu, com cores, letras e flores próprias; conteúdo sempre em painel branco e as
+  ou Céu, com cores, letras e flores próprias; conteúdo sempre em painel ou cartões brancos e as
   flores só nas margens e no cabeçalho. Cores de situação (em aberto, parcial, pago) e
   de urgência dos retornos iguais em todos. Contraste conferido (WCAG AA) em todos os
   temas; as fontes vêm do próprio sistema, sem serviço de terceiros.

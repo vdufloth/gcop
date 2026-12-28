@@ -24,18 +24,30 @@ function canTakeFocus(element: HTMLElement): boolean {
 	return element.getClientRects().length > 0;
 }
 
+/** The titled block an opener is in, read while it is still on the page. */
+function blockOf(openers: HTMLElement[]): Element | null {
+	const inPage = openers.find((opener) => opener.closest("main"));
+	return inPage?.closest('section, [role="region"]') ?? null;
+}
+
 /**
- * Where focus goes when the opener is gone (a row deleted from its list): the
- * page's title, or else the main area. Both are made focusable by script only
- * (`tabindex="-1"`), never reachable with Tab.
+ * Where focus goes when the opener is gone (a row that left its list): the
+ * title of the block it was in or, without one, the page's title or the main
+ * area. They are made focusable by script only (`tabindex="-1"`), never
+ * reachable with Tab, and the page does not scroll: it stays on what the
+ * person was looking at.
  */
-function focusPageStart(): void {
+function focusNearestTitle(block: Element | null): void {
+	const title = block?.isConnected
+		? block.querySelector<HTMLElement>("h1, h2, h3")
+		: null;
 	const target =
+		title ??
 		document.querySelector<HTMLElement>("main h1") ??
 		document.querySelector<HTMLElement>("main");
 	if (!target) return;
 	if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-	target.focus();
+	target.focus({ preventScroll: true });
 }
 
 /** How long a returned focus is watched for its element leaving the page. */
@@ -44,15 +56,15 @@ const WATCH_MS = 2000;
 /**
  * Focuses the opener and, if the screen removes it right after (the dialog
  * closed before the list re-rendered without the deleted row), moves focus
- * to the page's start instead of leaving it on the `<body>`.
+ * to the nearest title instead of leaving it on the `<body>`.
  */
-function focusAndWatch(opener: HTMLElement): void {
+function focusAndWatch(opener: HTMLElement, block: Element | null): void {
 	opener.focus();
 	const watcher = new MutationObserver(() => {
 		if (opener.isConnected) return;
 		watcher.disconnect();
 		const active = document.activeElement;
-		if (active === null || active === document.body) focusPageStart();
+		if (active === null || active === document.body) focusNearestTitle(block);
 	});
 	watcher.observe(document.body, { childList: true, subtree: true });
 	setTimeout(() => watcher.disconnect(), WATCH_MS);
@@ -65,8 +77,9 @@ function focusAndWatch(opener: HTMLElement): void {
  * screen reader user is then thrown to the top of the page). This remembers
  * what had focus when the dialog opened and returns there when it closes
  * (Escape, Cancelar, the X, after saving). When that element is gone, it
- * tries the opener of the dialog it was in, then the page's title (also when
- * the element leaves the page just after: a deleted row).
+ * tries the opener of the dialog it was in, then the title of the block the
+ * element was in or the page's, without scrolling (also when the element
+ * leaves the page just after: a deleted row).
  *
  * Spread the handlers on the Radix content element.
  *
@@ -77,10 +90,12 @@ export function useReturnFocus(): {
 	onCloseAutoFocus: (event: Event) => void;
 } {
 	const openers = useRef<HTMLElement[]>([]);
+	const block = useRef<Element | null>(null);
 	const content = useRef<Element | null>(null);
 	return {
 		onOpenAutoFocus: (event) => {
 			openers.current = openerChain();
+			block.current = blockOf(openers.current);
 			content.current = event.target instanceof Element ? event.target : null;
 			if (content.current) openersOf.set(content.current, openers.current);
 		},
@@ -91,8 +106,8 @@ export function useReturnFocus(): {
 			const other = active instanceof Element ? active.closest(DIALOG) : null;
 			if (other && other !== content.current && other.isConnected) return;
 			const opener = openers.current.find(canTakeFocus);
-			if (opener) focusAndWatch(opener);
-			else focusPageStart();
+			if (opener) focusAndWatch(opener, block.current);
+			else focusNearestTitle(block.current);
 		},
 	};
 }

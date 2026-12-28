@@ -117,7 +117,7 @@ test.describe("'back' with a sheet open", () => {
 		const sheet = await openSheet(page, "Mais");
 		await page.evaluate(() => window.history.go(-2));
 		await expect(page).toHaveURL(new RegExp(`${HOME}$`));
-		await expect(heading(page, "Resumo de março de 2027")).toBeVisible();
+		await expect(heading(page, "Início")).toBeVisible();
 		await expect(sheet).toBeHidden();
 	});
 

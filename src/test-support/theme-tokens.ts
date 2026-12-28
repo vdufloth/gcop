@@ -91,6 +91,9 @@ export interface ContrastPair {
 	minimum: number;
 }
 
+/** The figures of the home, by the name of their tokens (`--kpi-<name>`). */
+export const KPI_ICONS = ["profit", "appointments", "upcoming", "charges"] as const;
+
 /**
  * The pairs every theme must meet (WCAG 2.2 AA): text 4.5:1; the focus ring
  * and a field's outline (non-text) 3:1, on every surface they meet.
@@ -162,6 +165,14 @@ export function themeContrastPairs(theme: ClinicTheme): ContrastPair[] {
 		color("--sidebar-primary"),
 		4.5,
 	);
+	// The home's titles and links sit on the muted page, without a panel.
+	add("primary on muted", color("--primary"), color("--muted"), 4.5);
+	for (const kpi of KPI_ICONS) {
+		const icon = color(`--kpi-${kpi}-foreground`);
+		add(`${kpi} icon on its flower`, icon, color(`--kpi-${kpi}`), 4.5);
+		// The icon's strokes may leave the petals.
+		add(`${kpi} icon on card`, icon, color("--card"), 4.5);
+	}
 	add("foreground on header", color("--foreground"), band.plain, 4.5);
 	// The login's subtitle ("Entrar no GCOP") sits on the band.
 	add("muted-foreground on header", color("--muted-foreground"), band.plain, 4.5);
@@ -190,6 +201,7 @@ export const STATUS_BADGES = [
 	"partial",
 	"paid",
 	"scheduled",
+	"overdue",
 	"inactive",
 ] as const;
 

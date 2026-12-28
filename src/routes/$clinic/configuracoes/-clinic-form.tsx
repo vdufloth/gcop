@@ -89,7 +89,7 @@ export function ClinicForm({
 			<FormField
 				label="Antecedência do alerta de retorno (dias)"
 				htmlFor="clinic-alert-days"
-				hint="Retornos com data dentro desse prazo aparecem como próximos."
+				hint="Retornos com data dentro desse prazo aparecem como próximos. Vale também para os atendimentos já marcados em “Próximos atendimentos”."
 			>
 				<Input
 					id="clinic-alert-days"

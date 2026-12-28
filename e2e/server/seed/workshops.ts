@@ -11,6 +11,7 @@ import { seedAppointmentsEditWorkshop } from "./workshop-appointments-edit.ts";
 import { seedExpensesWorkshop } from "./workshop-expenses.ts";
 import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
 import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
+import { seedHomeWorkshop } from "./workshop-home.ts";
 import { seedInvoicesWorkshop } from "./workshop-invoices.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
 import { seedOtherRevenueWorkshop } from "./workshop-other-revenue.ts";
@@ -36,6 +37,11 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	otherRevenue: seedOtherRevenueWorkshop,
 	invoices: seedInvoicesWorkshop,
 	followUps: seedFollowUpsWorkshop,
+	home: seedHomeWorkshop,
+	// Everything it needs is created through the screens.
+	homeReceipts: async () => {},
+	// Never gets an appointment or a follow-up: other revenue is all it has.
+	homeRevenue: async () => {},
 	expenses: seedExpensesWorkshop,
 	logo: seedLogoWorkshop,
 	theme: seedThemeWorkshop,

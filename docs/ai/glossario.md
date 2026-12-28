@@ -60,6 +60,9 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Categoria | `categoryId` | da despesa, no plano de contas |
 | Situação: Em aberto / Parcial / Pago | `open` / `partial` / `paid` | |
 | Previsto | `forecast` | |
+| Próximos atendimentos | `upcoming` (`UpcomingVisit`, `listUpcomingVisits`) | retornos abertos e atendimentos futuros dentro da antecedência de alerta |
+| Cobranças em aberto | `charges` (`OpenCharge`, `chargeTotals`) | saldos de atendimentos e outras receitas a receber |
+| Indicadores (Início) | `Kpi` / `KpiCards` | os quatro números do Início (`getHomeOverview`) |
 | Resumo mensal | `monthlySummary` | os números de um mês |
 | Resumo (ano) | `YearlyStatement` / `getYearlyStatement` | doze meses, totais e parceiros com repasse |
 | Resumo (mês) | `MonthStatement` / `getMonthStatement` | o resumo do mês e as quebras por origem (`bySource`), procedimento (`byProcedure`), forma de pagamento (`byMethod`), parceiro (`transfers`) e despesas por categoria (`expenses`) |
@@ -72,7 +75,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Urgência (cores) | `--urgency-overdue`, `--urgency-upcoming`, `--urgency-done` | atrasado, próximo, concluído |
 | Ativo / Inativo | `active` | cadastros são desativados, não excluídos |
 | Alíquota de nota fiscal | `taxRateBps` | em pontos-base |
-| Antecedência do alerta de retorno | `followUpAlertDays` | |
+| Antecedência do alerta de retorno | `followUpAlertDays` | dias à frente dos retornos próximos e de "Próximos atendimentos" |
 | Usuários com acesso | `members` (`memberships`) | papéis `owner` (Responsável) e `admin` (Administrador) |
 | Nome para busca | `searchName` / `searchKey()` | minúsculas, sem acentos |
 | Faturamento | `invoicedCents` | soma das notas emitidas no mês |

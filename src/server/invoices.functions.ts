@@ -6,14 +6,13 @@ import {
 	type InvoiceIdInput,
 	type ListInvoicesInput,
 	type ListInvoicesOfInput,
-	type ListPendingInvoicesInput,
 	listInvoices,
 	listInvoicesOf,
 	listPendingInvoices,
 	type UpdateInvoiceInput,
 	updateInvoice,
 } from "../core/use-cases/invoices.ts";
-import { clinicRequest, runAction } from "./action.ts";
+import { clinicOnly, clinicRequest, runAction } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { repositories } from "./session.ts";
 
@@ -36,9 +35,9 @@ export const getInvoicesOf = createServerFn({ method: "GET" })
 /** What still has to be invoiced, of any month. */
 export const getPendingInvoices = createServerFn({ method: "GET" })
 	.middleware([withClinic])
-	.validator(clinicRequest<ListPendingInvoicesInput>())
-	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return listPendingInvoices(repositories(), context, data.input);
+	.validator(clinicOnly)
+	.handler(async ({ context: { clinicContext: context } }) => {
+		return listPendingInvoices(repositories(), context);
 	});
 
 export const addInvoice = createServerFn({ method: "POST" })

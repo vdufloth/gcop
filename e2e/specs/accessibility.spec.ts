@@ -80,6 +80,7 @@ test.describe("axe", () => {
 			HOME,
 			`${HOME}/atendimentos`,
 			`${HOME}/atendimentos/em-aberto`,
+			`${HOME}/atendimentos/proximos`,
 			`${HOME}/atendimentos/novo`,
 			appointment,
 			`${appointment}/editar`,
@@ -205,6 +206,7 @@ test.describe("axe in every theme", () => {
 			for (const path of [
 				HOME,
 				`${HOME}/atendimentos`,
+				`${HOME}/atendimentos/proximos`,
 				`${HOME}/atendimentos/novo`,
 				appointment,
 				patient,

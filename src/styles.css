@@ -114,6 +114,18 @@
   --status-scheduled-foreground: oklch(0.47 0.11 45);
   --status-inactive: oklch(0.94 0 0);
   --status-inactive-foreground: oklch(0.45 0 0);
+  /* A charge past its date (the pill on the home). */
+  --status-overdue: oklch(0.92 0.05 20);
+  --status-overdue-foreground: oklch(0.47 0.18 27);
+  /* The figures of the home: each card's flower and the icon on it. */
+  --kpi-profit: #e6daf8;
+  --kpi-profit-foreground: #4d3273;
+  --kpi-appointments: #cfebd7;
+  --kpi-appointments-foreground: #1e5332;
+  --kpi-upcoming: #ffdcc8;
+  --kpi-upcoming-foreground: #7a2e12;
+  --kpi-charges: #ffe9a8;
+  --kpi-charges-foreground: #5b4108;
   /* Follow-up urgency: atrasado (red), próximo (amber), sem data, concluído. */
   --urgency-overdue: oklch(0.53 0.2 27);
   --urgency-upcoming: oklch(0.49 0.1 65);
@@ -279,6 +291,16 @@
   --color-status-scheduled-foreground: var(--status-scheduled-foreground);
   --color-status-inactive: var(--status-inactive);
   --color-status-inactive-foreground: var(--status-inactive-foreground);
+  --color-status-overdue: var(--status-overdue);
+  --color-status-overdue-foreground: var(--status-overdue-foreground);
+  --color-kpi-profit: var(--kpi-profit);
+  --color-kpi-profit-foreground: var(--kpi-profit-foreground);
+  --color-kpi-appointments: var(--kpi-appointments);
+  --color-kpi-appointments-foreground: var(--kpi-appointments-foreground);
+  --color-kpi-upcoming: var(--kpi-upcoming);
+  --color-kpi-upcoming-foreground: var(--kpi-upcoming-foreground);
+  --color-kpi-charges: var(--kpi-charges);
+  --color-kpi-charges-foreground: var(--kpi-charges-foreground);
   --color-urgency-overdue: var(--urgency-overdue);
   --color-urgency-upcoming: var(--urgency-upcoming);
   --color-urgency-done: var(--urgency-done);
@@ -379,6 +401,9 @@ body {
  * The theme's frame (routes/$clinic/route.tsx and routes/login.tsx). Content
  * always sits on white; the flowers appear only around it:
  *
+ * - `.app-backdrop-cards`, the page of a screen made of white cards (the
+ *   home, `staticData.cardsPage`): the muted tint at every width, no flowers,
+ *   since its titles are written straight on it;
  * - `.app-backdrop`, the page: white below `xl`; from there (with the
  *   sidebar), the theme's muted tint with the flower wallpaper in the margins,
  *   around the white panel of the content (`.app-panel`);
@@ -398,6 +423,9 @@ body {
       ),
       var(--wallpaper);
     background-size: auto, 220px 220px;
+  }
+  .app-backdrop-cards {
+    background-color: var(--muted);
   }
   @media (min-width: 64rem) {
     /* The login: a small card amid the whole screen of flowers, so they are
@@ -444,6 +472,7 @@ body {
     .app-band,
     .app-backdrop,
     .app-backdrop-quiet,
+    .app-backdrop-cards,
     .app-panel,
     .app-card {
       background: none;

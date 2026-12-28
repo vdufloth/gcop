@@ -22,6 +22,8 @@ export type AppointmentChanges = Omit<NewAppointment, "id" | "taxRateBps">;
 /** An appointment with the names of what it points to and its total received so far. */
 export interface AppointmentListItem extends AppointmentRecord {
 	patientName: string;
+	/** False: the patient was deactivated. */
+	patientActive: boolean;
 	procedureName: string | null;
 	partnerName: string | null;
 	receivedCents: Cents;
@@ -99,6 +101,8 @@ export interface AppointmentRepository {
 		patientIds: readonly string[],
 		onOrBefore: IsoDate,
 	): Promise<LastAppointment[]>;
+	/** Whether the clinic has ever registered an appointment. */
+	hasAny(clinicId: string): Promise<boolean>;
 	/** Totals of every appointment with a balance, optionally narrowed by name. */
 	openBalance(clinicId: string, nameTerm: string): Promise<OpenBalance>;
 	/**
