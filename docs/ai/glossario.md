@@ -48,7 +48,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Dia do vencimento | `dueDay` | 1–31; no mês mais curto, o último dia (`dueDateIn`) |
 | Só este mês / Este e os seguintes | `updateExpense` / `updateExpenseSeries` (`fromMonth`) | o segundo muda a recorrência e as não pagas daquele mês em diante |
 | Encerrar recorrência | `endExpenseSeries` | deixa de acontecer a partir de um mês; as não pagas dali em diante são excluídas |
-| Gerar até | `extendExpenseSeries`, `extendUntil` | gera os meses que faltam das recorrências |
+| Gerar até | `extendExpenseSeries`, `missingRecurring` | gera os meses que faltam das recorrências |
 | Plano de contas | `chartOfAccounts` | grupos (`expense_groups`) e categorias (`expense_categories`); padrão em `DEFAULT_CHART` |
 | Entra no resultado / Só no caixa | `kind` = `result` / `cash_only` | tipo do grupo: se desconta do lucro do Resumo ou só aparece no fluxo de caixa |
 | Fluxo de caixa (DFC) | `getCashFlow` / `CashFlowYear` | entradas, saídas e saldo por mês, pelo dinheiro (pago em), com previsão depois do mês atual |

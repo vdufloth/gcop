@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { monthlySummary } from "../../../core/domain/summary.ts";
 import {
 	gridRows,
+	hasOnlyExpenses,
 	hasOverpayment,
 	isQuietMonth,
 	monthCardGroups,
@@ -97,6 +98,23 @@ describe("isQuietMonth", () => {
 		expect(isQuietMonth(march)).toBe(false);
 		expect(isQuietMonth({ ...empty, expensesCents: 1 })).toBe(false);
 		expect(isQuietMonth({ ...empty, invoicedCents: 1 })).toBe(false);
+	});
+});
+
+describe("hasOnlyExpenses", () => {
+	const rent = monthlySummary({
+		month: "2027-04",
+		appointments: [],
+		receipts: [],
+		invoices: [],
+		expensesCents: 1000,
+	});
+
+	it("is true only in a month ahead with expenses and nothing else", () => {
+		expect(hasOnlyExpenses({ ...rent, forecast: true })).toBe(true);
+		expect(hasOnlyExpenses({ ...rent, forecast: false })).toBe(false);
+		expect(hasOnlyExpenses({ ...rent, forecast: true, expensesCents: 0 })).toBe(false);
+		expect(hasOnlyExpenses({ ...march, forecast: true })).toBe(false);
 	});
 });
 

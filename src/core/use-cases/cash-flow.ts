@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { addCells, expenseCells, runningTotal } from "../domain/cash-flow.ts";
+import { settlement } from "../domain/appointment.ts";
+import {
+	addCells,
+	type CashCharge,
+	expenseCells,
+	receivableCells,
+	runningTotal,
+} from "../domain/cash-flow.ts";
 import type { ExpenseGroupKind } from "../domain/chart-of-accounts.ts";
 import {
 	addMonths,
@@ -14,7 +21,8 @@ import type { Cents } from "../domain/money.ts";
 import { isForecastMonth, monthlySummaries } from "../domain/summary.ts";
 import type { Expense, Repositories, StatementInvoice } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
-import { latestExtendMonth, seriesToExtend } from "./expense-series.ts";
+import { type MissingRecurring, missingRecurring } from "./expense-series.ts";
+import { listExpectedRevenue } from "./other-revenues.ts";
 import { readPeriodRecords } from "./period-records.ts";
 import { currentMonth } from "./shared.ts";
 import { currentYear, optionalYear } from "./year.ts";
@@ -29,6 +37,7 @@ type Repos = Pick<
 	| "expenseSeries"
 	| "chartOfAccounts"
 	| "paymentMethods"
+	| "otherRevenues"
 >;
 
 export const getCashFlowInput = z.object({ year: optionalYear }).default({});
@@ -73,10 +82,13 @@ export interface CashFlowYear {
 	 */
 	taxReference: CashFlowLine;
 	/**
-	 * The month "Gerar até" would reach for this year (its December), when
-	 * some recurring expense still stops before it; null otherwise.
+	 * Open charges (balances of appointments and other revenue expected), in the
+	 * month they may come in (`receivableCells`). A reference, not added to
+	 * anything.
 	 */
-	extendUntil: YearMonth | null;
+	receivable: CashFlowLine;
+	/** What this year lacks of the recurring expenses; null when nothing. */
+	missingRecurring: MissingRecurring | null;
 }
 
 function line(id: string, label: string, cells: Cents[]): CashFlowLine {
@@ -112,6 +124,27 @@ async function expensesOfYear(
 	return [...byId.values()];
 }
 
+/** Everything still to be received, of any month ("Cobranças em aberto"). */
+async function openCharges(
+	repos: Repos,
+	context: ClinicContext,
+): Promise<CashCharge[]> {
+	const [appointments, revenues] = await Promise.all([
+		repos.appointments.list(context.clinic.id, { withBalance: true, order: "oldest" }),
+		listExpectedRevenue(repos, context),
+	]);
+	return [
+		...appointments.map(({ date, amountCents, receivedCents }) => ({
+			date,
+			amountCents: settlement(amountCents, receivedCents).openCents,
+		})),
+		...revenues.items.map(({ expectedDate, amountCents }) => ({
+			date: expectedDate,
+			amountCents,
+		})),
+	];
+}
+
 /**
  * The cash flow of a year (default: the clinic's current one): money in
  * (receipts, by payment method), money out (commissions and material as the
@@ -130,7 +163,7 @@ export async function getCashFlow(
 	const months = monthsOfYear(year);
 	const today = currentMonth(context);
 	const clinicId = context.clinic.id;
-	const [records, issued, expenses, groups, categories, methods, series] =
+	const [records, issued, expenses, groups, categories, methods, series, charges] =
 		await Promise.all([
 			readPeriodRecords(repos, clinicId, months as [YearMonth, ...YearMonth[]]),
 			repos.invoices.listForStatement(clinicId, {
@@ -142,6 +175,8 @@ export async function getCashFlow(
 			repos.chartOfAccounts.listCategories(clinicId),
 			repos.paymentMethods.list(clinicId),
 			repos.expenseSeries.list(clinicId),
+			// Nothing can still come in in a year that is over.
+			year < currentYear(context) ? [] : openCharges(repos, context),
 		]);
 	const summaries = monthlySummaries({ months, ...records, expensesOf: () => 0 });
 	const size = months.length;
@@ -225,8 +260,6 @@ export async function getCashFlow(
 		"Saldo do mês",
 		inflows.cells.map((cell, at) => cell - (outflows.cells[at] ?? 0)),
 	);
-	const december = `${year}-12` as YearMonth;
-	const reachable = december <= latestExtendMonth(context.today);
 	return {
 		year,
 		months,
@@ -245,7 +278,15 @@ export async function getCashFlow(
 			"Imposto das notas do mês anterior",
 			months.map((month) => taxDueIn(month, issued)),
 		),
-		extendUntil:
-			reachable && seriesToExtend(series, december).length > 0 ? december : null,
+		receivable: line(
+			"receivable",
+			"A receber",
+			receivableCells(charges, months, today),
+		),
+		missingRecurring: missingRecurring(
+			series,
+			{ from: `${year}-01`, to: `${year}-12` },
+			context.today,
+		),
 	};
 }

@@ -33,6 +33,7 @@ import type {
 	Repositories,
 } from "../ports/index.ts";
 import type { ClinicContext } from "./context.ts";
+import { type MissingRecurring, missingRecurring } from "./expense-series.ts";
 import { type PeriodRecords, readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth } from "./shared.ts";
 import { currentYear, knownYear, optionalYear } from "./year.ts";
@@ -41,7 +42,7 @@ type Repos = Pick<
 	Repositories,
 	"appointments" | "receipts" | "invoices" | "expenses" | "chartOfAccounts"
 >;
-type StatementRepos = Repos & Pick<Repositories, "partners">;
+type StatementRepos = Repos & Pick<Repositories, "partners" | "expenseSeries">;
 type MonthRepos = StatementRepos & Pick<Repositories, "procedures" | "paymentMethods">;
 
 export const getMonthlySummaryInput = z.object({ month: optionalMonth }).default({});
@@ -179,6 +180,8 @@ export interface YearlyStatement {
 	totalsThrough: YearMonth | null;
 	/** Who gets a transfer column (`transferRows` over the whole year), by name. */
 	partners: StatementPartner[];
+	/** What this year lacks of the recurring expenses; null when nothing. */
+	missingRecurring: MissingRecurring | null;
 }
 
 function lastRealized(months: StatementMonth[]): YearMonth | null {
@@ -203,9 +206,10 @@ export async function getYearlyStatement(
 	const year = getYearlyStatementInput.parse(rawInput).year ?? currentYear(context);
 	const clinicId = context.clinic.id;
 	const today = currentMonth(context);
-	const [summaries, partners] = await Promise.all([
+	const [summaries, partners, series] = await Promise.all([
 		summariesOfYear(repos, clinicId, year),
 		repos.partners.list(clinicId),
+		repos.expenseSeries.list(clinicId),
 	]);
 	const months = summaries.map(
 		(month): StatementMonth => ({
@@ -224,6 +228,11 @@ export async function getYearlyStatement(
 			partnerId: row.partnerId,
 			name: row.partner?.name ?? null,
 		})),
+		missingRecurring: missingRecurring(
+			series,
+			{ from: `${year}-01`, to: `${year}-12` },
+			context.today,
+		),
 	};
 }
 
@@ -262,6 +271,8 @@ export interface MonthStatement {
 	byMethod: MethodTotal[];
 	/** The categories that make up `summary.expensesCents`, largest first. */
 	expenses: MonthExpenseCategory[];
+	/** What the month lacks of the recurring expenses; null when nothing. */
+	missingRecurring: MissingRecurring | null;
 }
 
 function nameById(items: NamedItem[]): (id: string | null) => string | null {
@@ -315,11 +326,12 @@ export async function getMonthStatement(
 	const today = currentMonth(context);
 	const month = getMonthlySummaryInput.parse(rawInput).month ?? today;
 	const clinicId = context.clinic.id;
-	const [period, partners, procedures, methods] = await Promise.all([
+	const [period, partners, procedures, methods, series] = await Promise.all([
 		readPeriod(repos, clinicId, [month]),
 		repos.partners.list(clinicId),
 		repos.procedures.list(clinicId),
 		repos.paymentMethods.list(clinicId),
+		repos.expenseSeries.list(clinicId),
 	]);
 	const { appointments, receipts, invoices } = period;
 	const summary = monthlySummary({
@@ -349,5 +361,10 @@ export async function getMonthStatement(
 			})),
 		),
 		expenses: expensesByCategory(period, month),
+		missingRecurring: missingRecurring(
+			series,
+			{ from: month, to: month },
+			context.today,
+		),
 	};
 }

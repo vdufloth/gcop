@@ -20,6 +20,7 @@ import { seedLongNamesWorkshop } from "./workshop-long-names.ts";
 import { seedOtherRevenueWorkshop } from "./workshop-other-revenue.ts";
 import { seedPatientsWorkshop } from "./workshop-patients.ts";
 import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
+import { seedRecurringWorkshop } from "./workshop-recurring.ts";
 import { seedSettingsWorkshop } from "./workshop-settings.ts";
 import { seedThemeWorkshop } from "./workshop-theme.ts";
 
@@ -47,6 +48,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	homeRevenue: async () => {},
 	homonyms: seedHomonymsWorkshop,
 	expenses: seedExpensesWorkshop,
+	recurring: seedRecurringWorkshop,
 	// Both need only the common registrations.
 	session: async () => {},
 	formErrors: async () => {},

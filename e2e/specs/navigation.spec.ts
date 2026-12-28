@@ -3,7 +3,7 @@ import { followUpGroups, pendingInvoices } from "../model/calculator.ts";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { accountMenu, recordRows } from "../support/screen.ts";
-import { brandClinic } from "../support/theme-clinics.ts";
+import { brandClinic, THEMES } from "../support/theme-clinics.ts";
 
 /*
  * The menu of a clinic (from 1280 px a sidebar; below it, a bottom bar with the
@@ -207,6 +207,28 @@ test.describe("sidebar (1280 px)", () => {
 		await entryOf(menu(page), "Fluxo de caixa").click();
 		await expect(page).toHaveTitle(titleOf("Fluxo de caixa"));
 		await expectSidebarWidth(page, RAIL_WIDTH);
+	});
+
+	test("the whole year fits a grid at 1280 px in every theme", async ({ page }) => {
+		for (const path of ["/resumo", "/fluxo-de-caixa?view=all"]) {
+			await page.goto(`${HOME}${path}`);
+			await expect(page.locator("body:not([aria-busy])")).toHaveCount(1);
+			if (path === "/resumo") {
+				await page.getByRole("button", { name: "Detalhes" }).click();
+			}
+			for (const { id } of THEMES) {
+				// "exemplo" is read-only: the page's theme changes, not the clinic's.
+				const cut = await page.getByRole("table").evaluate(async (table, theme) => {
+					document.documentElement.dataset.theme = theme;
+					// The layout asks for the theme's fonts; only then can they be awaited.
+					table.getBoundingClientRect();
+					await document.fonts.ready;
+					const frame = table.parentElement as HTMLElement;
+					return frame.scrollWidth - frame.clientWidth;
+				}, id);
+				expect(cut, `${path} in ${id}`).toBeLessThanOrEqual(0);
+			}
+		}
 	});
 
 	test("a grid's menu opened and folded again leaves the other screens open", async ({

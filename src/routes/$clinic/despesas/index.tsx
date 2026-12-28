@@ -112,7 +112,12 @@ function Expenses() {
 		<section className="flex flex-col gap-4">
 			<PageHeader
 				title="Despesas"
-				description="O que a clínica paga: entra no Resumo mensal pelo mês do vencimento e no fluxo de caixa pelo dia do pagamento."
+				description={
+					<span className="max-sm:hidden">
+						O que a clínica paga: entra no Resumo mensal pelo mês do vencimento e no
+						fluxo de caixa pelo dia do pagamento.
+					</span>
+				}
 			>
 				<Button size="sm" onClick={dialogs.add}>
 					<Plus aria-hidden="true" />
@@ -165,6 +170,7 @@ function Expenses() {
 				/>
 			</ListFilters>
 			<StatCards
+				compact
 				cards={[
 					{ label: "Despesas", valueCents: totals.totalCents },
 					{ label: "Pagas", valueCents: totals.paidCents },
@@ -176,6 +182,9 @@ function Expenses() {
 					? counted(totals.count, "despesa no caixa", "despesas no caixa")
 					: counted(totals.count, "despesa vencendo", "despesas vencendo")}
 				{narrowed ? " no filtro" : ` em ${formatMonth(list.month)}`}.
+				{totals.cashOnlyCents > 0
+					? ` ${formatBRL(totals.cashOnlyCents)} do total é “só no caixa”: não desconta do lucro do Resumo.`
+					: null}
 			</p>
 			{expenses.length === 0 ? (
 				<EmptyState

@@ -4,15 +4,19 @@ import {
 	type ExpenseInstance,
 	expenseStatus,
 	expensesDueIn,
+	monthSummary,
 } from "../model/calculator.ts";
-import { CLINIC, CURRENT_MONTH, TODAY } from "../model/dataset.ts";
+import { CLINIC, CURRENT_MONTH, EXPENSE_CATEGORIES, TODAY } from "../model/dataset.ts";
 import { brl } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { ZERO_EXPENSES, ZERO_EXPENSES_MONTH } from "../support/recurring-data.ts";
 import {
 	clinicPath,
 	expectDanger,
 	expectNoticeOffTheBar,
+	expectRefused,
 	figureOf,
+	monthField,
 	notices,
 	openScreen,
 	pickMonth,
@@ -83,6 +87,42 @@ test.describe("the month's expenses", () => {
 			}
 		});
 	}
+
+	test("what is only in the cash flow is marked, and explains the difference to the Resumo @phone", async ({
+		page,
+	}) => {
+		const month = "2027-02";
+		const guide = expensesDueIn(month).filter(
+			(expense) => EXPENSE_CATEGORIES[expense.category]?.kind === "cash_only",
+		);
+		expect(guide).toHaveLength(1);
+		// The rule itself: the rest is the Resumo's "Despesas" of the month.
+		expect(total(expensesDueIn(month)) - total(guide)).toBe(
+			monthSummary(month).expenses,
+		);
+		await openExpenses(page, CLINIC.slug, `?month=${month}`);
+		const marked = recordRows(page).filter({ hasText: "Só no caixa" });
+		await expect(marked).toHaveCount(1);
+		await expect(marked).toContainText(guide[0]?.description ?? "");
+		await expect(
+			page.getByText(/do total é “só no caixa”: não desconta do lucro do Resumo\./),
+		).toContainText(brl(total(guide)));
+		await openExpenses(page, CLINIC.slug, `?month=${CURRENT_MONTH}`);
+		await expect(page.getByText(/só no caixa/i)).toHaveCount(0);
+	});
+
+	test("the first expense is in sight on opening a phone @phone-only", async ({
+		page,
+	}) => {
+		await openExpenses(page, CLINIC.slug);
+		const first = await recordRows(page).first().boundingBox();
+		expect(first?.y).toBeLessThan(560);
+		const labels = ["Despesas", "Pagas", "A pagar"];
+		const tops = await Promise.all(
+			labels.map(async (label) => (await figureOf(page, label).boundingBox())?.y),
+		);
+		expect(new Set(tops).size).toBe(1);
+	});
 
 	test("warns of overdue expenses of other months and filters by situation", async ({
 		page,
@@ -213,6 +253,82 @@ test.describe("in the workshop", () => {
 		await expect(row).toContainText(brl(25000));
 		await openExpenses(page, WORKSHOP, "?month=2027-06");
 		await expect(row).toHaveCount(0);
+	});
+
+	test("a new expense of zero is refused under the field; one recorded before is still edited", async ({
+		page,
+	}, testInfo) => {
+		await openExpenses(page, WORKSHOP);
+		await page.getByRole("button", { name: "Nova despesa" }).click();
+		const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+		await dialog.getByLabel("Descrição", { exact: true }).fill("Conta de Nada");
+		await dialog
+			.getByLabel("Categoria", { exact: true })
+			.selectOption("Limpeza e manutenção");
+		const amount = dialog.getByLabel("Valor", { exact: true });
+		await amount.fill("0,00");
+		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expectRefused(amount, "O valor da despesa deve ser maior que zero.");
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+		const name = ZERO_EXPENSES[testInfo.repeatEachIndex % ZERO_EXPENSES.length] ?? "";
+		await openExpenses(page, WORKSHOP, `?month=${ZERO_EXPENSES_MONTH}`);
+		const row = recordRows(page).filter({ hasText: name });
+		await row.getByRole("button", { name: `Editar ${name}` }).click();
+		const edit = page.getByRole("dialog", { name: "Editar despesa" });
+		await expect(edit.getByLabel("Valor", { exact: true })).toHaveValue("0,00");
+		await edit
+			.getByLabel("Vencimento", { exact: true })
+			.fill(`${ZERO_EXPENSES_MONTH}-20`);
+		await edit.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(edit).toBeHidden();
+		await expect(row).toContainText("20/08/2026");
+		await expect(row).toContainText(brl(0));
+	});
+
+	test("“este e os seguintes” with zero is refused under the field", async ({
+		page,
+	}, testInfo) => {
+		const name = uniqueName(testInfo, "Alarme");
+		await openExpenses(page, WORKSHOP);
+		await registerExpense(page, name, {
+			amount: "90,00",
+			due: "2027-03-20",
+			repeats: true,
+		});
+		const row = recordRows(page).filter({ hasText: name });
+		await row.getByRole("button", { name: `Editar ${name}` }).click();
+		const edit = page.getByRole("dialog", { name: "Editar despesa" });
+		await edit.getByLabel(/e os meses seguintes ainda não pagos$/).check();
+		const amount = edit.getByLabel("Valor", { exact: true });
+		await amount.fill("0,00");
+		await edit.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expectRefused(
+			amount,
+			"O valor de uma despesa que se repete deve ser maior que zero. Para zerar um mês, altere só ele.",
+		);
+	});
+
+	test("the last month of a new one offers the years around today, and back to the due date", async ({
+		page,
+	}) => {
+		await openExpenses(page, WORKSHOP);
+		await page.getByRole("button", { name: "Nova despesa" }).click();
+		const dialog = page.getByRole("dialog", { name: "Nova despesa" });
+		await dialog.getByLabel("Repete todo mês").check();
+		const years = monthField(dialog, "Último mês").getByRole("combobox", {
+			name: "Ano",
+		});
+		const offered = async () => {
+			const texts = await years.getByRole("option").allTextContents();
+			return texts.filter((text) => /^\d{4}$/.test(text));
+		};
+		expect([(await offered())[0], (await offered()).at(-1)]).toEqual(["2026", "2037"]);
+		await dialog.getByLabel("Vencimento", { exact: true }).fill("2024-06-10");
+		expect((await offered())[0]).toBe("2024");
+		// Half-way through typing a year, the list stays.
+		await dialog.getByLabel("Vencimento", { exact: true }).fill("0202-06-10");
+		expect((await offered())[0]).toBe("2026");
 	});
 
 	test("ending says how many go, how many are late or changed, and never deletes others", async ({

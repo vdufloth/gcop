@@ -10,10 +10,13 @@ import { FormField } from "../../../components/form-field.tsx";
 import { FormInput } from "../../../components/form-input.tsx";
 import { LimitedInput, LimitedTextarea } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
+import { monthsAround } from "../../../components/month-search.ts";
 import { MonthSelect } from "../../../components/month-select.tsx";
 import {
 	formatMonth,
 	type IsoDate,
+	isIsoDate,
+	isKnownMonth,
 	monthOf,
 	yearOf,
 } from "../../../core/domain/dates.ts";
@@ -128,9 +131,11 @@ export function ExpenseDialog({
 	const expense = "expense" in target ? target.expense : null;
 	const { today } = shown;
 	const [scope, setScope] = useState<EditScope>("this");
+	const firstDueDate = "newId" in target ? target.dueDate : target.expense.dueDate;
+	const [dueDate, setDueDate] = useState(firstDueDate);
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
-		const read = readExpenseFields(form);
+		const read = readExpenseFields(form, { isNew: expense === null });
 		if ("problems" in read) return { fields: read.problems };
 		const result =
 			"expense" in target
@@ -155,7 +160,7 @@ export function ExpenseDialog({
 			title={expense ? "Editar despesa" : "Nova despesa"}
 			exits={exitsOf(expense, onExit)}
 			check={(form) => {
-				const read = readExpenseFields(form);
+				const read = readExpenseFields(form, { isNew: expense === null });
 				return "problems" in read ? read.problems : {};
 			}}
 			onSubmit={submit}
@@ -166,10 +171,11 @@ export function ExpenseDialog({
 			<CommonFields
 				expense={expense}
 				chart={chart}
-				dueDate={expense?.dueDate ?? ("newId" in target ? target.dueDate : today)}
+				dueDate={firstDueDate}
+				onDueDate={setDueDate}
 				scope={scope}
 			/>
-			{expense ? null : <NewOnlyFields today={today} />}
+			{expense ? null : <NewOnlyFields today={today} dueDate={dueDate} />}
 		</FormDialog>
 	);
 }
@@ -222,11 +228,14 @@ function CommonFields({
 	expense,
 	chart,
 	dueDate,
+	onDueDate,
 	scope,
 }: {
 	expense: ExpenseView | null;
 	chart: ChartGroup[];
 	dueDate: IsoDate;
+	/** Told what is typed, valid or not. */
+	onDueDate: (typed: string) => void;
 	scope: EditScope;
 }) {
 	return (
@@ -274,6 +283,7 @@ function CommonFields({
 					name="dueDate"
 					type="date"
 					defaultValue={dueDate}
+					onChange={(event) => onDueDate(event.currentTarget.value)}
 					required
 					data-missing="Informe o vencimento."
 				/>
@@ -291,9 +301,13 @@ function CommonFields({
 }
 
 /** "Repete todo mês" (with an optional last month) and "Já está paga". */
-function NewOnlyFields({ today }: { today: IsoDate }) {
+function NewOnlyFields({ today, dueDate }: { today: IsoDate; dueDate: string }) {
 	const [repeats, setRepeats] = useState(false);
 	const [paid, setPaid] = useState(false);
+	const currentMonth = monthOf(today);
+	// Typing a year goes through others ("0202"): only a month the app knows counts.
+	const typedMonth = isIsoDate(dueDate) ? monthOf(dueDate) : "";
+	const dueMonth = isKnownMonth(typedMonth) ? typedMonth : currentMonth;
 	return (
 		<>
 			<label className="flex min-h-10 shrink-0 items-start gap-3 text-sm">
@@ -307,8 +321,9 @@ function NewOnlyFields({ today }: { today: IsoDate }) {
 				<span>
 					Repete todo mês
 					<span className="block text-muted-foreground">
-						Cria uma despesa por mês, no mesmo dia, até o último mês ou, sem ele, até
-						dezembro do ano que vem.
+						Cria uma despesa por mês, no mesmo dia, até dezembro do ano que vem ou até o
+						último mês, se vier antes. Depois disso, use “Gerar até” no fluxo de caixa
+						ou no Resumo.
 					</span>
 				</span>
 			</label>
@@ -319,7 +334,8 @@ function NewOnlyFields({ today }: { today: IsoDate }) {
 						label="Último mês"
 						name="endMonth"
 						optional
-						fallbackYear={yearOf(monthOf(today))}
+						range={monthsAround(currentMonth, dueMonth)}
+						fallbackYear={yearOf(currentMonth)}
 					/>
 				</FormField>
 			) : null}

@@ -2,11 +2,21 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { shortMonth } from "../../../components/month-labels.ts";
-import { STICKY_FIRST, WideTableFrame } from "../../../components/wide-table.tsx";
+import {
+	FORECAST_CELL,
+	STICKY_FIRST,
+	WideTableFrame,
+} from "../../../components/wide-table.tsx";
 import { formatMonth, type YearMonth } from "../../../core/domain/dates.ts";
 import { type Cents, formatAmount } from "../../../core/domain/money.ts";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
-import type { DisplayRow, RowStyle } from "./-cash-flow-rows.ts";
+import {
+	type DisplayRow,
+	hasReceivable,
+	RECEIVABLE_NOTE,
+	type RowStyle,
+	totalNote,
+} from "./-cash-flow-rows.ts";
 
 const ROW_LOOK: Record<RowStyle, string> = {
 	section: "bg-muted/60 text-xs font-semibold text-muted-foreground",
@@ -34,7 +44,7 @@ export function RowLabel({
 		<button
 			type="button"
 			aria-expanded={row.toggle.open}
-			className="-my-1 flex min-h-9 w-full items-center gap-1 text-left hover:underline"
+			className="-my-1 flex min-h-9 w-full items-center max-xl:min-h-11 gap-1 text-left hover:underline"
 			onClick={() => onToggle(key)}
 		>
 			<Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -43,10 +53,10 @@ export function RowLabel({
 	);
 }
 
-function Amount({ cents }: { cents: Cents }) {
+function Amount({ cents, forecast = false }: { cents: Cents; forecast?: boolean }) {
 	if (cents === 0) return <span className="text-muted-foreground">—</span>;
 	return (
-		<span className={cents < 0 ? "text-urgency-overdue" : ""}>
+		<span className={cents < 0 && !forecast ? "text-urgency-overdue" : ""}>
 			{formatAmount(cents)}
 		</span>
 	);
@@ -65,11 +75,11 @@ function Cell({
 	cents: Cents;
 	forecast: boolean;
 }) {
-	const look = `px-2 py-2 text-right whitespace-nowrap ${forecast ? "bg-muted/20" : ""}`;
+	const look = `px-1.5 py-2 text-right whitespace-nowrap ${forecast ? FORECAST_CELL : ""}`;
 	if (!row.categoryId || cents === 0) {
 		return (
 			<td className={look}>
-				<Amount cents={cents} />
+				<Amount cents={cents} forecast={forecast} />
 			</td>
 		);
 	}
@@ -88,10 +98,24 @@ function Cell({
 	);
 }
 
+function legend(flow: CashFlowYear): string {
+	return [
+		"Valores em R$. Até o mês atual, o que entrou e o que foi pago (pela data do pagamento).",
+		flow.forecast.includes(true)
+			? "Os meses em itálico são previsão: as despesas que vencem neles. O total do ano soma também esses meses."
+			: null,
+		"Comissões e material, como no Resumo mensal.",
+		hasReceivable(flow) ? RECEIVABLE_NOTE : null,
+		"Clique no valor de uma categoria para ver as despesas.",
+	]
+		.filter(Boolean)
+		.join(" ");
+}
+
 /**
  * Wide screens: the year as a grid, one row per line of the cash flow and one
  * column per month, with the year's total last. Months ahead of the current
- * one are shaded: a forecast. A category's amount opens its expenses of that
+ * one are grey: a forecast, which the year's total says it includes. A category's amount opens its expenses of that
  * month.
  */
 export function CashFlowGrid({
@@ -106,6 +130,7 @@ export function CashFlowGrid({
 	onToggle: (key: string) => void;
 }) {
 	const legendId = useId();
+	const note = totalNote(flow);
 	return (
 		<WideTableFrame>
 			<table
@@ -122,7 +147,7 @@ export function CashFlowGrid({
 							<th
 								key={month}
 								scope="col"
-								className={`px-2 py-2 text-right font-medium ${flow.forecast[at] ? "bg-muted/20" : ""}`}
+								className={`px-1.5 py-2 text-right font-medium ${flow.forecast[at] ? FORECAST_CELL : ""}`}
 							>
 								<abbr title={formatMonth(month)} className="no-underline">
 									{shortMonth(month)}
@@ -132,8 +157,13 @@ export function CashFlowGrid({
 								) : null}
 							</th>
 						))}
-						<th scope="col" className="px-2 py-2 text-right font-medium">
+						<th scope="col" className="px-1.5 py-2 text-right font-medium">
 							Total
+							{note ? (
+								<span className="block text-[0.65rem] font-normal whitespace-nowrap">
+									{note}
+								</span>
+							) : null}
 						</th>
 					</tr>
 				</thead>
@@ -158,7 +188,7 @@ export function CashFlowGrid({
 								/>
 							))}
 							{row.cells ? (
-								<td className="px-2 py-2 text-right whitespace-nowrap">
+								<td className="px-1.5 py-2 text-right whitespace-nowrap">
 									{row.totalCents === null ? null : <Amount cents={row.totalCents} />}
 								</td>
 							) : null}
@@ -167,10 +197,7 @@ export function CashFlowGrid({
 				</tbody>
 			</table>
 			<p id={legendId} className="px-3 py-2 text-xs text-muted-foreground">
-				Valores em R$. Até o mês atual, o que entrou e o que foi pago (pela data do
-				pagamento); nos meses em cinza, previsão das despesas que vencem neles.
-				Comissões e material, como no Resumo mensal. Clique no valor de uma categoria
-				para ver as despesas.
+				{legend(flow)}
 			</p>
 		</WideTableFrame>
 	);

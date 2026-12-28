@@ -66,10 +66,29 @@ function section(key: string, label: string): DisplayRow {
 	return { key, label, style: "section", cells: null, totalCents: null };
 }
 
+/** Whether the year has any open charge to show. */
+export function hasReceivable(flow: Pick<CashFlowYear, "receivable">): boolean {
+	return flow.receivable.cells.some((cell) => cell !== 0);
+}
+
+/** What "A receber" is and why it is in no sum. */
+export const RECEIVABLE_NOTE =
+	"“A receber” são as cobranças em aberto de atendimentos e de outras receitas, só para referência: não entram no saldo, no acumulado nem no total. As atrasadas e as de meses passados aparecem no mês atual; as futuras, no mês da data.";
+
+/**
+ * How much of the year's total is still a forecast, for the total's header.
+ *
+ * Example: in March 2027, `totalNote(flow2027)` → `"com previsão"`; a past year → `null`.
+ */
+export function totalNote({ forecast }: Pick<CashFlowYear, "forecast">): string | null {
+	if (!forecast.includes(true)) return null;
+	return forecast.includes(false) ? "com previsão" : "previsão";
+}
+
 /**
  * The rows of the cash flow, in order: money in (opening by payment method),
  * money out (transfers, then each group opening into its categories), the
- * balance, the running total and two lines for reference. "Geral" opens every
+ * balance, the running total and the lines for reference. "Geral" opens every
  * group; "Por grupo" opens only the ones in `opened`.
  *
  * Example: `displayRows(flow, "groups", new Set(["inflows"]))`.
@@ -106,6 +125,15 @@ export function displayRows(
 			totalCents: null,
 		},
 	];
+	if (hasReceivable(flow)) {
+		// Without a total: it is never part of one.
+		rows.push(
+			lineRow(flow.receivable, "note", {
+				label: "A receber (não entra no saldo)",
+				totalCents: null,
+			}),
+		);
+	}
 	if (flow.unpaid.cells.some((cell) => cell !== 0)) {
 		rows.push(
 			lineRow(flow.unpaid, "note", { label: "Ainda a pagar (não entra no saldo)" }),

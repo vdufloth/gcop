@@ -59,6 +59,14 @@ export const expenseAmount = moneyCents("Informe o valor.").nonnegative(
 	"O valor não pode ser negativo.",
 );
 
+/**
+ * The amount of an expense being created: never zero. One already recorded with
+ * zero can still be edited and paid, hence `expenseAmount`.
+ */
+export const newExpenseAmount = moneyCents("Informe o valor.").positive(
+	"O valor da despesa deve ser maior que zero.",
+);
+
 /** A paid date: optional on create ("" and null: not paid). */
 const optionalPaidDate = z
 	.union([isoDate, z.literal("")])
@@ -86,6 +94,7 @@ export const listExpensesInput = z
 	.default({ basis: "due" });
 export const createExpenseInput = expenseFields.extend({
 	id: clientId,
+	amountCents: newExpenseAmount,
 	paidDate: optionalPaidDate,
 });
 export const updateExpenseInput = expenseFields.extend({
@@ -132,6 +141,8 @@ export interface ExpenseTotals {
 	paidCents: Cents;
 	/** Due and not paid yet, overdue included. */
 	openCents: Cents;
+	/** Of the total, what is of "só no caixa" groups: not in the Resumo's profit. */
+	cashOnlyCents: Cents;
 }
 
 export interface ExpenseMonth {
@@ -151,11 +162,13 @@ export interface ExpenseMonth {
 export function expenseTotals(expenses: readonly ExpenseView[]): ExpenseTotals {
 	const paid = expenses.filter((expense) => expense.status === "paid");
 	const open = expenses.filter((expense) => expense.status !== "paid");
+	const cashOnly = expenses.filter((expense) => expense.groupKind === "cash_only");
 	return {
 		count: expenses.length,
 		totalCents: sumCents(expenses.map((expense) => expense.amountCents)),
 		paidCents: sumCents(paid.map((expense) => expense.amountCents)),
 		openCents: sumCents(open.map((expense) => expense.amountCents)),
+		cashOnlyCents: sumCents(cashOnly.map((expense) => expense.amountCents)),
 	};
 }
 

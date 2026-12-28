@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { overpaidNote } from "../../../components/appointment-list.tsx";
 import { BackLink } from "../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../components/clinic-not-found.tsx";
+import { ExtendSeries } from "../../../components/extend-series.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
@@ -82,6 +83,11 @@ function MonthDetail() {
 					fica fora do total do ano.
 				</p>
 			) : null}
+			<ExtendSeries
+				clinic={clinic}
+				missing={statement.missingRecurring}
+				period="deste mês"
+			/>
 			<StatCards
 				cards={[
 					{ label: "Faturamento", valueCents: summary.invoicedCents },

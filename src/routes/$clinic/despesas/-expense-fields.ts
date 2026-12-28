@@ -36,10 +36,18 @@ export const EXPENSE_FIELD_IDS = {
 	notes: "expense-notes",
 };
 
+/** A new expense is never of zero; one recorded so before can still be edited. */
+function amountProblem(amountCents: Cents | null, typed: string, isNew: boolean) {
+	if (typed === "") return "Informe o valor.";
+	if (amountCents === null) return INVALID_AMOUNT;
+	return isNew && amountCents === 0 && "O valor da despesa deve ser maior que zero.";
+}
+
 /** What is wrong with the fields, all of it, by the control's id. */
 function problemsOf(
 	fields: Omit<NewExpenseFields, "amountCents"> & { amountCents: Cents | null },
 	typedAmount: string,
+	isNew: boolean,
 ): FieldErrors {
 	const { dueDate, endMonth, paidDate } = fields;
 	const isDueRight = isIsoDate(dueDate);
@@ -48,9 +56,7 @@ function problemsOf(
 	const problems = {
 		"expense-description": fields.description === "" && "Informe a descrição.",
 		"expense-category": fields.categoryId === "" && "Escolha a categoria.",
-		"expense-amount":
-			fields.amountCents === null &&
-			(typedAmount === "" ? "Informe o valor." : INVALID_AMOUNT),
+		"expense-amount": amountProblem(fields.amountCents, typedAmount, isNew),
 		"expense-due": !isDueRight && "Informe o vencimento.",
 		"expense-end": endsBefore && "O último mês não pode ser anterior ao do vencimento.",
 		"expense-paid":
@@ -65,12 +71,13 @@ function problemsOf(
 
 /**
  * The fields as typed, or the message of each one that is wrong (shown under
- * it, in Portuguese).
+ * it, in Portuguese). `isNew`: being created, not edited.
  *
- * Example: `readExpenseFields(form)` → `{ fields: { description: "Aluguel", ... } }`.
+ * Example: `readExpenseFields(form, { isNew: true })` → `{ fields: { description: "Aluguel", ... } }`.
  */
 export function readExpenseFields(
 	form: FormData,
+	{ isNew }: { isNew: boolean },
 ): { fields: NewExpenseFields } | { problems: FieldErrors } {
 	const text = (name: string) => String(form.get(name) ?? "").trim();
 	const amountCents = readMoney(text("amount"));
@@ -83,7 +90,7 @@ export function readExpenseFields(
 		endMonth: text("endMonth") as YearMonth | "",
 		paidDate: form.get("paid") === "on" ? text("paidDate") : null,
 	};
-	const problems = problemsOf({ ...fields, amountCents }, text("amount"));
+	const problems = problemsOf({ ...fields, amountCents }, text("amount"), isNew);
 	if (amountCents === null || Object.keys(problems).length > 0) return { problems };
 	return { fields: { ...fields, amountCents } };
 }

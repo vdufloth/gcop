@@ -98,7 +98,10 @@ test.describe("axe", () => {
 			`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
 			report,
 			`${HOME}/despesas`,
+			`${HOME}/despesas?month=2027-02`,
 			`${HOME}/fluxo-de-caixa`,
+			`${HOME}/fluxo-de-caixa?month=2027-04&view=all`,
+			`${HOME}/resumo?year=2029`,
 			`${HOME}/resumo`,
 			`${HOME}/resumo/${CURRENT_MONTH}`,
 			`${HOME}/configuracoes`,
@@ -122,6 +125,17 @@ test.describe("axe", () => {
 			);
 			expect(await axeViolations(page), name).toEqual([]);
 		}
+	});
+
+	test("an inactive tab under the finger keeps a readable colour @phone-only", async ({
+		page,
+	}) => {
+		await page.goto(`${HOME}/configuracoes`);
+		await screenReady(page);
+		const tab = page.getByRole("tab", { selected: false }).first();
+		await tab.hover();
+		expect(await tab.evaluate((node) => node.matches(":hover"))).toBe(true);
+		expect(await axeViolations(page)).toEqual([]);
 	});
 
 	test("open dialogs, the 'Mais' sheet and the not-found page @phone", async ({
@@ -213,6 +227,7 @@ test.describe("axe in every theme", () => {
 				`${HOME}/retornos`,
 				`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
 				`${HOME}/resumo`,
+				`${HOME}/fluxo-de-caixa`,
 				`${HOME}/configuracoes`,
 			]) {
 				await expectAccessible(page, path, theme.id);

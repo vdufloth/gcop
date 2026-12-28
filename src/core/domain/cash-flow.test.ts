@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addCells, cashFlowMonth, expenseCells, runningTotal } from "./cash-flow.ts";
+import {
+	addCells,
+	cashFlowMonth,
+	expenseCells,
+	receivableCells,
+	runningTotal,
+} from "./cash-flow.ts";
 
 const MONTHS = ["2027-02", "2027-03", "2027-04"];
 
@@ -61,5 +67,29 @@ describe("addCells and runningTotal", () => {
 		).toEqual([11, 22]);
 		expect(addCells([], 2)).toEqual([0, 0]);
 		expect(runningTotal([5, -10, 20])).toEqual([5, -5, 15]);
+	});
+});
+
+describe("receivableCells", () => {
+	const YEAR = Array.from(
+		{ length: 12 },
+		(_, at) => `2027-${String(at + 1).padStart(2, "0")}`,
+	);
+	const charges = [
+		{ date: "2025-11-30", amountCents: 1 },
+		{ date: "2027-01-20", amountCents: 20 },
+		{ date: "2027-03-31", amountCents: 300 },
+		{ date: "2027-05-01", amountCents: 4000 },
+		{ date: "2028-01-01", amountCents: 50_000 },
+	];
+
+	it("puts what is past in the current month and what is ahead in its own", () => {
+		expect(receivableCells(charges, YEAR, "2027-03")).toEqual([
+			0, 0, 321, 0, 4000, 0, 0, 0, 0, 0, 0, 0,
+		]);
+	});
+
+	it("leaves out what falls in another year than the one shown", () => {
+		expect(receivableCells(charges, YEAR, "2028-02")).toEqual(YEAR.map(() => 0));
 	});
 });

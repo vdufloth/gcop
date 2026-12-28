@@ -12,6 +12,7 @@ import {
 	endExpenseSeries,
 	extendExpenseSeries,
 	listOpenExpensesOfSeries,
+	missingRecurring,
 	updateExpenseSeries,
 } from "./expense-series.ts";
 import { deleteExpense, payExpense, updateExpense } from "./expenses.ts";
@@ -102,6 +103,49 @@ describe("updateExpenseSeries", () => {
 			["2027-03", "2027-03-05", 150_000],
 			["2027-04", "2027-04-10", 100_000],
 		]);
+	});
+});
+
+describe("a recurring expense of zero", () => {
+	const change = (id: string, amountCents: number, version = 1) => ({
+		id,
+		version,
+		fromMonth: "2027-04",
+		description: "Aluguel Exemplo",
+		amountCents,
+		dueDay: 10,
+	});
+
+	it("is refused when new, and as a change of one that is not of zero", async () => {
+		const series = { amountCents: 0, startMonth: "2027-03" };
+		await expect(seedRecurringExpense(app, context, series)).rejects.toThrow(
+			"O valor da despesa deve ser maior que zero.",
+		);
+		const id = await seedRecurringExpense(app, context, {
+			...series,
+			amountCents: 100,
+		});
+		const categoryId = await categoryNamed(app, context, "Aluguel e condomínio");
+		await expect(
+			updateExpenseSeries(app.repos, context, { ...change(id, 0), categoryId }),
+		).rejects.toThrow("Para zerar um mês, altere só ele.");
+		expect((await expenseOfMonth(app, context, id, "2027-05")).amountCents).toBe(100);
+		// One month alone may be free.
+		const may = await expenseOfMonth(app, context, id, "2027-05");
+		await updateExpense(app.repos, context, { ...may, amountCents: 0 });
+		expect((await expenseOfMonth(app, context, id, "2027-05")).amountCents).toBe(0);
+	});
+
+	it("goes on being edited and generated when recorded before", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-03",
+		});
+		await app.repos.expenseSeries.update(context.clinic.id, id, { amountCents: 0 }, 1);
+		const categoryId = await categoryNamed(app, context, "Aluguel e condomínio");
+		await updateExpenseSeries(app.repos, context, { ...change(id, 0, 2), categoryId });
+		await extendExpenseSeries(app.repos, context, { until: "2029-12" });
+		expect((await expenseOfMonth(app, context, id, "2029-12")).amountCents).toBe(0);
 	});
 });
 
@@ -258,5 +302,84 @@ describe("extendExpenseSeries", () => {
 		await expect(
 			extendExpenseSeries(app.repos, context, { until: "2032-04" }),
 		).rejects.toThrow("Gere no máximo até fevereiro de 2032.");
+	});
+});
+
+describe("missingRecurring", () => {
+	const TODAY = "2027-03-15";
+	const missingIn = async (from: string, to: string) =>
+		missingRecurring(
+			await app.repos.expenseSeries.list(context.clinic.id),
+			{ from, to },
+			TODAY,
+		);
+
+	it("offers the December of the year, or the last month the app generates", async () => {
+		await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+		});
+		expect(await missingIn("2028-01", "2028-12")).toBeNull();
+		expect(await missingIn("2029-01", "2029-12")).toEqual({
+			extendTo: "2029-12",
+			limit: null,
+		});
+		expect(await missingIn("2029-05", "2029-05")).toEqual({
+			extendTo: "2029-12",
+			limit: null,
+		});
+		const last = { extendTo: "2032-02", limit: "2032-02" };
+		expect(await missingIn("2032-01", "2032-12")).toEqual(last);
+		expect(await missingIn("2032-02", "2032-02")).toEqual({ ...last, limit: null });
+		expect(await missingIn("2032-03", "2032-03")).toEqual({ ...last, extendTo: null });
+		expect(await missingIn("2035-01", "2035-12")).toEqual({ ...last, extendTo: null });
+
+		// What it offers is what "Gerar até" accepts, and nothing more is offered after.
+		await extendExpenseSeries(app.repos, context, { until: "2032-02" });
+		expect(await missingIn("2032-02", "2032-02")).toBeNull();
+		expect(await missingIn("2032-01", "2032-12")).toEqual({ ...last, extendTo: null });
+	});
+
+	it("promises the whole period when nothing goes on past the last month generated", async () => {
+		for (const endMonth of ["2032-01", "2032-02"]) {
+			await seedRecurringExpense(app, context, {
+				amountCents: 100,
+				startMonth: "2027-01",
+				endMonth,
+			});
+		}
+		const complete = { extendTo: "2032-02", limit: null };
+		expect(await missingIn("2032-01", "2032-12")).toEqual(complete);
+		await extendExpenseSeries(app.repos, context, { until: "2032-02" });
+		expect(await missingIn("2032-01", "2032-12")).toBeNull();
+
+		await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+			endMonth: "2032-03",
+		});
+		expect(await missingIn("2032-01", "2032-12")).toEqual({
+			...complete,
+			limit: "2032-02",
+		});
+	});
+
+	it("says nothing of one that ends before the period, or starts after it", async () => {
+		await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+			endMonth: "2029-06",
+		});
+		await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2031-01",
+		});
+		expect(await missingIn("2029-06", "2029-06")).not.toBeNull();
+		expect(await missingIn("2029-07", "2029-07")).toBeNull();
+		expect(await missingIn("2030-01", "2030-12")).toBeNull();
+		expect(await missingIn("2031-01", "2031-12")).toEqual({
+			extendTo: "2031-12",
+			limit: null,
+		});
 	});
 });

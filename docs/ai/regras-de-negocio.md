@@ -119,7 +119,8 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
   O pagador é um cadastro; o formulário também aceita o nome de um novo, criado na
   mesma transação (nome repetido é recusado).
 - **A receber:** sem `date`, com `expected_date` obrigatória. Não entra em Recebido,
-  imposto, comissão, lucro nem no fluxo de caixa, nem como previsão: `list` e
+  imposto, comissão, lucro nem em saldo ou total do fluxo de caixa (que a mostra à
+  parte, em "A receber"): `list` e
   `listForStatement` só devolvem o que chegou, e o que falta chegar tem consulta e tipo
   próprios (`listExpectedRevenue`: atrasados primeiro, com o total). **Atrasada** é a
   prevista para antes de hoje.
@@ -236,7 +237,8 @@ Casos de uso (`core/use-cases/summaries.ts`):
   até o atual** (`totalsThrough` diz até qual), coluna por coluna, inclusive repasse
   por parceiro e em aberto (`sumSummaries`). Ano passado: os doze meses. Ano que
   ainda não começou: tudo previsão e **nenhum total** (`totals: null`). O detalhe de
-  um mês futuro também vem marcado (`MonthStatement.forecast`).
+  um mês futuro também vem marcado (`MonthStatement.forecast`). `missingRecurring` diz,
+  no ano e no mês, se faltam despesas recorrentes por gerar.
 - `getMonthStatement`: o detalhe do mês — o mesmo resumo e mais: recebido por
   origem (`receivedBySource`: atendimentos e outras receitas, pela data do
   pagamento), quantas notas (`invoiceCount`), valor dos atendimentos por procedimento (`billedByProcedure`; atendimentos sem
@@ -288,7 +290,12 @@ período e valor digitado por mês). Agora cada saída é um registro, como em c
 pagar.
 
 - **Campos:** descrição (até 120), categoria do plano de contas (obrigatória, ativa),
-  valor em centavos (≥ 0), vencimento, "pago em" (vazio = a pagar) e observações.
+  valor em centavos, vencimento, "pago em" (vazio = a pagar) e observações.
+- **Valor zero** é recusado em despesa **nova**, avulsa ou recorrente
+  (`newExpenseAmount`). As gravadas com zero antes dessa regra continuam editáveis e
+  pagáveis, com ou sem outro valor, e editar **um** mês para zero é aceito
+  (`expenseAmount`). "Este e os seguintes" recusa zero, a não ser que a recorrência já
+  fosse de zero (`assertSeriesAmount`); essa continua editável e "Gerar até" a estende.
 - **Situação** (`expenseStatus`): paga (tem "pago em"); vencida (a pagar, vencimento
   antes de hoje); a pagar. "Pago em" fica entre 01/01/2000 e hoje.
 - **Criar** (`createExpense`): idempotente pelo id do formulário; pode nascer paga.
@@ -298,7 +305,8 @@ pagar.
 - **Editar** (`updateExpense`, com `version`) e **excluir** (`deleteExpense`). Excluir
   uma paga muda o caixa do mês em que foi paga (a tela avisa).
 - **Lista do mês** (`listExpenses`): despesas que vencem no mês, por vencimento, com
-  totais (pagas, a pagar) e as **vencidas de outros meses** (quantas, quanto, a mais
+  totais (pagas, a pagar e quanto é "só no caixa", `cashOnlyCents`: o total menos isso
+  é o "(−) Despesas" do Resumo do mês) e as **vencidas de outros meses** (quantas, quanto, a mais
   antiga), que a tela avisa no topo.
 
 ### Recorrência — `core/domain/expense-series.ts`, `core/use-cases/expense-series.ts`
@@ -324,8 +332,14 @@ pagar.
 - **Gerar até** (`extendExpenseSeries`): gera os meses que faltam até um mês (no máximo
   o mês anterior ao da data mais distante que um registro aceita, `latestExtendMonth`:
   toda despesa gerada continua editável) das recorrências que ainda não chegaram lá; mês já gerado, ou
-  excluído de propósito, não volta. É um botão do fluxo de caixa: nada é gravado ao
-  abrir uma tela.
+  excluído de propósito, não volta. É um botão do fluxo de caixa e do Resumo (ano e
+  mês): nada é gravado ao abrir uma tela.
+- **O que falta gerar** (`missingRecurring`): num ano ou mês em que alguma recorrência
+  ainda ativa não foi gerada, a tela avisa. `extendTo` é até onde o botão vai: dezembro
+  daquele ano ou, se passa do limite, o último mês permitido (em 15/03/2027, fevereiro
+  de 2032); nulo quando gerar não acrescentaria nada ao período. `limit` vem preenchido
+  só quando alguma recorrência ainda tem mês do período depois do limite: esses
+  continuarão faltando.
 
 ### Plano de contas — `core/domain/chart-of-accounts.ts`, `core/use-cases/expense-categories.ts`
 
@@ -351,8 +365,16 @@ O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa 
 - **Saldo do mês** = entradas − saídas, e o **acumulado no ano**.
 - **Imposto das notas do mês anterior**: o que vence no mês (janeiro lê dezembro).
   Referência, não soma (a guia paga é lançada como despesa do grupo Impostos).
-- Mês depois do atual é previsão. `extendUntil` diz se há recorrência que ainda não
-  chega ao fim do ano mostrado (a tela oferece "Gerar até").
+- **A receber** (`receivableCells`): as cobranças em aberto (o que falta de cada
+  atendimento e as outras receitas a receber, as mesmas de "Cobranças em aberto" no
+  Início). É **só referência**: fora das entradas, do saldo, do acumulado e de todo
+  total. O mês de cada uma vem da data que o app tem, a do atendimento ou a prevista da
+  outra receita: data em mês **futuro**, naquele mês; data no mês atual ou **antes**
+  dele (o atendimento já feito e ainda não pago, a receita atrasada), no **mês atual**,
+  porque o dinheiro que não entrou não pode mais entrar num mês passado. Ano passado
+  não mostra nada; o que é de outro ano aparece no ano dele.
+- Mês depois do atual é previsão, e o total de um ano com meses futuros os inclui (a
+  tela diz "com previsão"). Recorrências que faltam: `missingRecurring`, acima.
 
 ### Migração dos custos fixos — `core/domain/fixed-cost-conversion.ts`, `core/use-cases/expense-migration.ts`
 

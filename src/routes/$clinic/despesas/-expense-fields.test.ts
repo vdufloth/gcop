@@ -7,6 +7,8 @@ function form(values: Record<string, string>): FormData {
 	return data;
 }
 
+const read = (data: FormData) => readExpenseFields(data, { isNew: true });
+
 const filled = {
 	description: "Aluguel",
 	categoryId: "cat-1",
@@ -17,7 +19,7 @@ const filled = {
 
 describe("readExpenseFields", () => {
 	it("reads a one-off expense", () => {
-		expect(readExpenseFields(form(filled))).toEqual({
+		expect(read(form(filled))).toEqual({
 			fields: {
 				description: "Aluguel",
 				categoryId: "cat-1",
@@ -32,7 +34,7 @@ describe("readExpenseFields", () => {
 	});
 
 	it("reads a recurring, already paid expense", () => {
-		const read = readExpenseFields(
+		const result = read(
 			form({
 				...filled,
 				repeats: "on",
@@ -41,7 +43,7 @@ describe("readExpenseFields", () => {
 				paidDate: "2027-03-09",
 			}),
 		);
-		expect(read).toMatchObject({
+		expect(result).toMatchObject({
 			fields: { repeats: true, endMonth: "2027-12", paidDate: "2027-03-09" },
 		});
 	});
@@ -54,7 +56,7 @@ describe("readExpenseFields", () => {
 			dueDate: "",
 			paid: "on",
 		};
-		expect(readExpenseFields(form({ ...filled, ...blank }))).toEqual({
+		expect(read(form({ ...filled, ...blank }))).toEqual({
 			problems: {
 				"expense-description": "Informe a descrição.",
 				"expense-category": "Escolha a categoria.",
@@ -66,16 +68,24 @@ describe("readExpenseFields", () => {
 	});
 
 	it("tells an amount that is not one from a blank one", () => {
-		expect(readExpenseFields(form({ ...filled, amount: "abc" }))).toEqual({
+		expect(read(form({ ...filled, amount: "abc" }))).toEqual({
 			problems: { "expense-amount": "Valor inválido. Use um número como 150,00." },
 		});
 	});
 
+	it("refuses zero in a new expense, not in one being edited", () => {
+		const zero = form({ ...filled, amount: "0,00" });
+		expect(read(zero)).toEqual({
+			problems: { "expense-amount": "O valor da despesa deve ser maior que zero." },
+		});
+		expect(readExpenseFields(zero, { isNew: false })).toMatchObject({
+			fields: { amountCents: 0 },
+		});
+	});
+
 	it("refuses an end before the first month", () => {
-		const read = readExpenseFields(
-			form({ ...filled, repeats: "on", endMonth: "2027-02" }),
-		);
-		expect(read).toEqual({
+		const result = read(form({ ...filled, repeats: "on", endMonth: "2027-02" }));
+		expect(result).toEqual({
 			problems: {
 				"expense-end": "O último mês não pode ser anterior ao do vencimento.",
 			},

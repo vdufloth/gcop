@@ -57,7 +57,8 @@ Comum a todas as telas (fase 9.2a):
   esmaecido e seta no lado que ainda tem abas.
 - **Escolha de mês:** duas listas, mês em português e ano (2000 a 2099), em vez do
   campo de mês do navegador (`MonthSelect`); nos seletores de mês das listas, com as
-  setas de mês anterior e próximo ao lado.
+  setas de mês anterior e próximo ao lado. Nos diálogos de despesa a lista de anos é curta
+  (do ano passado, ou do ano do vencimento, a dez anos à frente).
 - **Textos com limite** (nomes 120, textos 2000, categoria 60): contador perto do
   limite; passou, o campo fica inválido e salvar responde com a mensagem do caso de
   uso. O campo não corta o que foi digitado ou colado.
@@ -488,15 +489,18 @@ o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com
 - Aviso no topo quando há **despesas vencidas em outros meses** (quantas e quanto),
   com o link "Ver a mais antiga, de <mês>" (abre aquele mês filtrado por vencidas).
 - Três cartões: despesas (vencendo no mês), pagas e a pagar; com filtro, somam só o
-  filtrado.
+  filtrado. No celular são uma caixa só, baixa, e a descrição da tela some: a lista
+  começa logo.
+- Despesa de grupo "só no caixa" leva a etiqueta **"Só no caixa"**, e a frase abaixo dos
+  totais diz quanto do total não desconta do lucro do Resumo.
 - Lista do mês por vencimento: tabela a partir de `lg` (vencimento, descrição com o
   ícone de "repete todo mês", categoria e grupo, situação, pago em, valor, ações),
   cartões abaixo; rolagem infinita como as outras listas. Ações: "Pagar" (só nas não
   pagas) e o lápis.
 - **Nova despesa / Editar** (`-expense-dialog.tsx`): descrição, categoria, valor,
   vencimento e observações. Só na nova: "Repete todo mês" (com "Último mês"
-  opcional: gera uma despesa por mês no mesmo dia, até dezembro do ano que vem sem
-  último mês) e "Já está paga" / "A primeira já está paga" com a data. Numa despesa
+  opcional: gera uma despesa por mês no mesmo dia, até dezembro do ano que vem ou até o
+  último mês, se vier antes; depois disso, "Gerar até") e "Já está paga" / "A primeira já está paga" com a data. Numa despesa
   recorrente, a edição pergunta **"Só <mês>"** ou **"<mês> e os meses seguintes ainda
   não pagos"**. Saídas: "Desfazer pagamento…" (paga; avisa que o valor pago continua), "Encerrar recorrência…"
   (escolhe o mês a partir do qual deixa de acontecer; as não pagas dali em diante
@@ -516,23 +520,30 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   pagamento); **Saídas** — "Repasses a parceiros" (abre em comissões e material) e
   cada grupo do plano com movimento no ano (abre nas categorias); "Total de saídas",
   "Saldo do mês", "Acumulado no ano"; "Ainda a pagar (não entra no saldo)" quando há
-  despesa vencendo até o mês atual sem pagamento; "Imposto das notas do mês
+  despesa vencendo até o mês atual sem pagamento; "A receber (não entra no saldo)", antes
+  dela, quando há cobrança em aberto no ano, sem valor na coluna do total e com a regra
+  explicada na legenda; "Imposto das notas do mês
   anterior (referência)".
 - **"Por grupo | Geral"**: grupos fechados (cada um abre com um toque, `aria-expanded`)
   ou todos abertos. Fechar um grupo no Geral volta a "Por grupo" com os outros
   abertos. Voltar à tela reencontra os grupos abertos.
 - **Telas largas (a partir de `xl`):** grade linha × 12 meses + total do ano
   (`-cash-flow-grid.tsx`), fora das margens; valores sem "R$", zero como "—",
-  negativos em vermelho; meses de previsão sombreados, com "previsão" no cabeçalho.
+  negativos em vermelho; meses de previsão com fundo, em cinza e itálico, sem vermelho, com
+  "previsão" no cabeçalho; a coluna Total diz "com previsão" quando soma meses futuros.
   O valor de uma categoria é um link para Despesas daquele mês e categoria, como o
   fluxo de caixa conta (`basis=cash`: a despesa paga em outro mês que o do
   vencimento aparece no mês do pagamento).
-- **Abaixo de `xl`:** um mês por vez (`-cash-flow-month.tsx`): seletor de mês (as
+- **Abaixo de `xl`:** um mês por vez (`-cash-flow-month.tsx`): um seletor só, de mês e ano (`MonthPicker`; as
   setas atravessam a virada do ano; o mês vai para `?month=`, e voltar de um link
   reabre nele), aviso de previsão, quatro cartões (entradas,
-  saídas, saldo do mês, acumulado no ano) e as mesmas linhas com o valor do mês.
+  saídas, saldo do mês, acumulado no ano; os dois últimos em vermelho quando negativos,
+  menos em previsão), "Por grupo | Geral" e as mesmas linhas com o valor do mês ("—" sem
+  valor). A linha inteira de uma categoria é o link para as despesas dela.
 - Quando alguma recorrência ainda não foi gerada até o fim do ano mostrado, um aviso
   oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar; se falha, diz por quê).
+  Passando do limite de geração, oferece o último mês permitido ou só avisa que a
+  previsão está incompleta. O mesmo aviso (`ExtendSeries`) está no Resumo, no ano e no mês.
 
 ## 7c. Notas fiscais
 `/$clinic/notas-fiscais`. "Notas a emitir" (de qualquer mês, da mais antiga à mais nova,
@@ -554,13 +565,17 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   ativo ou com movimento no ano, "Repasse sem parceiro" quando há material sem
   parceiro, lucro antes das despesas, despesas e, só num ano em que algum atendimento
   recebeu mais que o valor, "Pago a mais" (`hasOverpayment`). Valores sem "R$", zero
-  como "—", negativos em vermelho, mês atual destacado; o nome do mês abre o
+  como "—", negativos em vermelho, mês atual entre linhas e com "mês atual" sob o nome; o nome do mês abre o
   detalhe. **Meses que ainda não chegaram** aparecem em cinza e itálico, com
   "previsão" sob o nome e sem vermelho, e ficam fora do total. Abaixo de `xl`
   (`-month-cards.tsx`): "Total de <ano> até <mês>" como lista com todas as figuras
   (em ano futuro, a frase "O ano ainda não começou: não há total realizado…"), "Mês
   a mês" com um cartão por mês já chegado (o mais recente primeiro no ano corrente;
-  os quatro números do mês) e, à parte, "Previsão" com os meses futuros;
+  os quatro números do mês) e, à parte, "Previsão" com os meses futuros, recolhidos sob
+  "Ver previsão (9 meses)" (`aria-expanded`; voltar do mês a reencontra aberta). O mês
+  futuro só com despesas é uma linha com o lucro previsto; um pagamento a mais num mês
+  recolhido fica à vista, fora da lista; ano que não começou já vem aberto. Em tablet, os
+  totais e os cartões ficam em duas ou três colunas;
   o cartão abre o detalhe, que tem todas as figuras. O cartão de um mês com pagamento
   a mais diz "Pago a mais R$ …" abaixo dos quatro números, como o cartão "Em aberto"
   do detalhe.

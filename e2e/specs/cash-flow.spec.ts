@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { type CashFlowModel, cashFlow } from "../model/calculator.ts";
+import type { Locator, Page } from "@playwright/test";
+import { type CashFlowModel, cashFlow, openCharges } from "../model/calculator.ts";
 import {
 	CLINIC,
 	CURRENT_MONTH,
@@ -12,8 +12,11 @@ import { expect, test } from "../support/fixtures.ts";
 import {
 	clinicPath,
 	expectInsidePanel,
+	expectMonth,
 	figureOf,
+	loosely,
 	openScreen,
+	pickMonth,
 	readTable,
 	recordRows,
 } from "../support/screen.ts";
@@ -52,11 +55,26 @@ function closedRows(flow: CashFlowModel): string[][] {
 		row("Saldo do mês", flow.balance),
 		row("Acumulado no ano", flow.cumulative, false),
 	];
+	if (flow.receivable.some((cents) => cents !== 0)) {
+		rows.push(row("A receber (não entra no saldo)", flow.receivable, false));
+	}
 	if (flow.unpaid.some((cents) => cents !== 0)) {
 		rows.push(row("Ainda a pagar (não entra no saldo)", flow.unpaid));
 	}
 	rows.push(row("Imposto das notas do mês anterior (referência)", flow.tax));
 	return rows;
+}
+
+/** Whether the text is drawn in the theme's colour of what is late, read from it. */
+function isOverdueRed(text: Locator): Promise<boolean> {
+	return text.evaluate((node) => {
+		const probe = document.createElement("span");
+		probe.style.color = "var(--urgency-overdue)";
+		node.append(probe);
+		const red = getComputedStyle(probe).color;
+		probe.remove();
+		return getComputedStyle(node).color === red;
+	});
 }
 
 async function openCashFlow(page: Page, query = ""): Promise<void> {
@@ -77,8 +95,50 @@ test.describe("the year's grid", () => {
 		const table = page.getByRole("table", {
 			name: `Fluxo de caixa de ${CURRENT_YEAR}`,
 		});
-		const { rows } = await readTable(table);
+		const { headers, rows } = await readTable(table);
 		expect(rows).toEqual(closedRows(flow));
+		// Nine of the twelve months it adds are still ahead.
+		expect(headers.at(-1)).toMatch(/^Total\s*com previsão$/);
+	});
+
+	test("open charges are a reference: what is late counts now, and no total has them", async ({
+		page,
+	}) => {
+		const flow = cashFlow(CURRENT_YEAR);
+		// Guards the dataset: something late, something ahead, nothing in the past.
+		expect(flow.receivable[MARCH]).toBeGreaterThan(0);
+		expect(flow.receivable[MARCH + 1]).toBeGreaterThan(0);
+		expect(flow.receivable.slice(0, MARCH)).toEqual([0, 0]);
+		const { charges, total } = openCharges();
+		expect(charges.some(({ date }) => date < "2027-03")).toBe(true);
+		expect(flow.receivable.reduce((all, cents) => all + cents, 0)).toBe(total);
+		await openCashFlow(page);
+		const table = page.getByRole("table");
+		await expect(table).toHaveAccessibleDescription(
+			/“A receber”.*não entram no saldo, no acumulado nem no total/,
+		);
+		// A year gone by has nothing left to come in, and its total is all done.
+		await openCashFlow(page, "?year=2026");
+		await expect(table).toHaveAccessibleName(/2026/);
+		const past = await readTable(table);
+		expect(past.rows).toEqual(closedRows(cashFlow(2026)));
+		expect(past.headers.at(-1)).toBe("Total");
+		await expect(page.getByText("A receber", { exact: false })).toHaveCount(0);
+	});
+
+	test("a forecast loss is not in red", async ({ page }) => {
+		const { balance } = cashFlow(CURRENT_YEAR);
+		const december = balance[11] ?? 0;
+		expect(december).toBeLessThan(0);
+		await openCashFlow(page);
+		const cell = page
+			.getByRole("row", { name: /^Saldo do mês/ })
+			.getByRole("cell")
+			.nth(11);
+		await expect(cell).toHaveText(plain(december));
+		expect(await isOverdueRed(cell.getByText(plain(december), { exact: true }))).toBe(
+			false,
+		);
 	});
 
 	test("a negative balance is in the colour of what is late, a positive one is not", async ({
@@ -93,19 +153,12 @@ test.describe("the year's grid", () => {
 			.getByRole("row")
 			.filter({ has: page.getByRole("rowheader", { name: "Saldo do mês" }) })
 			.getByRole("cell");
-		/** Whether the amount is drawn in the theme's colour, read from it. */
 		const isRed = (month: number) =>
-			cellsOfBalance
-				.nth(month)
-				.getByText(plain(balance[month] ?? 0), { exact: true })
-				.evaluate((node) => {
-					const probe = document.createElement("span");
-					probe.style.color = "var(--urgency-overdue)";
-					node.append(probe);
-					const red = getComputedStyle(probe).color;
-					probe.remove();
-					return getComputedStyle(node).color === red;
-				});
+			isOverdueRed(
+				cellsOfBalance
+					.nth(month)
+					.getByText(plain(balance[month] ?? 0), { exact: true }),
+			);
 		expect(await isRed(negative)).toBe(true);
 		expect(await isRed(positive)).toBe(false);
 	});
@@ -222,9 +275,12 @@ test.describe("on a phone", () => {
 	test("one month at a time, with its figures @phone-only", async ({ page }) => {
 		const flow = cashFlow(CURRENT_YEAR);
 		await openCashFlow(page);
-		await expect(page.getByRole("combobox", { name: "Mês" })).toHaveValue(
-			CURRENT_MONTH,
-		);
+		// One choice of month and year, and no other.
+		await expectMonth(page, "Ir para o mês", CURRENT_MONTH);
+		await expect(page.getByRole("combobox")).toHaveCount(2);
+		await expect(
+			page.getByRole("button", { name: /^(Ano anterior|Próximo ano)$/ }),
+		).toHaveCount(0);
 		await expect(figureOf(page, "Entradas")).toHaveText(brl(flow.inflows[MARCH] ?? 0));
 		await expect(figureOf(page, "Saídas")).toHaveText(brl(flow.outflows[MARCH] ?? 0));
 		await expect(figureOf(page, "Saldo do mês")).toHaveText(
@@ -241,5 +297,74 @@ test.describe("on a phone", () => {
 		await expect(figureOf(page, "Saídas")).toHaveText(
 			brl(flow.outflows[MARCH + 1] ?? 0),
 		);
+	});
+
+	test("the month and year chosen change the whole screen, across years @phone-only", async ({
+		page,
+	}) => {
+		await openCashFlow(page, "?month=2027-01");
+		await page.getByRole("button", { name: "Mês anterior" }).click();
+		await expect(page).toHaveURL(/month=2026-12/);
+		await expectMonth(page, "Ir para o mês", "2026-12");
+		await expect(figureOf(page, "Acumulado no ano")).toHaveText(
+			brl(cashFlow(2026).cumulative[11] ?? 0),
+		);
+		await pickMonth(page, "Ir para o mês", "2027-02");
+		await expect(figureOf(page, "Acumulado no ano")).toHaveText(
+			brl(cashFlow(2027).cumulative[1] ?? 0),
+		);
+	});
+
+	test("the lines: a dash for nothing, charges apart, a whole line to tap @phone-only", async ({
+		page,
+	}) => {
+		const flow = cashFlow(CURRENT_YEAR);
+		await openCashFlow(page, "?month=2027-02&view=all");
+		const lines = page.getByRole("list", {
+			name: "Fluxo de caixa de Fevereiro",
+		});
+		const receivable = lines.getByRole("listitem").filter({ hasText: "A receber" });
+		await expect(receivable).toHaveText("A receber (não entra no saldo)—");
+		await expect(
+			page.getByText(
+				/^“A receber” são as cobranças em aberto de atendimentos e de outras receitas/,
+			),
+		).toBeVisible();
+
+		const category = "Aluguel e condomínio";
+		const group = EXPENSE_CATEGORIES[category]?.group ?? "";
+		const amount = brl(flow.groups[group]?.categories[category]?.[1] ?? 0);
+		const link = lines.getByRole("link", {
+			name: new RegExp(`^${category}\\s*${loosely(amount)}\\s*Ver as despesas$`),
+		});
+		const [line, box] = [
+			await lines.getByRole("listitem").filter({ hasText: category }).boundingBox(),
+			await link.boundingBox(),
+		];
+		expect(box?.width).toBeGreaterThan((line?.width ?? 0) - 4);
+		expect(box?.height).toBeGreaterThanOrEqual(44);
+		// By the name, far from the amount.
+		await link.click({ position: { x: 20, y: 20 } });
+		await expect(
+			page.getByRole("heading", { name: "Despesas", level: 1 }),
+		).toBeVisible();
+
+		await openCashFlow(page, `?month=${CURRENT_MONTH}`);
+		const now = page.getByRole("listitem").filter({ hasText: "A receber" });
+		await expect(now).toContainText(brl(flow.receivable[MARCH] ?? 0));
+	});
+
+	test("a negative balance is in red, but not a forecast one @phone-only", async ({
+		page,
+	}) => {
+		const { balance } = cashFlow(CURRENT_YEAR);
+		const lost = balance.findIndex((cents) => cents < 0);
+		expect(lost).toBeLessThanOrEqual(MARCH);
+		await openCashFlow(page, `?month=2027-0${lost + 1}`);
+		await expect(figureOf(page, "Saldo do mês")).toHaveText(brl(balance[lost] ?? 0));
+		expect(await isOverdueRed(figureOf(page, "Saldo do mês"))).toBe(true);
+		await openCashFlow(page, "?month=2027-12");
+		await expect(figureOf(page, "Saldo do mês")).toHaveText(brl(balance[11] ?? 0));
+		expect(await isOverdueRed(figureOf(page, "Saldo do mês"))).toBe(false);
 	});
 });

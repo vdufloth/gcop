@@ -1,46 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { monthName } from "../../../components/month-labels.ts";
-import { MONTH_RANGE } from "../../../components/month-search.ts";
-import { OptionSelect } from "../../../components/option-select.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
-import { StepSwitcher } from "../../../components/step-switcher.tsx";
-import { addMonths, type YearMonth } from "../../../core/domain/dates.ts";
-import { formatBRL } from "../../../core/domain/money.ts";
+import type { YearMonth } from "../../../core/domain/dates.ts";
+import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
 import { RowLabel } from "./-cash-flow-grid.tsx";
-import type { DisplayRow } from "./-cash-flow-rows.ts";
-
-/**
- * Previous month, the twelve months of the year in a select, next month. The
- * arrows go on into the neighbouring year (December → January).
- */
-function MonthOfYear({
-	months,
-	month,
-	onChange,
-}: {
-	months: YearMonth[];
-	month: YearMonth;
-	onChange: (month: YearMonth) => void;
-}) {
-	return (
-		<StepSwitcher
-			unit="Mês"
-			labelClassName="min-w-0 flex-1"
-			label={
-				<OptionSelect
-					aria-label="Mês"
-					value={month}
-					options={months.map((each) => ({ value: each, label: monthName(each) }))}
-					onChange={(event) => onChange(event.currentTarget.value)}
-				/>
-			}
-			canStepBack={month > MONTH_RANGE.first}
-			canStepForward={month < MONTH_RANGE.last}
-			onStep={(count) => onChange(addMonths(month, count))}
-		/>
-	);
-}
+import { type DisplayRow, hasReceivable, RECEIVABLE_NOTE } from "./-cash-flow-rows.ts";
 
 const LINE_LOOK: Record<DisplayRow["style"], string> = {
 	section: "bg-muted text-xs font-semibold text-muted-foreground",
@@ -60,22 +26,23 @@ export function CashFlowMonth({
 	flow,
 	rows,
 	month,
-	onMonthChange,
+	viewSwitch,
 	onToggle,
 }: {
 	clinic: string;
 	flow: CashFlowYear;
 	rows: DisplayRow[];
 	month: YearMonth;
-	onMonthChange: (month: YearMonth) => void;
+	/** "Por grupo" or "Geral", over the lines it changes. */
+	viewSwitch: ReactNode;
 	onToggle: (key: string) => void;
 }) {
 	const at = Math.max(0, flow.months.indexOf(month));
+	const forecast = flow.forecast[at] === true;
 	const value = (cells: number[] | null) => cells?.[at] ?? 0;
 	return (
 		<div className="flex flex-col gap-4">
-			<MonthOfYear months={flow.months} month={month} onChange={onMonthChange} />
-			{flow.forecast[at] ? (
+			{forecast ? (
 				<p role="note" className="rounded-lg border border-dashed p-3 text-sm">
 					<span className="font-medium">Previsão.</span> As despesas aparecem pelo
 					vencimento; as entradas, conforme os recebimentos.
@@ -85,61 +52,96 @@ export function CashFlowMonth({
 				cards={[
 					{ label: "Entradas", valueCents: value(flow.inflows.cells) },
 					{ label: "Saídas", valueCents: value(flow.outflows.cells) },
-					{ label: "Saldo do mês", valueCents: value(flow.balance.cells) },
-					{ label: "Acumulado no ano", valueCents: flow.cumulative[at] ?? 0 },
+					{
+						label: "Saldo do mês",
+						valueCents: value(flow.balance.cells),
+						redBelowZero: !forecast,
+					},
+					{
+						label: "Acumulado no ano",
+						valueCents: flow.cumulative[at] ?? 0,
+						redBelowZero: !forecast,
+					},
 				]}
 			/>
+			{viewSwitch}
 			<ul
 				aria-label={`Fluxo de caixa de ${monthName(month)}`}
-				className="divide-y rounded-lg border bg-card text-sm"
+				className="divide-y rounded-lg border bg-card text-sm [&>li:first-child]:rounded-t-lg"
 			>
 				{rows.map((row) => (
-					<li
-						key={row.key}
-						className={`flex items-center justify-between gap-3 px-4 py-2 ${LINE_LOOK[row.style]}`}
-					>
-						<span className="min-w-0 flex-1 break-words">
-							<RowLabel row={row} onToggle={onToggle} />
-						</span>
-						{row.cells ? (
-							<LineAmount
-								clinic={clinic}
-								row={row}
-								month={month}
-								cents={value(row.cells)}
-							/>
-						) : null}
+					<li key={row.key} className={LINE_LOOK[row.style]}>
+						<Line
+							clinic={clinic}
+							row={row}
+							month={month}
+							cents={row.cells ? value(row.cells) : null}
+							forecast={forecast}
+							onToggle={onToggle}
+						/>
 					</li>
 				))}
 			</ul>
+			{hasReceivable(flow) ? (
+				<p className="text-xs text-muted-foreground">{RECEIVABLE_NOTE}</p>
+			) : null}
 		</div>
 	);
 }
 
-function LineAmount({
+const LINE = "flex items-center justify-between gap-3 px-4 py-2";
+
+/**
+ * A line of the month. A category with an amount is a link as a whole, to its
+ * expenses; the others only show theirs.
+ */
+function Line({
 	clinic,
 	row,
 	month,
 	cents,
+	forecast,
+	onToggle,
 }: {
 	clinic: string;
 	row: DisplayRow;
 	month: YearMonth;
-	cents: number;
+	/** Null on a section's title. */
+	cents: Cents | null;
+	forecast: boolean;
+	onToggle: (key: string) => void;
 }) {
-	const text = formatBRL(cents);
+	const label = (
+		<span className="min-w-0 flex-1 break-words">
+			<RowLabel row={row} onToggle={onToggle} />
+		</span>
+	);
+	if (cents === null) return <div className={LINE}>{label}</div>;
 	if (!row.categoryId || cents === 0) {
-		return <span className="shrink-0 tabular-nums">{text}</span>;
+		const isRed = cents < 0 && !forecast;
+		return (
+			<div className={LINE}>
+				{label}
+				<span
+					className={`shrink-0 tabular-nums ${isRed ? "text-urgency-overdue" : ""}`}
+				>
+					{cents === 0 ? "—" : formatBRL(cents)}
+				</span>
+			</div>
+		);
 	}
 	return (
 		<Link
 			to="/$clinic/despesas"
 			params={{ clinic }}
 			search={{ month, category: row.categoryId, basis: "cash" }}
-			className="shrink-0 tabular-nums underline underline-offset-4"
-			aria-label={`${row.label}: ${text}. Ver as despesas`}
+			className={`${LINE} min-h-11 hover:bg-accent`}
 		>
-			{text}
+			{label}
+			<span className="shrink-0 tabular-nums underline underline-offset-4">
+				{formatBRL(cents)}
+			</span>
+			<span className="sr-only">Ver as despesas</span>
 		</Link>
 	);
 }

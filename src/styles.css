@@ -669,10 +669,18 @@ html[data-cover] body::before {
 /*
  * shadcn's inactive tab writes its label at 60% of the text colour, below
  * 4.5:1 on the tab list's tint in every theme; the theme's muted text colour
- * passes. Unlayered, so it wins; the component's file stays as generated.
+ * passes. Unlayered, so it wins; the component's file stays as generated. Its
+ * hover colour is said again for that reason, and only where there is a real
+ * pointer: on a touch screen the last tab tapped stays `:hover`.
  */
-[data-slot='tabs-trigger']:not([data-state='active'], :hover) {
+[data-slot='tabs-trigger']:not([data-state='active']) {
   color: var(--muted-foreground);
+}
+
+@media (hover: hover) {
+  [data-slot='tabs-trigger']:not([data-state='active']):hover {
+    color: var(--foreground);
+  }
 }
 
 /*

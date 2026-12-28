@@ -101,6 +101,17 @@ export function isQuietMonth(row: SummaryTotals): boolean {
 }
 
 /**
+ * Whether a month ahead has only expenses: its other figures are all zero, and
+ * its profit says everything.
+ *
+ * Example: December, with only the rent generated → `true`.
+ */
+export function hasOnlyExpenses(month: StatementMonth): boolean {
+	const { forecast, expensesCents } = month;
+	return forecast && expensesCents > 0 && isQuietMonth({ ...month, expensesCents: 0 });
+}
+
+/**
  * What the totals row is called: the year, and up to which month it adds when
  * the year is not over.
  *

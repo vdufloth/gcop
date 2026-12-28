@@ -140,7 +140,8 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 | `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
 | `useLeaveForm` (`form-dialog.tsx`) | dentro de um diálogo, troca por outro perguntando antes se há algo digitado |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
-| `StatCards` | fileira de totais em dinheiro; as colunas saem do número de cartões (três dividem a linha, no celular o terceiro ocupa a segunda inteira; um ou dois têm largura máxima) |
+| `StatCards` | fileira de totais em dinheiro; as colunas saem do número de cartões (três dividem a linha, no celular o terceiro ocupa a segunda inteira; um ou dois têm largura máxima); `compact` faz deles uma caixa baixa no celular; `redBelowZero` num cartão de saldo |
+| `ExtendSeries` (`extend-series.tsx`) | aviso de recorrências por gerar, com "Gerar até…"; recebe `missingRecurring` do caso de uso (fluxo de caixa, Resumo do ano e do mês) |
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de atendimento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
 | `AppointmentList` | atendimentos como lista de links para o detalhe |
@@ -186,7 +187,7 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 | Componente | Para quê |
 |---|---|
 | `MonthSelect` (`month-select.tsx`) | escolha de mês em duas listas (mês em português, ano), com faixa (`range`), vazio opcional e `name` para formulários; use no lugar de `<input type="month">` |
-| `monthChoices`, `yearChoices`, `withYear`, `withMonthNumber`, `clampMonth` (`month-search.ts`) | a conta do `MonthSelect`, por texto, sem `Date` |
+| `monthsAround`, `monthChoices`, `yearChoices`, `withYear`, `withMonthNumber`, `clampMonth` (`month-search.ts`) | a conta do `MonthSelect`, por texto, sem `Date` |
 | `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular; dê um `aria-label` |
 | `LimitedInput`, `LimitedTextarea` (`limited-field.tsx`), `charCount` | campo com limite de caracteres (`TEXT_LIMITS` de `core/domain/text.ts`), contador perto do limite, sem `maxLength` |
 | `useAppStarted`, `HOLD_INPUT_SCRIPT` (`lib/app-ready.ts`) | o `<body>` ocupado até o app assumir a página; teclas e envio segurados; barra de recarregar |
@@ -258,11 +259,13 @@ Padrões de tela que as próximas fases devem repetir:
   `staticData: { widePanel: true }` (tipo em `src/router.tsx`) e o layout da clínica
   (`routes/$clinic/route.tsx`, por `useMatches`) alarga o `<main>` para `xl:max-w-7xl` e
   recolhe o menu lateral a ícones. Em 1280 px a grade tem 1216 px (menu de 48, laterais
-  de 8 em cada lado); a do Resumo com "Detalhes" aberto precisa de 1212 com os dados
-  fictícios, então não há folga para laterais maiores antes de 1344 px (`GRID_PANEL`).
+  de 8 em cada lado); com os dados fictícios, a do Resumo precisa de até 1162 e
+  a do fluxo de caixa de até 1195 (no tema Céu, de letra mais larga), então não há folga
+  para laterais maiores antes de 1344 px (`GRID_PANEL`); `navigation.spec.ts` confere
+  todos os temas.
   `printWide` faz o
   papel usar sempre a tabela. Valores sem "R$" (`formatAmount`; a legenda avisa),
-  negativos em vermelho, previsões em cinza e itálico sem vermelho. A página nunca
+  negativos em vermelho, previsões em cinza e itálico sem vermelho (`FORECAST_CELL`). A página nunca
   rola de lado.
 - **Navegação:** menu lateral a partir de `xl` (`clinic-sidebar.tsx`, sobre o `sidebar`
   do shadcn) e, abaixo, cabeçalho com barra inferior (`clinic-bottom-nav.tsx`). As duas
@@ -962,7 +965,8 @@ alterações?") fica fixo embaixo. O `LimitedTextarea` cresce com o texto até
 `MonthSelect`: duas listas nativas, mês em português e ano, com os limites de
 `core/domain/dates.ts` (2000 a 2099) ou uma faixa menor (`range`); mês fora da
 faixa fica desabilitado, e trocar o ano mantém o mês (levado à ponta da faixa se
-cair fora). A conta é por texto (`"2027-03"`), sem `Date`. Em formulário, um
+cair fora). Em diálogo, a faixa é `monthsAround` (do ano passado a dez anos à frente); o
+ano do valor já escolhido aparece sempre, mesmo fora dela. A conta é por texto (`"2027-03"`), sem `Date`. Em formulário, um
 `<input type="hidden">` leva o valor; o campo opcional ("Último mês") tem a escolha
 vazia "—". O `MonthPicker` das listas mensais põe o `MonthSelect` entre as setas.
 **`type="date"` fica:** no iPhone e no Android abre a roda/calendário do sistema, na

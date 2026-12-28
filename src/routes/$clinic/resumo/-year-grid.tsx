@@ -2,7 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { monthName } from "../../../components/month-labels.ts";
-import { STICKY_FIRST, WideTableFrame } from "../../../components/wide-table.tsx";
+import {
+	FORECAST_CELL,
+	STICKY_FIRST,
+	WideTableFrame,
+} from "../../../components/wide-table.tsx";
 import { formatAmount } from "../../../core/domain/money.ts";
 import type { SummaryTotals } from "../../../core/domain/summary.ts";
 import type {
@@ -13,10 +17,10 @@ import { gridRows, type StatementColumn, totalsLabel } from "./-columns.ts";
 
 const stickyFirst = `${STICKY_FIRST} min-w-52 px-3 py-2`;
 
-/** The shade of a month's column: the current month stands out, a forecast is muted. */
+/** The shade of a month's column: the current month is between lines, a forecast is muted. */
 function monthShade(statement: YearlyStatement, month: StatementMonth): string {
-	if (month.month === statement.currentMonth) return "bg-accent/60";
-	return month.forecast ? "bg-muted/20 text-muted-foreground italic" : "";
+	if (month.month === statement.currentMonth) return "border-x border-primary/40";
+	return month.forecast ? FORECAST_CELL : "";
 }
 
 /**
@@ -51,7 +55,7 @@ function FigureRow({
 }) {
 	return (
 		<tr
-			className={`border-b ${strong ? "text-sm font-medium" : "text-muted-foreground"}`}
+			className={`border-b ${strong ? "text-[0.8125rem] font-medium" : "text-muted-foreground"}`}
 		>
 			<th
 				scope="row"
@@ -62,12 +66,12 @@ function FigureRow({
 			{statement.months.map((month) => (
 				<td
 					key={month.month}
-					className={`px-2 py-2 text-right whitespace-nowrap ${monthShade(statement, month)}`}
+					className={`px-1.5 py-2 text-right whitespace-nowrap ${monthShade(statement, month)}`}
 				>
 					<Figure column={column} row={month} forecast={month.forecast} />
 				</td>
 			))}
-			<td className="bg-muted/50 px-2 py-2 text-right font-semibold whitespace-nowrap">
+			<td className="bg-muted/50 px-1.5 py-2 text-right font-semibold whitespace-nowrap">
 				{statement.totals ? (
 					<Figure column={column} row={statement.totals} forecast={false} />
 				) : null}
@@ -85,10 +89,13 @@ function MonthHeader({
 	statement: YearlyStatement;
 	month: StatementMonth;
 }) {
+	const isCurrent = month.month === statement.currentMonth;
+	const note = isCurrent ? "mês atual" : month.forecast ? "previsão" : null;
 	return (
 		<th
 			scope="col"
-			className={`px-2 py-2 text-right font-medium ${monthShade(statement, month)}`}
+			aria-current={isCurrent ? "date" : undefined}
+			className={`px-1.5 py-2 text-right font-medium ${monthShade(statement, month)}`}
 		>
 			<Link
 				to="/$clinic/resumo/$month"
@@ -98,8 +105,10 @@ function MonthHeader({
 			>
 				{monthName(month.month)}
 			</Link>
-			{month.forecast ? (
-				<span className="block text-[0.65rem] font-normal">previsão</span>
+			{note ? (
+				<span className="block text-[0.65rem] font-normal whitespace-nowrap">
+					{note}
+				</span>
 			) : null}
 		</th>
 	);
@@ -112,7 +121,7 @@ function legend(statement: YearlyStatement): string {
 	const forecast =
 		statement.totals === null
 			? " O ano ainda não começou: todos os meses são previsão e não há total realizado."
-			: " Os meses em cinza ainda não chegaram: são previsão (as despesas já registradas contam) e ficam fora do total.";
+			: " Os meses em itálico ainda não chegaram: são previsão (as despesas já registradas contam) e ficam fora do total.";
 	return basis + forecast;
 }
 
@@ -156,7 +165,7 @@ export function YearGrid({
 								month={month}
 							/>
 						))}
-						<th scope="col" className="bg-muted/50 px-2 py-2 text-right font-medium">
+						<th scope="col" className="bg-muted/50 px-1.5 py-2 text-right font-medium">
 							Total
 							{statement.totals ? (
 								<span className="block text-[0.65rem] font-normal whitespace-nowrap">
@@ -179,7 +188,7 @@ export function YearGrid({
 							<button
 								type="button"
 								aria-expanded={detailed}
-								className="-my-1 flex min-h-9 items-center gap-1 text-left hover:underline"
+								className="-my-1 flex min-h-9 items-center gap-1 text-left text-sm hover:underline"
 								onClick={() => setDetailed(!detailed)}
 							>
 								<Chevron aria-hidden="true" className="size-4 shrink-0" />

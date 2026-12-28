@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
-import { displayRows } from "./-cash-flow-rows.ts";
+import { displayRows, totalNote } from "./-cash-flow-rows.ts";
 
 const cells = (value: number) => Array.from({ length: 12 }, () => value);
 const line = (id: string, label: string, value: number) => ({
@@ -29,6 +29,7 @@ const FLOW = {
 	outflows: line("outflows", "Saídas", 7),
 	balance: line("balance", "Saldo do mês", 3),
 	cumulative: cells(3),
+	receivable: line("receivable", "A receber", 0),
 	unpaid: line("unpaid", "Ainda a pagar", 0),
 	taxReference: line("tax", "Imposto calculado", 1),
 } as unknown as CashFlowYear;
@@ -59,5 +60,28 @@ describe("displayRows", () => {
 		expect(labels).toContain("Pix");
 		expect(labels).toContain("Comissões");
 		expect(labels).toContain("Ainda a pagar (não entra no saldo)");
+	});
+
+	it("shows what is to be received as a reference, without a total", () => {
+		const flow = { ...FLOW, receivable: line("receivable", "A receber", 5) };
+		const rows = displayRows(flow, "groups", new Set());
+		const added = rows.filter((row) => row.key === "receivable");
+		expect(added).toMatchObject([
+			{ label: "A receber (não entra no saldo)", style: "note", totalCents: null },
+		]);
+		// Nothing else changes with it.
+		expect(rows.filter((row) => row.key !== "receivable")).toEqual(
+			displayRows(FLOW, "groups", new Set()),
+		);
+	});
+});
+
+describe("totalNote", () => {
+	it("says whether the year's total has months of forecast in it", () => {
+		const months = (forecasts: number) =>
+			Array.from({ length: 12 }, (_, at) => at >= 12 - forecasts);
+		expect(totalNote({ forecast: months(0) })).toBeNull();
+		expect(totalNote({ forecast: months(9) })).toBe("com previsão");
+		expect(totalNote({ forecast: months(12) })).toBe("previsão");
 	});
 });

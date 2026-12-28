@@ -45,16 +45,19 @@ Disponível hoje:
   repetem geram uma despesa por mês, e mudar uma vale só para aquele mês ou para ele e
   os seguintes ainda não pagos. Pagar com outro valor (juros, desconto), desfazer o
   pagamento, aviso das vencidas e filtros por categoria e situação. Plano de contas em
-  grupos e categorias, com um padrão para começar.
+  grupos e categorias, com um padrão para começar; o que é "só no caixa" (guia de
+  imposto, por exemplo) vem marcado.
 - Fluxo de caixa: entradas por forma de pagamento, repasses a parceiros e despesas por
   grupo e categoria, saldo do mês e acumulado no ano; o que foi pago conta no dia do
-  pagamento e os meses futuros aparecem como previsão. Por grupo ou geral, com a grade
+  pagamento e os meses futuros aparecem como previsão. As cobranças em aberto
+  aparecem à parte, sem entrar no saldo. Por grupo ou geral, com a grade
   do ano no computador e um mês por vez no celular.
 - Resumo mensal: faturamento, recebido, em aberto e lucro
   líquido em cada mês do ano, numa grade, com os detalhes (imposto, comissões,
   material, repasse por parceiro, despesas e pago a mais) a um toque, e o detalhe de cada
   mês, por origem, procedimento, forma de pagamento e parceiro. O total do ano soma só
-  os meses até o atual; os meses futuros aparecem como previsão.
+  os meses até o atual; os meses futuros aparecem como previsão, com aviso quando faltam
+  despesas recorrentes por gerar.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
   pacientes, compartilhamento do resumo e impressão ou PDF direto do navegador, com
   páginas numeradas.

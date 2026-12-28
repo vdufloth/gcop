@@ -1,18 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { ExtendSeries } from "../../../components/extend-series.tsx";
+import { MonthPicker } from "../../../components/month-picker.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useEntryState } from "../../../components/use-entry-memory.ts";
-import { useOneTap } from "../../../components/use-one-tap.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { WideOrStacked } from "../../../components/wide-table.tsx";
 import { YearPicker } from "../../../components/year-picker.tsx";
-import { formatMonth, type YearMonth, yearOf } from "../../../core/domain/dates.ts";
-import { counted } from "../../../core/domain/text.ts";
+import { type YearMonth, yearOf } from "../../../core/domain/dates.ts";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getCashFlowYear } from "../../../server/cash-flow.functions.ts";
-import { extendExpenses } from "../../../server/expense-series.functions.ts";
 import { CashFlowGrid } from "./-cash-flow-grid.tsx";
 import { CashFlowMonth } from "./-cash-flow-month.tsx";
 import { displayRows } from "./-cash-flow-rows.ts";
@@ -50,6 +48,31 @@ const VIEWS: { value: CashFlowView; label: string }[] = [
 
 const NONE: ReadonlySet<string> = new Set();
 
+/** Every group closed or every one open; it changes the lines, not the figures. */
+function ViewSwitch({
+	view,
+	onChange,
+}: {
+	view: CashFlowView;
+	onChange: (view: CashFlowView) => void;
+}) {
+	return (
+		<fieldset className="flex gap-1" aria-label="Mostrar">
+			{VIEWS.map((option) => (
+				<Button
+					key={option.value}
+					size="sm"
+					variant={view === option.value ? "default" : "outline"}
+					aria-pressed={view === option.value}
+					onClick={() => onChange(option.value)}
+				>
+					{option.label}
+				</Button>
+			))}
+		</fieldset>
+	);
+}
+
 function CashFlow() {
 	const flow = Route.useLoaderData();
 	const { clinic } = Route.useParams();
@@ -73,7 +96,6 @@ function CashFlow() {
 	);
 	const view = shown.view ?? "groups";
 	const rows = displayRows(flow, view, opened);
-	const month = monthOnScreen(flow, shown);
 
 	function toggle(key: string) {
 		// In the general view every group is open: closing one goes back to "Por grupo".
@@ -93,6 +115,10 @@ function CashFlow() {
 		setOpened(next);
 	}
 
+	function showView(next: CashFlowView) {
+		show({ view: next === "all" ? "all" : undefined });
+	}
+
 	// In the URL, so coming back from a link opens the same month.
 	function showMonth(next: YearMonth) {
 		show({ year: undefined, month: next });
@@ -104,35 +130,38 @@ function CashFlow() {
 				title="Fluxo de caixa"
 				description="O dinheiro que entrou e saiu em cada mês. O lucro do mês continua no Resumo mensal."
 			/>
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<YearPicker
-					year={shown.year ?? flow.year}
-					currentYear={yearOf(flow.currentMonth)}
-					onChange={(next) => show({ year: next, month: undefined })}
-				/>
-				<fieldset className="flex gap-1" aria-label="Mostrar">
-					{VIEWS.map((option) => (
-						<Button
-							key={option.value}
-							size="sm"
-							variant={view === option.value ? "default" : "outline"}
-							aria-pressed={view === option.value}
-							onClick={() => show({ view: option.value === "all" ? "all" : undefined })}
-						>
-							{option.label}
-						</Button>
-					))}
-				</fieldset>
-			</div>
-			<ExtendSeries clinic={clinic} until={flow.extendUntil} />
+			<WideOrStacked
+				wide={
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<YearPicker
+							year={shown.year ?? flow.year}
+							currentYear={yearOf(flow.currentMonth)}
+							onChange={(next) => show({ year: next, month: undefined })}
+						/>
+						<ViewSwitch view={view} onChange={showView} />
+					</div>
+				}
+				stacked={
+					<MonthPicker
+						month={monthToShow(shown, flow.currentMonth)}
+						currentMonth={flow.currentMonth}
+						onChange={showMonth}
+					/>
+				}
+			/>
+			<ExtendSeries
+				clinic={clinic}
+				missing={flow.missingRecurring}
+				period="deste ano"
+			/>
 			<WideOrStacked
 				stacked={
 					<CashFlowMonth
 						clinic={clinic}
 						flow={flow}
 						rows={rows}
-						month={month}
-						onMonthChange={showMonth}
+						month={monthOnScreen(flow, shown)}
+						viewSwitch={<ViewSwitch view={view} onChange={showView} />}
 						onToggle={toggle}
 					/>
 				}
@@ -141,44 +170,5 @@ function CashFlow() {
 				}
 			/>
 		</section>
-	);
-}
-
-/** Recurring expenses that stop before the year shown: one button generates them. */
-function ExtendSeries({ clinic, until }: { clinic: string; until: YearMonth | null }) {
-	const save = useOneTap();
-	const [busy, setBusy] = useState(false);
-	if (until === null) return null;
-
-	async function extend(until: YearMonth) {
-		if (busy) return;
-		setBusy(true);
-		await save(
-			() => extendExpenses({ data: { clinicSlug: clinic, input: { until } } }),
-			({ created }) => `${counted(created, "despesa gerada", "despesas geradas")}.`,
-		);
-		setBusy(false);
-	}
-
-	return (
-		<div
-			role="note"
-			className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm"
-		>
-			<p className="min-w-0 flex-1">
-				Há despesas que se repetem todo mês ainda não geradas até {formatMonth(until)}:
-				a previsão deste ano está incompleta.
-			</p>
-			<Button
-				size="sm"
-				variant="outline"
-				// Not `disabled`: it would drop the focus, which is on it.
-				aria-disabled={busy}
-				className="aria-disabled:opacity-50"
-				onClick={() => void extend(until)}
-			>
-				{busy ? "Gerando…" : `Gerar até ${formatMonth(until)}`}
-			</Button>
-		</div>
 	);
 }

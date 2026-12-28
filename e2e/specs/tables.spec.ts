@@ -171,6 +171,11 @@ test("three totals fill the line, or two lines on a phone; two do not stretch", 
 
 		await page.setViewportSize({ width: 390, height: 844 });
 		const [top, bottom] = await cardsOf(page, [first, last]);
+		if (path === "despesas") {
+			// One short box on a phone: the list comes first.
+			expect(bottom?.top).toBe(top?.top);
+			continue;
+		}
 		expect(bottom?.top).toBeGreaterThan(top?.top ?? 0);
 		expect(bottom?.left).toBe(top?.left);
 		expect(bottom?.width).toBeGreaterThan(2 * (top?.width ?? 0));

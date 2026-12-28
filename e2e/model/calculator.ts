@@ -352,7 +352,26 @@ export interface CashFlowModel {
 	balance: number[];
 	cumulative: number[];
 	unpaid: number[];
+	/** Open charges, for reference: in no other figure. */
+	receivable: number[];
 	tax: number[];
+}
+
+/**
+ * The open charges by the month they may come in: a date up to the current
+ * month (overdue or not) counts in the current month, a later one in its own.
+ */
+function receivableOf(months: string[]): number[] {
+	const { charges } = openCharges();
+	return months.map((month) => {
+		const isHere = ({ date }: OpenChargeModel) => {
+			const dated = date.slice(0, 7);
+			return month === CURRENT_MONTH
+				? dated <= month
+				: month > CURRENT_MONTH && dated === month;
+		};
+		return sum(charges.filter(isHere).map((charge) => charge.amount));
+	});
 }
 
 /** The cash flow of a year (docs/ai/regras-de-negocio.md, "Fluxo de caixa"). */
@@ -412,6 +431,7 @@ export function cashFlow(year: number): CashFlowModel {
 		balance,
 		cumulative,
 		unpaid,
+		receivable: receivableOf(months),
 		// Due in the month after the invoices: January pays December's.
 		tax: [`${year - 1}-12`, ...months.slice(0, -1)].map(
 			(month) => monthSummary(month).tax,

@@ -75,16 +75,40 @@ export function monthChoices(year: number, range: MonthRange): MonthChoice[] {
 }
 
 /**
- * The years of the range, in order, for the year list.
+ * The years of the range, in order, for the year list, with the year of the
+ * month already chosen when it is outside: a list never hides what it holds.
  *
  * Example: `yearChoices({ first: "2026-11", last: "2027-02" })` → `[2026, 2027]`.
  */
-export function yearChoices(range: MonthRange): number[] {
+export function yearChoices(range: MonthRange, chosen?: YearMonth): number[] {
 	const first = yearOf(range.first);
-	return Array.from(
+	const years = Array.from(
 		{ length: yearOf(range.last) - first + 1 },
 		(_, index) => first + index,
 	);
+	if (chosen === undefined || years.includes(yearOf(chosen))) return years;
+	return [...years, yearOf(chosen)].sort((a, b) => a - b);
+}
+
+/** How far around today a month field of a form goes, in years. */
+const YEARS_BEFORE = 1;
+const YEARS_AFTER = 10;
+
+/**
+ * The months a form offers: from last year to ten years ahead, and back to the
+ * year of `reach` when it is earlier. Shorter to go through than the app's
+ * whole range.
+ *
+ * Example: `monthsAround("2027-03", "2025-06")` → `{ first: "2025-01", last: "2037-12" }`.
+ */
+export function monthsAround(today: YearMonth, reach: YearMonth = today): MonthRange {
+	const year = yearOf(today);
+	const first = Math.min(year - YEARS_BEFORE, yearOf(reach));
+	const last = Math.max(year + YEARS_AFTER, yearOf(reach));
+	return {
+		first: clampMonth(`${first}-01`, MONTH_RANGE),
+		last: clampMonth(`${last}-12`, MONTH_RANGE),
+	};
 }
 
 /**

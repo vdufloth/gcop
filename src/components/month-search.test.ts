@@ -3,6 +3,7 @@ import {
 	clampMonth,
 	MONTH_RANGE,
 	monthChoices,
+	monthsAround,
 	stepMonth,
 	withMonthNumber,
 	withYear,
@@ -51,6 +52,20 @@ describe("month field choices", () => {
 		expect(withYear("2027-01", 2026, RANGE)).toBe("2026-11");
 		expect(withMonthNumber("2027-01", "06", RANGE)).toBe("2027-02");
 		expect(clampMonth("2099-12", RANGE)).toBe("2027-02");
+	});
+});
+
+describe("monthsAround", () => {
+	it("goes from last year to ten years ahead, reaching an earlier or later month", () => {
+		expect(monthsAround("2027-03")).toEqual({ first: "2026-01", last: "2037-12" });
+		expect(monthsAround("2027-03", "2024-06").first).toBe("2024-01");
+		expect(monthsAround("2027-03", "2040-06").last).toBe("2040-12");
+		expect(monthsAround("2095-03").last).toBe("2099-12");
+	});
+
+	it("keeps in the list the year of a month chosen before, outside the range", () => {
+		expect(yearChoices(RANGE, "2024-05")).toEqual([2024, 2026, 2027]);
+		expect(yearChoices(RANGE, "2027-01")).toEqual([2026, 2027]);
 	});
 });
 

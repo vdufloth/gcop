@@ -48,6 +48,7 @@ commit.
 | 15.4 | Navegação e celular: barra de carregando, "Filtros" recolhidos no celular, número de notas a emitir no menu, folha "Mais" e seletor de mês em telas pequenas, nada rola de lado a 320 px | feito |
 | 15.5 | Início e Retornos: dia em que o retorno foi encerrado (`closed_on`), Concluídos com "Mostrar mais" e filtro por nome em todas as abas, "Compareceu" nos retornos de hoje em Próximos atendimentos, homônimos distinguidos no Início, "Não agendado" em destaque, linhas arrumadas no celular | feito |
 | 15.6 | Atendimentos e tabelas: formulário em duas colunas a partir de 1024 px com a prévia como conta, tabelas de cinco colunas de 768 a 1023 px, nomes sem espaço que quebram em todas as tabelas, totais que preenchem a linha, "NF a emitir"/"NF emitida" na lista e no alto do atendimento, preço padrão por procedimento (`0012_procedure_default_amount`), procedimentos e formas de pagamento em ordem alfabética, opções relidas depois de 1 minuto | feito |
+| 15.7 | Despesas, Fluxo de caixa e Resumo: "Só no caixa" marcado, valor zero recusado em despesa nova, "A receber" como referência no fluxo de caixa, um seletor só no celular, previsão visível na grade e no total, aviso de recorrências por gerar também no Resumo e além do limite, "Previsão" recolhida no celular | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -65,15 +66,10 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   seguinte), com data e valor pagos e a diferença quando um recebimento muda depois.
   Hoje o fluxo de caixa mostra comissões e material calculados no mês do recebimento
   e do lançamento.
-- **Previsão do Resumo depois do horizonte** (revisão da fase 11): as recorrências são
-  geradas até dezembro do ano seguinte; num ano mais adiante, o Resumo mostra a
-  previsão sem elas (o fluxo de caixa oferece "Gerar até"; o Resumo ainda não).
 - **Guarda da conversão dos custos fixos** (até a 11c): ela roda numa clínica que tem
   custos fixos e nenhuma despesa nem recorrência; se a clínica excluir todas as
   despesas antes da 11c, o próximo início converte de novo. A 11c apaga as tabelas
   antigas e fecha isso.
-- **Entrada prevista** no fluxo de caixa: lançamentos em aberto como previsão de
-  recebimento.
 
 - API REST `/api/v1` com token por clínica e documentação OpenAPI.
 - Servidor MCP para agentes de IA.

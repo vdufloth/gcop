@@ -15,15 +15,19 @@ import {
 import { CLINIC, CURRENT_MONTH, CURRENT_YEAR, PARTNERS } from "../model/dataset.ts";
 import { brl, monthName, plain } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { PAID_AHEAD } from "../support/recurring-data.ts";
 import {
 	accountMenu,
+	clinicPath,
 	expectInsidePanel,
 	figureOf,
 	lineOf,
+	loosely,
 	openScreen,
 	readTable,
 	sectionOf,
 } from "../support/screen.ts";
+import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
  * Resumo mensal: the year grid, the month detail and the figures they share with the
@@ -32,6 +36,8 @@ import {
 
 const YEAR_PATH = `/${CLINIC.slug}/resumo`;
 const monthPath = (month: string) => `${YEAR_PATH}/${month}`;
+/** The suite's current month, March 2027, among the twelve. */
+const MARCH = 2;
 const MONTH_LABELS = [
 	"Janeiro",
 	"Fevereiro",
@@ -160,7 +166,11 @@ function gridHeaders(
 	totals: string,
 ): string[] {
 	const months = statement.months.map((month, at) =>
-		month.forecast ? `${MONTH_LABELS[at]} previsão` : MONTH_LABELS[at],
+		month.forecast
+			? `${MONTH_LABELS[at]} previsão`
+			: year === CURRENT_YEAR && at === MARCH
+				? `${MONTH_LABELS[at]} mês atual`
+				: MONTH_LABELS[at],
 	);
 	return [String(year), ...months, statement.totals ? `Total ${totals}` : "Total"];
 }
@@ -198,6 +208,7 @@ test.describe("year grid", () => {
 		const { headers, rows } = await readTable(table);
 
 		expect(headers).toEqual(gridHeaders(CURRENT_YEAR, statement, "2027 até março"));
+		await expect(table.locator("[aria-current]")).toHaveText(/^Março/);
 		expect(rows).toEqual([
 			...HEADLINE_LINES.map((line) => gridRow(line, statement)),
 			["Detalhes"],
@@ -291,7 +302,74 @@ test.describe("year on a phone", () => {
 		const realized = sectionOf(page, "Mês a mês").getByRole("heading", { level: 3 });
 		await expect(realized).toHaveText(["Março", "Fevereiro", "Janeiro"]);
 		const forecast = sectionOf(page, "Previsão").getByRole("heading", { level: 3 });
+		await expect(forecast).toHaveCount(0);
+		await page.getByRole("button", { name: "Ver previsão (9 meses)" }).click();
 		await expect(forecast).toHaveText(MONTH_LABELS.slice(3));
+	});
+
+	test("the forecast unfolds with the keyboard, tells its state and is found open again @phone-only", async ({
+		page,
+	}) => {
+		await openYear(page, CURRENT_YEAR);
+		const section = sectionOf(page, "Previsão");
+		await expect(section).toContainText("Ficam fora do total.");
+		const toggle = section.getByRole("button", { name: "Ver previsão (9 meses)" });
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await toggle.press("Enter");
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		await expect(toggle).toBeFocused();
+		const list = await toggle.getAttribute("aria-controls");
+		await expect(page.locator(`[id="${list}"]`).getByRole("link")).toHaveCount(9);
+
+		// Only the rent and the like are known of December: a line says it.
+		const december = monthSummary("2027-12");
+		expect(december.value).toBe(0);
+		expect(december.netProfit).toBeLessThan(0);
+		const card = section.getByRole("link", { name: /Dezembro/ });
+		await expect(card).toContainText(`lucro previsto ${brl(december.netProfit)}`);
+		await expect(figureOf(card, "Faturamento")).toHaveCount(0);
+		await expectCards(
+			section.getByRole("link", { name: /Abril/ }),
+			monthSummary("2027-04"),
+		);
+		await card.click();
+		await expect(
+			page.getByRole("heading", { name: "Resumo de dezembro de 2027" }),
+		).toBeVisible();
+		await page.goBack();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+	});
+
+	test("a year that has not started shows its months at once @phone-only", async ({
+		page,
+	}) => {
+		await openYear(page, CURRENT_YEAR + 1);
+		const section = sectionOf(page, "Previsão");
+		await expect(section.getByRole("heading", { level: 3 })).toHaveText(MONTH_LABELS);
+		await expect(section.getByRole("button")).toHaveCount(0);
+	});
+
+	test("an overpayment of a folded month stays in sight @phone-only", async ({
+		page,
+	}) => {
+		await openScreen(
+			page,
+			clinicPath(WORKSHOPS.recurring.slug, "/resumo"),
+			"Resumo mensal",
+		);
+		const section = sectionOf(page, "Previsão");
+		const note = section.getByRole("note");
+		await expect(section.getByRole("heading", { level: 3 })).toHaveCount(0);
+		await expect(note).toHaveText(
+			new RegExp(
+				`^Maio: pago a mais ${loosely(brl(PAID_AHEAD.paid - PAID_AHEAD.amount))}`,
+			),
+		);
+		await section.getByRole("button", { name: /^Ver previsão/ }).click();
+		await expect(note).toHaveCount(0);
+		await expect(section.getByRole("link", { name: /Maio/ })).toContainText(
+			"pago a mais",
+		);
 	});
 
 	test("a month card shows the month's headline figures and opens the detail @phone-only", async ({
@@ -368,7 +446,7 @@ test.describe("month detail", () => {
 
 		await openYear(page, CURRENT_YEAR);
 		const { headers, rows } = await readTable(page.getByRole("table"));
-		const march = headers.indexOf("Março");
+		const march = headers.indexOf("Março mês atual");
 		const inTable = ["Faturamento", "Recebido", "Em aberto", "Lucro líquido"].map(
 			(label) => {
 				const cell = rows.find((row) => row[0] === label)?.[march] ?? "";

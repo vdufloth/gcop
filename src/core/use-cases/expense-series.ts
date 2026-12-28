@@ -7,6 +7,7 @@ import {
 	latestRecordDate,
 	monthOf,
 	type YearMonth,
+	yearOf,
 } from "../domain/dates.ts";
 import {
 	dueDateIn,
@@ -20,6 +21,7 @@ import {
 	seriesMonthsBetween,
 } from "../domain/expense-series.ts";
 import { newId } from "../domain/id.ts";
+import type { Cents } from "../domain/money.ts";
 import type { ExpenseSeries, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import {
@@ -28,6 +30,7 @@ import {
 	expenseAmount,
 	expenseCategoryId,
 	expenseDescription,
+	newExpenseAmount,
 } from "./expenses.ts";
 import {
 	assertSameVersion,
@@ -79,6 +82,7 @@ const seriesFields = z.object({
 
 export const createExpenseSeriesInput = seriesFields.extend({
 	id: clientId,
+	amountCents: newExpenseAmount,
 	startMonth: knownMonth,
 	endMonth: openMonth,
 	/** The first month's expense was already paid on this day. */
@@ -209,6 +213,19 @@ export async function createExpenseSeries(
 }
 
 /**
+ * A recurring expense writes new ones, which are never of zero: only one that
+ * already was of zero (recorded before that rule) may stay so.
+ */
+function assertSeriesAmount(amountCents: Cents, series: ExpenseSeries): void {
+	if (amountCents > 0 || series.amountCents === 0) return;
+	throw new DomainError(
+		"invalid",
+		"O valor de uma despesa que se repete deve ser maior que zero. Para zerar um mês, altere só ele.",
+		"amountCents",
+	);
+}
+
+/**
  * "Este e os seguintes": changes the recurring expense and every expense of
  * it from `fromMonth` on that is **not paid**. Paid ones, and earlier months,
  * keep what they have. Answers how many expenses changed.
@@ -224,6 +241,7 @@ export async function updateExpenseSeries(
 	return repos.transaction(async (tx) => {
 		const series = await findSeries(tx, clinicId, id);
 		assertSameVersion(series.version, version);
+		assertSeriesAmount(changes.amountCents, series);
 		await assertCategory(
 			tx,
 			clinicId,
@@ -342,6 +360,48 @@ export function seriesToExtend(
 			each.generatedUntil < until &&
 			(each.endMonth === null || each.endMonth > each.generatedUntil),
 	);
+}
+
+/** What a period lacks of the recurring expenses (`missingRecurring`). */
+export interface MissingRecurring {
+	/** How far "Gerar até" goes; null when it would write nothing of the period. */
+	extendTo: YearMonth | null;
+	/**
+	 * The last month the app generates to, when a recurring expense has months
+	 * of the period after it: those stay missing. Null when "Gerar até"
+	 * completes the period.
+	 */
+	limit: YearMonth | null;
+}
+
+/**
+ * Whether the months from `from` to `to` lack expenses of a recurring one, and
+ * what can be done about it: generate to the December of that year or, when
+ * that is too far, to the last month allowed (`latestExtendMonth`). Null when
+ * nothing is missing. A month deleted by hand is not missing.
+ *
+ * Example: on 15/03/2027, with rent generated to 2028-12, the year 2029 →
+ * `{ extendTo: "2029-12", limit: null }`; 2032 → `{ extendTo: "2032-02", limit:
+ * "2032-02" }`; 2035 → `{ extendTo: null, limit: "2032-02" }`.
+ */
+export function missingRecurring(
+	series: readonly ExpenseSeries[],
+	{ from, to }: { from: YearMonth; to: YearMonth },
+	today: IsoDate,
+): MissingRecurring | null {
+	const lacksUpTo = (until: YearMonth, since = from) =>
+		series.some((each) =>
+			seriesMonthsBetween(each, each.generatedUntil, until).some(
+				(month) => month >= from && month >= since,
+			),
+		);
+	if (!lacksUpTo(to)) return null;
+	const latest = latestExtendMonth(today);
+	const extendTo = lastOf(latest, `${yearOf(to)}-12`);
+	return {
+		extendTo: lacksUpTo(extendTo) ? extendTo : null,
+		limit: lacksUpTo(to, addMonths(latest, 1)) ? latest : null,
+	};
 }
 
 /**

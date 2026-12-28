@@ -117,7 +117,7 @@ export function MonthSelect({
 				onChange={(event) => pickYear(event.currentTarget.value)}
 			>
 				{optional ? <NativeSelectOption value={NO_MONTH}>—</NativeSelectOption> : null}
-				{yearChoices(range).map((year) => (
+				{yearChoices(range, month === NO_MONTH ? undefined : month).map((year) => (
 					<NativeSelectOption key={year} value={String(year)}>
 						{year}
 					</NativeSelectOption>

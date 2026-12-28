@@ -26,6 +26,7 @@ export const WORKSHOPS = {
 	homeRevenue: { slug: "oficina-primeira", name: "Oficina Primeira" },
 	homonyms: { slug: "oficina-homonimos", name: "Oficina Homônimos" },
 	expenses: { slug: "oficina-despesas", name: "Oficina Despesas" },
+	recurring: { slug: "oficina-recorrencias", name: "Oficina Recorrências" },
 	session: { slug: "oficina-sessao", name: "Oficina Sessão" },
 	formErrors: { slug: "oficina-campos", name: "Oficina Campos" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },

@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ExtendSeries } from "../../../components/extend-series.tsx";
 import { yearFromSearch } from "../../../components/month-labels.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
@@ -56,6 +57,11 @@ function YearStatement() {
 				year={shown.year ?? statement.year}
 				currentYear={yearOf(statement.currentMonth)}
 				onChange={(year) => show({ year })}
+			/>
+			<ExtendSeries
+				clinic={clinic}
+				missing={statement.missingRecurring}
+				period="deste ano"
 			/>
 			<WideOrStacked
 				stacked={<MonthCards clinic={clinic} statement={statement} columns={columns} />}

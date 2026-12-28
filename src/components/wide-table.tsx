@@ -56,6 +56,12 @@ export function WideOrStacked({
 export const STICKY_FIRST = "sticky left-0 z-10 bg-card text-left";
 
 /**
+ * A month still ahead in a twelve-month grid: grey and italic, so that what is
+ * forecast is never read as done. Its losses are not in red: they have not happened.
+ */
+export const FORECAST_CELL = "bg-muted text-muted-foreground italic";
+
+/**
  * The frame of a wide table: a white card with a border, and sideways
  * scrolling kept inside it, so the page itself never scrolls sideways.
  *

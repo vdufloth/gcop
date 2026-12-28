@@ -12,6 +12,7 @@ import {
 	unpayExpense,
 	updateExpense,
 } from "./expenses.ts";
+import { getMonthlySummary } from "./summaries.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -72,6 +73,45 @@ describe("createExpense", () => {
 	});
 });
 
+describe("an expense of zero", () => {
+	/** As recorded before zero was refused. */
+	async function seedZero(): Promise<string> {
+		const id = newId();
+		await app.repos.expenses.insert(context.clinic.id, {
+			...base(),
+			id,
+			amountCents: 0,
+			paidDate: null,
+			seriesId: null,
+			seriesMonth: null,
+			notes: null,
+		});
+		return id;
+	}
+
+	it("is refused when new", async () => {
+		await expect(
+			createExpense(app.repos, context, { ...base(), amountCents: 0 }),
+		).rejects.toThrow("O valor da despesa deve ser maior que zero.");
+	});
+
+	it("can still be edited and paid without another amount when recorded before", async () => {
+		const id = await seedZero();
+		const input = { ...base(), id, version: 1, description: "Doação", amountCents: 0 };
+		await updateExpense(app.repos, context, input);
+		await payExpense(app.repos, context, {
+			id,
+			version: 2,
+			paidDate: "2027-03-15",
+			amountCents: 0,
+		});
+		const { expenses } = await listExpenses(app.repos, context);
+		expect(expenses).toMatchObject([
+			{ description: "Doação", amountCents: 0, status: "paid" },
+		]);
+	});
+});
+
 describe("paying", () => {
 	it("pays with the amount actually paid, and undoes it", async () => {
 		const id = await seedExpense(app, context, {
@@ -102,6 +142,19 @@ describe("paying", () => {
 });
 
 describe("listExpenses", () => {
+	it("tells how much of the total the Resumo's profit leaves out", async () => {
+		await seedExpense(app, context, { amountCents: 1000, dueDate: "2027-03-10" });
+		await seedExpense(app, context, {
+			category: "Impostos sobre a receita",
+			amountCents: 300,
+			dueDate: "2027-03-20",
+		});
+		const { totals } = await listExpenses(app.repos, context);
+		expect(totals).toMatchObject({ totalCents: 1300, cashOnlyCents: 300 });
+		const resumo = await getMonthlySummary(app.repos, context, { month: "2027-03" });
+		expect(resumo.expensesCents).toBe(1000);
+	});
+
 	it("totals the month and counts what is overdue in other months", async () => {
 		await seedExpense(app, context, { amountCents: 1000, dueDate: "2027-01-10" });
 		await seedExpense(app, context, { amountCents: 2000, dueDate: "2027-02-10" });
@@ -117,6 +170,7 @@ describe("listExpenses", () => {
 			totalCents: 7000,
 			paidCents: 3000,
 			openCents: 4000,
+			cashOnlyCents: 0,
 		});
 		expect(march.overdueElsewhere).toEqual({
 			count: 2,

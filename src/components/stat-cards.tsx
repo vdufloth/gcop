@@ -6,6 +6,8 @@ export interface StatCard {
 	valueCents: Cents;
 	/** A short line under the amount ("pago a mais R$ 10,00"). */
 	note?: ReactNode;
+	/** A balance: in the colour of what is late when it is below zero. */
+	redBelowZero?: boolean;
 }
 
 /**
@@ -38,25 +40,47 @@ const COLUMNS: Record<number, string> = {
 };
 const FOUR_COLUMNS = "grid-cols-2 md:grid-cols-4";
 
+/** On a phone, one box with the figures side by side, wrapping when long. */
+const COMPACT = {
+	row: "max-sm:flex max-sm:flex-wrap max-sm:justify-between max-sm:gap-x-3 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:px-3 max-sm:py-2",
+	card: "max-sm:[container-type:normal] max-sm:rounded-none max-sm:border-0 max-sm:p-0",
+	label: "max-sm:text-xs",
+	amount: "max-sm:mt-0 max-sm:text-sm!",
+};
+
 /**
  * Row of money totals (the figures of a month, the totals of a list).
  *
  * Example: `<StatCards cards={[{ label: "Recebido", valueCents: 20_000 }]} />`.
+ * `compact` makes them one short box on a phone, over a list that should not
+ * start too far down.
  */
-export function StatCards({ cards }: { cards: StatCard[] }) {
+export function StatCards({
+	cards,
+	compact = false,
+}: {
+	cards: StatCard[];
+	compact?: boolean;
+}) {
+	const look = compact ? COMPACT : { row: "", card: "", label: "", amount: "" };
 	return (
-		<dl className={`grid gap-3 ${COLUMNS[cards.length] ?? FOUR_COLUMNS}`}>
+		<dl className={`grid gap-3 ${COLUMNS[cards.length] ?? FOUR_COLUMNS} ${look.row}`}>
 			{cards.map((card) => {
 				const amount = formatBRL(card.valueCents);
+				const isRed = card.redBelowZero && card.valueCents < 0;
 				return (
 					<div
 						key={card.label}
-						className="@container min-w-0 rounded-lg border p-3 sm:p-4"
+						className={`@container min-w-0 rounded-lg border p-3 sm:p-4 ${look.card}`}
 					>
-						<dt className="text-sm text-muted-foreground">{card.label}</dt>
+						<dt className={`text-sm text-muted-foreground ${look.label}`}>
+							{card.label}
+						</dt>
 						<dd
 							// The class is the size where `cqi` is not understood.
-							className="mt-1 text-base font-semibold whitespace-nowrap tabular-nums"
+							className={`mt-1 text-base font-semibold whitespace-nowrap tabular-nums ${look.amount} ${
+								isRed ? "text-urgency-overdue" : ""
+							}`}
 							style={{ fontSize: amountFontSize(amount) }}
 						>
 							{amount}

@@ -37,6 +37,12 @@ export function ExpenseStatusBadge({ status }: { status: ExpenseStatus }) {
 	);
 }
 
+/** Marks an expense of a group that the Resumo's profit leaves out. */
+function CashOnlyBadge({ expense }: { expense: ExpenseView }) {
+	if (expense.groupKind !== "cash_only") return null;
+	return <Badge variant="outline">Só no caixa</Badge>;
+}
+
 interface RowsProps {
 	expenses: ExpenseView[];
 	onPay: (expense: ExpenseView) => void;
@@ -124,6 +130,7 @@ function ExpenseTable(props: RowsProps) {
 						<span className="block text-xs text-muted-foreground">
 							{expense.groupName}
 						</span>
+						<CashOnlyBadge expense={expense} />
 					</TableCell>
 					<TableCell>
 						<ExpenseStatusBadge status={expense.status} />
@@ -159,7 +166,10 @@ function ExpenseList(props: RowsProps) {
 						</span>
 					</div>
 					<div className="flex items-center justify-between gap-2">
-						<ExpenseStatusBadge status={expense.status} />
+						<span className="flex flex-wrap gap-1">
+							<ExpenseStatusBadge status={expense.status} />
+							<CashOnlyBadge expense={expense} />
+						</span>
 						<Buttons {...props} expense={expense} />
 					</div>
 				</li>

@@ -65,6 +65,35 @@ export function expenseCells(
 	return { byCategory, unpaid };
 }
 
+/** Money still to come in, by the date the app has for it. */
+export interface CashCharge {
+	/** The appointment's date, or the one other revenue is expected on. */
+	date: IsoDate;
+	amountCents: Cents;
+}
+
+/**
+ * The open charges of a year as cells of reference ("A receber"): each in the
+ * month of its date when that is ahead, and otherwise, overdue or not, in the
+ * current month, since money not received yet cannot come in the past. They
+ * are not money in: nothing of the balance reads them.
+ *
+ * Example: a balance of an appointment of "2027-01-20", seen in March → March's cell.
+ */
+export function receivableCells(
+	charges: Iterable<CashCharge>,
+	months: readonly YearMonth[],
+	currentMonth: YearMonth,
+): Cents[] {
+	const cells = months.map(() => 0);
+	for (const { date, amountCents } of charges) {
+		const dated = monthOf(date);
+		const at = months.indexOf(dated > currentMonth ? dated : currentMonth);
+		if (at >= 0) cells[at] = (cells[at] ?? 0) + amountCents;
+	}
+	return cells;
+}
+
 /** Adds rows of cells column by column. */
 export function addCells(rows: readonly (readonly Cents[])[], length: number): Cents[] {
 	return Array.from({ length }, (_, at) =>
