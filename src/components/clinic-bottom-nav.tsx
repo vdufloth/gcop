@@ -4,6 +4,7 @@ import { BottomSheet, BottomSheetTrigger } from "./bottom-sheet.tsx";
 import { NAV, type NavItem, type NavProps } from "./clinic-nav.tsx";
 import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
 import { InstallAppMenuItem } from "./install-app.tsx";
+import { PendingInvoicesCount } from "./invoice-count.tsx";
 import { RegisterSheet } from "./register-sheet.tsx";
 
 /** The same ring as `:focus-visible` in styles.css, for the trigger (Radix marks it with `data-slot`). */
@@ -43,7 +44,11 @@ function BarLink({ item, clinic }: { item: NavItem; clinic: string }) {
  * destinations, the "+" that registers something (`RegisterSheet`) in the
  * middle, and "Mais". "Sair" is not here: it is in the header's account menu.
  */
-export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
+export function ClinicBottomNav({
+	clinic,
+	overdueFollowUps,
+	pendingInvoices,
+}: NavProps) {
 	const primary = NAV.filter((item) => item.primary);
 	return (
 		<nav
@@ -61,14 +66,18 @@ export function ClinicBottomNav({ clinic, overdueFollowUps }: NavProps) {
 				{primary.slice(2).map((item) => (
 					<BarLink key={item.to} item={item} clinic={clinic} />
 				))}
-				<MoreSheet clinic={clinic} overdueFollowUps={overdueFollowUps} />
+				<MoreSheet
+					clinic={clinic}
+					overdueFollowUps={overdueFollowUps}
+					pendingInvoices={pendingInvoices}
+				/>
 			</div>
 		</nav>
 	);
 }
 
 /** Every destination that is not on the bar, and the invitation to install the app. */
-function MoreSheet({ clinic, overdueFollowUps }: NavProps) {
+function MoreSheet({ clinic, overdueFollowUps, pendingInvoices }: NavProps) {
 	const matchRoute = useMatchRoute();
 	const items = NAV.filter((item) => !item.primary);
 	// On a screen that is reached from here, "Mais" is where the user is.
@@ -110,6 +119,9 @@ function MoreSheet({ clinic, overdueFollowUps }: NavProps) {
 							{item.label}
 							{item.overdueBadge ? (
 								<OverdueFollowUpsBadge count={overdueFollowUps} />
+							) : null}
+							{item.pendingInvoicesCount ? (
+								<PendingInvoicesCount count={pendingInvoices} />
 							) : null}
 						</Link>
 					))}

@@ -54,10 +54,10 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       rolagem horizontal com primeira coluna fixa.
 - [ ] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
       e de telefone.
-- [ ] Estados vazios, carregando e erro em todas as telas.
+- [x] Estados vazios, carregando e erro em todas as telas. (15.4)
 
 ## Mobile
-- [ ] Revisão de todas as telas em 360 px de largura.
+- [x] Revisão de todas as telas em 360 px de largura. (15.4)
 - [x] Áreas de toque de pelo menos 44 px (9.2a: campos, selects, botões, botões de
       ícone, abas, interruptores e o X do diálogo, por `data-slot` em `styles.css`).
       Falta conferir em aparelho de verdade.
@@ -97,11 +97,11 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] **Fazer logo:** depois de entrar, voltar à página pedida: `/login?redirect=`
       validado no servidor (só caminho de uma clínica do usuário e parâmetros
       conhecidos; ver "Acessibilidade" em `arquitetura.md`) (9.2b).
-- [ ] Antes de o app assumir não há sinal visível no celular (só o cursor de espera
-      no computador e o `aria-busy`): um indicador discreto de carregando.
-- [ ] Linha do seletor de mês (setas + mês + ano) apertada a 360 px.
-- [ ] Trocar de mês pelas setas substitui a entrada do histórico (`replace`): o
-      "voltar" não volta ao mês anterior. Decidir o comportamento.
+- [x] Antes de o app assumir não há sinal visível no celular (só o cursor de espera
+      no computador e o `aria-busy`): um indicador discreto de carregando. (15.4)
+- [x] Linha do seletor de mês (setas + mês + ano) apertada a 360 px. (15.4)
+- [x] Trocar de mês pelas setas substitui a entrada do histórico (`replace`): o
+      "voltar" não volta ao mês anterior. Decidir o comportamento. (15.3, igual a "Seletores de mês/ano, abas e filtros")
 - [x] Rótulos da barra inferior encostados uns nos outros a 360 px (14a).
 - [x] Depois de Esc em "Sair da conta?", o foco volta ao `body`: volta a "Sair"
       (`useReturnFocus`, 9.2b).
@@ -109,17 +109,17 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       TanStack Router expuser isso.
 - [ ] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
       nomes: extrair um `useToggleActive`.
-- [ ] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
-      esperar um instante (debounce) antes de navegar.
+- [x] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
+      esperar um instante (debounce) antes de navegar. (15.3)
 
 ## Da revisão da fase 9.2b
-- [ ] A aba de Configurações não fica na URL (recarregar volta à primeira; o
-      `redirect` do login também não a leva).
+- [x] A aba de Configurações não fica na URL (recarregar volta à primeira; o
+      `redirect` do login também não a leva). (15.3)
 - [x] Sessão que expira no meio de um salvar perde o que foi digitado no formulário
       (a página vai ao login e volta vazia). (15.1)
 - [x] Teclas apertadas durante a animação de fechar de uma folha ou diálogo ainda
       chegam ao conteúdo que está fechando. (15.1)
-- [ ] "Mês atual" fica sozinho numa linha em 390 px.
+- [x] "Mês atual" fica sozinho numa linha em 390 px. (15.4)
 
 ## Impressão
 - [x] Folha de estilo de impressão do relatório do parceiro (A4 retrato, cabeçalho
@@ -153,8 +153,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Rótulos da barra inferior encostando um no outro em 360 px (14a).
 - [x] Abas de Configurações cortadas no celular, sem indicação de rolagem: rolam de
       lado com esmaecido e seta (`ScrollTabsList`, 9.2a).
-- [ ] Os três filtros de Atendimentos empilhados (~130 px): virar uma linha "Filtros"
-      ou chips.
+- [x] Os três filtros de Atendimentos empilhados (~130 px): virar uma linha "Filtros"
+      ou chips. (15.4)
 - [x] Selects com 14 px no celular (o iOS dá zoom): 16 px em campos e selects (9.2a).
 - [x] Texto longo sem espaços estourando listas, ficha e Contratos: `overflow-wrap`
       no `body`, `min-w-0`/`wrap-anywhere` nos nomes ao lado de selos e células de
@@ -178,7 +178,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] "Sair" com um toque, sem confirmação, e com o foco inicial nele na folha "Mais":
       só no cabeçalho, com "Sair da conta?" (9.2a).
 - [x] Balões de validação do navegador e erros na página: dois estilos. (15.1)
-- [ ] A aba de Configurações não fica na URL.
+- [x] A aba de Configurações não fica na URL. (15.3, igual a "A aba de Configurações" da 9.2b)
 - [x] `/login` com sessão aberta mostra o formulário: leva à clínica (9.2a).
 - [x] Título do documento sempre "GCOP": cada tela tem o seu desde a 7.2; na 9.2a,
       também "Página não encontrada", "Sem conexão" e "Algo deu errado".
@@ -248,8 +248,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       aviso: contador e mensagem, sem cortar (9.2a).
 - [x] Tabela do ano e cartões de mês do Resumo não mostram o "pago a mais": coluna
       "Pago a mais" no ano que tem, e a nota no cartão do mês (9.2a).
-- [ ] Seletores de mês/ano, abas e filtros substituem a entrada do histórico
-      (voltar não desfaz a troca). Decidir tela a tela.
+- [x] Seletores de mês/ano, abas e filtros substituem a entrada do histórico
+      (voltar não desfaz a troca). Decidir tela a tela. (15.3)
 - [x] "Sair" aparece no cabeçalho e também em "Mais": só no cabeçalho (9.2a).
 - [x] Depois de Esc em um diálogo, o foco volta para o `body` em alguns casos, não
       para o botão que abriu (9.2b).
@@ -284,11 +284,11 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Entre 768 e 1023 px (tablet em pé) Atendimentos e Recebimentos ficam em
       cartões: nove ou dez colunas não cabem sem rolar de lado. Avaliar uma tabela
       reduzida (procedimento e observações em segunda linha) para essa faixa.
-- [ ] Voltar ("back") depois da rolagem infinita restaura as linhas, mas a página
-      fica uns 700 px acima de onde estava.
-- [ ] Pacientes: voltar zera a busca e "Mostrar inativos" (o interruptor poderia ir
-      para a URL; o nome nunca).
-- [ ] Recebimentos: voltar perde o filtro de forma de pagamento.
+- [x] Voltar ("back") depois da rolagem infinita restaura as linhas, mas a página
+      fica uns 700 px acima de onde estava. (15.3)
+- [x] Pacientes: voltar zera a busca e "Mostrar inativos" (o interruptor poderia ir
+      para a URL; o nome nunca). (15.3)
+- [x] Recebimentos: voltar perde o filtro de forma de pagamento. (15.3)
 - [ ] Nomes que terminam em número ordenam como texto ("…67" antes de "…7"); já
       era assim antes das tabelas.
 - [ ] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
@@ -309,7 +309,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Fluxo de caixa em 390: seletor de ano e de mês ocupam duas linhas; avaliar um
       seletor de mês só (mês + ano), como em Despesas e no Resumo.
 - [ ] Aviso "Gerar até…" em 390: o texto espreme ao lado do botão; botão embaixo.
-- [ ] Voltar ao fluxo de caixa perde os grupos abertos.
+- [x] Voltar ao fluxo de caixa perde os grupos abertos. (15.3)
 - [ ] Despesas em 390: a primeira despesa começa perto de y=710 (título, botão, mês,
       aviso, dois filtros, três cartões); compactar (filtros lado a lado, cartões numa
       linha, cabeçalho como o de Recebimentos).
@@ -438,15 +438,15 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] No celular, a cobrança com valor de milhares pode levar valor e botão para uma
       segunda linha.
 - [ ] As linhas do Início não diferenciam homônimos (a tela "Próximos atendimentos" sim).
-- [ ] "Notas a emitir" saiu do Início e não tem aviso no menu.
+- [x] "Notas a emitir" saiu do Início e não tem aviso no menu. (15.4)
 - [ ] "Não agendado" chama menos atenção que "Agendado", o contrário do desenho. O selo
       (`FollowUpStatusBadge`) é o mesmo de Retornos: mudar um muda os dois.
 - [ ] "Próximos atendimentos" quebra em duas linhas no cartão a 390 e a 768 px.
 - [ ] Menta a 390 px: "Atrasada há 64 dias" quebra ao lado de valor de quatro dígitos.
-- [ ] Listas que crescem aos poucos (`useProgressiveRows`) recomeçam em 50 linhas ao
-      voltar: a rolagem para antes de onde estava.
+- [x] Listas que crescem aos poucos (`useProgressiveRows`) recomeçam em 50 linhas ao
+      voltar: a rolagem para antes de onde estava. (15.3, igual a "Voltar depois da rolagem infinita")
 
 ## Navegação (revisão de interface da 14a, dez/2026)
 
-- [ ] Folha "Mais" a 320×568 e no celular deitado: nada indica que há mais itens abaixo.
-- [ ] Seletor de mês a 320 px: o ano aparece cortado ("202"). Anterior à 14a.
+- [x] Folha "Mais" a 320×568 e no celular deitado: nada indica que há mais itens abaixo. (15.4)
+- [x] Seletor de mês a 320 px: o ano aparece cortado ("202"). Anterior à 14a. (15.4)

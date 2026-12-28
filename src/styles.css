@@ -556,6 +556,65 @@ body[aria-busy='true']
 }
 
 /*
+ * The loading bar, one for the whole app: over the top edge while the app has
+ * not taken over the page (`<body>`) or a screen is on its way (the clinic
+ * layout's `<main>`, components/clinic-main.tsx). It only shows after 350 ms,
+ * so a quick answer flashes nothing; drawn over the page, it moves nothing. The
+ * delay is an animation and not a motion: with reduced motion the bar still
+ * comes, and stands still.
+ */
+body[aria-busy='true']::before,
+body:has(main[aria-busy='true'])::before {
+  content: '';
+  position: fixed;
+  z-index: 60;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  height: 3px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--primary) 40% 60%, transparent) 0 0 / 50% 100% no-repeat
+    color-mix(in oklch, var(--primary) 25%, transparent);
+  animation:
+    loading-shows 1ms 350ms forwards,
+    loading-runs 1.2s 350ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[aria-busy='true']::before,
+  body:has(main[aria-busy='true'])::before {
+    background: var(--primary);
+    animation: loading-shows 1ms 350ms forwards;
+  }
+}
+
+/* Never over the question of a session that ended, nor on paper. */
+html[data-cover] body::before {
+  content: none !important;
+}
+@media print {
+  body::before {
+    content: none !important;
+  }
+}
+
+@keyframes loading-shows {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loading-runs {
+  from {
+    background-position: -100% 0, 0 0;
+  }
+  to {
+    background-position: 200% 0, 0 0;
+  }
+}
+
+/*
  * Touch screens and phones. The shadcn components (`components/ui`) are
  * generated and not edited by hand, and they are sized for a mouse: here,
  * by their `data-slot`, they get

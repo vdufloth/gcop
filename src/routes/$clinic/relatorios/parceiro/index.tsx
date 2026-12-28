@@ -68,13 +68,14 @@ function PartnerReportPage() {
 	const names = useRememberedNames();
 	const { shown, show } = useSearchFilters<PartnerReportSearch>(
 		{ month, partner: search.partner, names: search.names },
-		(next) =>
+		(next, how) =>
 			navigate({
 				to: "/$clinic/relatorios/parceiro",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{ steps: ["month", "partner"] },
 	);
 
 	/** The overview has no names to hide: the option leaves the address with the partner. */
@@ -153,7 +154,7 @@ function ReportActions({ report }: { report: PartnerReportView }) {
 	}
 
 	return (
-		<div className="flex flex-wrap gap-2">
+		<div className="flex min-w-0 flex-wrap gap-2">
 			<Button size="sm" variant="outline" onClick={share}>
 				<Share2 aria-hidden="true" />
 				Compartilhar

@@ -283,3 +283,22 @@ test("the registration of no patient answers “Página não encontrada”", asy
 	);
 	await expect(page.getByText("Página não encontrada")).toBeVisible();
 });
+
+test("“back” after saving does not open the form again, and the tab is the one it left", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await registerPatient(page, WORKSHOP, { name });
+	await page.getByRole("tab", { name: "Financeiro" }).click();
+	await expect(page).toHaveURL(/tab=financeiro/);
+	await openRegistration(page);
+	await fillFields(page, { CPF: "12345678909" });
+	await saveRegistration(page);
+	await expect(
+		page.getByRole("tab", { name: "Financeiro", selected: true }),
+	).toBeVisible();
+	await page.goBack();
+	await expect(page).not.toHaveURL(/tab=|editar/);
+	await page.goBack();
+	await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
+});

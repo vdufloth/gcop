@@ -8,6 +8,7 @@ import { LimitedTextarea } from "../../../components/limited-field.tsx";
 import { elsewhere } from "../../../components/saved-elsewhere.ts";
 import { useAppointmentChoices } from "../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
+import { useLeaveSaved } from "../../../components/use-leave-form.ts";
 import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
 import { type Refusal, useRefusal } from "../../../components/use-refusal.ts";
 import { toastSaved } from "../../../components/use-saved.ts";
@@ -78,6 +79,7 @@ export function AppointmentForm({
 	start?: AppointmentFormStart;
 }) {
 	const navigate = useNavigate();
+	const leaveSaved = useLeaveSaved();
 	const router = useRouter();
 	const choices = useAppointmentChoices();
 	const [ids] = useState(newIds);
@@ -148,7 +150,7 @@ export function AppointmentForm({
 		releaseGuard();
 		// Fresh data first: the detail must not open on what was cached.
 		await router.invalidate();
-		await navigate({
+		await leaveSaved({
 			to: "/$clinic/atendimentos/$appointmentId",
 			params: { clinic, appointmentId: saved.id },
 		});

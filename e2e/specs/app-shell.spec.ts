@@ -160,6 +160,9 @@ test("on a phone fields are 16 px (no zoom on iOS) and controls are 44 px tall @
 	}
 
 	await openScreen(page, clinicPath(CLINIC.slug, "/atendimentos"), "Atendimentos");
+	const filters = page.getByRole("button", { name: "Filtros" });
+	expect((await filters.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+	await filters.click();
 	const partner = page.getByLabel("Parceiro");
 	expect(await partner.evaluate((field) => getComputedStyle(field).fontSize)).toBe(
 		"16px",

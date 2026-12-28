@@ -15,6 +15,7 @@ import {
 } from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
 import {
+	countPendingInvoices,
 	createInvoice,
 	deleteInvoice,
 	listInvoices,
@@ -132,6 +133,7 @@ describe("createInvoice", () => {
 			await listInvoicesOf(app.repos, other, { of: "appointment", appointmentId }),
 		).toEqual([]);
 		expect((await listPendingInvoices(app.repos, other)).items).toEqual([]);
+		expect(await countPendingInvoices(app.repos, other)).toBe(0);
 	});
 });
 
@@ -230,6 +232,8 @@ describe("listPendingInvoices", () => {
 			{ source: { of: "appointment", appointmentId: partly }, missingCents: 25_000 },
 		]);
 		expect(missingCents).toBe(225_000);
+		// The menu's number is this list's, with the same rules.
+		expect(await countPendingInvoices(app.repos, context)).toBe(2);
 	});
 });
 

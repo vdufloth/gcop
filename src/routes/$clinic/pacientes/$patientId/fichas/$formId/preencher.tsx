@@ -55,6 +55,7 @@ function FillHealthForm() {
 				to="/$clinic/pacientes/$patientId"
 				params={{ clinic, patientId }}
 				search={{ tab: "ficha" }}
+				accepts={(before) => before.get("tab") === "ficha"}
 			>
 				Fichas de saúde
 			</BackLink>

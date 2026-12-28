@@ -340,3 +340,16 @@ export async function listPendingInvoices(
 		missingCents: items.reduce((total, item) => total + item.missingCents, 0),
 	};
 }
+
+/**
+ * How many "Notas a emitir" there are, for the menu: the length of what
+ * `listPendingInvoices` lists, read on every navigation, so without the list.
+ *
+ * Example: `await countPendingInvoices(repos, context)` → `3`.
+ */
+export async function countPendingInvoices(
+	repos: Pick<Repositories, "invoices">,
+	context: ClinicContext,
+): Promise<number> {
+	return repos.invoices.countPending(context.clinic.id, context.today);
+}

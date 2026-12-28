@@ -180,3 +180,21 @@ export const WIDE_APPOINTMENTS: SeededAppointment[] = [
 		receipts: [{ date: "2026-10-06", amount: 12345678, method: "Pix" }],
 	},
 ];
+
+/**
+ * More open appointments than "Em aberto" lists at first (50), over several
+ * months, in "oficina-listas". No test writes to that workshop.
+ */
+export const OPEN_PATIENT = "Paciente Lista Aberta";
+export const OPEN_APPOINTMENTS: SeededAppointment[] = Array.from(
+	{ length: 53 },
+	(_, index) => ({
+		date: `2026-0${1 + (index % 6)}-${String(1 + (index % 28)).padStart(2, "0")}`,
+		patient: OPEN_PATIENT,
+		procedure: "Limpeza",
+		partner: null,
+		invoice: false,
+		amount: 10000 + index * 100,
+		receipts: [],
+	}),
+);

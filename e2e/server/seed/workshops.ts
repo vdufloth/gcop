@@ -14,6 +14,7 @@ import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
 import { seedHomeWorkshop } from "./workshop-home.ts";
 import { seedInvoicesWorkshop } from "./workshop-invoices.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
+import { seedLongListsWorkshop } from "./workshop-long-lists.ts";
 import { seedOtherRevenueWorkshop } from "./workshop-other-revenue.ts";
 import { seedPatientsWorkshop } from "./workshop-patients.ts";
 import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
@@ -47,6 +48,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	session: async () => {},
 	formErrors: async () => {},
 	logo: seedLogoWorkshop,
+	longLists: seedLongListsWorkshop,
 	theme: seedThemeWorkshop,
 };
 

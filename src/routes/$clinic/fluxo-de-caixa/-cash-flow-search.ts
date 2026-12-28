@@ -2,6 +2,7 @@ import {
 	isKnownMonth,
 	isKnownYear,
 	type YearMonth,
+	yearOf,
 } from "../../../core/domain/dates.ts";
 
 /** "Por grupo" (groups closed, each opens) or "Geral" (every category open). */
@@ -29,6 +30,38 @@ export function cashFlowSearch(search: Record<string, unknown>): CashFlowSearch 
 				: undefined,
 		view: search.view === "all" ? "all" : undefined,
 	};
+}
+
+/**
+ * The month the stacked view shows: the one in the URL, the current one, or
+ * January.
+ *
+ * Example: `monthToShow({ year: 2026 }, "2027-03")` → `"2026-01"`.
+ */
+export function monthToShow(
+	{ year, month }: CashFlowSearch,
+	currentMonth: YearMonth,
+): YearMonth {
+	if (month) return month;
+	if (year === undefined || year === yearOf(currentMonth)) return currentMonth;
+	return `${year}-01`;
+}
+
+/**
+ * Whether two addresses open the same screen: the year alone and one of its
+ * months may be the same one.
+ *
+ * Example: `isSameCashFlow({ year: 2027 }, { month: "2027-03" }, "2027-03")` → `true`.
+ */
+export function isSameCashFlow(
+	one: CashFlowSearch,
+	other: CashFlowSearch,
+	currentMonth: YearMonth,
+): boolean {
+	return (
+		one.view === other.view &&
+		monthToShow(one, currentMonth) === monthToShow(other, currentMonth)
+	);
 }
 
 /** The year to load: the month's when there is one, else the year asked. */

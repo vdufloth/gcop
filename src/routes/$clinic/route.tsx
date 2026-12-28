@@ -16,6 +16,7 @@ import {
 } from "../../components/account-menu.tsx";
 import { ClinicBottomNav } from "../../components/clinic-bottom-nav.tsx";
 import { ClinicBrand } from "../../components/clinic-brand.tsx";
+import { ClinicMain } from "../../components/clinic-main.tsx";
 import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { ClinicSidebar } from "../../components/clinic-sidebar.tsx";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
@@ -27,6 +28,7 @@ import { useScreenFocus } from "../../components/use-screen-focus.ts";
 import { useSidebarOpen } from "../../components/use-sidebar-open.ts";
 import { loginPath } from "../../core/domain/return-path.ts";
 import { authClient } from "../../lib/auth-client.ts";
+import { forgetEntries } from "../../lib/entry-memory.ts";
 import { isOutdated, keepForLater, keptWhileUnreachable } from "../../lib/offline.ts";
 import { setPageAccount } from "../../lib/page-account.ts";
 import { clinicHead } from "../../lib/page-title.ts";
@@ -121,6 +123,7 @@ function ClinicLayout() {
 	 */
 	async function signOut(): Promise<"stay"> {
 		await authClient.signOut();
+		forgetEntries();
 		window.location.assign("/login");
 		// The dialog stays (on "Saindo…") until the login page replaces this one.
 		return "stay";
@@ -138,6 +141,7 @@ function ClinicLayout() {
 			<ClinicSidebar
 				clinic={params.clinic}
 				overdueFollowUps={shell.overdueFollowUps}
+				pendingInvoices={shell.pendingInvoices}
 				brand={shell.clinic}
 				userName={shell.userName}
 				onSignOut={askSignOut}
@@ -163,18 +167,17 @@ function ClinicLayout() {
 						</Button>
 					</AccountMenu>
 				</header>
-				{/* Focusable by script only: the skip link and a dialog whose opener is gone. */}
-				<main
+				<ClinicMain
 					id={MAIN_ID}
-					tabIndex={-1}
 					className={`${cards ? "" : "app-panel"} mx-auto w-full flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] outline-none xl:mt-[calc(1.5rem+env(safe-area-inset-top))] xl:mb-6 xl:pt-6 xl:pb-8 ${grid === null ? "max-w-5xl xl:px-8" : GRID_PANEL}`}
 				>
 					<Outlet />
-				</main>
+				</ClinicMain>
 			</div>
 			<ClinicBottomNav
 				clinic={params.clinic}
 				overdueFollowUps={shell.overdueFollowUps}
+				pendingInvoices={shell.pendingInvoices}
 			/>
 			<ConfirmDialog
 				open={askingSignOut}

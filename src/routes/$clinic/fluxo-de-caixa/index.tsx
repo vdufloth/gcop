@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { useEntryState } from "../../../components/use-entry-memory.ts";
 import { useOneTap } from "../../../components/use-one-tap.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { WideOrStacked } from "../../../components/wide-table.tsx";
@@ -19,6 +20,8 @@ import {
 	type CashFlowSearch,
 	type CashFlowView,
 	cashFlowSearch,
+	isSameCashFlow,
+	monthToShow,
 	yearToLoad,
 } from "./-cash-flow-search.ts";
 
@@ -32,12 +35,12 @@ export const Route = createFileRoute("/$clinic/fluxo-de-caixa/")({
 	component: CashFlow,
 });
 
-/** The month the stacked view shows: the one in the URL, the current one, or January. */
-function monthToShow(flow: CashFlowYear, asked: YearMonth | undefined): YearMonth {
-	for (const month of [asked, flow.currentMonth]) {
-		if (month && flow.months.includes(month)) return month;
-	}
-	return flow.months[0] as YearMonth;
+/** The month of the stacked view; while another year loads, one of the year on screen. */
+function monthOnScreen(flow: CashFlowYear, shown: CashFlowSearch): YearMonth {
+	const month = monthToShow(shown, flow.currentMonth);
+	return flow.months.includes(month)
+		? month
+		: monthToShow({ year: flow.year }, flow.currentMonth);
 }
 
 const VIEWS: { value: CashFlowView; label: string }[] = [
@@ -45,25 +48,32 @@ const VIEWS: { value: CashFlowView; label: string }[] = [
 	{ value: "all", label: "Geral" },
 ];
 
+const NONE: ReadonlySet<string> = new Set();
+
 function CashFlow() {
 	const flow = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
 	const navigate = useNavigate();
-	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	// Not in the address, where the ids would not fit: "back" finds them open.
+	const [opened, setOpened] = useEntryState<ReadonlySet<string>>("opened", NONE);
 	const { shown, show } = useSearchFilters<CashFlowSearch>(
 		{ ...search, year: flow.year },
-		(next) =>
+		(next, how) =>
 			navigate({
 				to: "/$clinic/fluxo-de-caixa",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{
+			steps: ["year", "month"],
+			isSame: (one, other) => isSameCashFlow(one, other, flow.currentMonth),
+		},
 	);
 	const view = shown.view ?? "groups";
 	const rows = displayRows(flow, view, opened);
-	const month = monthToShow(flow, shown.month);
+	const month = monthOnScreen(flow, shown);
 
 	function toggle(key: string) {
 		// In the general view every group is open: closing one goes back to "Por grupo".

@@ -13,6 +13,7 @@ import {
 	type CreateFollowUpInput,
 	countOverdueFollowUps,
 	createFollowUp,
+	DONE_FOLLOW_UPS_SHOWN,
 	deleteFollowUp,
 	listAppointmentFollowUps,
 	listFollowUps,
@@ -297,6 +298,17 @@ describe("listFollowUps", () => {
 			"attended",
 			"dropped",
 		]);
+	});
+
+	it("lists the latest 100 closed ones and counts them all", async () => {
+		const closed = { status: "attended", dueDate: null, notes: null, version: 1 };
+		for (let index = 0; index < DONE_FOLLOW_UPS_SHOWN + 1; index += 1) {
+			await updateFollowUp(app.repos, context, { ...closed, id: await plan() });
+		}
+		const board = await listFollowUps(app.repos, context);
+		expect(DONE_FOLLOW_UPS_SHOWN).toBe(100);
+		expect(board.done).toHaveLength(DONE_FOLLOW_UPS_SHOWN);
+		expect(board.counts.done).toBe(DONE_FOLLOW_UPS_SHOWN + 1);
 	});
 
 	it("follows the clinic's alert window", async () => {

@@ -6,8 +6,8 @@ import { isInputDiscarded, registerUnsaved } from "../lib/unsaved-input.ts";
 /**
  * Keeps a form page from losing what was typed: while `dirty`, leaving by a
  * link, the back button, a reload or closing the tab asks first. Call the
- * returned function right before the navigation that follows a successful
- * save, so that one goes through.
+ * returned function right before a navigation that is wanted (the save went
+ * well, the person chose to throw the form away), so that one goes through.
  *
  * `paused`: a save is on its way and whatever it does next (often leaving) is
  * wanted. If the session turns out to have ended, the guard is on again while
@@ -17,14 +17,26 @@ import { isInputDiscarded, registerUnsaved } from "../lib/unsaved-input.ts";
  */
 export function useDirtyGuard(dirty: boolean, { paused = false } = {}): () => void {
 	const released = useRef(false);
+	// What is so now, not when a navigation began: it asks each form in turn, and
+	// this one may have been closed meanwhile.
+	const latest = useRef({ dirty, paused });
+	latest.current = { dirty, paused };
 	const guarding = () =>
-		dirty && !released.current && !isInputDiscarded() && (!paused || isSigningIn());
+		latest.current.dirty &&
+		!released.current &&
+		!isInputDiscarded() &&
+		(!latest.current.paused || isSigningIn());
 	useBlocker({
 		shouldBlockFn: () =>
 			guarding() && !window.confirm("Descartar as alterações deste formulário?"),
 		enableBeforeUnload: guarding,
 	});
 	useUnsavedInput(dirty);
+	// Something typed from here on (the next opening of a dialog) is guarded again.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each time it becomes dirty or clean
+	useEffect(() => {
+		released.current = false;
+	}, [dirty]);
 	return () => {
 		released.current = true;
 	};

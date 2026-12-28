@@ -3,6 +3,7 @@ import { AccountMenu, AccountMenuText, UserAvatar } from "./account-menu.tsx";
 import { ClinicBrand } from "./clinic-brand.tsx";
 import { NAV, type NavItem, type NavProps } from "./clinic-nav.tsx";
 import { OverdueFollowUpsBadge } from "./follow-up-badge.tsx";
+import { PendingInvoicesCount } from "./invoice-count.tsx";
 import {
 	Sidebar,
 	SidebarContent,
@@ -30,7 +31,12 @@ function itemsOf(group: NavItem["group"]): NavItem[] {
 const LINK_LOOK =
 	"h-9 gap-3 pointer-coarse:h-11 px-2.5 text-[0.9375rem] font-medium group-data-[collapsible=icon]:p-[7px]! data-[status=active]:bg-sidebar-accent data-[status=active]:font-bold data-[status=active]:text-sidebar-accent-foreground [&>svg]:size-4.5";
 
-function SidebarLink({ item, clinic, overdueFollowUps }: NavProps & { item: NavItem }) {
+function SidebarLink({
+	item,
+	clinic,
+	overdueFollowUps,
+	pendingInvoices,
+}: NavProps & { item: NavItem }) {
 	const overdue = item.overdueBadge ? overdueFollowUps : 0;
 	return (
 		<SidebarMenuItem>
@@ -43,6 +49,9 @@ function SidebarLink({ item, clinic, overdueFollowUps }: NavProps & { item: NavI
 					<item.icon aria-hidden="true" />
 					<span className="min-w-0 flex-1 truncate">{item.label}</span>
 					<OverdueFollowUpsBadge count={overdue} />
+					{item.pendingInvoicesCount ? (
+						<PendingInvoicesCount count={pendingInvoices} />
+					) : null}
 				</Link>
 			</SidebarMenuButton>
 			{/* Folded into icons there is no room for the number: a dot stands for it. */}
@@ -65,6 +74,7 @@ function SidebarLink({ item, clinic, overdueFollowUps }: NavProps & { item: NavI
 export function ClinicSidebar({
 	clinic,
 	overdueFollowUps,
+	pendingInvoices,
 	brand,
 	userName,
 	onSignOut,
@@ -84,6 +94,7 @@ export function ClinicSidebar({
 					item={item}
 					clinic={clinic}
 					overdueFollowUps={overdueFollowUps}
+					pendingInvoices={pendingInvoices}
 				/>
 			))}
 		</SidebarMenu>

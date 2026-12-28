@@ -12,8 +12,13 @@ import {
 } from "./month-search.ts";
 import { NativeSelect, NativeSelectOption } from "./ui/native-select.tsx";
 
-/** Narrower padding than the generated select: two of them and two arrows fit 360 px. */
-const SELECT = "pr-8 pl-2.5";
+/**
+ * Narrower padding than the generated select, and its arrow closer to the edge
+ * on a phone: two of them and two buttons fit 320 px with the text whole.
+ */
+const SELECT = "pr-8 pl-2.5 max-sm:pr-6 max-sm:pl-2";
+const PAIR =
+	"flex min-w-0 gap-1.5 max-sm:gap-1 max-sm:[&_[data-slot=native-select-icon]]:right-1.5";
 
 /** What an optional field holds when no month was chosen. */
 const NO_MONTH = "";
@@ -85,11 +90,7 @@ export function MonthSelect({
 
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own border and legend
-		<div
-			role="group"
-			aria-label={label}
-			className={`flex min-w-0 gap-1.5 ${className}`}
-		>
+		<div role="group" aria-label={label} className={`${PAIR} ${className}`}>
 			<NativeSelect
 				id={id}
 				{...useFieldAria({ id })}

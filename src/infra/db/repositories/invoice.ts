@@ -2,6 +2,7 @@ import {
 	and,
 	asc,
 	between,
+	count,
 	eq,
 	gt,
 	isNotNull,
@@ -98,6 +99,32 @@ function invoicedPer(
 		.as("invoiced");
 }
 
+type Invoiced = ReturnType<typeof invoicedPer>;
+
+/** Appointments that happened, marked as having an invoice, and not covered yet. */
+function appointmentIsPending(
+	clinicId: string,
+	onOrBefore: string,
+	invoiced: Invoiced,
+): SQL | undefined {
+	return and(
+		eq(appointments.clinicId, clinicId),
+		eq(appointments.hasInvoice, true),
+		lte(appointments.date, onOrBefore),
+		or(isNull(invoiced.totalCents), gt(appointments.amountCents, invoiced.totalCents)),
+	);
+}
+
+/** Other revenue (the receipts with a payer), received or not, not covered yet. */
+function revenueIsPending(clinicId: string, invoiced: Invoiced): SQL | undefined {
+	return and(
+		eq(receipts.clinicId, clinicId),
+		isNotNull(receipts.payerId),
+		eq(receipts.hasInvoice, true),
+		or(isNull(invoiced.totalCents), gt(receipts.amountCents, invoiced.totalCents)),
+	);
+}
+
 async function pendingAppointments(
 	db: Db,
 	clinicId: string,
@@ -116,17 +143,7 @@ async function pendingAppointments(
 		.innerJoin(patients, appointmentJoins.patient)
 		.leftJoin(procedures, appointmentJoins.procedure)
 		.leftJoin(invoiced, eq(invoiced.sourceId, appointments.id))
-		.where(
-			and(
-				eq(appointments.clinicId, clinicId),
-				eq(appointments.hasInvoice, true),
-				lte(appointments.date, onOrBefore),
-				or(
-					isNull(invoiced.totalCents),
-					gt(appointments.amountCents, invoiced.totalCents),
-				),
-			),
-		);
+		.where(appointmentIsPending(clinicId, onOrBefore, invoiced));
 	return rows.map((row) => ({
 		source: { of: "appointment", appointmentId: row.id },
 		who: row.patientName,
@@ -152,13 +169,7 @@ async function pendingRevenues(db: Db, clinicId: string): Promise<PendingInvoice
 		.from(receipts)
 		.innerJoin(payers, payerJoin)
 		.leftJoin(invoiced, eq(invoiced.sourceId, receipts.id))
-		.where(
-			and(
-				eq(receipts.clinicId, clinicId),
-				eq(receipts.hasInvoice, true),
-				or(isNull(invoiced.totalCents), gt(receipts.amountCents, invoiced.totalCents)),
-			),
-		);
+		.where(revenueIsPending(clinicId, invoiced));
 	return rows.map((row) => ({
 		source: { of: "other", revenueId: row.id },
 		who: row.who,
@@ -167,6 +178,29 @@ async function pendingRevenues(db: Db, clinicId: string): Promise<PendingInvoice
 		amountCents: row.amountCents,
 		invoicedCents: Number(row.invoicedCents ?? 0),
 	}));
+}
+
+/** The same rows as `listPending`, counted by the database and without the names. */
+async function countPending(
+	db: Db,
+	clinicId: string,
+	onOrBefore: string,
+): Promise<number> {
+	const ofAppointments = invoicedPer(db, clinicId, invoices.appointmentId);
+	const ofRevenues = invoicedPer(db, clinicId, invoices.receiptId);
+	const [[pendingOnes], [pendingOthers]] = await Promise.all([
+		db
+			.select({ total: count() })
+			.from(appointments)
+			.leftJoin(ofAppointments, eq(ofAppointments.sourceId, appointments.id))
+			.where(appointmentIsPending(clinicId, onOrBefore, ofAppointments)),
+		db
+			.select({ total: count() })
+			.from(receipts)
+			.leftJoin(ofRevenues, eq(ofRevenues.sourceId, receipts.id))
+			.where(revenueIsPending(clinicId, ofRevenues)),
+	]);
+	return Number(pendingOnes?.total ?? 0) + Number(pendingOthers?.total ?? 0);
 }
 
 export function createInvoiceRepository(db: Db): InvoiceRepository {
@@ -250,6 +284,7 @@ export function createInvoiceRepository(db: Db): InvoiceRepository {
 				a.date.localeCompare(b.date),
 			);
 		},
+		countPending: (clinicId, onOrBefore) => countPending(db, clinicId, onOrBefore),
 		async totalOf(clinicId, source) {
 			const rows = await db
 				.select({ amountCents: invoices.amountCents })

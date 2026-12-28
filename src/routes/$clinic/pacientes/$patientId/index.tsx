@@ -63,13 +63,16 @@ function PatientPage() {
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
 	const navigate = useNavigate();
-	const { shown, show } = useSearchFilters<PatientSearch>(search, (next) =>
-		navigate({
-			to: "/$clinic/pacientes/$patientId",
-			params: { clinic, patientId: patient.id },
-			search: next,
-			replace: true,
-		}),
+	const { shown, show } = useSearchFilters<PatientSearch>(
+		search,
+		(next, how) =>
+			navigate({
+				to: "/$clinic/pacientes/$patientId",
+				params: { clinic, patientId: patient.id },
+				search: next,
+				...how,
+			}),
+		{ steps: ["tab"] },
 	);
 	return (
 		<section>

@@ -128,7 +128,9 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 |---|---|
 | `MoneyInput` + `readMoney` | campo em reais digitado como `1.234,56`; valor em centavos |
 | `MonthPicker` + `monthFromSearch` | troca de mês das listas mensais; o mês fica em `?month=` |
-| `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa) |
+| `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa); `steps` diz o que o "voltar" desfaz (ver "Voltar, endereço e carregando") |
+| `ListFilters`, `activeOption` (`list-filters.tsx`) | os filtros de uma lista: em linha a partir de `sm`; no celular, a busca à vista e o resto sob "Filtros", com os ativos removíveis |
+| `useEntryState`, `useRememberOnLeave` (`use-entry-memory.ts`) | o que o "voltar" reencontra e não pode ir para o endereço |
 | `useClinicOptions`, `useAppointmentChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
 | `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
 | `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
@@ -201,6 +203,8 @@ Desde a fase 14a (navegação):
 | Componente | Para quê |
 |---|---|
 | `NAV` (`clinic-nav.tsx`), `ClinicSidebar`, `ClinicBottomNav` | os destinos e os dois menus (ver "Navegação" abaixo) |
+| `OverdueFollowUpsBadge`, `PendingInvoicesCount` | os números do menu: retornos atrasados (vermelho) e notas a emitir (cinza), da casca da clínica |
+| `ClinicMain` (`clinic-main.tsx`) | o `<main>` da clínica, `aria-busy` enquanto uma tela carrega |
 | `BottomSheet` (`bottom-sheet.tsx`) | folha aberta por um botão da barra inferior, com X em português, área segura e foco de volta ao botão (ou à tela nova, com `leave`); o "voltar" a fecha |
 | `useBackToClose` (`use-back-to-close.ts`), `lib/back-entry.ts` | o "voltar" do navegador fecha o que está aberto sobre a tela, sem sair dela (ver "Voltar com uma folha aberta") |
 | `RegisterSheet` (`register-sheet.tsx`) | o "+" e a folha "Registrar" |
@@ -873,6 +877,39 @@ o tempo inteiro, quando o último fecha. Aviso com ação dura 8 s (`ACTION_MS`)
 "Desfazer" leva em `undoes` o id do registro; quem o edita ou exclui chama
 `toast.dismissUndo(id)`, e o servidor confere a `version` ao desfazer.
 
+**Voltar, endereço e carregando** (fases 15.3 e 15.4). Cada tela declara uma vez, no
+`useSearchFilters`, quais parâmetros são passos do "voltar" (`steps`: `month`, `year`,
+`partner` do relatório, `tab` do paciente); os outros substituem a entrada. As regras
+estão em `lib/filter-moves.ts`, sem React:
+
+- a primeira mudança navega na hora; as que vêm a menos de 300 ms esperam a última (uma
+  tecla presa no ano pede duas listas, não uma por tecla);
+- mudanças do mesmo controle a menos de 1,5 s uma da outra são uma entrada só, e voltar
+  por elas ao ponto de partida retira a entrada em vez de repetir o endereço;
+- navegação de fora (o "voltar", um link) descarta o que estava esperando, e uma
+  recusada por um formulário também (`watchRefusedMoves`): a promessa de `navigate`
+  nunca se resolve nesse caso, e a tela ficaria ocupada.
+
+`lib/app-trail.ts` acompanha os endereços por que a aba passou (só na memória): o
+`BackLink` e o `useLeaveSaved` (sair de um formulário salvo) o consultam para voltar à
+tela anterior quando ela é o destino, em vez de empilhar outra.
+
+`lib/entry-memory.ts` guarda, por entrada do histórico (as 50 últimas), o que não pode ir
+para o endereço: quantas linhas a lista mostrava, o filtro por nome, o painel "Filtros", a
+busca de pacientes e os grupos abertos do fluxo de caixa. É uma variável da página: some ao recarregar e em
+"Sair" e na tela de entrada (`forgetEntries`), e não existe no servidor. **Nome de paciente nunca vai para a URL,
+`history.state`, `sessionStorage` ou `localStorage`.** As listas nascem já com as linhas
+que tinham, para o roteador devolver a rolagem; em Pacientes, o loader pede de novo a
+busca e as páginas (`firstList`) antes de desenhar, com `staleReloadMode: "blocking"` e
+`shouldReload` na entrada (a lista em cache seria a primeira página). Só a quantidade é
+guardada: os pacientes vêm outra vez do servidor.
+
+Carregando: uma regra de CSS (`styles.css`) desenha a barra em `body::before` quando o
+`<body>` (antes de o app assumir) ou o `<main>` está `aria-busy`. O atraso de 350 ms é
+da animação; com `prefers-reduced-motion` a barra aparece parada. O `<main>` fica ocupado
+enquanto o roteador carrega ou um filtro espera (`lib/screen-busy.ts`), então os números de
+um mês não ficam sob o título de outro sem aviso.
+
 **Mês fora da tela** (fase 15.2). Os hooks de diálogo recebem em `listed` o mês que a
 tela lista e como abrir outro; sem ele (detalhe do atendimento, Início), a tela mostra o
 registro em qualquer mês e o aviso é o simples. Nas despesas, quem decide é
@@ -960,7 +997,7 @@ acessibilidade.
   seletor de mês e o mês vem inteiro do servidor (totais, total por forma e filtros
   no navegador valem para ele todo). Só o desenho é progressivo: `useProgressiveRows`
   mostra 50 linhas e mais 50 a cada passo, e volta às primeiras 50 quando muda a
-  chave (mês e filtros). `LoadMore` fica no fim da lista: um `IntersectionObserver`
+  chave (mês e filtros), menos ao voltar para a lista (`slot` separa duas listas da mesma tela). `LoadMore` fica no fim da lista: um `IntersectionObserver`
   dá o passo quando ele chega a 600 px da janela, e o botão "Mostrar mais" faz o
   mesmo para teclado, leitor de tela e navegador sem o observador.
 - **Paginação no servidor (Pacientes).** Sem mês, a lista de pacientes vem em
@@ -1022,7 +1059,7 @@ e logo depois de entrar. Regras (`core/domain/return-path.ts`, com testes):
   `login`, `api` e os outros reservados) **e** uma clínica do usuário;
 - da consulta ficam só os parâmetros conhecidos das telas (`month`, `year`, `status`,
   `source`, `tab`, `show`, `partner`, `names`, `patient`, `new`, `category`, `basis`,
-  `view`, `dia`), cada um com valor de
+  `view`, `dia`, `method`, `inactive`), cada um com valor de
   até 64 caracteres em `[A-Za-z0-9_-]` (ids, meses, anos, códigos), uma vez; o resto e
   o `#` são descartados. Nenhum deles leva nome (nome nunca vai para o endereço; a
   busca é POST). Parâmetro novo de tela só volta depois de entrar na lista;
@@ -1071,7 +1108,7 @@ diálogo: o foco já foi para dentro antes de o diálogo saber quem o abriu.
 **Foco ao trocar de tela.** `useScreenFocus` (`components/use-screen-focus.ts`, no
 leiaute da clínica) leva o foco ao `h1` da tela nova quando a rota muda (a rota, não o
 endereço: as setas de mês de `/resumo/$month` e os filtros não tiram o foco do
-controle). Não age no primeiro carregamento, nem quando a tela nova já pôs o foco
+controle, a não ser que o "voltar" o tire da tela). Não age no primeiro carregamento, nem quando a tela nova já pôs o foco
 dentro do `main`, nem com um diálogo aberto. As folhas da barra e o menu da conta, ao fechar
 depois de escolher um destino, chamam `focusScreenTitle` em vez de voltar ao botão.
 

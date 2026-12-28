@@ -85,7 +85,7 @@ export function InvoiceList({
 								Imposto {formatBRL(invoiceTaxCents(invoice))}
 							</span>
 						</div>
-						<div className="flex shrink-0 items-center gap-1">
+						<div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 							<span className="font-medium tabular-nums">
 								{formatBRL(invoice.amountCents)}
 							</span>
@@ -151,28 +151,31 @@ export function PendingInvoiceList({
 								</span>
 							) : null}
 						</div>
-						<div className="flex shrink-0 items-center gap-1">
+						<div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 							<span className="mr-1 font-medium tabular-nums">{missing}</span>
-							<Button
-								size="sm"
-								variant="outline"
-								// Not `disabled`: it would drop the focus, which may be on it.
-								aria-disabled={actions.issuing}
-								className="aria-disabled:opacity-50"
-								onClick={() => void actions.issueToday(target)}
-								aria-label={`Emitida hoje: nota de ${missing} para ${who}`}
-							>
-								<Check aria-hidden="true" />
-								Emitida hoje
-							</Button>
-							<Button
-								size="icon"
-								variant="ghost"
-								onClick={() => actions.add(target)}
-								aria-label={`Registrar nota de ${missing} para ${who} com outra data ou valor`}
-							>
-								<Pencil aria-hidden="true" />
-							</Button>
+							{/* Together on the next line when the amount leaves no room. */}
+							<span className="flex items-center gap-1">
+								<Button
+									size="sm"
+									variant="outline"
+									// Not `disabled`: it would drop the focus, which may be on it.
+									aria-disabled={actions.issuing}
+									className="aria-disabled:opacity-50"
+									onClick={() => void actions.issueToday(target)}
+									aria-label={`Emitida hoje: nota de ${missing} para ${who}`}
+								>
+									<Check aria-hidden="true" />
+									Emitida hoje
+								</Button>
+								<Button
+									size="icon"
+									variant="ghost"
+									onClick={() => actions.add(target)}
+									aria-label={`Registrar nota de ${missing} para ${who} com outra data ou valor`}
+								>
+									<Pencil aria-hidden="true" />
+								</Button>
+							</span>
 						</div>
 					</li>
 				);

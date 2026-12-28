@@ -75,6 +75,15 @@ describe("returnPath", () => {
 		expect(returnPath("/exemplo/atendimentos?month=2027-03&month=2027-04", MINE)).toBe(
 			"/exemplo/atendimentos?month=2027-03",
 		);
+		expect(
+			returnPath("/exemplo/recebimentos?month=2027-03&method=0190a1b2-c3d4", MINE),
+		).toBe("/exemplo/recebimentos?month=2027-03&method=0190a1b2-c3d4");
+		expect(returnPath("/exemplo/pacientes?inactive=true&q=Maria", MINE)).toBe(
+			"/exemplo/pacientes?inactive=true",
+		);
+		expect(returnPath("/exemplo/configuracoes?tab=payment-methods", MINE)).toBe(
+			"/exemplo/configuracoes?tab=payment-methods",
+		);
 		expect(returnPath("/exemplo/resumo?redirect=%2F%2Fevil.com", MINE)).toBe(
 			"/exemplo/resumo",
 		);

@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { ScrollTabsList, TabPanel } from "../../../components/scroll-tabs.tsx";
 import { Tabs, TabsTrigger } from "../../../components/ui/tabs.tsx";
+import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import {
 	addPaymentMethod,
@@ -32,12 +33,19 @@ const TABS = [
 ] as const;
 
 interface SettingsSearch {
+	/** Absent for the first one. */
 	tab?: (typeof TABS)[number];
+}
+
+/** The tab named in the address; undefined for the first one or for anything else. */
+function tabFromSearch(value: unknown): SettingsSearch["tab"] {
+	const tab = TABS.find((each) => each === value);
+	return tab === TABS[0] ? undefined : tab;
 }
 
 export const Route = createFileRoute("/$clinic/configuracoes/")({
 	validateSearch: (search: Record<string, unknown>): SettingsSearch => ({
-		tab: TABS.find((tab) => tab === search.tab),
+		tab: tabFromSearch(search.tab),
 	}),
 	loader: ({ params }) => getSettings({ data: { clinicSlug: params.clinic } }),
 	head: ({ match }) => clinicHead("Configurações", match),
@@ -47,12 +55,25 @@ export const Route = createFileRoute("/$clinic/configuracoes/")({
 function Settings() {
 	const settings = Route.useLoaderData();
 	const { clinic } = Route.useParams();
-	const { tab } = Route.useSearch();
+	const navigate = useNavigate();
+	const { shown, show } = useSearchFilters<SettingsSearch>(
+		Route.useSearch(),
+		(next, how) =>
+			navigate({
+				to: "/$clinic/configuracoes",
+				params: { clinic },
+				search: next,
+				...how,
+			}),
+	);
 
 	return (
 		<section>
 			<PageHeader title="Configurações" />
-			<Tabs defaultValue={tab ?? "clinic"}>
+			<Tabs
+				value={shown.tab ?? TABS[0]}
+				onValueChange={(tab) => show({ tab: tabFromSearch(tab) })}
+			>
 				<ScrollTabsList aria-label="Áreas das configurações">
 					<TabsTrigger value="clinic">Clínica</TabsTrigger>
 					<TabsTrigger value="partners">Parceiros</TabsTrigger>

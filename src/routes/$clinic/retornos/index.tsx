@@ -65,12 +65,12 @@ function FollowUps() {
 	const followUps = useFollowUpDialogs(clinic);
 	const notes = tabNotes(board);
 	// The tab answers the tap at once; the address follows when the screen reloads.
-	const { shown, show } = useSearchFilters<{ tab?: FollowUpTab }>(search, (next) =>
+	const { shown, show } = useSearchFilters<{ tab?: FollowUpTab }>(search, (next, how) =>
 		navigate({
 			to: "/$clinic/retornos",
 			params: { clinic },
 			search: next,
-			replace: true,
+			...how,
 		}),
 	);
 	const tab = shown.tab ?? FOLLOW_UP_TABS[0].value;

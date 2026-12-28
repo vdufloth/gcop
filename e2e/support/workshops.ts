@@ -28,6 +28,7 @@ export const WORKSHOPS = {
 	session: { slug: "oficina-sessao", name: "Oficina Sessão" },
 	formErrors: { slug: "oficina-campos", name: "Oficina Campos" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },
+	longLists: { slug: "oficina-listas", name: "Oficina Listas" },
 	theme: { slug: "oficina-tema", name: "Oficina Tema" },
 } satisfies Record<string, Workshop>;
 

@@ -29,6 +29,13 @@ describe("followKey", () => {
 		expect(followKey(state, "2027-03")).toBe(state);
 	});
 
+	it("takes back as many rows as a list was left with", () => {
+		const april = { key: "2027-04", shown: 50 };
+		expect(followKey(april, "2027-03", 150)).toEqual({ key: "2027-03", shown: 150 });
+		// Not for the list already on screen.
+		expect(followKey(april, "2027-04", 150)).toBe(april);
+	});
+
 	it("starts over on another list, and again on coming back", () => {
 		const march = { key: "2027-03", shown: 100 };
 		const february = followKey(march, "2027-02");

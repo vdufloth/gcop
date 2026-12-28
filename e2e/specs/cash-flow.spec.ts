@@ -81,6 +81,35 @@ test.describe("the year's grid", () => {
 		expect(rows).toEqual(closedRows(flow));
 	});
 
+	test("a negative balance is in the colour of what is late, a positive one is not", async ({
+		page,
+	}) => {
+		const { balance } = cashFlow(CURRENT_YEAR);
+		const negative = balance.findIndex((cents) => cents < 0);
+		const positive = balance.findIndex((cents) => cents > 0);
+		expect(Math.min(negative, positive)).toBeGreaterThanOrEqual(0);
+		await openCashFlow(page);
+		const cellsOfBalance = page
+			.getByRole("row")
+			.filter({ has: page.getByRole("rowheader", { name: "Saldo do mês" }) })
+			.getByRole("cell");
+		/** Whether the amount is drawn in the theme's colour, read from it. */
+		const isRed = (month: number) =>
+			cellsOfBalance
+				.nth(month)
+				.getByText(plain(balance[month] ?? 0), { exact: true })
+				.evaluate((node) => {
+					const probe = document.createElement("span");
+					probe.style.color = "var(--urgency-overdue)";
+					node.append(probe);
+					const red = getComputedStyle(probe).color;
+					probe.remove();
+					return getComputedStyle(node).color === red;
+				});
+		expect(await isRed(negative)).toBe(true);
+		expect(await isRed(positive)).toBe(false);
+	});
+
 	test("a group opens on its own; Geral opens every one", async ({ page }) => {
 		const flow = cashFlow(CURRENT_YEAR);
 		const [group] = groupsInOrder(flow);

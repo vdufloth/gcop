@@ -2,6 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { CategorySelect } from "../../../components/category-select.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import {
+	type ActiveFilter,
+	activeOption,
+	ListFilters,
+} from "../../../components/list-filters.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
@@ -39,13 +44,11 @@ const STATUS_OPTIONS = (Object.keys(EXPENSE_STATUS_LABELS) as ExpenseStatus[]).m
 	(value) => ({ value, label: EXPENSE_STATUS_LABELS[value] }),
 );
 
-/** The category of the URL, when the chart has it. */
-function knownCategory(list: ExpenseMonth, id: string | undefined): string {
-	if (!id) return "";
-	const known = list.chart.some((group) =>
-		group.categories.some((each) => each.id === id),
+/** The categories of the chart as options: an id of the URL that is not one is dropped. */
+function categoryOptions(list: ExpenseMonth): { value: string; label: string }[] {
+	return list.chart.flatMap((group) =>
+		group.categories.map(({ id, name }) => ({ value: id, label: name })),
 	);
-	return known ? id : "";
 }
 
 function Expenses() {
@@ -55,13 +58,14 @@ function Expenses() {
 	const navigate = useNavigate();
 	const { shown, show } = useSearchFilters<ExpensesSearch>(
 		{ ...search, month: list.month },
-		(next) =>
+		(next, how) =>
 			navigate({
 				to: "/$clinic/despesas",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{ steps: ["month"] },
 	);
 	const newRequested = useNewRequested();
 	const dialogs = useExpenseDialogs({
@@ -82,8 +86,19 @@ function Expenses() {
 			if (newRequested) show({ new: undefined });
 		},
 	});
-	const category = knownCategory(list, shown.category);
+	const [categoryShown] = categoryOptions(list).filter(
+		({ value }) => value === shown.category,
+	);
+	const category = categoryShown?.value ?? "";
 	const status = shown.status ?? "";
+	const active: ActiveFilter[] = [
+		...activeOption("Categoria", category, categoryShown ? [categoryShown] : [], () =>
+			show({ category: undefined }),
+		),
+		...activeOption("Situação", status, STATUS_OPTIONS, () =>
+			show({ status: undefined }),
+		),
+	];
 	const expenses = list.expenses.filter(
 		(expense) =>
 			(category === "" || expense.categoryId === category) &&
@@ -128,7 +143,7 @@ function Expenses() {
 			) : (
 				<OverdueElsewhere clinic={clinic} list={list} />
 			)}
-			<div className="grid gap-2 sm:grid-cols-2">
+			<ListFilters columns={2} active={active}>
 				<CategorySelect
 					aria-label="Filtrar por categoria"
 					chart={list.chart}
@@ -148,7 +163,7 @@ function Expenses() {
 						show({ status: (event.currentTarget.value || undefined) as ExpenseStatus })
 					}
 				/>
-			</div>
+			</ListFilters>
 			<StatCards
 				cards={[
 					{ label: "Despesas", valueCents: totals.totalCents },

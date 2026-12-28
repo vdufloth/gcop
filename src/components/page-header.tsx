@@ -19,7 +19,7 @@ export function PageHeader({
 					<p className="mt-1 text-sm text-muted-foreground">{description}</p>
 				) : null}
 			</div>
-			{children ? <div className="flex shrink-0 gap-2">{children}</div> : null}
+			{children ? <div className="flex min-w-0 flex-wrap gap-2">{children}</div> : null}
 		</header>
 	);
 }

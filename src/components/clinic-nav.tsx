@@ -51,6 +51,8 @@ export interface NavItem {
 	exact?: boolean;
 	/** Carries the count of overdue follow-ups. */
 	overdueBadge?: boolean;
+	/** Carries the count of invoices to issue, in grey: work to do, not late. */
+	pendingInvoicesCount?: boolean;
 }
 
 /** The icon colors of money in and money out (theme tokens, checked for contrast). */
@@ -111,6 +113,7 @@ export const NAV: NavItem[] = [
 		label: "Notas fiscais",
 		icon: FileCheck,
 		group: "money",
+		pendingInvoicesCount: true,
 	},
 	{
 		to: "/$clinic/fluxo-de-caixa",
@@ -145,4 +148,6 @@ export interface NavProps {
 	clinic: string;
 	/** Overdue follow-ups, from the clinic shell (see `OverdueFollowUpsBadge`). */
 	overdueFollowUps: number;
+	/** Invoices to issue, from the same shell (see `PendingInvoicesCount`). */
+	pendingInvoices: number;
 }

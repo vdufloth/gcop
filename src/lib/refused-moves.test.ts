@@ -1,6 +1,10 @@
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
-import { ignoreRefusedMoves } from "./refused-moves.ts";
+import {
+	ignoreRefusedMoves,
+	tellRefusedMoves,
+	watchRefusedMoves,
+} from "./refused-moves.ts";
 
 type Listener = Parameters<RouterHistory["subscribe"]>[0];
 type Location = RouterHistory["location"];
@@ -45,6 +49,36 @@ describe("ignoreRefusedMoves", () => {
 		announce(form, "BACK");
 		expect(heard).not.toHaveBeenCalled();
 		announce(form, "REPLACE");
+		expect(heard).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("tellRefusedMoves", () => {
+	it("tells of a refusal, and not of a navigation a form let through", async () => {
+		let blockerFn: Parameters<RouterHistory["block"]>[0]["blockerFn"] | undefined;
+		const history = tellRefusedMoves({
+			block: (blocker) => {
+				blockerFn = blocker.blockerFn;
+				return () => {};
+			},
+		});
+		let isRefused = false;
+		history.block({ blockerFn: () => isRefused });
+		const heard = vi.fn();
+		const stop = watchRefusedMoves(heard);
+		const move = {
+			currentLocation: locationOf("/form"),
+			nextLocation: locationOf("/list"),
+			action: "PUSH",
+		} as const;
+
+		expect(await blockerFn?.(move)).toBe(false);
+		expect(heard).not.toHaveBeenCalled();
+		isRefused = true;
+		expect(await blockerFn?.(move)).toBe(true);
+		expect(heard).toHaveBeenCalledTimes(1);
+		stop();
+		await blockerFn?.(move);
 		expect(heard).toHaveBeenCalledTimes(1);
 	});
 });

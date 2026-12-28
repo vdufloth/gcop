@@ -1,11 +1,13 @@
 import {
 	createBrowserHistory,
 	createRouter as createTanStackRouter,
+	type RouterHistory,
 } from "@tanstack/react-router";
 import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import { AppError } from "./components/app-error.tsx";
+import { watchTrail } from "./lib/app-trail.ts";
 import { watchBackEntries } from "./lib/back-entry.ts";
-import { ignoreRefusedMoves } from "./lib/refused-moves.ts";
+import { ignoreRefusedMoves, tellRefusedMoves } from "./lib/refused-moves.ts";
 import { routeTree } from "./routeTree.gen";
 
 /** The nonce the server entry made for the request being served. */
@@ -36,14 +38,19 @@ const pageNonce = createIsomorphicFn()
 			undefined,
 	);
 
+/** The browser's history, with what the app needs to know of it. */
+function browserHistory(): RouterHistory {
+	const history = tellRefusedMoves(ignoreRefusedMoves(createBrowserHistory()));
+	watchTrail(history);
+	return history;
+}
+
 export function getRouter() {
 	// Before the router: its own listener of "back" must come after this one.
 	watchBackEntries();
 	const router = createTanStackRouter({
 		routeTree,
-		...(typeof window === "undefined"
-			? {}
-			: { history: ignoreRefusedMoves(createBrowserHistory()) }),
+		...(typeof window === "undefined" ? {} : { history: browserHistory() }),
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,

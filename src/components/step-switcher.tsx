@@ -1,10 +1,15 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Button } from "./ui/button.tsx";
 
+/** The arrows: 44 px to tap, 40 below 375 px, where the row has no room for more. */
+const ARROW = "aria-disabled:opacity-50 max-[374px]:min-w-10! max-[374px]:w-10";
+
 /**
- * Previous and next around what is being shown, with room for more controls
- * after them: the frame the month and the year switchers share.
+ * Previous and next around what is being shown, and the way back to the current
+ * one (`onCurrent`, only while another is shown): the frame the month and the
+ * year switchers share. On a phone that way back
+ * reads "Hoje", which fits in the same row down to 360 px.
  *
  * Example: `<StepSwitcher unit="Mês" label="março de 2027" onStep={step} />`.
  */
@@ -16,7 +21,7 @@ export function StepSwitcher({
 	canStepForward = true,
 	announce,
 	onStep,
-	children,
+	onCurrent,
 }: {
 	/** "Mês" or "Ano": names the two buttons ("Mês anterior", "Próximo mês"). */
 	unit: "Mês" | "Ano";
@@ -30,19 +35,28 @@ export function StepSwitcher({
 	 */
 	announce?: string;
 	onStep: (count: -1 | 1) => void;
-	children?: ReactNode;
+	/** Back to the current month or year; absent while it is the one shown. */
+	onCurrent?: () => void;
 }) {
 	const noun = unit.toLowerCase();
+	const next = useRef<HTMLButtonElement>(null);
+
+	function showCurrent() {
+		// The button goes away with the press: the focus stays in the row.
+		next.current?.focus();
+		onCurrent?.();
+	}
+
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			{/* The arrows stay beside what they move; only the extra controls wrap. */}
-			<div className="flex min-w-0 items-center gap-2">
+		<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+			{/* The arrows stay beside what they move; only the way back may wrap (320 px). */}
+			<div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
 				<Button
 					variant="outline"
 					size="icon"
 					aria-label={`${unit} anterior`}
 					aria-disabled={!canStepBack}
-					className="aria-disabled:opacity-50"
+					className={ARROW}
 					onClick={() => (canStepBack ? onStep(-1) : undefined)}
 				>
 					<ChevronLeft aria-hidden="true" />
@@ -63,17 +77,28 @@ export function StepSwitcher({
 					</>
 				)}
 				<Button
+					ref={next}
 					variant="outline"
 					size="icon"
 					aria-label={`Próximo ${noun}`}
 					aria-disabled={!canStepForward}
-					className="aria-disabled:opacity-50"
+					className={ARROW}
 					onClick={() => (canStepForward ? onStep(1) : undefined)}
 				>
 					<ChevronRight aria-hidden="true" />
 				</Button>
 			</div>
-			{children}
+			{onCurrent ? (
+				<Button
+					variant="ghost"
+					size="sm"
+					className="max-sm:min-w-11 max-sm:px-1.5 max-[374px]:min-w-10! max-[374px]:px-1!"
+					onClick={showCurrent}
+				>
+					<span className="sm:hidden">Hoje</span>{" "}
+					<span className="max-sm:sr-only">{unit} atual</span>
+				</Button>
+			) : null}
 		</div>
 	);
 }

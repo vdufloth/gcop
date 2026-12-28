@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CheckedInput } from "../../../../components/checked-input.tsx";
@@ -18,6 +18,7 @@ import { OptionSelect } from "../../../../components/option-select.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../../components/use-dirty-guard.ts";
+import { useLeaveSaved } from "../../../../components/use-leave-form.ts";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { useRefusal } from "../../../../components/use-refusal.ts";
 import { restartScreen } from "../../../../components/use-screen-focus.ts";
@@ -63,7 +64,7 @@ export function RegistrationForm({
 	clinic: string;
 	patient: PatientDetail;
 }) {
-	const navigate = useNavigate();
+	const leaveSaved = useLeaveSaved();
 	const router = useRouter();
 	const [blocks, setBlocks] = useState(() => guardianBlocks(patient.guardians));
 	const [contactKey, setContactKey] = useState(() => contactBlock(blocks));
@@ -140,7 +141,7 @@ export function RegistrationForm({
 		releaseGuard();
 		// Fresh data first: the page must not open on what was cached.
 		await router.invalidate();
-		await navigate(page);
+		await leaveSaved(page);
 		toast.success("Paciente salvo.");
 	}
 

@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { ExpectedRevenueList } from "../../../components/expected-revenue-list.tsx";
+import { activeOption, ListFilters } from "../../../components/list-filters.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
@@ -17,6 +17,7 @@ import { Section } from "../../../components/section.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
+import { useEntryState } from "../../../components/use-entry-memory.ts";
 import {
 	newFromSearch,
 	useNewRequested,
@@ -40,6 +41,8 @@ interface ReceiptsSearch {
 	month?: string;
 	/** Only what paid appointments, or only other revenue. */
 	source?: ReceiptSource["of"];
+	/** A payment method's id, or `NO_METHOD` for the receipts without one. */
+	method?: string;
 	/** Opens the "registrar recebimento" dialog (the home and the "+" of the bottom bar). */
 	new?: boolean;
 }
@@ -54,10 +57,19 @@ function sourceFromSearch(value: unknown): ReceiptsSearch["source"] {
 	return SOURCE_OPTIONS.find((option) => option.value === source)?.value;
 }
 
+/** The value of the payment method filter for receipts without one. */
+const NO_METHOD = "none";
+
+/** `method` from the address; one the month does not have filters nothing. */
+function methodFromSearch(value: unknown): string | undefined {
+	return typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : undefined;
+}
+
 export const Route = createFileRoute("/$clinic/recebimentos/")({
 	validateSearch: (search: Record<string, unknown>): ReceiptsSearch => ({
 		month: monthFromSearch(search),
 		source: sourceFromSearch(search.source),
+		method: methodFromSearch(search.method),
 		new: newFromSearch(search),
 	}),
 	loaderDeps: ({ search }) => ({ month: search.month }),
@@ -73,9 +85,6 @@ export const Route = createFileRoute("/$clinic/recebimentos/")({
 	component: Receipts,
 });
 
-/** The value of the payment method filter for receipts without one. */
-const NO_METHOD = "none";
-
 function methodKey(paymentMethodId: string | null): string {
 	return paymentMethodId ?? NO_METHOD;
 }
@@ -86,17 +95,18 @@ function Receipts() {
 	const search = Route.useSearch();
 	const options = useClinicOptions();
 	const navigate = useNavigate();
-	const [name, setName] = useState("");
-	const [method, setMethod] = useState("");
+	// Never in the address: only "back" finds it again.
+	const [name, setName] = useEntryState("name", "");
 	const { shown, show } = useSearchFilters<ReceiptsSearch>(
-		{ month: list.month, source: search.source },
-		(next) =>
+		{ month: list.month, source: search.source, method: search.method },
+		(next, how) =>
 			navigate({
 				to: "/$clinic/recebimentos",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{ steps: ["month"] },
 	);
 	const newRequested = useNewRequested();
 	const receiptDialogs = useReceiptDialogs(clinic, {
@@ -110,7 +120,6 @@ function Receipts() {
 			open: (month) => {
 				// Nothing may hide what was just saved.
 				setName("");
-				setMethod("");
 				void navigate({
 					to: "/$clinic/recebimentos",
 					params: { clinic },
@@ -128,8 +137,12 @@ function Receipts() {
 	);
 	const byMethod = totalsByMethod(named);
 	// A method that left the list (another month, another name) stops filtering.
-	const methodShown = byMethod.some((row) => methodKey(row.paymentMethodId) === method)
-		? method
+	const methodOptions = byMethod.map((row) => ({
+		value: methodKey(row.paymentMethodId),
+		label: methodLabel(row),
+	}));
+	const methodShown = methodOptions.some(({ value }) => value === shown.method)
+		? (shown.method ?? "")
 		: "";
 	const receipts = named.filter(
 		(receipt) =>
@@ -167,12 +180,24 @@ function Receipts() {
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
-			<div className="grid gap-2 sm:grid-cols-3">
-				<NameFilter
-					label="Filtrar por paciente ou pagador"
-					value={name}
-					onChange={setName}
-				/>
+			<ListFilters
+				columns={3}
+				search={
+					<NameFilter
+						label="Filtrar por paciente ou pagador"
+						value={name}
+						onChange={setName}
+					/>
+				}
+				active={[
+					...activeOption("Origem", source, SOURCE_OPTIONS, () =>
+						show({ source: undefined }),
+					),
+					...activeOption("Forma de pagamento", methodShown, methodOptions, () =>
+						show({ method: undefined }),
+					),
+				]}
+			>
 				<OptionSelect
 					aria-label="Filtrar por origem"
 					value={source ?? ""}
@@ -189,13 +214,10 @@ function Receipts() {
 					aria-label="Filtrar por forma de pagamento"
 					value={methodShown}
 					emptyLabel="Todas as formas de pagamento"
-					options={byMethod.map((row) => ({
-						value: methodKey(row.paymentMethodId),
-						label: methodLabel(row),
-					}))}
-					onChange={(event) => setMethod(event.currentTarget.value)}
+					options={methodOptions}
+					onChange={(event) => show({ method: event.currentTarget.value || undefined })}
 				/>
-			</div>
+			</ListFilters>
 			<StatCards
 				cards={[
 					{ label: "Recebido", valueCents: totals.receivedCents },

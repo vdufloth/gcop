@@ -44,6 +44,8 @@ commit.
 | 14b | Início novo (desenho G): quatro indicadores iguais, próximos atendimentos (`/atendimentos/proximos`) e cobranças em aberto, agora com as outras receitas | feito |
 | 15.1 | Sessão e formulários: entrar de novo por cima do que está sendo salvo, erros por campo em português em todo formulário, foco na recusa, menu mantido quando o servidor falha | feito |
 | 15.2 | Exclusões, avisos e foco: cor de perigo e o que será excluído em toda confirmação, contagem antes de encerrar uma recorrência, avisos fora dos diálogos e com o mês do que foi salvo, foco sempre em lugar previsível | feito |
+| 15.3 | Voltar, endereço e listas: mês, ano, parceiro do relatório e aba do paciente voltam um passo; lista, busca e rolagem reencontradas ao voltar; aba de Configurações, forma de pagamento e "Mostrar inativos" no endereço | feito |
+| 15.4 | Navegação e celular: barra de carregando, "Filtros" recolhidos no celular, número de notas a emitir no menu, folha "Mais" e seletor de mês em telas pequenas, nada rola de lado a 320 px | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -104,10 +106,8 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - comparação de imagem (o tema vai mudar; a configuração já está pronta);
   - relatório do parceiro com mais de uma página (numeração, cabeçalho repetido,
     quadro de totais que não fica sozinho) e o logo no papel;
-  - limites de lista: 50 nomes de pacientes, 100 retornos concluídos, "Ver mais" e o
-    teto de 500 em "Em aberto", o corte "5 primeiros" das listas do Início (só em teste de caso de uso);
-  - estilo: negrito/sublinhado do valor digitado, vermelho de negativos e atrasados,
-    transbordo horizontal em 360 px;
+  - limites de lista: os 100 retornos concluídos, o teto de 500 em "Em aberto" e o corte
+    "5 primeiros" das listas do Início (só em teste de caso de uso);
   - `user:create` (coberto pelo job `docker` do CI);
   - só Chromium: Firefox e Safari não rodam na suíte.
 

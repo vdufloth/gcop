@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { overpaidNote } from "../../../components/appointment-list.tsx";
 import { AppointmentRows } from "../../../components/appointment-table.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
+import { activeOption, ListFilters } from "../../../components/list-filters.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
@@ -15,6 +16,7 @@ import { StatCards } from "../../../components/stat-cards.tsx";
 import { SETTLEMENT_OPTIONS } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
+import { useEntryState } from "../../../components/use-entry-memory.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import type { SettlementStatus } from "../../../core/domain/appointment.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
@@ -59,7 +61,8 @@ function Appointments() {
 	const search = Route.useSearch();
 	const options = useClinicOptions();
 	const navigate = useNavigate();
-	const [name, setName] = useState("");
+	// Never in the address: only "back" finds it again.
+	const [name, setName] = useEntryState("name", "");
 	// What the server applied, not what the address asked: an unknown month or
 	// partner falls back, and the controls show where it fell to.
 	const applied: AppointmentsSearch = {
@@ -67,13 +70,16 @@ function Appointments() {
 		status: search.status,
 		partner: list.partnerId ?? undefined,
 	};
-	const { shown, show } = useSearchFilters(applied, (next) =>
-		navigate({
-			to: "/$clinic/atendimentos",
-			params: { clinic },
-			search: next,
-			replace: true,
-		}),
+	const { shown, show } = useSearchFilters(
+		applied,
+		(next, how) =>
+			navigate({
+				to: "/$clinic/atendimentos",
+				params: { clinic },
+				search: next,
+				...how,
+			}),
+		{ steps: ["month"] },
 	);
 	const appointments = list.appointments.filter((appointment) =>
 		nameMatches(appointment.patientName, name),
@@ -101,13 +107,19 @@ function Appointments() {
 				currentMonth={monthOf(options.today)}
 				onChange={(month) => show({ month })}
 			/>
-			<AppointmentFilters shown={shown} partners={options.partners} onChange={show} />
+			<AppointmentFilters
+				shown={shown}
+				partners={options.partners}
+				search={
+					<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />
+				}
+				onChange={show}
+			/>
 			{search.partner && !list.partnerId ? (
 				<p role="status" className="text-sm text-muted-foreground">
 					O parceiro do endereço não existe nesta clínica; mostrando todos.
 				</p>
 			) : null}
-			<NameFilter label="Filtrar por paciente" value={name} onChange={setName} />
 			<StatCards
 				cards={[
 					{ label: "Valor", valueCents: totals.billedCents },
@@ -160,14 +172,29 @@ function Appointments() {
 function AppointmentFilters({
 	shown,
 	partners,
+	search,
 	onChange,
 }: {
 	shown: AppointmentsSearch;
 	partners: { id: string; name: string }[];
+	/** The search by name, which is not in the address. */
+	search: ReactNode;
 	onChange: (changes: Partial<AppointmentsSearch>) => void;
 }) {
+	const partnerOptions = partners.map(({ id, name }) => ({ value: id, label: name }));
 	return (
-		<div className="grid gap-2 sm:grid-cols-2">
+		<ListFilters
+			columns={3}
+			search={search}
+			active={[
+				...activeOption("Situação", shown.status, SETTLEMENT_OPTIONS, () =>
+					onChange({ status: undefined }),
+				),
+				...activeOption("Parceiro", shown.partner, partnerOptions, () =>
+					onChange({ partner: undefined }),
+				),
+			]}
+		>
 			<OptionSelect
 				aria-label="Situação"
 				value={shown.status ?? ""}
@@ -184,11 +211,11 @@ function AppointmentFilters({
 				aria-label="Parceiro"
 				value={shown.partner ?? ""}
 				emptyLabel="Todos os parceiros"
-				options={partners.map(({ id, name }) => ({ value: id, label: name }))}
+				options={partnerOptions}
 				onChange={(event) =>
 					onChange({ partner: event.currentTarget.value || undefined })
 				}
 			/>
-		</div>
+		</ListFilters>
 	);
 }

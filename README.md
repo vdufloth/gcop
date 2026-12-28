@@ -36,7 +36,9 @@ Disponível hoje:
 - Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;
   marcar como agendado, compareceu ou desistiu com um toque (com "Desfazer"),
   agendar o próximo retorno ao registrar o comparecimento, link do WhatsApp do
-  responsável e o número de atrasados no menu.
+  responsável e o número de atrasados no menu (como o de notas a emitir).
+- O "voltar" do navegador desfaz a troca de mês e reencontra a lista onde ela estava,
+  com a busca e a rolagem; no celular os filtros ficam recolhidos num botão.
 - Despesas: cada saída com vencimento, valor, categoria e data do pagamento; as que se
   repetem geram uma despesa por mês, e mudar uma vale só para aquele mês ou para ele e
   os seguintes ainda não pagos. Pagar com outro valor (juros, desconto), desfazer o

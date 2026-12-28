@@ -11,6 +11,7 @@ import { loginBranding } from "../core/use-cases/clinic-branding.ts";
 import { getClinicLogoToken } from "../core/use-cases/clinic-logo.ts";
 import { getOwnAccount } from "../core/use-cases/clinic-settings.ts";
 import { countOverdueFollowUps } from "../core/use-cases/follow-ups.ts";
+import { countPendingInvoices } from "../core/use-cases/invoices.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
 import { listPaymentMethods } from "../core/use-cases/payment-methods.ts";
@@ -105,9 +106,10 @@ export const getClinicShell = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [logoToken, overdueFollowUps, account] = await Promise.all([
+		const [logoToken, overdueFollowUps, pendingInvoices, account] = await Promise.all([
 			getClinicLogoToken(repos, context),
 			countOverdueFollowUps(repos, context),
+			countPendingInvoices(repos, context),
 			getOwnAccount(repos, context),
 		]);
 		return {
@@ -134,6 +136,8 @@ export const getClinicShell = createServerFn({ method: "GET" })
 			 * already in the page the server renders.
 			 */
 			overdueFollowUps,
+			/** The grey number beside "Notas fiscais": the same as "Notas a emitir". */
+			pendingInvoices,
 		};
 	});
 

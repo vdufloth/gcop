@@ -57,15 +57,16 @@ function Invoices() {
 	});
 	const { shown, show } = useSearchFilters<InvoicesSearch>(
 		{ month: issued.month },
-		(next) =>
+		(next, how) =>
 			navigate({
 				to: "/$clinic/notas-fiscais",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{ steps: ["month"] },
 	);
-	const waiting = useProgressiveRows(pending.items, "pending");
+	const waiting = useProgressiveRows(pending.items, "pending", "pending");
 	const rows = useProgressiveRows(issued.invoices, issued.month);
 	const { totals } = issued;
 

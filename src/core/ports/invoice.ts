@@ -70,6 +70,8 @@ export interface InvoiceRepository {
 	 * `onOrBefore` and other revenue, received or not.
 	 */
 	listPending(clinicId: string, onOrBefore: IsoDate): Promise<PendingInvoice[]>;
+	/** How many `listPending` answers, without reading them. */
+	countPending(clinicId: string, onOrBefore: IsoDate): Promise<number>;
 	/** How many invoices the source has and what they add up to. */
 	totalOf(
 		clinicId: string,

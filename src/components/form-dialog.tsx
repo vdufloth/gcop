@@ -160,12 +160,15 @@ export function FormDialog({
 	const [dirty, setDirty] = useState(false);
 	const [askingDiscard, setAskingDiscard] = useState(false);
 	// Off while saving: what the handler does next (often leaving) is wanted.
-	useDirtyGuard(open && dirty, { paused: pending });
+	const releaseGuard = useDirtyGuard(open && dirty, { paused: pending });
 	/** Where an exit leads once the form was closed (or its discard confirmed). */
 	const afterClose = useRef<(() => void) | null>(null);
 
 	function close() {
 		refusal.clear();
+		// Whoever opened it may navigate at once (`?new=true` leaves the address):
+		// the form is over, and nobody must be asked about it again.
+		releaseGuard();
 		setDirty(false);
 		setAskingDiscard(false);
 		onOpenChange(false);

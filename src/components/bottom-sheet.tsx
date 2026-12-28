@@ -10,6 +10,7 @@ import {
 	SheetTrigger,
 } from "./ui/sheet.tsx";
 import { useBackToClose } from "./use-back-to-close.ts";
+import { useMoreBelow } from "./use-more-below.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 import { focusScreenTitle } from "./use-screen-focus.ts";
 import { useToastsAway } from "./use-toasts-away.ts";
@@ -57,7 +58,7 @@ export function BottomSheet({
 			{trigger}
 			<SheetContent
 				side="bottom"
-				className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+				className="max-h-[85dvh] gap-0 overflow-hidden rounded-t-3xl pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 				showCloseButton={false}
 				// A second tap while it goes away would press what is under the finger.
 				inert={closing}
@@ -78,13 +79,36 @@ export function BottomSheet({
 					<X aria-hidden="true" className="size-5" />
 					<span className="sr-only">Fechar</span>
 				</SheetClose>
-				<SheetHeader className="pr-14">
+				<SheetHeader className="shrink-0 pr-14">
 					<SheetTitle className="text-lg">{title}</SheetTitle>
 					{description ? <SheetDescription>{description}</SheetDescription> : null}
 				</SheetHeader>
-				<div className="flex flex-col px-2 pb-4">{children({ leave, close })}</div>
+				<SheetBody>{children({ leave, close })}</SheetBody>
 			</SheetContent>
 		</Sheet>
+	);
+}
+
+/**
+ * What the sheet holds, scrolling under the title and the X when it does not
+ * fit, with a fade at the foot while there is more below. A phone lying on its
+ * side has little height and a lot of width: two columns.
+ */
+function SheetBody({ children }: { children: ReactNode }) {
+	const area = useRef<HTMLDivElement>(null);
+	const hasMore = useMoreBelow(area);
+	return (
+		<div className="relative flex min-h-0 flex-col">
+			<div ref={area} className="scroll-pb-14 overflow-y-auto overscroll-contain">
+				<div className="flex flex-col px-2 pb-4 [@media(max-height:30rem)_and_(min-width:35rem)]:grid [@media(max-height:30rem)_and_(min-width:35rem)]:grid-cols-2">
+					{children}
+				</div>
+			</div>
+			<div
+				aria-hidden="true"
+				className={`pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-background to-transparent transition-opacity motion-reduce:transition-none ${hasMore ? "" : "opacity-0"}`}
+			/>
+		</div>
 	);
 }
 

@@ -33,13 +33,14 @@ function YearStatement() {
 	const navigate = useNavigate();
 	const { shown, show } = useSearchFilters<StatementSearch>(
 		{ year: statement.year },
-		(next) =>
+		(next, how) =>
 			navigate({
 				to: "/$clinic/resumo",
 				params: { clinic },
 				search: next,
-				replace: true,
+				...how,
 			}),
+		{ steps: ["year"] },
 	);
 	const columns = statementColumns(statement.partners, {
 		overpaid: hasOverpayment(statement),

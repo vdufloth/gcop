@@ -1,6 +1,5 @@
 import { YEAR_RANGE } from "./month-labels.ts";
 import { StepSwitcher } from "./step-switcher.tsx";
-import { Button } from "./ui/button.tsx";
 
 /**
  * Year switcher of the yearly screens: previous, next and back to the current
@@ -27,12 +26,7 @@ export function YearPicker({
 			canStepBack={year > YEAR_RANGE.first}
 			canStepForward={year < YEAR_RANGE.last}
 			onStep={(count) => onChange(year + count)}
-		>
-			{year === currentYear ? null : (
-				<Button variant="ghost" size="sm" onClick={() => onChange(currentYear)}>
-					Ano atual
-				</Button>
-			)}
-		</StepSwitcher>
+			onCurrent={year === currentYear ? undefined : () => onChange(currentYear)}
+		/>
 	);
 }

@@ -89,7 +89,7 @@ export function NameList({
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex items-center justify-between gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 				<h2 className="font-medium">{labels.title}</h2>
 				<Button size="sm" onClick={() => setEditing("new")}>
 					<Plus aria-hidden="true" />

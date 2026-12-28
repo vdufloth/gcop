@@ -68,7 +68,7 @@ export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRo
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex items-center justify-between gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 				<div>
 					<h2 className="font-medium">Pagadores</h2>
 					<p className="text-sm text-muted-foreground">

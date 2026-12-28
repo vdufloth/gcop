@@ -77,12 +77,26 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
   sessão encerrada: nada é gravado por ela.
 - **Campo vazio ou inválido:** mensagem embaixo de cada campo, todas de uma vez, com o
   foco no primeiro; vale também para o que só o servidor confere (nome repetido).
+- **"Voltar" do navegador** (fase 15.3): desfaz a troca de mês, de ano, do parceiro do
+  relatório e da aba da ficha do paciente; trocas seguidas do mesmo controle contam como
+  uma. Filtros, visões, abas de Retornos e de Configurações, "Ver mais" e "Mostrar
+  inativos" não criam passo. Voltando a uma lista, ela está como foi deixada: linhas,
+  rolagem, filtro por nome, busca e painel "Filtros" (que só ficam na memória da página);
+  cada mês tem o seu filtro por nome. Salvar um atendimento ou o cadastro do paciente tira
+  o formulário do caminho: o "voltar" não o reabre.
+- **O link "← Atendimentos"** (e os outros acima do título) volta à lista de onde a pessoa
+  veio, como foi deixada; vindo de outro lugar, em aba nova ou depois de recarregar, é um
+  link comum. O que diz um ano ou uma aba só volta se for aquele.
+- **Carregando** (fase 15.4): o controle mostra a escolha na hora e, passados 0,35 s, uma
+  barra fina no alto da tela diz que os dados ainda vêm; a mesma de antes de o app
+  assumir a página.
 - **"Pular para o conteúdo":** o primeiro Tab de toda tela da clínica mostra o link,
   que leva o foco ao conteúdo (`<main id="conteudo">`), depois do cabeçalho e do menu.
 - **Foco ao abrir um diálogo:** no primeiro campo (no celular, no próprio diálogo,
   sem abrir o teclado); confirmação e aviso abrem em "Cancelar"/"Fechar".
 - **Foco ao trocar de tela:** no título da tela nova (também vindo das folhas "Mais" e "Registrar");
-  setas de mês e filtros não mexem no foco.
+  setas de mês e filtros não mexem no foco. Se o "voltar" tira da tela o que estava com o
+  foco, ele também vai ao título.
 - **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
   foco ao botão que abriu; se ele sumiu (linha excluída), ao título do bloco em que estava
   (o "Histórico") ou da tela. De um
@@ -169,7 +183,15 @@ com Início, Atendimentos, "+", Pacientes e "Mais".
 "Retornos" leva o selo com a quantidade de atrasados, e "Mais" também (ali, "99+" acima
 de 99, com o número exato para o leitor de tela); no menu
 recolhido, um ponto vermelho sobre o ícone. O número vem com a casca da clínica, já no
-HTML do servidor.
+HTML do servidor. "Notas fiscais" leva, em cinza, quantas notas há a emitir (o mesmo
+número da tela); ele não soma ao selo de "Mais" nem aparece no menu recolhido.
+
+A folha "Mais" rola sob o título e o X, com um esmaecido embaixo enquanto há mais; com o
+celular deitado, tem duas colunas.
+
+**Filtros no celular** (abaixo de `sm`; `ListFilters`, em Atendimentos, Recebimentos e
+Despesas): a busca por nome fica à vista (Despesas não tem) e os demais abrem no botão
+"Filtros", que conta os ativos; cada ativo aparece embaixo, com um toque para tirá-lo.
 
 Endereço que não existe dentro da clínica, ou registro excluído, mostra "Página não
 encontrada" sem perder o cabeçalho e a navegação: `notFoundComponent` da rota `$clinic`
@@ -211,7 +233,7 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
 ## 2. Atendimentos
 - Lista por mês (`?month=YYYY-MM`; sem o parâmetro, o mês corrente no fuso da clínica),
   com mês anterior/próximo, as listas de mês e ano para ir a qualquer mês e "Mês atual"
-  (`MonthPicker`). Filtros por situação (`status`) e parceiro
+  (`MonthPicker`; no celular, "Hoje", na mesma linha a partir de 360 px). Filtros por situação (`status`) e parceiro
   (`partner`), também na URL; os controles respondem na hora e cliques seguidos se somam
   (`useSearchFilters`). Mês ou parceiro desconhecido na URL cai no padrão, e os
   controles mostram o valor aplicado. "Filtrar por paciente"
@@ -279,7 +301,7 @@ ou pagador, data e procedimento, forma de pagamento em linha própria,
 comissão, observações). Como em Atendimentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês (recebido e
 comissão, com o link "Resumo do mês" para onde está o lucro) e o total por forma de pagamento;
-filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=appointment|other`). `?new=true` abre "Registrar
+filtros por nome (só na tela), por forma de pagamento (`?method=<id>` ou `none`, sem forma) e por origem (`?source=appointment|other`). `?new=true` abre "Registrar
 recebimento", ao chegar ou já estando na tela, e sai do endereço ao fechar. "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
 `useReceiptDialogs`, também no detalhe do atendimento): escolhe um atendimento com
@@ -339,7 +361,7 @@ abaixo de `xl`); ver "Navegação".
   nome): a página seguinte chega ao rolar até o fim ou em "Mostrar mais" e entra
   embaixo; nova busca ou "Mostrar inativos" recomeçam da primeira. O nome buscado não
   vai para a URL (a busca e as páginas são POST, `-patient-search.ts`). "Mostrar
-  inativos" inclui os desativados. A partir de `md` (768 px), uma tabela
+  inativos" (`?inactive=true`) inclui os desativados. A partir de `md` (768 px), uma tabela
   (`-patient-rows.tsx`): Nome (com "Inativo"), Responsável, WhatsApp, Nascimento
   (data e, embaixo, a idade: "(6 anos)"), Últ. atendimento (o atendimento mais
   recente até hoje) e Próximo retorno (a data prevista mais cedo entre os retornos
@@ -472,7 +494,7 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   anterior (referência)".
 - **"Por grupo | Geral"**: grupos fechados (cada um abre com um toque, `aria-expanded`)
   ou todos abertos. Fechar um grupo no Geral volta a "Por grupo" com os outros
-  abertos.
+  abertos. Voltar à tela reencontra os grupos abertos.
 - **Telas largas (a partir de `xl`):** grade linha × 12 meses + total do ano
   (`-cash-flow-grid.tsx`), fora das margens; valores sem "R$", zero como "—",
   negativos em vermelho; meses de previsão sombreados, com "previsão" no cabeçalho.
@@ -585,7 +607,7 @@ vale também para os atendimentos de "Próximos atendimentos", tema e o logo), P
 somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
 troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
-reativado."…), como a do paciente. A aba fica em `?tab=`.
+reativado."…), como a do paciente. A aba fica em `?tab=` (a primeira, sem parâmetro).
 
 **Plano de contas** (`-chart-of-accounts.tsx`): um bloco por grupo, com o tipo
 ("Entra no resultado" ou "Só no caixa"), a chave "Ativo", o lápis (nome e tipo) e as

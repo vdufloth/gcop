@@ -110,6 +110,24 @@ test.describe("editing", () => {
 		await expectStatus(page, "Pago");
 	});
 
+	test("“back” after saving opens neither form again @phone", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Volta");
+		await openReady(page, `/${SLUG}/atendimentos`, "Atendimentos");
+		await page.getByRole("link", { name: "Novo atendimento" }).click();
+		await pickNewPatient(page, patient);
+		await fillAppointment(page, { amount: "100" });
+		await saveAppointmentForm(page, patient);
+		await openEdit(page);
+		await amountField(page).fill("200");
+		await saveAppointmentForm(page, patient);
+		await expect(figureOf(page, "Valor")).toHaveText("R$ 200,00");
+		await page.goBack();
+		await expect(page.getByRole("heading", { name: "Atendimentos" })).toBeVisible();
+		await expect(listRows(page).filter({ hasText: patient })).toHaveCount(1);
+	});
+
 	test("the edit form opened again shows what was just saved, never the old copy", async ({
 		page,
 	}, testInfo) => {

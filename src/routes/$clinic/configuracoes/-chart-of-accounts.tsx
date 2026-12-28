@@ -153,6 +153,8 @@ export function ChartOfAccountsList({
 								<Button
 									variant="ghost"
 									size="sm"
+									// A long group name takes two lines instead of widening the page.
+									className="h-auto max-w-full shrink justify-start py-1.5 text-left whitespace-normal"
 									onClick={() =>
 										setEditing({ kind: "category", category: null, groupId: group.id })
 									}

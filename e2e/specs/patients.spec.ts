@@ -270,7 +270,10 @@ test.describe("list and search", () => {
 		page,
 	}) => {
 		await openPatients(page, WORKSHOP);
+		await expect(patientLinks(page, WIDE_PATIENT.name)).toHaveCount(1);
 		await searchPatients(page, PAGED_PATIENT_PREFIX.toLowerCase());
+		// The list before the search has 50 rows too: the first of them must go.
+		await expect(patientLinks(page, WIDE_PATIENT.name)).toHaveCount(0);
 		await expect(recordRows(page)).toHaveCount(50);
 		await expect(page.getByText("Mostrando 50 pacientes; há mais.")).toBeVisible();
 		const nextPage = page.waitForRequest((request) =>

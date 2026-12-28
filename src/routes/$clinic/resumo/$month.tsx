@@ -41,12 +41,15 @@ function MonthDetail() {
 	const options = useClinicOptions();
 	const navigate = useNavigate();
 	const { summary, month } = statement;
-	const { shown, show } = useSearchFilters({ month }, (next) =>
-		navigate({
-			to: "/$clinic/resumo/$month",
-			params: { clinic, month: next.month },
-			replace: true,
-		}),
+	const { shown, show } = useSearchFilters(
+		{ month },
+		(next, how) =>
+			navigate({
+				to: "/$clinic/resumo/$month",
+				params: { clinic, month: next.month },
+				...how,
+			}),
+		{ steps: ["month"] },
 	);
 
 	return (
@@ -56,6 +59,9 @@ function MonthDetail() {
 					to="/$clinic/resumo"
 					params={{ clinic }}
 					search={{ year: yearOf(month) }}
+					accepts={(before) =>
+						Number(before.get("year") ?? yearOf(options.today)) === yearOf(month)
+					}
 				>
 					Resumo mensal de {yearOf(month)}
 				</BackLink>

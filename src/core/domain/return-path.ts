@@ -39,6 +39,8 @@ const SAFE_QUERY_KEYS: readonly string[] = [
 	"basis",
 	"view",
 	"dia",
+	"method",
+	"inactive",
 ];
 
 /** An id, a month ("2027-03"), a year, a code ("initials", "true"). */

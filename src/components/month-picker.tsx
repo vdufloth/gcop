@@ -2,7 +2,6 @@ import { formatMonth, type YearMonth } from "../core/domain/dates.ts";
 import { MONTH_RANGE, stepMonth } from "./month-search.ts";
 import { MonthSelect } from "./month-select.tsx";
 import { StepSwitcher } from "./step-switcher.tsx";
-import { Button } from "./ui/button.tsx";
 
 /**
  * Month switcher of the monthly lists: previous, the month and the year as
@@ -39,12 +38,7 @@ export function MonthPicker({
 			canStepBack={month > MONTH_RANGE.first}
 			canStepForward={month < MONTH_RANGE.last}
 			onStep={(count) => onChange(stepMonth(month, count))}
-		>
-			{month === currentMonth ? null : (
-				<Button variant="ghost" size="sm" onClick={() => onChange(currentMonth)}>
-					Mês atual
-				</Button>
-			)}
-		</StepSwitcher>
+			onCurrent={month === currentMonth ? undefined : () => onChange(currentMonth)}
+		/>
 	);
 }

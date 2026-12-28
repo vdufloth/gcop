@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ClinicLogo } from "../components/clinic-logo.tsx";
 import { CredentialFields } from "../components/credential-fields.tsx";
 import { FieldErrorsProvider } from "../components/form-field.tsx";
@@ -7,6 +7,7 @@ import { FormRefusal } from "../components/form-refusal.tsx";
 import { ToothMark } from "../components/tooth-mark.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { useRefusal } from "../components/use-refusal.ts";
+import { forgetEntries } from "../lib/entry-memory.ts";
 import { pageTitle } from "../lib/page-title.ts";
 import { signInWith } from "../lib/sign-in.ts";
 import { getLoginBranding, loginLanding } from "../server/clinic.functions.ts";
@@ -45,6 +46,8 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
 	const { branding } = Route.useRouteContext();
+	// The session is over: nothing it searched for stays on the page.
+	useEffect(forgetEntries, []);
 	return (
 		<div className="app-backdrop-quiet flex min-h-dvh flex-col">
 			{/* One card: the theme's band with who the login is for, then the form.

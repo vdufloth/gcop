@@ -1,13 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { addBackEntry, dropBackEntry, leaveBackEntry } from "../lib/back-entry.ts";
-
-/** A click that opens the link in this tab, and not in a new one or a download. */
-function isPlainClick(event: MouseEvent): boolean {
-	return (
-		event.button === 0 &&
-		!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-	);
-}
+import { isPlainClick } from "../lib/plain-click.ts";
 
 /**
  * The open state of a sheet that the browser's "back" closes, with the page

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { followUpGroups } from "../model/calculator.ts";
+import { followUpGroups, pendingInvoices } from "../model/calculator.ts";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { accountMenu, recordRows } from "../support/screen.ts";
@@ -22,6 +22,9 @@ const BAR = ["Início", "Atendimentos", "Pacientes"];
 const UNDER_MORE = [...SIDEBAR.filter((label) => !BAR.includes(label)), "Minha conta"];
 const OVERDUE = followUpGroups().overdue.length;
 const OVERDUE_TEXT = `Retornos atrasados: ${OVERDUE}`;
+/** The grey number of "Notas fiscais", in words; more than one in "exemplo". */
+const TO_ISSUE = pendingInvoices().length;
+const TO_ISSUE_NAME = `Notas fiscais ${TO_ISSUE} notas a emitir`;
 const TABLET = { width: 1024, height: 800 };
 const SIDEBAR_WIDTH = 232;
 const RAIL_WIDTH = 48;
@@ -125,6 +128,14 @@ test.describe("sidebar (1280 px)", () => {
 		await expect(entry).toHaveAccessibleName(`Retornos ${OVERDUE_TEXT}`);
 		await menu(page).getByRole("button", { name: "Recolher menu" }).click();
 		await expect(entry).toHaveAccessibleName(`Retornos ${OVERDUE_TEXT}`);
+	});
+
+	test("'Notas fiscais' carries the count of invoices to issue", async ({ page }) => {
+		expect(TO_ISSUE).toBeGreaterThan(1);
+		await openHome(page);
+		const entry = entryOf(menu(page), "Notas fiscais");
+		await expect(entry).toHaveAccessibleName(TO_ISSUE_NAME);
+		await expect(entry.getByText(String(TO_ISSUE), { exact: true })).toBeVisible();
 	});
 
 	test("the account menu leads to 'Minha conta'", async ({ page }) => {
@@ -299,6 +310,8 @@ async function expectBarContents(page: Page): Promise<void> {
 	await expect(entryOf(sheet, "Retornos")).toHaveAccessibleName(
 		`Retornos ${OVERDUE_TEXT}`,
 	);
+	// Its own number, which does not add to the badge of "Mais".
+	await expect(entryOf(sheet, "Notas fiscais")).toHaveAccessibleName(TO_ISSUE_NAME);
 	// "Sair" is in the account menu only, and the sheet does not start on a link.
 	await expect(sheet.getByText("Sair")).toHaveCount(0);
 	await expect(sheet.getByRole("button", { name: "Fechar" })).toBeFocused();
