@@ -112,6 +112,31 @@ test.describe("together with the appointment", () => {
 		await expect(appointmentInvoices(page)).not.toContainText("Falta emitir");
 	});
 
+	test("“NF a emitir” beside the status leads to the invoices, and goes with the last one @phone", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Selo");
+		await createAppointment(page, SLUG, patient, {
+			amount: "180",
+			invoice: true,
+			issued: false,
+		});
+		const address = page.url();
+		const badge = page.getByRole("link", { name: "NF a emitir" });
+		await badge.click();
+		const section = appointmentInvoices(page);
+		await expect(section).toBeFocused();
+		await expect(
+			section.getByRole("button", { name: /^Emitida hoje/ }),
+		).toBeInViewport();
+		// No step of its own for "back".
+		expect(page.url()).toBe(address);
+
+		await section.getByRole("button", { name: /^Emitida hoje/ }).click();
+		await expect(rowsOf(section)).toHaveCount(1);
+		await expect(badge).toHaveCount(0);
+	});
+
 	test("the date, the amount and the number can be changed on the way", async ({
 		page,
 	}, testInfo) => {

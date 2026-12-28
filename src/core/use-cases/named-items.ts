@@ -11,9 +11,10 @@ import {
 } from "./shared.ts";
 
 /*
- * Use cases of the short, ordered name lists of a clinic. Procedures and
- * payment methods are the same thing with different words, so both are built
- * here: `procedures.ts` and `payment-methods.ts` only name their list.
+ * Use cases of the short name lists of a clinic. Procedures and payment
+ * methods are the same thing with different words (a procedure also has a usual
+ * price), so both are built here: `procedures.ts` and `payment-methods.ts` only
+ * describe their list.
  */
 
 export const createNamedItemInput = z.object({ name: recordName });
@@ -24,71 +25,75 @@ export type CreateNamedItemInput = z.input<typeof createNamedItemInput>;
 export type RenameNamedItemInput = z.input<typeof renameNamedItemInput>;
 export type SetNamedItemActiveInput = z.input<typeof setNamedItemActiveInput>;
 
-export interface NamedItemList {
+/** What the user fills in of an item. */
+type Filled<Item extends NamedItem> = Omit<Item, "id" | "active">;
+
+export interface NamedItemList<Item extends NamedItem> {
 	/** Which repository holds the list. */
-	repository: (repos: Repositories) => NamedItemRepository;
+	repository: (repos: Repositories) => NamedItemRepository<Item>;
 	/** What the user reads when the item is not of the clinic. */
 	notFoundMessage: string;
+	createInput: z.ZodType<Filled<Item>>;
+	/** What is left out of an edit stays as it was. */
+	updateInput: z.ZodType<Partial<Filled<Item>> & { id: string }>;
 }
 
-async function existingItem(
-	list: NamedItemList,
+async function assertExists<Item extends NamedItem>(
+	list: NamedItemList<Item>,
 	repos: Repositories,
 	clinicId: string,
 	itemId: string,
-): Promise<NamedItem> {
+): Promise<void> {
 	const item = await list.repository(repos).findById(clinicId, itemId);
 	if (!item) throw new DomainError("not_found", list.notFoundMessage);
-	return item;
 }
 
 /**
  * The four use cases of a name list.
  *
- * Example: `namedItemUseCases({ repository: (repos) => repos.procedures,
- * notFoundMessage: "Procedimento não encontrado." }).create(repos, context, { name })`.
+ * Example: `namedItemUseCases({ repository: (repos) => repos.paymentMethods,
+ * notFoundMessage: "Forma de pagamento não encontrada.", createInput: createNamedItemInput,
+ * updateInput: renameNamedItemInput }).create(repos, context, { name })`.
  */
-export function namedItemUseCases(list: NamedItemList) {
+export function namedItemUseCases<Item extends NamedItem>(list: NamedItemList<Item>) {
 	return {
+		/** By name. */
 		async list(
 			repos: Repositories,
 			context: ClinicContext,
 			rawFilter?: ListFilter,
-		): Promise<NamedItem[]> {
+		): Promise<Item[]> {
 			const { activeOnly } = listFilter.parse(rawFilter);
 			const items = await list.repository(repos).list(context.clinic.id);
 			return activeOnly ? items.filter((item) => item.active) : items;
 		},
 
-		/** New items go to the end of the list. A name already in use is refused. */
+		/** A name already in use is refused. */
 		async create(
 			repos: Repositories,
 			context: ClinicContext,
 			rawInput: unknown,
 		): Promise<{ id: string }> {
-			const { name } = createNamedItemInput.parse(rawInput);
-			const clinicId = context.clinic.id;
-			return repos.transaction(async (tx) => {
-				const existing = await list.repository(tx).list(clinicId);
-				const sortOrder = Math.max(0, ...existing.map((item) => item.sortOrder)) + 1;
-				const id = newId();
-				await list
-					.repository(tx)
-					.insert(clinicId, { id, name, sortOrder, active: true });
-				return { id };
-			});
+			const filled = list.createInput.parse(rawInput);
+			const id = newId();
+			// `Item` is what was filled in plus these two: TypeScript cannot see it.
+			const item = { ...filled, id, active: true } as unknown as Item;
+			await list.repository(repos).insert(context.clinic.id, item);
+			return { id };
 		},
 
-		async rename(
+		async update(
 			repos: Repositories,
 			context: ClinicContext,
 			rawInput: unknown,
 		): Promise<void> {
-			const { id, name } = renameNamedItemInput.parse(rawInput);
+			const { id, ...changes } = list.updateInput.parse(rawInput);
 			const clinicId = context.clinic.id;
 			await repos.transaction(async (tx) => {
-				await existingItem(list, tx, clinicId, id);
-				await list.repository(tx).update(clinicId, id, { name });
+				await assertExists(list, tx, clinicId, id);
+				await list
+					.repository(tx)
+					.update(clinicId, id, changes as Partial<Omit<Item, "id">>);
 			});
 		},
 
@@ -101,8 +106,10 @@ export function namedItemUseCases(list: NamedItemList) {
 			const { id, active } = setNamedItemActiveInput.parse(rawInput);
 			const clinicId = context.clinic.id;
 			await repos.transaction(async (tx) => {
-				await existingItem(list, tx, clinicId, id);
-				await list.repository(tx).update(clinicId, id, { active });
+				await assertExists(list, tx, clinicId, id);
+				await list
+					.repository(tx)
+					.update(clinicId, id, { active } as Partial<Omit<Item, "id">>);
 			});
 		},
 	};

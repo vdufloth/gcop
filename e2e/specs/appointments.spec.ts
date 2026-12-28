@@ -5,6 +5,7 @@ import {
 	createAppointment,
 	expectAppointmentPage,
 	expectForecast,
+	expectPreview,
 	expectStatus,
 	fillAppointment,
 	listRows,
@@ -74,7 +75,7 @@ test.describe("new appointment", () => {
 			partner: "Parceira A",
 			invoice: true,
 		});
-		await expectForecast(preview(page), expected);
+		await expectPreview(page, expected, "Parceira A");
 		await saveAppointmentForm(page, patient);
 
 		await expect(page.getByText("Atendimento criado.")).toBeVisible();
@@ -95,14 +96,15 @@ test.describe("new appointment", () => {
 	}) => {
 		await openNewAppointment(page, SLUG);
 		await fillAppointment(page, { amount: "250" });
-		await expectForecast(preview(page), {
+		const plain = {
 			taxLabel: "Imposto (sem nota)",
 			tax: "R$ 0,00",
 			commissionLabel: "Comissão (0%)",
 			commission: "R$ 0,00",
 			transfer: "R$ 0,00",
 			profit: "R$ 250,00",
-		});
+		};
+		await expectPreview(page, plain, null);
 		await expect(page.getByLabel("Comissão", { exact: true })).toBeDisabled();
 		await expect(page.getByText("Sem parceiro não há comissão.")).toBeVisible();
 	});
@@ -121,7 +123,7 @@ test.describe("new appointment", () => {
 		await expect(
 			page.getByText("Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5."),
 		).toBeVisible();
-		await expect(figureOf(preview(page), "Comissão")).toHaveText("—");
+		await expect(figureOf(preview(page), "(−) Comissão")).toHaveText("—");
 		await expect(figureOf(preview(page), "Lucro previsto")).toHaveText("—");
 
 		// 37,5% of 333,33 = 124,99875 → 125,00; profit 333,33 − 125,00 = 208,33.
@@ -134,7 +136,7 @@ test.describe("new appointment", () => {
 			transfer: "R$ 125,00",
 			profit: "R$ 208,33",
 		};
-		await expectForecast(preview(page), typed);
+		await expectPreview(page, typed, "Parceira A");
 		await saveAppointmentForm(page, patient);
 		await expectForecast(page, typed);
 
@@ -143,7 +145,35 @@ test.describe("new appointment", () => {
 		await expect(commission).toHaveValue("37,5");
 		await commission.fill("");
 		await expect(commission).toHaveAttribute("placeholder", "Padrão do parceiro (40%)");
-		await expect(figureOf(preview(page), "Comissão (40%)")).toHaveText("R$ 133,33");
+		await expect(figureOf(preview(page), "(−) Comissão (40%)")).toHaveText("R$ 133,33");
+	});
+
+	test("an amount or material that cannot be read shows no figures, an empty one is zero", async ({
+		page,
+	}) => {
+		const profit = figureOf(preview(page), "Lucro previsto");
+		const amountLine = figureOf(preview(page), "Valor");
+		const materialLine = figureOf(preview(page), "(−) Material");
+		await openNewAppointment(page, SLUG);
+		await fillAppointment(page, { amount: "abc" });
+		await expect(amountLine).toHaveText("—");
+		await expect(profit).toHaveText("—");
+		await fillAppointment(page, { amount: "" });
+		await expect(amountLine).toHaveText("R$ 0,00");
+		await fillAppointment(page, { amount: "100", material: "x" });
+		await expect(amountLine).toHaveText("R$ 100,00");
+		await expect(materialLine).toHaveText("—");
+		await expect(profit).toHaveText("—");
+		// The four figures of narrow screens, the same.
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(preview(page).getByRole("definition")).toHaveText([
+			"—",
+			"—",
+			"—",
+			"—",
+		]);
+		await fillAppointment(page, { material: "" });
+		await expect(profit).toHaveText("R$ 100,00");
 	});
 
 	test("material without a partner is warned about", async ({ page }) => {
@@ -292,6 +322,64 @@ async function expectListed(
 	await expect(figureOf(page, "Em aberto")).toHaveText(brl(totals.open));
 }
 
+test.describe("the form by width", () => {
+	const boxOf = async (page: Page, name: string) => {
+		const main = page.getByRole("main");
+		const control = main.getByRole("button", { name, exact: true });
+		// "Cancelar" is a link.
+		const link = main.getByRole("link", { name, exact: true });
+		const box = await control.or(link).boundingBox();
+		if (!box) throw new Error(`The button "${name}" must be laid out.`);
+		return box;
+	};
+
+	test("from 1024 px on, the preview and the buttons stay beside the fields", async ({
+		page,
+	}) => {
+		for (const viewport of [
+			{ width: 1024, height: 768 },
+			{ width: 1280, height: 600 },
+		]) {
+			await page.setViewportSize(viewport);
+			await openNewAppointment(page, SLUG);
+			await fillAppointment(page, { amount: "100", material: "10" });
+			await expect(preview(page).getByRole("term")).toHaveText([
+				"Valor",
+				/^\(−\) Imposto/,
+				/^\(−\) Comissão/,
+				"(−) Material",
+				"Lucro previsto",
+				"Repasse sem parceiro:",
+			]);
+			// Down at the last field, the profit and "Salvar" are still in sight.
+			const notes = page.getByLabel("Observações");
+			await notes.scrollIntoViewIfNeeded();
+			await notes.focus();
+			await expect(figureOf(preview(page), "Lucro previsto")).toBeInViewport({
+				ratio: 1,
+			});
+			const save = page.getByRole("button", { name: "Salvar", exact: true });
+			await expect(save).toBeInViewport({ ratio: 1 });
+			const field = await page.getByLabel("Valor", { exact: true }).boundingBox();
+			const button = await boxOf(page, "Cancelar");
+			expect(button.x).toBeGreaterThan((field?.x ?? 0) + (field?.width ?? 0));
+		}
+	});
+
+	test("under 1024 px it is one column, with the buttons at the end", async ({
+		page,
+	}) => {
+		for (const width of [390, 768, 1023]) {
+			await page.setViewportSize({ width, height: 900 });
+			await openNewAppointment(page, SLUG);
+			await expect(preview(page).getByRole("term")).toHaveCount(4);
+			const notes = await page.getByLabel("Observações").boundingBox();
+			const save = await boxOf(page, "Salvar");
+			expect(save.y).toBeGreaterThan((notes?.y ?? 0) + (notes?.height ?? 0));
+		}
+	});
+});
+
 test.describe("month list", () => {
 	const [paid, partial, open, overpaid] = FILTER_APPOINTMENTS;
 
@@ -328,14 +416,14 @@ test.describe("month list", () => {
 				"Recebido R$ 80,00 · falta R$ 120,00",
 			);
 			await expect(row("18/05/2026")).toContainText("Nada recebido");
-			await expect(row("18/05/2026")).toContainText("com NF");
+			await expect(row("18/05/2026")).toContainText("NF a emitir");
 			await expect(row("25/05/2026")).toContainText(
 				"Recebido R$ 130,00 · pago a mais R$ 30,00",
 			);
 			await expect(page.getByRole("table")).toHaveCount(0);
 			return;
 		}
-		// From `md` on, a table: one figure per column.
+		// From `lg` on, a table with one figure per column.
 		await expect(
 			page.getByRole("table", { name: "Atendimentos" }).getByRole("columnheader"),
 		).toHaveText([
@@ -351,7 +439,8 @@ test.describe("month list", () => {
 		]);
 		await expect(row("11/05/2026").getByRole("cell")).toHaveText([
 			"11/05/2026",
-			"Paciente Filtro Dois",
+			// The second line under the name is for the narrower table.
+			/^Paciente Filtro Dois/,
 			"Restauração",
 			"Parceira B",
 			"R$ 200,00",
@@ -360,7 +449,7 @@ test.describe("month list", () => {
 			"Não",
 			"Parcial",
 		]);
-		await expect(row("18/05/2026").getByRole("cell").nth(7)).toHaveText("Sim");
+		await expect(row("18/05/2026").getByRole("cell").nth(7)).toHaveText("A emitir");
 		await expect(row("25/05/2026").getByRole("cell").nth(6)).toHaveText(
 			/^pago a mais\s*R\$\s*30,00$/,
 		);
@@ -371,7 +460,7 @@ test.describe("month list", () => {
 	}) => {
 		await listRows(page)
 			.filter({ hasText: "11/05/2026" })
-			.getByText("Parceira B")
+			.getByRole("cell", { name: "Parceira B", exact: true })
 			.click();
 		await expectStatus(page, "Parcial");
 	});

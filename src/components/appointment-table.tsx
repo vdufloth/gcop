@@ -1,7 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { formatDate } from "../core/domain/dates.ts";
+import type { InvoiceState } from "../core/domain/invoice.ts";
 import { formatBRL } from "../core/domain/money.ts";
-import { AppointmentList, type AppointmentRow } from "./appointment-list.tsx";
+import {
+	AppointmentList,
+	type AppointmentRow,
+	INVOICE_TEXT,
+} from "./appointment-list.tsx";
 import {
 	LinkedRow,
 	NAME_CELL,
@@ -10,16 +15,26 @@ import {
 	RecordTable,
 	rowLinkProps,
 	TEXT_CELL,
+	UnderName,
+	WIDE_ONLY,
 } from "./record-table.tsx";
 import { SettlementBadge } from "./status-badge.tsx";
 import { TableCell } from "./ui/table.tsx";
 import { WideOrStacked } from "./wide-table.tsx";
 
+/** The words of the "NF" column. */
+const INVOICE_COLUMN: Record<InvoiceState, string> = {
+	none: "Não",
+	pending: "A emitir",
+	issued: "Emitida",
+};
+
 /**
- * Appointments as a table (the wide screens of `AppointmentList`): date, patient or
- * payer, procedure or description, partner, amount, received, what is missing
- * (or paid beyond), invoice and status. The whole row opens the appointment; its
- * link is the name (or, with `hideWho`, what it was about).
+ * Appointments as a table (the wide screens of `AppointmentList`): date, patient,
+ * procedure, partner, amount, received, what is missing (or paid beyond),
+ * invoice and status. On a tablet held upright, five columns: procedure, partner
+ * and invoice go under the name, and "Recebido" is left out. The whole row opens
+ * the appointment; its link is the name.
  *
  * Example: `<AppointmentTable clinic="exemplo" appointments={rows.visible} label="Atendimentos do mês" />`.
  */
@@ -27,13 +42,10 @@ export function AppointmentTable({
 	clinic,
 	appointments,
 	label,
-	hideWho = false,
 }: {
 	clinic: string;
 	appointments: AppointmentRow[];
 	label: string;
-	/** On a patient's or payer's own page the name would only repeat. */
-	hideWho?: boolean;
 }) {
 	return (
 		<RecordTable
@@ -41,13 +53,15 @@ export function AppointmentTable({
 			head={
 				<>
 					<RecordHead>Data</RecordHead>
-					{hideWho ? null : <RecordHead>Paciente</RecordHead>}
-					<RecordHead>Procedimento</RecordHead>
-					<RecordHead>Parceiro</RecordHead>
+					<RecordHead>Paciente</RecordHead>
+					<RecordHead className={WIDE_ONLY}>Procedimento</RecordHead>
+					<RecordHead className={WIDE_ONLY}>Parceiro</RecordHead>
 					<RecordHead numeric>Valor</RecordHead>
-					<RecordHead numeric>Recebido</RecordHead>
+					<RecordHead numeric className={WIDE_ONLY}>
+						Recebido
+					</RecordHead>
 					<RecordHead numeric>Falta</RecordHead>
-					<RecordHead>NF</RecordHead>
+					<RecordHead className={WIDE_ONLY}>NF</RecordHead>
 					<RecordHead>Situação</RecordHead>
 				</>
 			}
@@ -57,7 +71,6 @@ export function AppointmentTable({
 					key={appointment.id}
 					clinic={clinic}
 					appointment={appointment}
-					hideWho={hideWho}
 				/>
 			))}
 		</RecordTable>
@@ -67,44 +80,47 @@ export function AppointmentTable({
 function AppointmentTableRow({
 	clinic,
 	appointment,
-	hideWho,
 }: {
 	clinic: string;
 	appointment: AppointmentRow;
-	hideWho: boolean;
 }) {
-	const what = appointment.procedureName;
-	const link = (text: string) => (
-		<Link
-			{...rowLinkProps}
-			to="/$clinic/atendimentos/$appointmentId"
-			params={{ clinic, appointmentId: appointment.id }}
-			preload={false}
-			className="font-medium underline-offset-4 hover:underline"
-		>
-			{text}
-		</Link>
-	);
+	const { procedureName, partnerName, invoiceState } = appointment;
+	const underName = [
+		procedureName ?? "Sem procedimento",
+		partnerName,
+		INVOICE_TEXT[invoiceState],
+	];
 	return (
 		<LinkedRow>
 			<TableCell className="tabular-nums">{formatDate(appointment.date)}</TableCell>
-			{hideWho ? null : (
-				<TableCell className={NAME_CELL}>{link(appointment.patientName)}</TableCell>
-			)}
-			<TableCell className={TEXT_CELL}>
-				{hideWho ? link(what ?? "Atendimento") : (what ?? "—")}
+			<TableCell className={NAME_CELL}>
+				<Link
+					{...rowLinkProps}
+					to="/$clinic/atendimentos/$appointmentId"
+					params={{ clinic, appointmentId: appointment.id }}
+					preload={false}
+					className="font-medium underline-offset-4 hover:underline"
+				>
+					{appointment.patientName}
+				</Link>
+				<UnderName>{underName.filter(Boolean).join(" · ")}</UnderName>
 			</TableCell>
-			<TableCell className={TEXT_CELL}>{appointment.partnerName ?? "—"}</TableCell>
+			<TableCell className={`${TEXT_CELL} ${WIDE_ONLY}`}>
+				{procedureName ?? "—"}
+			</TableCell>
+			<TableCell className={`${TEXT_CELL} ${WIDE_ONLY}`}>
+				{partnerName ?? "—"}
+			</TableCell>
 			<TableCell className={NUMERIC_CELL}>
 				{formatBRL(appointment.amountCents)}
 			</TableCell>
-			<TableCell className={NUMERIC_CELL}>
+			<TableCell className={`${NUMERIC_CELL} ${WIDE_ONLY}`}>
 				{formatBRL(appointment.settlement.receivedCents)}
 			</TableCell>
 			<TableCell className={NUMERIC_CELL}>
 				<MissingAmount appointment={appointment} />
 			</TableCell>
-			<TableCell>{appointment.hasInvoice ? "Sim" : "Não"}</TableCell>
+			<TableCell className={WIDE_ONLY}>{INVOICE_COLUMN[invoiceState]}</TableCell>
 			<TableCell>
 				<SettlementBadge status={appointment.settlement.status} />
 			</TableCell>
@@ -127,8 +143,8 @@ function MissingAmount({ appointment }: { appointment: AppointmentRow }) {
 }
 
 /**
- * Appointments as cards on phones and tablets (`AppointmentList`) and as a table from
- * `lg` on (`AppointmentTable`): nine columns need a computer's width.
+ * Appointments as cards on phones (`AppointmentList`) and as a table from `md` on
+ * (`AppointmentTable`), with all its columns from `lg` on.
  *
  * Example: `<AppointmentRows clinic={clinic} appointments={rows.visible} label="Atendimentos do mês" />`.
  */
@@ -136,18 +152,13 @@ export function AppointmentRows(props: {
 	clinic: string;
 	appointments: AppointmentRow[];
 	label: string;
-	hideWho?: boolean;
 }) {
 	return (
 		<WideOrStacked
-			breakpoint="lg"
+			breakpoint="md"
 			wide={<AppointmentTable {...props} />}
 			stacked={
-				<AppointmentList
-					clinic={props.clinic}
-					appointments={props.appointments}
-					hideWho={props.hideWho}
-				/>
+				<AppointmentList clinic={props.clinic} appointments={props.appointments} />
 			}
 		/>
 	);

@@ -546,7 +546,18 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   maiúsculas não mudam a ordem: "Ágata" vem antes de "Bruno"); usuários e clínicas são
   ordenados com `compareNames` (pt-BR).
 - **Procedimentos e formas de pagamento** têm as mesmas regras e uma implementação só
-  (`core/use-cases/named-items.ts`).
+  (`core/use-cases/named-items.ts`). Aparecem em ordem alfabética nas listas
+  de escolha, nos filtros e em Configurações ("Forma não informada" por último); os quadros de
+  totais seguem do maior valor para o menor.
+- **Preço padrão do procedimento** (`defaultAmountCents`): opcional, em centavos, maior que
+  zero. É só uma sugestão da tela (`amountForProcedure`, `-appointment-draft.ts`): entra no
+  valor vazio de um atendimento e nunca substitui o que foi digitado nem o valor de um
+  atendimento salvo. O preço que o app pôs e ninguém tocou pertence ao procedimento: ao
+  trocar de procedimento, dá lugar ao preço do novo ou, se ele não tem, ao campo vazio.
+  Mudar o preço não altera atendimentos existentes.
+- **Situação da nota de um atendimento** (`invoiceState`): sem nota; a emitir, enquanto as
+  notas não cobrem o valor (também quando só uma parte foi emitida ou a data é futura);
+  emitida. "Notas a emitir" e o número do menu contam só os de data até hoje.
 - **Percentuais** (alíquota de nota fiscal e comissão): de 0% a 100%, até duas casas
   decimais, guardados em pontos-base (`rateBps`). Mudar a alíquota ou a comissão não
   altera atendimentos existentes (ver "Valores congelados no atendimento").

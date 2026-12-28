@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { overpaidNote } from "../../../../components/appointment-list.tsx";
 import { BackLink } from "../../../../components/back-link.tsx";
@@ -18,9 +18,10 @@ import { PageHeader } from "../../../../components/page-header.tsx";
 import { useReceiptDialogs } from "../../../../components/receipt-dialogs.tsx";
 import { ReceiptList } from "../../../../components/receipt-list.tsx";
 import { receiptTargetOf } from "../../../../components/receipt-target.tsx";
-import { Section } from "../../../../components/section.tsx";
+import { goToSection, Section } from "../../../../components/section.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { SettlementBadge } from "../../../../components/status-badge.tsx";
+import { Badge } from "../../../../components/ui/badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { formatDate, monthOf } from "../../../../core/domain/dates.ts";
 import { invoiceTotals } from "../../../../core/domain/invoice.ts";
@@ -76,6 +77,7 @@ function AppointmentDetail() {
 					description={`Atendimento · ${formatDate(appointment.date)}`}
 				>
 					<SettlementBadge status={appointment.settlement.status} />
+					{missingInvoiceCents > 0 ? <PendingInvoiceBadge /> : null}
 				</PageHeader>
 				<HealthAlerts warnings={clinical.warnings} />
 				<AppointmentActions
@@ -153,6 +155,32 @@ function AppointmentDetail() {
 	);
 }
 
+/** Where "NF a emitir" leads. */
+const INVOICES_ID = "notas-fiscais";
+
+/** "NF a emitir" beside the status: the invoices are far down on a phone. */
+function PendingInvoiceBadge() {
+	return (
+		<Badge
+			variant="outline"
+			// The badge keeps its size; the area that takes the tap is a finger's.
+			className="relative overflow-visible after:absolute after:-inset-x-1 after:-inset-y-3"
+			asChild
+		>
+			<a
+				href={`#${INVOICES_ID}`}
+				onClick={(event) => {
+					event.preventDefault();
+					goToSection(INVOICES_ID);
+				}}
+			>
+				NF a emitir
+				<ArrowDown aria-hidden="true" />
+			</a>
+		</Badge>
+	);
+}
+
 /**
  * The appointment's invoices and what is still to be issued; nothing at all for an
  * appointment without invoice.
@@ -179,6 +207,7 @@ function AppointmentInvoices({
 	return (
 		<Section
 			title="Notas fiscais"
+			id={INVOICES_ID}
 			note={
 				missingCents > 0
 					? `Falta emitir ${formatBRL(missingCents)}.`

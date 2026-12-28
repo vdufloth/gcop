@@ -10,7 +10,6 @@ import {
 	lte,
 	or,
 	type SQL,
-	sql,
 } from "drizzle-orm";
 import type {
 	InvoiceListItem,
@@ -29,7 +28,11 @@ import {
 	procedures,
 	receipts,
 } from "../schema.ts";
-import { appointmentJoins, appointmentNameColumns } from "./revenue-sql.ts";
+import {
+	appointmentJoins,
+	appointmentNameColumns,
+	invoicedSum,
+} from "./revenue-sql.ts";
 
 const columns = {
 	id: invoices.id,
@@ -41,11 +44,6 @@ const columns = {
 	number: invoices.number,
 	version: invoices.version,
 };
-
-/** The same sum the received totals use (see docs/ai/arquitetura.md). */
-const invoicedSum = sql<number>`coalesce(sum(${invoices.amountCents}), 0)`.mapWith(
-	Number,
-);
 
 interface SourceColumns {
 	appointmentId: string | null;

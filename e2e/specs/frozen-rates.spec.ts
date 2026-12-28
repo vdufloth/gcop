@@ -3,6 +3,7 @@ import { share } from "../model/calculator.ts";
 import { brl } from "../model/money.ts";
 import {
 	expectForecast,
+	expectPreview,
 	fillAppointment,
 	openAppointmentOf,
 	receiptFigures,
@@ -18,7 +19,13 @@ import {
 	UNINVOICED_APPOINTMENT,
 	UNINVOICED_PATIENT,
 } from "../support/frozen-rates-data.ts";
-import { clinicPath, openScreen, tableRows, uniqueName } from "../support/screen.ts";
+import {
+	clinicPath,
+	figureOf,
+	openScreen,
+	tableRows,
+	uniqueName,
+} from "../support/screen.ts";
 import {
 	addPartner,
 	openSettings,
@@ -96,7 +103,7 @@ test("a new appointment uses the clinic's current tax rate", async ({ page }) =>
 		transfer: 0,
 		profit: 100009 - 10001,
 	};
-	await expectForecast(page.getByRole("region", { name: "Prévia" }), expected);
+	await expectPreview(page, expected, null);
 	await saveNewAppointment(page);
 	await expectForecast(page, expected);
 });
@@ -110,20 +117,21 @@ test("turning the invoice on in an edit applies the rate frozen at creation", as
 	await expect(page.getByRole("heading", { name: "Editar atendimento" })).toBeVisible();
 
 	const preview = page.getByRole("region", { name: "Prévia" });
-	await expect(preview.getByRole("term").first()).toHaveText("Imposto (sem nota)");
+	await expect(figureOf(preview, "(−) Imposto (sem nota)")).toBeVisible();
 	// Not saved: the preview is enough, and the seeded appointment stays as it is.
 	await page.getByRole("switch", { name: "Com nota fiscal" }).click();
 	// R$ 200,50 at the 6% of its creation = 12,03 (at today's 10% it would be 20,05).
 	const tax = share(UNINVOICED_APPOINTMENT.amount, TAX_AT_SEED_BPS);
 	expect(tax).toBe(1203);
-	await expectForecast(preview, {
+	const expected = {
 		taxBps: TAX_AT_SEED_BPS,
 		tax,
 		commissionBps: 0,
 		commission: 0,
 		transfer: 0,
 		profit: UNINVOICED_APPOINTMENT.amount - tax,
-	});
+	};
+	await expectPreview(page, expected, null);
 });
 
 test("an appointment and its receipts keep the commission of when it was created", async ({
@@ -187,7 +195,7 @@ test("an appointment and its receipts keep the commission of when it was created
 		transfer: 2500,
 		profit: 20000 - 2500,
 	};
-	await expectForecast(page.getByRole("region", { name: "Prévia" }), today);
+	await expectPreview(page, today, partner);
 	await saveNewAppointment(page);
 	await expectForecast(page, today);
 });

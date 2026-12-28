@@ -26,7 +26,9 @@ export function MembersList({
 				<TableHeader>
 					<TableRow>
 						<TableHead scope="col">Nome</TableHead>
-						<TableHead scope="col">E-mail</TableHead>
+						<TableHead scope="col" className="hidden sm:table-cell">
+							E-mail
+						</TableHead>
 						<TableHead scope="col">Papel</TableHead>
 					</TableRow>
 				</TableHeader>
@@ -36,9 +38,13 @@ export function MembersList({
 							{/* Wrapped, never wider than the screen: a table that scrolls
 							    sideways with nothing to focus cannot be scrolled by keyboard. */}
 							<TableCell className="whitespace-normal wrap-anywhere">
-								{member.name}
+								<span>{member.name}</span>
+								{/* One of the two is always out of the page, for screen readers too. */}
+								<span className="block text-sm text-muted-foreground sm:hidden">
+									{member.email}
+								</span>
 							</TableCell>
-							<TableCell className="whitespace-normal wrap-anywhere">
+							<TableCell className="hidden whitespace-normal wrap-anywhere sm:table-cell">
 								{member.email}
 							</TableCell>
 							<TableCell>{ROLE_LABEL[member.role]}</TableCell>

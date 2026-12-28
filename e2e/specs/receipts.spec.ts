@@ -170,6 +170,19 @@ test.describe("month list", () => {
 		]);
 	});
 
+	test("the payment method filter goes by name, whatever each one brought in", async ({
+		page,
+	}) => {
+		// Pix brought in more than Dinheiro, and the unnamed one more than both.
+		const method = page.getByLabel("Filtrar por forma de pagamento");
+		await expect(method.getByRole("option")).toHaveText([
+			"Todas as formas de pagamento",
+			"Dinheiro",
+			"Pix",
+			"Forma não informada",
+		]);
+	});
+
 	test("filters by name, by payment method and by source, with the totals of what is listed", async ({
 		page,
 	}) => {

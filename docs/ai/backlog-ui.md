@@ -167,8 +167,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       de computador: `MonthSelect`, duas listas (mês e ano), em todo lugar (9.2a).
 
 ### Computador
-- [ ] Cartões de totais ocupando 3 de 4 colunas.
-- [ ] Formulário de atendimento estreito e alinhado à esquerda.
+- [x] Cartões de totais ocupando 3 de 4 colunas. (15.6)
+- [x] Formulário de atendimento estreito e alinhado à esquerda. (15.6)
 
 ### Avisos e fluxo
 - [x] Toasts no topo cobrindo o cabeçalho: embaixo, acima da barra inferior; no
@@ -281,9 +281,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] "Busque pelo nome para encontrar os demais" (pacientes cortados em 50): virou
       paginação no servidor com rolagem infinita; Atendimentos e Recebimentos mostram
       o mês 50 linhas por vez, com rolagem infinita e "Mostrar mais".
-- [ ] Entre 768 e 1023 px (tablet em pé) Atendimentos e Recebimentos ficam em
+- [x] Entre 768 e 1023 px (tablet em pé) Atendimentos e Recebimentos ficam em
       cartões: nove ou dez colunas não cabem sem rolar de lado. Avaliar uma tabela
-      reduzida (procedimento e observações em segunda linha) para essa faixa.
+      reduzida (procedimento e observações em segunda linha) para essa faixa. (15.6)
 - [x] Voltar ("back") depois da rolagem infinita restaura as linhas, mas a página
       fica uns 700 px acima de onde estava. (15.3)
 - [x] Pacientes: voltar zera a busca e "Mostrar inativos" (o interruptor poderia ir
@@ -291,8 +291,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Recebimentos: voltar perde o filtro de forma de pagamento. (15.3)
 - [ ] Nomes que terminam em número ordenam como texto ("…67" antes de "…7"); já
       era assim antes das tabelas.
-- [ ] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
-      colunas de data sobram.
+- [x] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
+      colunas de data sobram. (15.6)
 
 
 ## Despesas e fluxo de caixa (revisão de interface da fase 11)
@@ -313,8 +313,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Despesas em 390: a primeira despesa começa perto de y=710 (título, botão, mês,
       aviso, dois filtros, três cartões); compactar (filtros lado a lado, cartões numa
       linha, cabeçalho como o de Recebimentos).
-- [ ] Despesas: três cartões deixam um sozinho na segunda linha em 390 e uma vaga
-      vazia em 1280.
+- [x] Despesas: três cartões deixam um sozinho na segunda linha em 390 e uma vaga
+      vazia em 1280. (15.6; em 390 o terceiro ocupa a linha inteira)
 - [ ] Despesas: o total da tela inclui despesas "só no caixa" (guia de imposto) e o
       "(−) Despesas" do Resumo não; marcar essas linhas ou explicar na tela.
 - [x] Caixas de seleção e opções nativas nos diálogos de despesa saem no azul do
@@ -369,8 +369,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       (`scroll-padding-bottom`).
 - [ ] Legendas dos responsáveis na fonte dos títulos; mostrar de quem é o cadastro no
       link de voltar, que no celular tem só 20 px de altura (`BackLink`, app todo).
-- [ ] Lista de pacientes: nome de responsável muito longo e sem espaços empurra a
-      coluna do telefone para fora do quadro.
+- [x] Lista de pacientes: nome de responsável muito longo e sem espaços empurra a
+      coluna do telefone para fora do quadro. (15.6; a mesma regra em todas as tabelas)
 
 ## Ficha de saúde (revisão de interface, dez/2026)
 
@@ -425,8 +425,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 - [x] Celular: os avisos cobrem o rodapé dos diálogos altos e "Registrar nota". (15.2)
 - [ ] Editar outra receita: dizer no botão se a nota foi emitida ("Notas fiscais (1)").
-- [ ] Atendimentos: distinguir "com NF" de "NF a emitir".
-- [ ] Celular: nota pendente visível no alto da página do atendimento.
+- [x] Atendimentos: distinguir "com NF" de "NF a emitir". (15.6)
+- [x] Celular: nota pendente visível no alto da página do atendimento. (15.6)
 - [ ] "Notas a emitir": dizer "previsto para" na data de um valor a receber.
 - [ ] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro.
 - [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.

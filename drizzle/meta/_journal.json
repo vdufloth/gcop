@@ -85,6 +85,13 @@
       "when": 1798490464984,
       "tag": "0011_follow_up_closed_on",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798492911686,
+      "tag": "0012_procedure_default_amount",
+      "breakpoints": true
     }
   ]
 }

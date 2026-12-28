@@ -85,4 +85,6 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Saldo (a receber) | `openCents` / `balanceCents` | valor − recebido; negativo se pagaram a mais |
 | Recebido a mais | `overpaymentCents()` | permitido, com aviso na tela |
 | Prévia | `forecast()` no formulário | mesmos cálculos do previsto |
+| Preço padrão | `defaultAmountCents` (`procedures`) | sugestão para o valor vazio do atendimento |
+| NF a emitir / NF emitida | `invoiceState()` (`pending`, `issued`; `none` sem nota) | nas listas e no alto do atendimento |
 | Hoje | `context.today` | data no fuso da clínica, lida uma vez por requisição |

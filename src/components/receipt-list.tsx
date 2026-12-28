@@ -123,14 +123,14 @@ export function ReceiptWho({
 }) {
 	const who = receiptWho(source);
 	if (source.of === "other")
-		return <span className="font-medium break-words">{who}</span>;
+		return <span className="font-medium wrap-anywhere">{who}</span>;
 	return (
 		<Link
 			{...link}
 			to="/$clinic/atendimentos/$appointmentId"
 			params={{ clinic, appointmentId: source.appointmentId }}
 			preload={false}
-			className="font-medium break-words underline-offset-4 hover:underline"
+			className="font-medium wrap-anywhere underline-offset-4 hover:underline"
 		>
 			{who}
 		</Link>

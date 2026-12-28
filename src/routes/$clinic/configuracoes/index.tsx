@@ -104,16 +104,18 @@ function Settings() {
 						labels={{
 							title: "Procedimentos",
 							add: "Novo procedimento",
-							edit: "Renomear procedimento",
+							edit: "Editar procedimento",
+							editVerb: "Editar",
 							empty: "Nenhum procedimento cadastrado.",
 							reactivated: "Procedimento reativado.",
 							deactivated: "Procedimento desativado.",
 						}}
 						actions={{
 							add: addProcedure,
-							rename: saveProcedure,
+							save: saveProcedure,
 							toggle: toggleProcedure,
 						}}
+						withPrice
 					/>
 				</TabPanel>
 				<TabPanel value="payment-methods" className="mt-4">
@@ -124,13 +126,14 @@ function Settings() {
 							title: "Formas de pagamento",
 							add: "Nova forma de pagamento",
 							edit: "Renomear forma de pagamento",
+							editVerb: "Renomear",
 							empty: "Nenhuma forma de pagamento cadastrada.",
 							reactivated: "Forma de pagamento reativada.",
 							deactivated: "Forma de pagamento desativada.",
 						}}
 						actions={{
 							add: addPaymentMethod,
-							rename: savePaymentMethod,
+							save: savePaymentMethod,
 							toggle: togglePaymentMethod,
 						}}
 					/>

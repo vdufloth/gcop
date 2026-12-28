@@ -11,6 +11,9 @@ import {
 	createAppointment,
 	deleteAppointment,
 	getAppointment,
+	listAppointments,
+	listAppointmentsOf,
+	listOpenAppointments,
 	updateAppointment,
 } from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
@@ -30,6 +33,7 @@ import {
 	receiveOtherRevenue,
 	updateOtherRevenue,
 } from "./other-revenues.ts";
+import { registerReceipt } from "./receipts.ts";
 import { getMonthlySummary } from "./summaries.ts";
 
 const TODAY = "2027-03-15";
@@ -234,6 +238,58 @@ describe("listPendingInvoices", () => {
 		expect(missingCents).toBe(225_000);
 		// The menu's number is this list's, with the same rules.
 		expect(await countPendingInvoices(app.repos, context)).toBe(2);
+	});
+});
+
+describe("where the invoice of an appointment stands, in every list", () => {
+	it("adds up its own invoices only, whatever the receipts", async () => {
+		const date = "2027-03-10";
+		const none = await seedAppointment(app, context, mine, { date, hasInvoice: false });
+		const nothing = await seedAppointment(app, context, mine, { date });
+		const part = await seedAppointment(app, context, mine, { date });
+		const whole = await seedAppointment(app, context, mine, { date });
+		await seedInvoice(app, context, part, { amountCents: 10_000 });
+		// Two invoices and two receipts: joined to each other they would count twice.
+		await seedInvoice(app, context, whole, { amountCents: 15_000 });
+		await seedInvoice(app, context, whole, { amountCents: 25_000 });
+		for (const amountCents of [5000, 6000]) {
+			await registerReceipt(app.repos, context, {
+				appointmentId: whole,
+				date,
+				amountCents,
+			});
+		}
+		// Other revenue's invoice is nobody's here.
+		const revenueId = await seedRevenue();
+		await createInvoice(app.repos, context, {
+			source: { of: "other", revenueId },
+			...ISSUED,
+		});
+
+		const expected = new Map([
+			[none, ["none", 0]],
+			[nothing, ["pending", 0]],
+			[part, ["pending", 10_000]],
+			[whole, ["issued", 40_000]],
+		]);
+		const month = await listAppointments(app.repos, context, { month: "2027-03" });
+		const open = await listOpenAppointments(app.repos, context);
+		const own = await listAppointmentsOf(app.repos, context, {
+			patientId: mine.patientId,
+		});
+		for (const list of [month.appointments, open.appointments, own]) {
+			const seen = list.map((each) => [
+				each.id,
+				[each.invoiceState, each.invoicedCents],
+			]);
+			expect(new Map(seen as [string, [string, number]][])).toEqual(expected);
+		}
+		const { appointment } = await getAppointment(app.repos, context, { id: whole });
+		expect(appointment).toMatchObject({
+			invoiceState: "issued",
+			invoicedCents: 40_000,
+			receivedCents: 11_000,
+		});
 	});
 });
 

@@ -186,7 +186,8 @@ test.describe("list and search", () => {
 		const due = visits.nextDue ?? "";
 		await expect(patientRows(page, "Responsável Um").getByRole("cell")).toHaveText([
 			"Paciente Teste",
-			"Responsável Um",
+			// The number under the name is for the narrower table.
+			/^Responsável Um/,
 			"(11) 98765-4321",
 			"—",
 			brDate(visits.lastAppointment ?? ""),
@@ -194,7 +195,9 @@ test.describe("list and search", () => {
 			new RegExp(`^${loosely(brDate(due))}\\s*${dueWords(daysFromToday(due))}$`),
 		]);
 		// A click anywhere on the row opens the ficha.
-		await patientRows(page, "Responsável Um").getByText("(11) 98765-4321").click();
+		await patientRows(page, "Responsável Um")
+			.getByRole("cell", { name: "(11) 98765-4321", exact: true })
+			.click();
 		await expect(figureOf(page, "Responsável")).toContainText("Responsável Um");
 	});
 

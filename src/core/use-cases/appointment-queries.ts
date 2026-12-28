@@ -5,7 +5,12 @@ import {
 	settlement,
 } from "../domain/appointment.ts";
 import { firstDayOf, lastDayOf, type YearMonth } from "../domain/dates.ts";
-import { invoiceTotals, missingInvoiceCents } from "../domain/invoice.ts";
+import {
+	type InvoiceState,
+	invoiceState,
+	invoiceTotals,
+	missingInvoiceCents,
+} from "../domain/invoice.ts";
 import type { Cents } from "../domain/money.ts";
 import { searchKey } from "../domain/text.ts";
 import { type AppointmentTotals, appointmentTotals } from "../domain/totals.ts";
@@ -34,9 +39,10 @@ type ReadRepos = Pick<
 
 export const APPOINTMENT_NOT_FOUND = "Atendimento não encontrado.";
 
-/** An appointment with the names it points to and its settlement. */
+/** An appointment with the names it points to, its settlement and where its invoice stands. */
 export interface AppointmentView extends AppointmentListItem {
 	settlement: Settlement;
+	invoiceState: InvoiceState;
 }
 
 export type { AppointmentTotals } from "../domain/totals.ts";
@@ -76,6 +82,7 @@ export function appointmentView(appointment: AppointmentListItem): AppointmentVi
 	return {
 		...appointment,
 		settlement: settlement(appointment.amountCents, appointment.receivedCents),
+		invoiceState: invoiceState(appointment, appointment.invoicedCents),
 	};
 }
 

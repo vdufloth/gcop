@@ -16,6 +16,8 @@ import {
 	RecordTable,
 	rowLinkProps,
 	TEXT_CELL,
+	UnderName,
+	WIDE_ONLY,
 } from "./record-table.tsx";
 import { TableCell } from "./ui/table.tsx";
 import { WideOrStacked } from "./wide-table.tsx";
@@ -33,8 +35,8 @@ interface ReceiptRowsProps {
  * date, who paid (a link to the appointment, which the whole row opens too), the
  * procedure or description with the notes under it (cut at two lines, whole
  * in the tooltip and on the edit dialog), payment method, amount, its
- * commission, and the edit and delete buttons. The notes share the
- * procedure's column.
+ * commission, and the edit and delete buttons. On a tablet held upright the
+ * procedure and the notes go under the name.
  *
  * Example: `<ReceiptTable clinic={clinic} receipts={rows.visible} label="Recebimentos"
  * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
@@ -53,8 +55,10 @@ export function ReceiptTable({
 				<>
 					<RecordHead>Data</RecordHead>
 					<RecordHead>Paciente / pagador</RecordHead>
-					<RecordHead>Procedimento / descrição</RecordHead>
-					<RecordHead>Forma de pagamento</RecordHead>
+					<RecordHead className={WIDE_ONLY}>Procedimento / descrição</RecordHead>
+					<RecordHead>
+						Forma<span className="hidden lg:inline"> de pagamento</span>
+					</RecordHead>
 					<RecordHead numeric>Valor</RecordHead>
 					<RecordHead numeric>Comissão</RecordHead>
 					<RecordHead>
@@ -72,8 +76,9 @@ export function ReceiptTable({
 					<TableCell className="tabular-nums">{formatDate(receipt.date)}</TableCell>
 					<TableCell className={NAME_CELL}>
 						<ReceiptWho clinic={clinic} source={receipt.source} link={rowLinkProps} />
+						<UnderNameLines receipt={receipt} />
 					</TableCell>
-					<TableCell className={TEXT_CELL}>
+					<TableCell className={`${TEXT_CELL} ${WIDE_ONLY}`}>
 						<WhatAndNotes receipt={receipt} />
 					</TableCell>
 					<TableCell className={TEXT_CELL}>{methodText(receipt)}</TableCell>
@@ -112,10 +117,33 @@ function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
 	);
 }
 
+/** The same two under the name, where they have no column. */
+function UnderNameLines({ receipt }: { receipt: ReceiptRow }) {
+	const what = receiptWhat(receipt.source);
+	return (
+		<>
+			{what ? (
+				<UnderName>
+					<span className="line-clamp-2" title={what}>
+						{what}
+					</span>
+				</UnderName>
+			) : null}
+			{receipt.notes ? (
+				<UnderName className="italic">
+					<span className="line-clamp-2" title={receipt.notes}>
+						{receipt.notes}
+					</span>
+				</UnderName>
+			) : null}
+		</>
+	);
+}
+
 /**
- * The receipts of the month as cards on phones and tablets (`ReceiptList`
- * with the appointment) and as a table from `lg` on (`ReceiptTable`): its columns
- * need a computer's width.
+ * The receipts of the month as cards on phones (`ReceiptList` with the
+ * appointment) and as a table from `md` on (`ReceiptTable`), with all its
+ * columns from `lg` on.
  *
  * Example: `<ReceiptRows clinic={clinic} receipts={rows.visible} label="Recebimentos"
  * onEdit={dialogs.edit} onDelete={dialogs.remove} />`.
@@ -123,7 +151,7 @@ function WhatAndNotes({ receipt }: { receipt: ReceiptRow }) {
 export function ReceiptRows(props: ReceiptRowsProps) {
 	return (
 		<WideOrStacked
-			breakpoint="lg"
+			breakpoint="md"
 			wide={<ReceiptTable {...props} />}
 			stacked={
 				<ReceiptList

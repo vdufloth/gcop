@@ -25,7 +25,7 @@ import {
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
-import { counted } from "../../../core/domain/text.ts";
+import { compareNames, counted } from "../../../core/domain/text.ts";
 import {
 	type MethodTotal,
 	nameMatches,
@@ -137,7 +137,7 @@ function Receipts() {
 	);
 	const byMethod = totalsByMethod(named);
 	// A method that left the list (another month, another name) stops filtering.
-	const methodOptions = byMethod.map((row) => ({
+	const methodOptions = [...byMethod].sort(byMethodName).map((row) => ({
 		value: methodKey(row.paymentMethodId),
 		label: methodLabel(row),
 	}));
@@ -268,6 +268,13 @@ function Receipts() {
 
 function methodLabel(row: MethodTotal): string {
 	return row.paymentMethodName ?? "Forma não informada";
+}
+
+/** The order of the filter: by name, as every list to choose from, and no method last. */
+function byMethodName(a: MethodTotal, b: MethodTotal): number {
+	if (a.paymentMethodName === null) return 1;
+	if (b.paymentMethodName === null) return -1;
+	return compareNames(a.paymentMethodName, b.paymentMethodName);
 }
 
 /** What came in by each payment method, largest first. */

@@ -15,7 +15,7 @@ import { TableBody, TableHead, TableHeader, TableRow } from "./ui/table.tsx";
 
 /** A column header that sticks to the top of the window, with its rule below. */
 const STUCK_HEAD =
-	"sticky top-0 z-10 bg-card align-bottom whitespace-normal shadow-[inset_0_-1px_0_var(--border)]";
+	"sticky top-0 z-10 bg-card py-2 align-bottom whitespace-normal shadow-[inset_0_-1px_0_var(--border)]";
 
 /**
  * Example: `<RecordTable label="Atendimentos do mês" head={<>…<RecordHead>Data</RecordHead>…</>}>
@@ -71,11 +71,31 @@ export function RecordHead({
 /** A cell with an amount: right-aligned, tabular digits, never wrapped. */
 export const NUMERIC_CELL = "text-right tabular-nums whitespace-nowrap";
 
-/** A cell with a name or a description: it wraps instead of widening the table. */
-export const TEXT_CELL = "min-w-24 whitespace-normal break-words";
+/**
+ * A cell with a name or a description: it wraps instead of widening the table,
+ * inside a word when it has to (`break-words` would not do: the column would
+ * still be as wide as the longest word). The minimum keeps ordinary words whole.
+ */
+export const TEXT_CELL = "min-w-28 whitespace-normal wrap-anywhere";
 
 /** The cell of the name a row is about: wide enough that a long name is not a column of words. */
-export const NAME_CELL = "min-w-36 whitespace-normal break-words";
+export const NAME_CELL = "min-w-36 whitespace-normal wrap-anywhere";
+
+/**
+ * From 768 to 1023 px (an upright tablet) a list of many columns shows fewer:
+ * the others (`WIDE_ONLY`) go to a line under the name (`UnderName`).
+ */
+export const WIDE_ONLY = "hidden lg:table-cell";
+
+/** The line under a name with what has no column of its own on a tablet. */
+export function UnderName({ className, ...props }: ComponentProps<"span">) {
+	return (
+		<span
+			className={cn("block text-xs text-muted-foreground lg:hidden", className)}
+			{...props}
+		/>
+	);
+}
 
 /**
  * A cell that may hold two short lines (a date and what it means): it wraps

@@ -1,28 +1,15 @@
 import { expect, it } from "vitest";
-import { insert, seedRegistry, stamps } from "../../test-support/old-rows.ts";
+import {
+	everything,
+	insert,
+	seedRegistry,
+	stamps,
+} from "../../test-support/old-rows.ts";
 import { databaseAt } from "../../test-support/old-schema.ts";
-import type { Db } from "./client.ts";
 import { runMigrations } from "./migrate.ts";
 import { createFollowUpRepository } from "./repositories/follow-up.ts";
 
 /* Migration 0011: the day a follow-up was closed, which nobody knows of the old ones. */
-
-type Row = Record<string, unknown>;
-
-/** Every table but the list of migrations, with its rows. */
-function everything(db: Db): Record<string, Row[]> {
-	const tables = db.$client
-		.prepare(
-			"select name from sqlite_master where type = 'table' and name not like '\\_\\_%' escape '\\' order by name",
-		)
-		.all() as { name: string }[];
-	return Object.fromEntries(
-		tables.map(({ name }) => [
-			name,
-			db.$client.prepare(`select * from "${name}" order by rowid`).all() as Row[],
-		]),
-	);
-}
 
 it("adds the day empty to every follow-up and changes nothing else", async () => {
 	const db = databaseAt("0010_appointments");

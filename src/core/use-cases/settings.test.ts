@@ -25,8 +25,8 @@ import {
 import {
 	createProcedure,
 	listProcedures,
-	renameProcedure,
 	setProcedureActive,
+	updateProcedure,
 } from "./procedures.ts";
 
 let app: TestApp;
@@ -270,15 +270,15 @@ describe("partners", () => {
 });
 
 describe("procedures and payment methods", () => {
-	it("creates in order, renames and deactivates procedures", async () => {
+	it("lists by name, renames and deactivates procedures", async () => {
 		const first = await createProcedure(app.repos, context, { name: "Profilaxia" });
 		const second = await createProcedure(app.repos, context, { name: "Avaliação" });
-		await renameProcedure(app.repos, context, { id: first.id, name: "Limpeza" });
+		await updateProcedure(app.repos, context, { id: first.id, name: "Limpeza" });
 		await setProcedureActive(app.repos, context, { id: second.id, active: false });
 
 		expect(await listProcedures(app.repos, context)).toEqual([
-			{ id: first.id, name: "Limpeza", sortOrder: 1, active: true },
-			{ id: second.id, name: "Avaliação", sortOrder: 2, active: false },
+			{ id: second.id, name: "Avaliação", active: false, defaultAmountCents: null },
+			{ id: first.id, name: "Limpeza", active: true, defaultAmountCents: null },
 		]);
 		expect(await listProcedures(app.repos, context, { activeOnly: true })).toHaveLength(
 			1,
@@ -287,20 +287,60 @@ describe("procedures and payment methods", () => {
 			createProcedure(app.repos, context, { name: "avaliacao" }),
 		).rejects.toMatchObject({ code: "invalid" });
 		await expect(
-			renameProcedure(app.repos, context, { id: first.id, name: "AVALIAÇÃO" }),
+			updateProcedure(app.repos, context, { id: first.id, name: "AVALIAÇÃO" }),
 		).rejects.toMatchObject({ code: "invalid" });
 		await expect(createProcedure(app.repos, context, { name: "" })).rejects.toThrow();
 	});
 
-	it("creates in order, renames and deactivates payment methods", async () => {
+	it("orders by name whatever the order of registration, ignoring case and accents", async () => {
+		for (const name of ["Restauração", "órtese", "Limpeza", "Aplicação de flúor"]) {
+			await createProcedure(app.repos, context, { name });
+			await createPaymentMethod(app.repos, context, { name });
+		}
+		const sorted = ["Aplicação de flúor", "Limpeza", "órtese", "Restauração"];
+		const names = (items: { name: string }[]) => items.map((item) => item.name);
+		expect(names(await listProcedures(app.repos, context))).toEqual(sorted);
+		expect(names(await listPaymentMethods(app.repos, context))).toEqual(sorted);
+	});
+
+	it("keeps an optional usual price per procedure, in cents", async () => {
+		const { id } = await createProcedure(app.repos, context, {
+			name: "Limpeza",
+			defaultAmountCents: 18_050,
+		});
+		const price = async () =>
+			(await listProcedures(app.repos, context))[0]?.defaultAmountCents;
+		expect(await price()).toBe(18_050);
+		// An edit that does not speak of the price leaves it.
+		await updateProcedure(app.repos, context, { id, name: "Profilaxia" });
+		await setProcedureActive(app.repos, context, { id, active: true });
+		expect(await price()).toBe(18_050);
+		await updateProcedure(app.repos, context, {
+			id,
+			name: "Profilaxia",
+			defaultAmountCents: null,
+		});
+		expect(await price()).toBeNull();
+		for (const defaultAmountCents of [0, -1, 10.5]) {
+			await expect(
+				updateProcedure(app.repos, context, {
+					id,
+					name: "Profilaxia",
+					defaultAmountCents,
+				}),
+			).rejects.toThrow();
+		}
+	});
+
+	it("lists by name, renames and deactivates payment methods", async () => {
 		const first = await createPaymentMethod(app.repos, context, { name: "Pix" });
 		const second = await createPaymentMethod(app.repos, context, { name: "Dinheiro" });
 		await renamePaymentMethod(app.repos, context, { id: second.id, name: "Espécie" });
 		await setPaymentMethodActive(app.repos, context, { id: first.id, active: false });
 
 		expect(await listPaymentMethods(app.repos, context)).toEqual([
-			{ id: first.id, name: "Pix", sortOrder: 1, active: false },
-			{ id: second.id, name: "Espécie", sortOrder: 2, active: true },
+			{ id: second.id, name: "Espécie", active: true },
+			{ id: first.id, name: "Pix", active: false },
 		]);
 		await expect(
 			createPaymentMethod(app.repos, context, { name: "PIX" }),
@@ -314,7 +354,7 @@ describe("procedures and payment methods", () => {
 		expect(await listProcedures(app.repos, other)).toEqual([]);
 		expect(await listPaymentMethods(app.repos, other)).toEqual([]);
 		await expect(
-			renameProcedure(app.repos, other, { id: procedure.id, name: "Invadido" }),
+			updateProcedure(app.repos, other, { id: procedure.id, name: "Invadido" }),
 		).rejects.toMatchObject({ code: "not_found" });
 		await expect(
 			setProcedureActive(app.repos, other, { id: procedure.id, active: false }),

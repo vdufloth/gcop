@@ -245,10 +245,13 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
   controles mostram o valor aplicado. "Filtrar por paciente"
   estreita o mês carregado sem ir para a URL. A partir de `lg` (1024 px) a lista é
   uma tabela (`AppointmentTable`): Data, Paciente, Procedimento,
-  Parceiro, Valor, Recebido, Falta (ou "pago a mais"), NF e Situação; o cabeçalho
+  Parceiro, Valor, Recebido, Falta (ou "pago a mais"), NF ("Não", "A emitir" ou
+  "Emitida") e Situação; o cabeçalho
   fica preso no alto ao rolar e a linha inteira abre o atendimento (o link é o nome).
-  No celular e no tablet, cartões (`AppointmentList`): paciente; data,
-  procedimento, parceiro e "com NF"; recebido e falta; valor e selo. O mês vem
+  De 768 a 1023 px, a mesma tabela com cinco colunas (Data, Paciente, Valor, Falta e
+  Situação): procedimento, parceiro e nota ficam embaixo do nome.
+  No celular, cartões (`AppointmentList`): paciente; data,
+  procedimento, parceiro e "NF a emitir" ou "NF emitida"; recebido e falta; valor e selo. O mês vem
   inteiro do servidor (totais e filtros valem para ele todo) e a lista mostra 50
   linhas por vez: as seguintes aparecem ao chegar ao fim (rolagem infinita) ou em
   "Mostrar mais", com "Mostrando 50 de N atendimentos."; trocar mês ou filtro volta
@@ -269,7 +272,14 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
 - Formulário (`/novo` e `/$appointmentId/editar`, `-appointment-form.tsx`): data, paciente (busca enquanto digita, com "Cadastrar novo
   paciente" abrindo o `PatientDialog`), procedimento, valor, material a
   repassar, parceiro, comissão (% deste atendimento), nota fiscal, observações. A prévia de imposto, comissão, repasse e lucro usa
-  `forecast` e `commissionRateToFreeze` do domínio. Só registros ativos aparecem para
+  `forecast` e `commissionRateToFreeze` do domínio. A partir de `lg` (1024 px) são duas
+  colunas: os campos à esquerda e, à direita, sempre à vista, a prévia como uma conta (valor,
+  menos imposto, comissão e material, lucro previsto, e o repasse ao parceiro), os avisos e
+  "Cancelar"/"Salvar" (`SidePreview`); abaixo disso, uma coluna com os botões no fim. Escolher
+  um procedimento com preço padrão preenche o valor vazio, com "Preço padrão do
+  procedimento." embaixo; trocar de procedimento troca (ou esvazia) o preço em que ninguém
+  mexeu, e um valor digitado ou já salvo nunca muda. Com um valor, material ou comissão que
+  não dá para ler, a prévia mostra "—" no lugar dos números. Só registros ativos aparecem para
   escolher (mais o que o atendimento já usa). `/novo` aceita
   `?patient=` para os atalhos das outras telas (paciente inexistente ou inativo é
   ignorado). Um atendimento novo começa com o último parceiro, forma de pagamento e
@@ -284,7 +294,8 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
   edição, um aviso lembra que os recebimentos já registrados mantêm a
   comissão; a rota não guarda cache (`gcTime: 0`) e o formulário é refeito a cada
   versão do atendimento. Sair com algo digitado pede confirmação (`useDirtyGuard`).
-- Detalhe (`/$appointmentId`): dados, previsto, situação (valor, recebido, em aberto),
+- Detalhe (`/$appointmentId`): selo da situação e, quando falta nota, "NF a emitir" (leva
+  à seção "Notas fiscais"), dados, previsto, situação (valor, recebido, em aberto),
   recebimentos com a comissão de cada um, "Notas fiscais" (quando deve ter nota ou tem: a
   lista, quanto falta ou passa, "Emitida hoje" e "Registrar nota"); ações "Registrar
   recebimento", "Editar", "Excluir" (com confirmação; se houver recebimentos, notas ou
@@ -303,7 +314,9 @@ Lista por mês: a partir de `lg` (1024 px) uma tabela (`ReceiptTable`: Data,
 Paciente / pagador com link para o atendimento, Procedimento / descrição (as
 observações em cinza embaixo do procedimento, cortadas em duas linhas, com o texto
 todo na dica), Forma de pagamento, Valor, Comissão e os botões
-editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o atendimento); no celular e no tablet, cartões (`ReceiptList`: paciente
+editar e excluir; cabeçalho preso ao rolar, a linha inteira abre o atendimento); de 768 a
+1023 px, a mesma tabela sem a coluna do procedimento, que vai com as observações para baixo do
+nome; no celular, cartões (`ReceiptList`: paciente
 ou pagador, data e procedimento, forma de pagamento em linha própria,
 comissão, observações). Como em Atendimentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês (recebido e
@@ -379,7 +392,8 @@ abaixo de `xl`); ver "Navegação".
   recente até hoje) e Próximo retorno (a data prevista mais cedo entre os retornos
   em aberto, na cor da urgência, com "atrasado há N dias" ou "em N dias" embaixo
   quando atrasado ou perto; "Sem data" se nenhum tem data; "—" sem retorno em
-  aberto); a linha inteira abre a ficha. No celular, cartões: nome, responsável ·
+  aberto); a linha inteira abre a ficha. De 768 a 1023 px o WhatsApp fica embaixo do
+  responsável. No celular, cartões: nome, responsável ·
   WhatsApp · "Nasc. 17/05/2020 (6 anos)" (`patientListDetails`, o que separa
   homônimos) e "Último atendimento … · Próximo retorno …". Ao escolher paciente
   (`PatientPicker`, no atendimento e no retorno), a busca também acha pelo nome do
@@ -615,10 +629,10 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 
 ## 10. Configurações
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno, que
-vale também para os atendimentos de "Próximos atendimentos", tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos, Formas de pagamento, Plano de contas e Usuários (lista
-somente leitura: nome, e-mail e papel, com o link para "Minha conta"). Itens não são excluídos: são desativados com a
-chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo"; a
-troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
+vale também para os atendimentos de "Próximos atendimentos", tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos (nome e preço padrão, opcional), Formas de pagamento, Plano de contas e Usuários (lista
+somente leitura: nome, e-mail e papel, no celular com o e-mail embaixo do nome; com o link para "Minha conta"). Itens não são excluídos: são desativados com a
+chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo". A
+ordem é a do nome, aqui, nos formulários e nos filtros. A troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
 reativado."…), como a do paciente. A aba fica em `?tab=` (a primeira, sem parâmetro).
 
 **Plano de contas** (`-chart-of-accounts.tsx`): um bloco por grupo, com o tipo

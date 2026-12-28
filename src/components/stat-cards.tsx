@@ -27,13 +27,25 @@ export function amountFontSize(amount: string): string {
 }
 
 /**
+ * How many columns a number of cards gets, so no row is left with a gap: three
+ * share the line (on a phone the last one takes the second row whole), and one
+ * or two stop growing where they would look stretched.
+ */
+const COLUMNS: Record<number, string> = {
+	1: "grid-cols-1 sm:max-w-xs",
+	2: "grid-cols-2 sm:max-w-lg",
+	3: "grid-cols-2 sm:grid-cols-3 [&>:last-child]:col-span-2 sm:[&>:last-child]:col-span-1",
+};
+const FOUR_COLUMNS = "grid-cols-2 md:grid-cols-4";
+
+/**
  * Row of money totals (the figures of a month, the totals of a list).
  *
  * Example: `<StatCards cards={[{ label: "Recebido", valueCents: 20_000 }]} />`.
  */
 export function StatCards({ cards }: { cards: StatCard[] }) {
 	return (
-		<dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+		<dl className={`grid gap-3 ${COLUMNS[cards.length] ?? FOUR_COLUMNS}`}>
 			{cards.map((card) => {
 				const amount = formatBRL(card.valueCents);
 				return (

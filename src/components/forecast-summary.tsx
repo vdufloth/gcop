@@ -1,6 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import type { Forecast } from "../core/domain/appointment.ts";
-import { type BasisPoints, formatBRL, formatPercent } from "../core/domain/money.ts";
+import {
+	type BasisPoints,
+	type Cents,
+	formatBRL,
+	formatPercent,
+} from "../core/domain/money.ts";
+
+interface ForecastTerms {
+	forecast: Forecast | null;
+	hasInvoice: boolean;
+	taxRateBps: BasisPoints;
+	/** Null while the commission typed is not a percentage. */
+	commissionRateBps: BasisPoints | null;
+}
+
+/** What the tax and the commission are called, with their rates. */
+function rateLabels({ hasInvoice, taxRateBps, commissionRateBps }: ForecastTerms) {
+	return {
+		tax: hasInvoice ? `Imposto (${formatPercent(taxRateBps)})` : "Imposto (sem nota)",
+		commission:
+			commissionRateBps === null
+				? "Comissão"
+				: `Comissão (${formatPercent(commissionRateBps)})`,
+	};
+}
+
+function forecastRows(terms: ForecastTerms) {
+	const { forecast } = terms;
+	const labels = rateLabels(terms);
+	return [
+		{ label: labels.tax, valueCents: forecast?.taxCents },
+		{ label: labels.commission, valueCents: forecast?.commissionCents },
+		{ label: "Repasse (comissão + material)", valueCents: forecast?.transferCents },
+		{ label: "Lucro previsto", valueCents: forecast?.profitCents },
+	];
+}
+
+function spokenForecast(terms: ForecastTerms): string {
+	const said = forecastRows(terms).map(
+		(row) => `${row.label}, ${valueText(row.valueCents)}`,
+	);
+	return `Prévia: ${said.join("; ")}.`;
+}
 
 /**
  * Tax, commission, transfer and profit expected from an appointment. The numbers
@@ -12,43 +54,17 @@ import { type BasisPoints, formatBRL, formatPercent } from "../core/domain/money
  * commissionRateBps={4000} />`.
  */
 export function ForecastSummary({
-	forecast,
-	hasInvoice,
-	taxRateBps,
-	commissionRateBps,
 	announce = false,
-}: {
-	forecast: Forecast | null;
-	hasInvoice: boolean;
-	taxRateBps: BasisPoints;
-	/** Null while the commission typed is not a percentage. */
-	commissionRateBps: BasisPoints | null;
+	...terms
+}: ForecastTerms & {
 	/** Also tell screen readers when the numbers change (see `CalmAnnouncement`). */
 	announce?: boolean;
 }) {
-	const commission =
-		commissionRateBps === null
-			? "Comissão"
-			: `Comissão (${formatPercent(commissionRateBps)})`;
-	const rows = [
-		{
-			label: hasInvoice
-				? `Imposto (${formatPercent(taxRateBps)})`
-				: "Imposto (sem nota)",
-			valueCents: forecast?.taxCents,
-		},
-		{ label: commission, valueCents: forecast?.commissionCents },
-		{ label: "Repasse (comissão + material)", valueCents: forecast?.transferCents },
-		{ label: "Lucro previsto", valueCents: forecast?.profitCents },
-	];
-	const spoken = `Prévia: ${rows
-		.map((row) => `${row.label}, ${valueText(row.valueCents)}`)
-		.join("; ")}.`;
 	return (
 		<>
-			{announce ? <CalmAnnouncement text={spoken} /> : null}
+			{announce ? <CalmAnnouncement text={spokenForecast(terms)} /> : null}
 			<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-muted/40 p-4 sm:grid-cols-4">
-				{rows.map((row) => (
+				{forecastRows(terms).map((row) => (
 					<div key={row.label} className="min-w-0">
 						<dt className="text-xs text-muted-foreground">{row.label}</dt>
 						<dd className="mt-0.5 font-medium tabular-nums">
@@ -61,8 +77,73 @@ export function ForecastSummary({
 	);
 }
 
-function valueText(cents: number | undefined): string {
-	return cents === undefined ? "—" : formatBRL(cents);
+/**
+ * The same forecast written as a sum, from the amount down to the profit, for
+ * the narrow column beside the appointment form on wide screens. Changes are
+ * told to screen readers as in `ForecastSummary`.
+ *
+ * Example: `<ForecastBill forecast={terms.preview} amountCents={28_000}
+ * materialCents={3500} partnerName="Parceira A" hasInvoice … />`.
+ */
+export function ForecastBill({
+	amountCents,
+	materialCents,
+	partnerName,
+	...terms
+}: ForecastTerms & {
+	/** Null while what is typed is not an amount. */
+	amountCents: Cents | null;
+	materialCents: Cents | null;
+	/** Who gets the transfer; null without a partner. */
+	partnerName: string | null;
+}) {
+	const { forecast } = terms;
+	const labels = rateLabels(terms);
+	const lines = [
+		{ label: "Valor", valueCents: amountCents },
+		{ label: `(−) ${labels.tax}`, valueCents: forecast?.taxCents },
+		{ label: `(−) ${labels.commission}`, valueCents: forecast?.commissionCents },
+		{ label: "(−) Material", valueCents: materialCents },
+	];
+	const isPassedOn = partnerName !== null || materialCents !== 0;
+	return (
+		<>
+			<CalmAnnouncement text={spokenForecast(terms)} />
+			<dl className="flex flex-col gap-2 text-sm">
+				{lines.map((line) => (
+					<div key={line.label} className="flex items-baseline justify-between gap-3">
+						<dt className="text-muted-foreground">{line.label}</dt>
+						<dd className="font-medium whitespace-nowrap tabular-nums">
+							{valueText(line.valueCents)}
+						</dd>
+					</div>
+				))}
+				<div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 border-t pt-3">
+					<dt className="font-medium">Lucro previsto</dt>
+					<dd className="text-xl font-semibold whitespace-nowrap tabular-nums">
+						{valueText(forecast?.profitCents)}
+					</dd>
+				</div>
+				{isPassedOn ? (
+					<div className="mt-1 flex flex-wrap items-baseline gap-x-1 border-t pt-3">
+						<dt className="min-w-0 wrap-anywhere text-muted-foreground">
+							{partnerName === null
+								? "Repasse sem parceiro"
+								: `Repasse a ${partnerName}`}
+							:
+						</dt>
+						<dd className="font-medium whitespace-nowrap tabular-nums">
+							{valueText(forecast?.transferCents)}
+						</dd>
+					</div>
+				) : null}
+			</dl>
+		</>
+	);
+}
+
+function valueText(cents: Cents | null | undefined): string {
+	return cents === undefined || cents === null ? "—" : formatBRL(cents);
 }
 
 /** How long the numbers must stay put before they are read out. */

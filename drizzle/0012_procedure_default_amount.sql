@@ -1,0 +1,1 @@
+ALTER TABLE `procedures` ADD `default_amount_cents` integer;

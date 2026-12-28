@@ -3,6 +3,7 @@ import {
 	currentTerms,
 	expectedRevenues,
 	forecastOf,
+	invoiceStateOf,
 	openAppointments,
 	openCharges,
 	receiptCommission,
@@ -22,7 +23,13 @@ import {
 	listRows,
 } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, loosely, openScreen, sectionOf } from "../support/screen.ts";
+import {
+	escapeRegExp,
+	figureOf,
+	loosely,
+	openScreen,
+	sectionOf,
+} from "../support/screen.ts";
 
 /*
  * The seeded appointments of "exemplo" as the lists and the appointment pages show them,
@@ -72,7 +79,10 @@ async function expectTableRow(
 ): Promise<void> {
 	const settled = settlementOf(appointment.key);
 	const cells = row.getByRole("cell");
-	await expect(cells.nth(1)).toHaveText(whoOf(appointment));
+	// The second line under the name is for the narrower table.
+	await expect(cells.nth(1)).toHaveText(
+		new RegExp(`^${escapeRegExp(whoOf(appointment))}`),
+	);
 	await expect(cells.nth(4)).toHaveText(brl(appointment.amount));
 	await expect(cells.nth(5)).toHaveText(brl(settled.received));
 	const missing =
@@ -83,7 +93,9 @@ async function expectTableRow(
 				: "—";
 	await expect(cells.nth(6)).toHaveText(missing);
 	await expect(cells.nth(7)).toHaveText(
-		currentTerms(appointment).invoice ? "Sim" : "Não",
+		{ none: "Não", pending: "A emitir", issued: "Emitida" }[
+			invoiceStateOf(appointment)
+		],
 	);
 	await expect(row.getByText(settled.status, { exact: true })).toBeVisible();
 }

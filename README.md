@@ -19,12 +19,13 @@ Disponível hoje:
   atendimentos e cobranças em aberto), cada um levando à sua tela, a lista de quem vem
   nos próximos dias e a do que falta receber, com o recebimento a um toque.
 - Atendimentos: lista por mês com filtros
-  por situação, parceiro e nome (tabela no computador, cartões no celular,
+  por situação, parceiro e nome (tabela no computador e no tablet, cartões no celular,
   50 por vez com rolagem infinita), visão "Em aberto" de tudo que falta receber, próximos atendimentos,
-  formulário com prévia de imposto, comissão, repasse e lucro, "recebido agora",
+  formulário com prévia de imposto, comissão, repasse e lucro, preço padrão por
+  procedimento, "recebido agora",
   detalhe, edição (mantendo os percentuais da época) e exclusão.
 - Recebimentos parcelados: lista por mês com a comissão de cada um
-  (tabela no computador, cartões no celular, 50 por vez com rolagem infinita),
+  (tabela no computador e no tablet, cartões no celular, 50 por vez com rolagem infinita),
   totais por forma de pagamento, inclusão rápida a partir dos atendimentos em aberto,
   edição e exclusão. Cada recebimento guarda comissão e parceiro do momento
   em que foi registrado: editar o atendimento depois não reescreve meses fechados.

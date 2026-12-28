@@ -47,6 +47,7 @@ commit.
 | 15.3 | Voltar, endereço e listas: mês, ano, parceiro do relatório e aba do paciente voltam um passo; lista, busca e rolagem reencontradas ao voltar; aba de Configurações, forma de pagamento e "Mostrar inativos" no endereço | feito |
 | 15.4 | Navegação e celular: barra de carregando, "Filtros" recolhidos no celular, número de notas a emitir no menu, folha "Mais" e seletor de mês em telas pequenas, nada rola de lado a 320 px | feito |
 | 15.5 | Início e Retornos: dia em que o retorno foi encerrado (`closed_on`), Concluídos com "Mostrar mais" e filtro por nome em todas as abas, "Compareceu" nos retornos de hoje em Próximos atendimentos, homônimos distinguidos no Início, "Não agendado" em destaque, linhas arrumadas no celular | feito |
+| 15.6 | Atendimentos e tabelas: formulário em duas colunas a partir de 1024 px com a prévia como conta, tabelas de cinco colunas de 768 a 1023 px, nomes sem espaço que quebram em todas as tabelas, totais que preenchem a linha, "NF a emitir"/"NF emitida" na lista e no alto do atendimento, preço padrão por procedimento (`0012_procedure_default_amount`), procedimentos e formas de pagamento em ordem alfabética, opções relidas depois de 1 minuto | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -146,8 +147,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     (scrypt): as outras requisições esperam esse tempo. Sobra para uma clínica; some
     com o PostgreSQL.
 - Fase 3, deixado para depois:
-  - procedimentos e formas de pagamento não têm reordenação na tela (novos itens vão
-    para o fim; `sort_order` já existe);
   - a busca de pacientes mostra no máximo 50 nomes, sem paginação;
   - (feito na fase 8) a importação grava pelos casos de uso, que preenchem
     `patients.search_name` e `name_key`.
@@ -159,10 +158,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - Rodada de correção da fase 4 (feita): termos congelados no recebimento, "em aberto"
   só com saldos positivos, criação idempotente, `version` em lançamentos,
   recebimentos e pacientes, limites de data e valor, "recebido agora", visão "Em
-  aberto", excluir/desativar paciente. Ficou para depois:
-  - as opções de formulários e filtros ficam em cache por 5 minutos no layout da
-    clínica: uma mudança feita em outro aparelho demora isso para aparecer;
-  - **ideia:** preço padrão por procedimento, preenchendo o valor do lançamento.
+  aberto", excluir/desativar paciente.
 - Fases 5 a 7 e integração, deixado para depois:
   - **"repasse pago em <data>"** por parceiro e mês, guardando o valor pago, para o
     relatório avisar quando o total do mês mudar depois do pagamento (um recebimento

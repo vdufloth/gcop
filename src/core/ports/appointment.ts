@@ -19,7 +19,7 @@ export interface AppointmentRecord extends NewAppointment {
  */
 export type AppointmentChanges = Omit<NewAppointment, "id" | "taxRateBps">;
 
-/** An appointment with the names of what it points to and its total received so far. */
+/** An appointment with the names of what it points to and what was received and invoiced so far. */
 export interface AppointmentListItem extends AppointmentRecord {
 	patientName: string;
 	/** False: the patient was deactivated. */
@@ -27,6 +27,8 @@ export interface AppointmentListItem extends AppointmentRecord {
 	procedureName: string | null;
 	partnerName: string | null;
 	receivedCents: Cents;
+	/** What its invoices add up to. */
+	invoicedCents: Cents;
 }
 
 export interface AppointmentFilter {

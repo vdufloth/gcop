@@ -35,10 +35,10 @@ import {
 	type CreateProcedureInput,
 	createProcedure,
 	listProcedures,
-	type RenameProcedureInput,
-	renameProcedure,
 	type SetProcedureActiveInput,
 	setProcedureActive,
+	type UpdateProcedureInput,
+	updateProcedure,
 } from "../core/use-cases/procedures.ts";
 import {
 	clinicOnly,
@@ -137,9 +137,9 @@ export const addProcedure = createServerFn({ method: "POST" })
 
 export const saveProcedure = createServerFn({ method: "POST" })
 	.middleware([withClinic])
-	.validator(clinicRequest<RenameProcedureInput>())
+	.validator(clinicRequest<UpdateProcedureInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
-		return runAction(() => renameProcedure(repositories(), context, data.input));
+		return runAction(() => updateProcedure(repositories(), context, data.input));
 	});
 
 export const toggleProcedure = createServerFn({ method: "POST" })

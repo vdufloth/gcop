@@ -8,5 +8,6 @@ export function createPaymentMethodRepository(db: Db): PaymentMethodRepository {
 		db,
 		paymentMethods,
 		"Já existe uma forma de pagamento com esse nome.",
+		{},
 	);
 }

@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
  * where the switch happens and how a wide table is framed. Three switch points:
  * `xl` (1280 px, the default) for the twelve-month grids, which do not fit in
  * less (the yearly statement, the cash flow, the partner report); `lg`
- * (1024 px) for the money lists (appointments, receipts), whose nine or ten columns
- * need the whole content column of a computer; and `md` (768 px) for the
- * patient list, whose six columns fit a tablet.
+ * (1024 px) for the expenses, whose columns need the whole content column of a
+ * computer; and `md` (768 px) for appointments, receipts and patients, which
+ * show fewer columns until `lg` (`WIDE_ONLY`, `UnderName` in `record-table.tsx`).
  */
 
 /** Where the switch happens. Literal class names: Tailwind only sees whole words. */

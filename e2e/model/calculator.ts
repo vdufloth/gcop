@@ -119,6 +119,16 @@ export function invoiceTax(invoice: ModelInvoice): number {
 	return share(invoice.amount, TAX_RATE_BPS);
 }
 
+/** Whether the invoices of an appointment cover its amount, whatever its date. */
+export function invoiceStateOf(
+	appointment: ModelAppointment,
+): "none" | "pending" | "issued" {
+	if (!currentTerms(appointment).invoice) return "none";
+	const issued = INVOICES.filter((invoice) => invoice.of === appointment.key);
+	const covered = sum(issued.map((invoice) => invoice.amount));
+	return covered >= appointment.amount ? "issued" : "pending";
+}
+
 export interface PendingInvoice {
 	key: string;
 	date: string;

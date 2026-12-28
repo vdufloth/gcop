@@ -22,10 +22,19 @@ import type {
 } from "../../../core/ports/appointment.ts";
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
-import { appointments, partners, patients, procedures, receipts } from "../schema.ts";
+import {
+	appointments,
+	invoices,
+	partners,
+	patients,
+	procedures,
+	receipts,
+} from "../schema.ts";
 import {
 	appointmentJoins,
 	appointmentNameColumns,
+	invoicedPerAppointment,
+	invoicesOfAppointmentsWhere,
 	patientLike,
 	receiptsOfAppointmentsWhere,
 	receivedPerAppointment,
@@ -57,6 +66,7 @@ const statementColumns = {
 };
 
 type Received = ReturnType<typeof receivedPerAppointment>;
+type Invoiced = ReturnType<typeof invoicedPerAppointment>;
 
 /** Amount above what was received; an appointment without receipts has no sum at all. */
 function hasBalance(received: Received): SQL | undefined {
@@ -112,11 +122,22 @@ function receivedFor(db: Db, clinicId: string, filter: Filter): Received {
 	);
 }
 
+/** The invoiced totals a list needs, narrowed like `receivedFor`. */
+function invoicedFor(db: Db, clinicId: string, filter: Filter): Invoiced {
+	const own = ownConditionsOf(filter);
+	if (own.length === 0) return invoicedPerAppointment(db, clinicId);
+	return invoicedPerAppointment(
+		db,
+		clinicId,
+		invoicesOfAppointmentsWhere(db, clinicId, own),
+	);
+}
+
 /**
- * Appointments with the names they point to and the total of their receipts. Every
- * joined table is matched on the clinic too.
+ * Appointments with the names they point to and the totals of their receipts and
+ * of their invoices. Every joined table is matched on the clinic too.
  */
-function selectListItems(db: Db, received: Received) {
+function selectListItems(db: Db, received: Received, invoiced: Invoiced) {
 	return db
 		.select({
 			...columns,
@@ -124,20 +145,27 @@ function selectListItems(db: Db, received: Received) {
 			patientActive: patients.active,
 			partnerName: partners.name,
 			receivedCents: received.totalCents,
+			invoicedCents: invoiced.totalCents,
 		})
 		.from(appointments)
 		.innerJoin(patients, appointmentJoins.patient)
 		.leftJoin(procedures, appointmentJoins.procedure)
 		.leftJoin(partners, appointmentJoins.partner)
-		.leftJoin(received, eq(received.appointmentId, appointments.id));
+		.leftJoin(received, eq(received.appointmentId, appointments.id))
+		.leftJoin(invoiced, eq(invoiced.appointmentId, appointments.id));
 }
 
-type ListItemRow = Omit<AppointmentListItem, "receivedCents"> & {
+type ListItemRow = Omit<AppointmentListItem, "receivedCents" | "invoicedCents"> & {
 	receivedCents: number | null;
+	invoicedCents: number | null;
 };
 
 function listItemOf(row: ListItemRow): AppointmentListItem {
-	return { ...row, receivedCents: Number(row.receivedCents ?? 0) };
+	return {
+		...row,
+		receivedCents: Number(row.receivedCents ?? 0),
+		invoicedCents: Number(row.invoicedCents ?? 0),
+	};
 }
 
 export function createAppointmentRepository(db: Db): AppointmentRepository {
@@ -165,7 +193,12 @@ export function createAppointmentRepository(db: Db): AppointmentRepository {
 				clinicId,
 				eq(receipts.appointmentId, appointmentId),
 			);
-			const [row] = await selectListItems(db, received).where(
+			const invoiced = invoicedPerAppointment(
+				db,
+				clinicId,
+				eq(invoices.appointmentId, appointmentId),
+			);
+			const [row] = await selectListItems(db, received, invoiced).where(
 				byId(clinicId, appointmentId),
 			);
 			return row ? listItemOf(row) : null;
@@ -173,7 +206,7 @@ export function createAppointmentRepository(db: Db): AppointmentRepository {
 		async list(clinicId, { order, limit, ...filter }) {
 			const direction = order === "newest" ? desc : asc;
 			const received = receivedFor(db, clinicId, filter);
-			const query = selectListItems(db, received)
+			const query = selectListItems(db, received, invoicedFor(db, clinicId, filter))
 				.where(and(...conditionsOf(clinicId, filter, received)))
 				.orderBy(direction(appointments.date), direction(appointments.id));
 			const rows = await (limit === undefined ? query : query.limit(limit));

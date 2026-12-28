@@ -57,7 +57,9 @@ Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method
 `expense-series`, `fixed-cost` (só leitura, até a 11c), mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
-(`use-cases/named-items.ts`, `repositories/named-item.ts`). Áreas de server functions:
+(`use-cases/named-items.ts`, `repositories/named-item.ts`); `procedure` acrescenta o preço
+padrão (`default_amount_cents`, migration 0012). As listas saem por `name_key`; as colunas
+`sort_order` das duas tabelas não são mais lidas (0 nas linhas novas). Áreas de server functions:
 `clinic` (casca), `home` (início e próximos atendimentos), `settings` (inclui o logo), `account` (a conta de quem
 está logado), `patients`, `payers`,
 `appointments`, `receipts`, `other-revenues`, `invoices`, `follow-ups`, `expenses`, `expense-series`, `expense-categories`,
@@ -132,18 +134,18 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 | `useSearchFilters` | filtros na URL que respondem na hora e somam cliques seguidos (toda lista com filtro usa); `steps` diz o que o "voltar" desfaz (ver "Voltar, endereço e carregando") |
 | `ListFilters`, `activeOption` (`list-filters.tsx`) | os filtros de uma lista: em linha a partir de `sm`; no celular, a busca à vista e o resto sob "Filtros", com os ativos removíveis |
 | `useEntryState`, `useRememberOnLeave` (`use-entry-memory.ts`) | o que o "voltar" reencontra e não pode ir para o endereço |
-| `useClinicOptions`, `useAppointmentChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados uma vez pelo layout da clínica; últimas escolhas do aparelho |
+| `useClinicOptions`, `useAppointmentChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados pelo layout da clínica e reaproveitados por 1 minuto (`OPTIONS_STALE_MS`; o que muda neste navegador recarrega na hora); últimas escolhas do aparelho |
 | `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
 | `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
 | `useLeaveForm` (`form-dialog.tsx`) | dentro de um diálogo, troca por outro perguntando antes se há algo digitado |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
-| `StatCards` | fileira de totais em dinheiro |
+| `StatCards` | fileira de totais em dinheiro; as colunas saem do número de cartões (três dividem a linha, no celular o terceiro ocupa a segunda inteira; um ou dois têm largura máxima) |
 | `SearchPicker` | busca enquanto digita com lista embutida (base do `PatientPicker` e da escolha de atendimento em aberto) |
 | `PatientPicker` | escolhe paciente pelo nome ou cadastra na hora |
 | `AppointmentList` | atendimentos como lista de links para o detalhe |
-| `AppointmentRows` / `AppointmentTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `lg` |
-| `RecordTable`, `RecordHead`, `LinkedRow` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
+| `AppointmentRows` / `AppointmentTable`, `ReceiptRows` / `ReceiptTable` | a mesma lista em cartões no celular e em tabela a partir de `md` (cinco colunas até `lg`) |
+| `RecordTable`, `RecordHead`, `LinkedRow`, `WIDE_ONLY`, `UnderName` (`record-table.tsx`) | tabela de registros com cabeçalho preso e linha inteira clicável (ver "Listas longas e tabelas") |
 | `WideOrStacked` (`wide-table.tsx`) | tabela em tela larga, cartões no celular; ponto de troca `md`, `lg` ou `xl` (padrão) |
 | `useProgressiveRows` + `LoadMore` | lista carregada inteira mostrada 50 por vez, com rolagem infinita e "Mostrar mais" |
 | `useReceiptDialogs`, `ReceiptList` | registrar, editar, listar e excluir recebimentos numa tela (o hook cuida de estado, recarga e toast; `ReceiptDialog` e `receipt-target.tsx` por baixo) |
@@ -226,7 +228,8 @@ Desde a fase 9.2b (ver "Acessibilidade"):
 | `useReturnFocus` (`use-return-focus.ts`) | devolve o foco a quem abriu um diálogo aberto por estado; espalhe em `DialogContent`/`SheetContent` |
 | `isOpenCombobox` (`lib/open-combobox.ts`) | o Esc de uma busca com lista aberta não fecha o diálogo |
 | `returnPath`, `loginPath` (`core/domain/return-path.ts`) | o caminho de volta depois de entrar, validado |
-| `ForecastSummary` com `announce` | prévia lida pelo leitor de tela, sem repetir a cada tecla |
+| `ForecastSummary` com `announce`, `ForecastBill` | prévia lida pelo leitor de tela, sem repetir a cada tecla; a segunda é a mesma conta de cima para baixo, na coluna ao lado do formulário |
+| `goToSection` (`section.tsx`) | leva a tela e o foco a uma `Section` com `id`, sem mexer no endereço |
 
 Padrões de tela que as próximas fases devem repetir:
 
@@ -978,12 +981,16 @@ limite. Campos de busca mantêm `maxLength`.
 **Texto longo.** O `body` tem `overflow-wrap: break-word` (herdado por tudo, diálogos
 inclusive). Em linhas flex, o item que leva o nome precisa de `min-w-0` (e
 `wrap-anywhere` quando o nome está ao lado de um selo), e uma célula de tabela com
-nome usa `whitespace-normal`.
+nome usa `whitespace-normal wrap-anywhere` (`TEXT_CELL` e `NAME_CELL` nas tabelas de
+registros): só `break-word` não diminui a largura mínima da célula, e um nome sem espaços
+empurra as outras colunas para fora do quadro.
 
 **Listas longas e tabelas.** As listas de registros (Atendimentos, Recebimentos,
 Pacientes) são tabela de verdade em tela larga e cartões no celular, sem rolagem
-lateral (`WideOrStacked` com `breakpoint`: `lg` para as de dinheiro, que têm nove ou
-dez colunas, `md` para pacientes; as grades de doze meses continuam em `xl`). As
+lateral (`WideOrStacked` com `breakpoint`: `md` para Atendimentos, Recebimentos e Pacientes,
+`lg` para Despesas; as grades de doze meses continuam em `xl`). De `md` a `lg` as três
+primeiras têm cinco colunas: é a mesma tabela, com as outras colunas marcadas `WIDE_ONLY`
+e o que elas diriam embaixo do nome (`UnderName`), que some a partir de `lg`. As
 duas formas saem no HTML e o CSS mostra uma; a escondida fica fora da árvore de
 acessibilidade.
 
@@ -1037,7 +1044,10 @@ acessibilidade.
   idade; data do retorno e "atrasado há…"), só valores e datas não quebram, e as
   observações do recebimento dividem a coluna do procedimento.
   `expectTableFits` (`e2e/support/screen.ts`) confere com dados inventados longos
-  em 768/1024/1280 px (pacientes) e 1024/1280 px (atendimentos e recebimentos).
+  em 768/1024/1280 px (pacientes) e 1024/1280 px (atendimentos e recebimentos), e
+  `tables.spec.ts` abre todas as tabelas de 320 a 1280 px com nomes de mais de cem letras
+  sem espaço (`layoutProblems`: página ou tabela mais larga que o quadro, palavra comum
+  partida ao meio).
 
 **Título.** Toda tela usa `clinicHead(tela, match)`; com o `match` ele sabe quando a
 tela não pôde ser mostrada (`status` "notFound"/"error") e diz "Página não
@@ -1145,7 +1155,8 @@ Enter (escolhe, nunca envia o formulário) e Esc (fecha a lista). O `FormDialog`
 o Esc que vem de um combobox aberto (`isOpenCombobox`, `lib/open-combobox.ts`; depende de o Radix ouvir o Esc no documento, na fase de captura). Nos testes, os resultados são
 `getByRole("option")`.
 
-**Prévia do atendimento.** `ForecastSummary` com `announce`: uma região `role="status"`
+**Prévia do atendimento.** `ForecastSummary` com `announce` e, a partir de `lg`, `ForecastBill`
+(o CSS mostra uma das duas, e só ela fala): uma região `role="status"`
 só para leitor de tela que repete a prévia em texto 1,2 s depois de os números pararem
 de mudar; nada é dito ao abrir o formulário.
 

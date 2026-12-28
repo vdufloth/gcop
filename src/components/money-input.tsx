@@ -10,7 +10,8 @@ export const INVALID_AMOUNT = "Valor inválido. Use um número como 150,00.";
  * Text field for an amount in reais, typed the Brazilian way ("1.234,56",
  * "250"). Uncontrolled: read it from the form with `readMoney(form.get(name))`
  * (`core/domain/money.ts`), which gives integer cents; `onCentsChange` follows the typing (null while it
- * is not a valid amount). To replace the value from outside, change `key`.
+ * is not a valid amount, with `isReadable` telling an empty field from a text
+ * that is not an amount). To replace the value from outside, change `key`.
  * `invalidText`: the message when what was typed is not an amount.
  *
  * Example: `<MoneyInput id="amount" name="amount" defaultCents={40_000} />`.
@@ -25,7 +26,7 @@ export function MoneyInput({
 	"type" | "defaultValue" | "value" | "onChange" | "onBlur"
 > & {
 	defaultCents?: Cents | null;
-	onCentsChange?: (cents: Cents | null) => void;
+	onCentsChange?: (cents: Cents | null, isReadable: boolean) => void;
 	invalidText?: string;
 }) {
 	return (
@@ -51,11 +52,10 @@ export function MoneyInput({
 				onChange={(event) => {
 					const { value } = event.currentTarget;
 					const cents = parseBRL(value);
+					const isReadable = cents !== null || value.trim() === "";
 					// Read by the form before it saves (lib/field-problems.ts).
-					event.currentTarget.setCustomValidity(
-						cents === null && value.trim() !== "" ? invalidText : "",
-					);
-					onCentsChange?.(cents);
+					event.currentTarget.setCustomValidity(isReadable ? "" : invalidText);
+					onCentsChange?.(cents, isReadable);
 				}}
 				onBlur={(event) => {
 					// Shows what was understood: "250" becomes "250,00".

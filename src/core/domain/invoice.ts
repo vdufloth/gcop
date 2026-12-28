@@ -47,3 +47,21 @@ export function missingInvoiceCents(
 ): Cents {
 	return source.hasInvoice ? Math.max(0, source.amountCents - invoicedCents) : 0;
 }
+
+/**
+ * Where the invoice of an appointment stands: `pending` while something is
+ * still to be issued, `issued` when the invoices cover it, `none` without one.
+ */
+export type InvoiceState = "none" | "pending" | "issued";
+
+/**
+ * Example: `invoiceState({ hasInvoice: true, amountCents: 40_000 }, 10_000)` → `"pending"`.
+ * An invoice issued before "Com nota fiscal" was turned off still counts as issued.
+ */
+export function invoiceState(
+	source: { hasInvoice: boolean; amountCents: Cents },
+	invoicedCents: Cents,
+): InvoiceState {
+	if (missingInvoiceCents(source, invoicedCents) > 0) return "pending";
+	return invoicedCents > 0 ? "issued" : "none";
+}

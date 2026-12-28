@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceTotals, missingInvoiceCents } from "./invoice.ts";
+import { invoiceState, invoiceTotals, missingInvoiceCents } from "./invoice.ts";
 
 describe("invoiceTotals", () => {
 	it("rounds the tax on each invoice, with its own rate", () => {
@@ -27,5 +27,19 @@ describe("missingInvoiceCents", () => {
 
 	it("is nothing for what has no invoice", () => {
 		expect(missingInvoiceCents({ hasInvoice: false, amountCents: 40_000 }, 0)).toBe(0);
+	});
+});
+
+describe("invoiceState", () => {
+	it("is pending until the invoices cover the amount", () => {
+		const source = { hasInvoice: true, amountCents: 40_000 };
+		expect(invoiceState(source, 0)).toBe("pending");
+		expect(invoiceState(source, 39_999)).toBe("pending");
+		expect(invoiceState(source, 40_000)).toBe("issued");
+		expect(invoiceState(source, 50_000)).toBe("issued");
+	});
+
+	it("is none without an invoice", () => {
+		expect(invoiceState({ hasInvoice: false, amountCents: 40_000 }, 0)).toBe("none");
 	});
 });

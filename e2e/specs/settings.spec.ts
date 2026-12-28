@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { MAIN_USER } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { layoutProblems } from "../support/layout.ts";
 import { brandArea, expectRefused, uniqueName } from "../support/screen.ts";
 import {
 	activeSwitch,
@@ -78,9 +79,12 @@ test.describe("clinic data", () => {
 		const invoice = page.getByRole("switch", { name: "Com nota fiscal" });
 		if ((await invoice.getAttribute("aria-checked")) !== "true") await invoice.click();
 		await expect(
-			page.getByRole("region", { name: "Prévia" }).getByRole("term").first(),
+			page
+				.getByRole("region", { name: "Prévia" })
+				.getByRole("term")
+				.filter({ hasText: "Imposto" }),
 			// 6% as seeded, or the 6,25% the first test of this group saves.
-		).toHaveText(/^Imposto \((6|6,25)%\)$/);
+		).toHaveText(/^\(−\) Imposto \((6|6,25)%\)$/);
 	});
 });
 
@@ -190,6 +194,8 @@ interface NamedList {
 	tab: SettingsTab;
 	add: string;
 	rename: string;
+	/** The verb of the button of a row. */
+	verb: string;
 	duplicate: string;
 	sample: string;
 	/** The toast after the switch turns the item off. */
@@ -214,7 +220,8 @@ const NAMED_LISTS: NamedList[] = [
 	{
 		tab: "Procedimentos",
 		add: "Novo procedimento",
-		rename: "Renomear procedimento",
+		rename: "Editar procedimento",
+		verb: "Editar",
 		duplicate: "Já existe um procedimento com esse nome.",
 		sample: "Aplicação de Flúor",
 		deactivated: "Procedimento desativado.",
@@ -224,6 +231,7 @@ const NAMED_LISTS: NamedList[] = [
 		tab: "Formas de pagamento",
 		add: "Nova forma de pagamento",
 		rename: "Renomear forma de pagamento",
+		verb: "Renomear",
 		duplicate: "Já existe uma forma de pagamento com esse nome.",
 		sample: "Cartão de Débito",
 		deactivated: "Forma de pagamento desativada.",
@@ -244,7 +252,9 @@ for (const list of NAMED_LISTS) {
 			expect(await list.offered(page)).toContain(name);
 
 			await openSettings(page, SLUG, list.tab);
-			await page.getByRole("button", { name: `Renomear ${name}`, exact: true }).click();
+			await page
+				.getByRole("button", { name: `${list.verb} ${name}`, exact: true })
+				.click();
 			await expect(
 				page.getByRole("dialog").getByRole("heading", { name: list.rename }),
 			).toBeVisible();
@@ -253,9 +263,24 @@ for (const list of NAMED_LISTS) {
 			await expect(settingsRow(page, name)).toHaveCount(0);
 			// The row re-rendered with the new name; its button keeps the focus.
 			await expect(
-				page.getByRole("button", { name: `Renomear ${renamed}`, exact: true }),
+				page.getByRole("button", { name: `${list.verb} ${renamed}`, exact: true }),
 			).toBeFocused();
 			expect(await list.offered(page)).toContain(renamed);
+		});
+
+		test("lists by name everywhere, whatever the order of registration", async ({
+			page,
+		}, testInfo) => {
+			const tag = uniqueName(testInfo, "Ordem");
+			// Registered out of order; accents and capitals do not count.
+			const names = ["Órtese", "zinco", "Avulso"].map((first) => `${first} ${tag}`);
+			await openSettings(page, SLUG, list.tab);
+			for (const name of names) await addNamedItem(page, list.add, name);
+			const sorted = [names[2], names[0], names[1]];
+			const mine = (texts: string[]) => texts.filter((text) => text.endsWith(tag));
+			const cells = await page.getByRole("cell").allInnerTexts();
+			expect(mine(cells.map((text) => text.trim()))).toEqual(sorted);
+			expect(mine(await list.offered(page))).toEqual(sorted);
 		});
 
 		test("refuses a name already in use, ignoring case and accents", async ({
@@ -396,6 +421,21 @@ test.describe("chart of accounts", () => {
 });
 
 test.describe("users", () => {
+	test("on a phone the e-mail is whole under the name, said once @phone-only", async ({
+		page,
+	}) => {
+		for (const width of [320, 360]) {
+			await page.setViewportSize({ width, height: 800 });
+			await openSettings(page, SLUG, "Usuários");
+			await expect(page.getByRole("columnheader")).toHaveText(["Nome", "Papel"]);
+			const email = settingsRow(page, MAIN_USER.name)
+				.getByText(MAIN_USER.email)
+				.filter({ visible: true });
+			await expect(email).toHaveCount(1);
+			expect(await layoutProblems(page)).toEqual([]);
+		}
+	});
+
 	test("lists who has access, read-only, with the way to the account screen", async ({
 		page,
 	}) => {

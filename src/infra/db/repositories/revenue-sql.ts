@@ -1,6 +1,13 @@
-import { and, between, eq, inArray, like, type SQL, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, like, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { appointments, partners, patients, procedures, receipts } from "../schema.ts";
+import {
+	appointments,
+	invoices,
+	partners,
+	patients,
+	procedures,
+	receipts,
+} from "../schema.ts";
 
 /*
  * SQL pieces shared by the appointment and the receipt repositories: how an appointment
@@ -60,6 +67,50 @@ export function receivedPerAppointment(
 		.as("received");
 }
 
+/** What the invoices add up to: the same sum the received totals use. */
+export const invoicedSum =
+	sql<number>`coalesce(sum(${invoices.amountCents}), 0)`.mapWith(Number);
+
+/**
+ * Total invoiced per appointment of one clinic, to left-join on `appointmentId` like
+ * `receivedPerAppointment` and narrowed the same way (`invoicesOfAppointmentsWhere`).
+ *
+ * Example: `.leftJoin(invoiced, eq(invoiced.appointmentId, appointments.id))`.
+ */
+export function invoicedPerAppointment(
+	db: Db,
+	clinicId: string,
+	onlyAppointments?: SQL,
+) {
+	return db
+		.select({
+			appointmentId: invoices.appointmentId,
+			totalCents: invoicedSum.as("invoiced_cents"),
+		})
+		.from(invoices)
+		.where(
+			and(
+				eq(invoices.clinicId, clinicId),
+				isNotNull(invoices.appointmentId),
+				onlyAppointments,
+			),
+		)
+		.groupBy(invoices.appointmentId)
+		.as("invoiced");
+}
+
+/** The clinic's appointments that match conditions on `appointments` columns only. */
+function appointmentIds(
+	db: Db,
+	clinicId: string,
+	appointmentConditions: (SQL | undefined)[],
+) {
+	return db
+		.select({ id: appointments.id })
+		.from(appointments)
+		.where(and(eq(appointments.clinicId, clinicId), ...appointmentConditions));
+}
+
 /**
  * Condition for `receivedPerAppointment`: receipts of the clinic's appointments that match
  * `appointmentConditions` (conditions on `appointments` columns only).
@@ -71,11 +122,22 @@ export function receiptsOfAppointmentsWhere(
 	clinicId: string,
 	appointmentConditions: (SQL | undefined)[],
 ): SQL {
-	const wanted = db
-		.select({ id: appointments.id })
-		.from(appointments)
-		.where(and(eq(appointments.clinicId, clinicId), ...appointmentConditions));
-	return inArray(receipts.appointmentId, wanted);
+	return inArray(
+		receipts.appointmentId,
+		appointmentIds(db, clinicId, appointmentConditions),
+	);
+}
+
+/** The same for `invoicedPerAppointment`. */
+export function invoicesOfAppointmentsWhere(
+	db: Db,
+	clinicId: string,
+	appointmentConditions: (SQL | undefined)[],
+): SQL {
+	return inArray(
+		invoices.appointmentId,
+		appointmentIds(db, clinicId, appointmentConditions),
+	);
 }
 
 /**

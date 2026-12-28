@@ -50,12 +50,17 @@ export interface PartnerOption extends Named {
 	commissionRateBps: BasisPoints;
 }
 
+export interface ProcedureOption extends Named {
+	/** The usual price; null when it has none. */
+	defaultAmountCents: Cents | null;
+}
+
 export interface AppointmentFormOptions {
 	today: IsoDate;
 	/** The clinic's tax rate today; a new appointment freezes it. */
 	taxRateBps: BasisPoints;
 	partners: PartnerOption[];
-	procedures: Named[];
+	procedures: ProcedureOption[];
 	paymentMethods: Named[];
 }
 
@@ -64,13 +69,26 @@ export interface AppointmentFormStart {
 	patient?: PickedPatient;
 }
 
+/** What the app itself wrote in the amount field, from a procedure's usual price. */
+export interface AmountFill {
+	/** What the field started with the last time it was written. */
+	cents: Cents | null;
+	/** Grows each time, to start the field over. */
+	times: number;
+	/** The amount there is the usual price, and nobody touched it. */
+	isPrice: boolean;
+}
+
 /** The fields the preview and the warnings depend on; the others are read on submit. */
 export interface AppointmentDraft {
 	date: IsoDate;
 	patient: PickedPatient | null;
 	partnerId: string;
 	amountCents: Cents | null;
+	amountFill: AmountFill;
 	materialCents: Cents | null;
+	/** Fields with a text that is not an amount (their cents are null, as when empty). */
+	unreadable: { amount: boolean; material: boolean };
 	hasInvoice: boolean;
 	/** The invoice to register together, while `hasInvoice` is on and it had none before. */
 	invoice: InvoiceDraft;
@@ -136,7 +154,9 @@ export function initialDraft(
 		patient: patient ?? start.patient ?? null,
 		partnerId: appointment?.partnerId ?? "",
 		amountCents: appointment?.amountCents ?? null,
+		amountFill: { cents: appointment?.amountCents ?? null, times: 0, isPrice: false },
 		materialCents: appointment?.materialCents ?? null,
+		unreadable: { amount: false, material: false },
 		hasInvoice: appointment?.hasInvoice ?? false,
 		invoice: newInvoiceDraft(today),
 		commissionText: null,
@@ -173,6 +193,46 @@ export function rememberedStart(
 	return Object.fromEntries(
 		Object.entries(start).filter(([, value]) => value !== undefined),
 	);
+}
+
+/**
+ * What changes in the amount when another procedure is chosen. Its usual price
+ * goes into an empty field, never over what someone typed. A price the app wrote
+ * and nobody touched belongs to the procedure before: it gives way to the new
+ * one's or, when that has none, to an empty field, since saving the price of
+ * something else is worse than being asked for the amount.
+ *
+ * `written` is what the field shows, valid or not.
+ *
+ * Example: `amountForProcedure(draft, "", cleaning)` → `{ amountCents: 18_000,
+ * amountFill: { cents: 18_000, times: 1, isPrice: true } }`.
+ */
+export function amountForProcedure(
+	{ amountFill }: Pick<AppointmentDraft, "amountFill">,
+	written: string,
+	procedure: Pick<ProcedureOption, "defaultAmountCents"> | null,
+): Partial<Pick<AppointmentDraft, "amountCents" | "amountFill">> {
+	const isEmpty = written.trim() === "";
+	if (!isEmpty && !amountFill.isPrice) return {};
+	const cents = procedure?.defaultAmountCents ?? null;
+	if (cents === null && isEmpty) return {};
+	return {
+		amountCents: cents,
+		amountFill: { cents, times: amountFill.times + 1, isPrice: cents !== null },
+	};
+}
+
+/** What changes when someone types in the amount: it is theirs from then on. */
+export function typedAmount(
+	{ amountFill, unreadable }: Pick<AppointmentDraft, "amountFill" | "unreadable">,
+	amountCents: Cents | null,
+	isReadable = true,
+): Pick<AppointmentDraft, "amountCents" | "amountFill" | "unreadable"> {
+	return {
+		amountCents,
+		amountFill: { ...amountFill, isPrice: false },
+		unreadable: { ...unreadable, amount: !isReadable },
+	};
 }
 
 /**
@@ -325,7 +385,13 @@ export interface PreviewTerms {
 	commissionRateBps: BasisPoints | null;
 	commissionError: string | null;
 	taxRateBps: BasisPoints;
-	/** Null with an invalid commission: a number that will not be saved is not shown. */
+	/** What the preview takes off from and takes off: zero when empty, null when unreadable. */
+	amountCents: Cents | null;
+	materialCents: Cents | null;
+	/**
+	 * Null while the amount, the material or the commission cannot be read: a
+	 * number that will not be saved is not shown.
+	 */
 	preview: Forecast | null;
 }
 
@@ -341,7 +407,12 @@ export function previewTerms(
 ): PreviewTerms {
 	const untouchedRateBps = commissionRateToFreeze({ partner, previous: appointment });
 	const taxRateBps = appointment?.taxRateBps ?? clinicTaxRateBps;
+	const { unreadable } = draft;
+	const amountCents = unreadable.amount ? null : (draft.amountCents ?? 0);
+	const materialCents = unreadable.material ? null : (draft.materialCents ?? 0);
 	const base = {
+		amountCents,
+		materialCents,
 		untouchedRateBps,
 		partnerRateBps: partner?.commissionRateBps ?? null,
 		taxRateBps,
@@ -360,13 +431,17 @@ export function previewTerms(
 		previous: appointment,
 		overrideBps: typed.value,
 	});
-	const preview = forecast({
-		amountCents: draft.amountCents ?? 0,
-		materialCents: draft.materialCents ?? 0,
-		hasInvoice: draft.hasInvoice,
-		taxRateBps,
-		commissionRateBps,
-	});
+	const { hasInvoice } = draft;
+	const preview =
+		amountCents === null || materialCents === null
+			? null
+			: forecast({
+					amountCents,
+					materialCents,
+					hasInvoice,
+					taxRateBps,
+					commissionRateBps,
+				});
 	return { ...base, commissionRateBps, commissionError: null, preview };
 }
 

@@ -1,7 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { brl, percent } from "../model/money.ts";
-import { clinicPath, figureOf, openScreen } from "./screen.ts";
+import {
+	expectForecast as expectForecastText,
+	expectPreview as expectPreviewText,
+	type ForecastText,
+} from "./appointment-screens.ts";
+import { clinicPath, openScreen } from "./screen.ts";
 import { openNewAppointment } from "./settings-screen.ts";
 
 /*
@@ -81,23 +86,35 @@ export interface ForecastFigures {
 	profit: number;
 }
 
+function forecastText(figures: ForecastFigures): ForecastText {
+	return {
+		taxLabel:
+			figures.taxBps === null
+				? "Imposto (sem nota)"
+				: `Imposto (${percent(figures.taxBps)})`,
+		tax: brl(figures.tax),
+		commissionLabel: `Comissão (${percent(figures.commissionBps)})`,
+		commission: brl(figures.commission),
+		transfer: brl(figures.transfer),
+		profit: brl(figures.profit),
+	};
+}
+
 /** Checks the four forecast figures and the rates written in their labels. */
 export async function expectForecast(
 	scope: Page | Locator,
 	figures: ForecastFigures,
 ): Promise<void> {
-	const taxLabel =
-		figures.taxBps === null
-			? "Imposto (sem nota)"
-			: `Imposto (${percent(figures.taxBps)})`;
-	await expect(figureOf(scope, taxLabel)).toHaveText(brl(figures.tax));
-	await expect(
-		figureOf(scope, `Comissão (${percent(figures.commissionBps)})`),
-	).toHaveText(brl(figures.commission));
-	await expect(figureOf(scope, "Repasse (comissão + material)")).toHaveText(
-		brl(figures.transfer),
-	);
-	await expect(figureOf(scope, "Lucro previsto")).toHaveText(brl(figures.profit));
+	await expectForecastText(scope, forecastText(figures));
+}
+
+/** The same in the form's preview; `partner` as in `appointment-screens.ts`. */
+export async function expectPreview(
+	page: Page,
+	figures: ForecastFigures,
+	partner: string | null,
+): Promise<void> {
+	await expectPreviewText(page, forecastText(figures), partner);
 }
 
 /** The line of a receipt's commission, as the lists write it. */

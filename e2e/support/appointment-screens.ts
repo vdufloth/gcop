@@ -229,6 +229,38 @@ export async function expectForecast(
 	await expect(figureOf(scope, "Lucro previsto")).toHaveText(expected.profit);
 }
 
+/** From this width on the form shows the preview as a sum, beside the fields. */
+const SIDE_PREVIEW_FROM = 1024;
+
+/**
+ * Checks the preview of the appointment form as this window shows it: the four
+ * figures on narrow screens, the sum down to the profit on wide ones.
+ * `partner` is who the transfer goes to; null without a partner.
+ *
+ * Example: `await expectPreview(page, expected, "Parceira A")`.
+ */
+export async function expectPreview(
+	page: Page,
+	expected: ForecastText,
+	partner: string | null,
+): Promise<void> {
+	const preview = page.getByRole("region", { name: "Prévia" });
+	if ((page.viewportSize()?.width ?? 0) < SIDE_PREVIEW_FROM) {
+		return expectForecast(preview, expected);
+	}
+	const line = (label: string) => figureOf(preview, label);
+	await expect(line(`(−) ${expected.taxLabel}`)).toHaveText(expected.tax);
+	await expect(line(`(−) ${expected.commissionLabel}`)).toHaveText(expected.commission);
+	await expect(line("Lucro previsto")).toHaveText(expected.profit);
+	if (partner === null) {
+		await expect(preview.getByRole("term").filter({ hasText: "Repasse" })).toHaveCount(
+			0,
+		);
+		return;
+	}
+	await expect(line(`Repasse a ${partner}:`)).toHaveText(expected.transfer);
+}
+
 /**
  * The rows of the lists inside the page's content (not the navigation): cards
  * on phones, table rows where the list is a table.

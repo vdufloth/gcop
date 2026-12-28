@@ -258,7 +258,10 @@ export const procedures = sqliteTable(
 		clinicId: clinicId(),
 		name: text("name").notNull(),
 		nameKey: nameKey(),
+		/** Not read since the lists are by name; 0 in new rows. */
 		sortOrder: integer("sort_order").notNull(),
+		/** The price the appointment form suggests; null when there is none. */
+		defaultAmountCents: integer("default_amount_cents"),
 		active: active(),
 		...timestamps,
 	},
@@ -275,6 +278,7 @@ export const paymentMethods = sqliteTable(
 		clinicId: clinicId(),
 		name: text("name").notNull(),
 		nameKey: nameKey(),
+		/** Not read since the lists are by name; 0 in new rows. */
 		sortOrder: integer("sort_order").notNull(),
 		active: active(),
 		...timestamps,

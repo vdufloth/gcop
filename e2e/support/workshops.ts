@@ -31,6 +31,8 @@ export const WORKSHOPS = {
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },
 	longLists: { slug: "oficina-listas", name: "Oficina Listas" },
 	theme: { slug: "oficina-tema", name: "Oficina Tema" },
+	longNames: { slug: "oficina-nomes", name: "Oficina Nomes" },
+	prices: { slug: "oficina-precos", name: "Oficina Preços" },
 } satisfies Record<string, Workshop>;
 
 export type WorkshopKey = keyof typeof WORKSHOPS;

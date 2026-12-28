@@ -8,6 +8,8 @@ import {
 	rowLinkProps,
 	STACKED_CELL,
 	TEXT_CELL,
+	UnderName,
+	WIDE_ONLY,
 } from "../../../components/record-table.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { TableCell } from "../../../components/ui/table.tsx";
@@ -44,10 +46,13 @@ export function PatientRows(props: PatientRowsProps) {
 	);
 }
 
+/** On a tablet the dates take only what they need: the room goes to the names. */
+const DATE_CELL = "max-lg:w-px";
+
 /**
  * Name (and "Inativo"), guardian, WhatsApp, birth date with the age, latest
  * appointment and next follow-up; the whole row opens the ficha, its link is
- * the name.
+ * the name. On a tablet held upright the WhatsApp goes under the guardian.
  */
 function PatientTable({ clinic, patients, today }: PatientRowsProps) {
 	return (
@@ -57,10 +62,10 @@ function PatientTable({ clinic, patients, today }: PatientRowsProps) {
 				<>
 					<RecordHead>Nome</RecordHead>
 					<RecordHead>Responsável</RecordHead>
-					<RecordHead>WhatsApp</RecordHead>
-					<RecordHead>Nascimento</RecordHead>
-					<RecordHead>Últ. atendimento</RecordHead>
-					<RecordHead>Próximo retorno</RecordHead>
+					<RecordHead className={WIDE_ONLY}>WhatsApp</RecordHead>
+					<RecordHead className={DATE_CELL}>Nascimento</RecordHead>
+					<RecordHead className={DATE_CELL}>Últ. atendimento</RecordHead>
+					<RecordHead className={DATE_CELL}>Próximo retorno</RecordHead>
 				</>
 			}
 		>
@@ -80,8 +85,15 @@ function PatientTable({ clinic, patients, today }: PatientRowsProps) {
 							<InactiveBadge active={patient.active} />
 						</span>
 					</TableCell>
-					<TableCell className={TEXT_CELL}>{patient.guardianName ?? "—"}</TableCell>
-					<TableCell className="tabular-nums">
+					<TableCell className={TEXT_CELL}>
+						{patient.guardianName ?? "—"}
+						{patient.guardianPhone ? (
+							<UnderName className="tabular-nums">
+								{formatPhone(patient.guardianPhone)}
+							</UnderName>
+						) : null}
+					</TableCell>
+					<TableCell className={`tabular-nums ${WIDE_ONLY}`}>
 						{patient.guardianPhone ? formatPhone(patient.guardianPhone) : "—"}
 					</TableCell>
 					<TableCell className={STACKED_CELL}>

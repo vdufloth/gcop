@@ -25,7 +25,7 @@ const STACKED = "divide-y rounded-lg border";
 const TABLE = "w-full border-collapse text-sm print:text-[9pt]";
 const HEAD =
 	"border-b px-2 py-1.5 text-left align-bottom font-medium whitespace-nowrap print:px-1.5 print:py-1";
-const CELL = "border-b px-2 py-1.5 align-top break-words print:px-1.5 print:py-1";
+const CELL = "border-b px-2 py-1.5 align-top wrap-anywhere print:px-1.5 print:py-1";
 const MONEY = "text-right whitespace-nowrap tabular-nums";
 
 /**

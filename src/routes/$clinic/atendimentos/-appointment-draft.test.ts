@@ -3,6 +3,7 @@ import { settlement } from "../../../core/domain/appointment.ts";
 import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
 import {
 	type AppointmentDraft,
+	amountForProcedure,
 	asksForInvoice,
 	draftConcerns,
 	initialDraft,
@@ -12,6 +13,7 @@ import {
 	readAppointmentInput,
 	receivedNowCents,
 	rememberedStart,
+	typedAmount,
 	typedCommission,
 } from "./-appointment-draft.ts";
 
@@ -59,6 +61,64 @@ function savedAppointment(receivedCents = 0): AppointmentView {
 		settlement: settlement(10_000, receivedCents),
 	} as AppointmentView;
 }
+
+describe("the usual price of a procedure", () => {
+	const cleaning = { defaultAmountCents: 18_000 };
+	const filling = { defaultAmountCents: 28_000 };
+	const priceless = { defaultAmountCents: null };
+	const empty = initialDraft(undefined, {}, TODAY);
+	const choose = (
+		draft: AppointmentDraft,
+		written: string,
+		procedure: Parameters<typeof amountForProcedure>[2],
+	): AppointmentDraft => ({
+		...draft,
+		...amountForProcedure(draft, written, procedure),
+	});
+
+	it("goes into an empty amount", () => {
+		const filled = choose(empty, " ", cleaning);
+		expect(filled.amountCents).toBe(18_000);
+		expect(filled.amountFill).toEqual({ cents: 18_000, times: 1, isPrice: true });
+		expect(amountForProcedure(empty, "", priceless)).toEqual({});
+		expect(amountForProcedure(empty, "", null)).toEqual({});
+	});
+
+	it("never replaces what was typed, not even what is not an amount", () => {
+		const typed = { ...empty, ...typedAmount(empty, 5000) };
+		expect(amountForProcedure(typed, "50", cleaning)).toEqual({});
+		const wrong = { ...empty, ...typedAmount(empty, null) };
+		expect(amountForProcedure(wrong, "abc", cleaning)).toEqual({});
+		// Typed over a price, even the same amount: it is the person's.
+		const filled = choose(empty, "", cleaning);
+		const again = { ...filled, ...typedAmount(filled, 18_000) };
+		expect(amountForProcedure(again, "180,00", filling)).toEqual({});
+	});
+
+	it("never replaces the amount of a saved appointment", () => {
+		const saved = initialDraft(savedAppointment(), {}, TODAY);
+		expect(amountForProcedure(saved, "100,00", cleaning)).toEqual({});
+	});
+
+	it("an untouched price follows the procedure, and leaves with it", () => {
+		const filled = choose(empty, "", cleaning);
+		const changed = choose(filled, "180,00", filling);
+		expect(changed).toMatchObject({ amountCents: 28_000, amountFill: { times: 2 } });
+		for (const procedure of [priceless, null]) {
+			const left = choose(changed, "280,00", procedure);
+			expect(left.amountCents).toBeNull();
+			expect(left.amountFill).toEqual({ cents: null, times: 3, isPrice: false });
+			// Empty again: the next one with a price fills it.
+			expect(choose(left, "", cleaning).amountCents).toBe(18_000);
+		}
+	});
+
+	it("fills again what the person emptied", () => {
+		const filled = choose(empty, "", cleaning);
+		const emptied = { ...filled, ...typedAmount(filled, null) };
+		expect(choose(emptied, "", filling).amountCents).toBe(28_000);
+	});
+});
 
 describe("typedCommission", () => {
 	it("sends nothing while the field is untouched or there is no partner", () => {
@@ -205,6 +265,36 @@ describe("previewTerms", () => {
 		expect(terms.preview).toBeNull();
 		expect(terms.commissionRateBps).toBeNull();
 		expect(terms.commissionError).toMatch(/Comissão inválida/);
+	});
+});
+
+describe("previewTerms with a text that is not an amount", () => {
+	const termsOf = (draft: AppointmentDraft) =>
+		previewTerms(draft, partner, undefined, 600);
+
+	it("has no figures, and keeps the rates", () => {
+		const start = draftOf();
+		const amount = { ...start, ...typedAmount(start, null, false) };
+		expect(termsOf(amount)).toMatchObject({
+			amountCents: null,
+			materialCents: 0,
+			commissionRateBps: 4000,
+			preview: null,
+		});
+		const material = { ...start, unreadable: { amount: false, material: true } };
+		expect(termsOf(material)).toMatchObject({
+			amountCents: 10_000,
+			materialCents: null,
+			preview: null,
+		});
+	});
+
+	it("takes empty fields as zero, also after an unreadable text", () => {
+		const start = draftOf();
+		const wrong = { ...start, ...typedAmount(start, null, false) };
+		const emptied = { ...wrong, ...typedAmount(wrong, null, true) };
+		expect(termsOf(emptied).amountCents).toBe(0);
+		expect(termsOf(emptied).preview).toMatchObject({ profitCents: 0 });
 	});
 });
 

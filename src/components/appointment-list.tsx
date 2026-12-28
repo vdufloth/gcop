@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { Settlement } from "../core/domain/appointment.ts";
 import { formatDate, type IsoDate } from "../core/domain/dates.ts";
+import type { InvoiceState } from "../core/domain/invoice.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
 import { SettlementBadge } from "./status-badge.tsx";
 
@@ -11,10 +12,17 @@ export interface AppointmentRow {
 	patientName: string;
 	procedureName: string | null;
 	partnerName: string | null;
-	hasInvoice: boolean;
+	invoiceState: InvoiceState;
 	amountCents: Cents;
 	settlement: Settlement;
 }
+
+/** What is said of the invoice beside other words; nothing without one. */
+export const INVOICE_TEXT: Record<InvoiceState, string | null> = {
+	none: null,
+	pending: "NF\u00a0a\u00a0emitir",
+	issued: "NF\u00a0emitida",
+};
 
 /**
  * Received so far and what is missing, or what was paid beyond the amount.
@@ -91,7 +99,7 @@ function AppointmentRowText({
 		formatDate(appointment.date),
 		hideWho ? null : what,
 		appointment.partnerName,
-		appointment.hasInvoice ? "com NF" : null,
+		INVOICE_TEXT[appointment.invoiceState],
 	].filter(Boolean);
 	return (
 		<span className="flex min-w-0 flex-col gap-0.5">

@@ -105,3 +105,20 @@ export function rows(db: Db, id: string): Record<string, unknown> | undefined {
 
 export const count = (db: Db, table: string) =>
 	(db.$client.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n;
+
+type Row = Record<string, unknown>;
+
+/** Every table but the list of migrations, with its rows. */
+export function everything(db: Db): Record<string, Row[]> {
+	const tables = db.$client
+		.prepare(
+			"select name from sqlite_master where type = 'table' and name not like '\\_\\_%' escape '\\' order by name",
+		)
+		.all() as { name: string }[];
+	return Object.fromEntries(
+		tables.map(({ name }) => [
+			name,
+			db.$client.prepare(`select * from "${name}" order by rowid`).all() as Row[],
+		]),
+	);
+}

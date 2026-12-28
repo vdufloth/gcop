@@ -205,9 +205,13 @@ describe("unique names", () => {
 	});
 
 	it("refuses a rename onto a name in use, for every name list", async () => {
-		const item = (name: string) => ({ id: newId(), name, sortOrder: 1, active: true });
-		const lists = [repos.procedures, repos.paymentMethods];
-		for (const list of lists) {
+		const item = (name: string) => ({
+			id: newId(),
+			name,
+			active: true,
+			defaultAmountCents: null,
+		});
+		for (const list of [repos.procedures, repos.paymentMethods]) {
 			const second = item("Cartão");
 			await list.insert(mine.clinic.id, item("Pix"));
 			await list.insert(mine.clinic.id, second);

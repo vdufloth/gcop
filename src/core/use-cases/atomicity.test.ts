@@ -9,7 +9,7 @@ import {
 } from "./appointments.ts";
 import type { ClinicContext } from "./context.ts";
 import { createPatient } from "./patients.ts";
-import { createPaymentMethod } from "./payment-methods.ts";
+import { createPaymentMethod, renamePaymentMethod } from "./payment-methods.ts";
 import {
 	deleteReceipt,
 	listReceipts,
@@ -91,12 +91,15 @@ describe("a failure in the middle of a use case leaves nothing written", () => {
 		]);
 	});
 
-	it("createPaymentMethod", async () => {
-		const { repos } = new FailingRepositories(app.repos, "paymentMethods", "insert");
-		await expect(createPaymentMethod(repos, context, { name: "Pix" })).rejects.toThrow(
-			"paymentMethods.insert failed",
-		);
-		expect(await app.repos.paymentMethods.list(context.clinic.id)).toEqual([]);
+	it("renamePaymentMethod", async () => {
+		const { id } = await createPaymentMethod(app.repos, context, { name: "Pix" });
+		const { repos } = new FailingRepositories(app.repos, "paymentMethods", "update");
+		await expect(
+			renamePaymentMethod(repos, context, { id, name: "Dinheiro" }),
+		).rejects.toThrow("paymentMethods.update failed");
+		expect(await app.repos.paymentMethods.list(context.clinic.id)).toMatchObject([
+			{ id, name: "Pix" },
+		]);
 	});
 
 	it("createAppointment, updateAppointment and deleteAppointment run inside one transaction each", async () => {

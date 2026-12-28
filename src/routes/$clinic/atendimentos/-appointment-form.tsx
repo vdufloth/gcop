@@ -29,6 +29,7 @@ import {
 	type AppointmentFormOptions,
 	type AppointmentFormStart,
 	type AppointmentInputFields,
+	amountForProcedure,
 	draftConcerns,
 	initialDraft,
 	pickable,
@@ -41,6 +42,7 @@ import {
 	FormFooter,
 	MoneyTermsFields,
 	ReceivedNowFields,
+	SidePreview,
 } from "./-appointment-form-fields.tsx";
 
 type Saved = { id: string } | { refusal: Refusal };
@@ -58,6 +60,8 @@ function newIds(): { appointmentId: string; receiptId: string } {
  *
  * A new appointment starts with the last partner, payment method and invoice choice
  * made on this device, and may register a receipt at once ("Recebido agora").
+ * Choosing a procedure fills in its usual price while the amount is empty. From
+ * `lg` on the preview and the buttons stay beside the fields.
  * Leaving with something typed asks first; an amount below what was received
  * or a date far from today is saved only after a confirmation.
  */
@@ -115,6 +119,17 @@ export function AppointmentForm({
 	const terms = previewTerms(draft, partner, appointment, options.taxRateBps);
 	const concerns = draftConcerns(draft, appointment, options.today, invoiceCount);
 	const confirmed = concerns.length > 0 && !mustConfirm(concerns, confirmedKey);
+
+	function chooseProcedure(procedureId: string) {
+		const form = formRef.current;
+		const written = String((form && new FormData(form).get("amount")) ?? "");
+		const procedure = options.procedures.find((item) => item.id === procedureId);
+		const filled = amountForProcedure(draft, written, procedure ?? null);
+		if (filled.amountFill === undefined) return;
+		change(filled);
+		// Written by the app, it fires no change event of its own.
+		refusal.fieldErrors.clearField(APPOINTMENT_FIELD_IDS.amountCents);
+	}
 
 	async function save(input: AppointmentInputFields): Promise<Saved> {
 		const data = appointment
@@ -211,72 +226,79 @@ export function AppointmentForm({
 			ref={formRef}
 			method="post"
 			noValidate
-			className="flex max-w-xl flex-col gap-4"
+			className="flex max-w-xl flex-col gap-4 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8"
 			onSubmit={onSubmit}
 			onChange={(event) => {
 				setDirty(true);
 				refusal.edited(event.target);
 			}}
 		>
-			<FieldErrorsProvider value={refusal.fieldErrors}>
-				{appointment && receiptCount > 0 ? (
-					<ReceiptsNotice count={receiptCount} />
-				) : null}
-				<div className="grid gap-4 sm:grid-cols-2">
-					<FormField label="Data" htmlFor="appointment-date">
-						<FormInput
-							id="appointment-date"
-							name="date"
-							type="date"
-							value={draft.date}
-							onChange={(event) => change({ date: event.currentTarget.value })}
-							required
-						/>
-					</FormField>
-				</div>
-				<AppointmentFields
-					clinic={clinic}
-					patient={draft.patient}
-					onPatient={(patient) => change({ patient })}
-					procedures={pickable(options.procedures, appointment?.procedureId)}
-					procedureId={appointment?.procedureId ?? ""}
-				/>
-				<MoneyTermsFields
-					appointment={appointment}
-					invoiceCount={invoiceCount}
-					draft={draft}
-					change={change}
-					partners={pickable(options.partners, appointment?.partnerId)}
-					hasPartner={partner !== null}
-					terms={terms}
-					today={options.today}
-				/>
-				{isNew ? (
-					<ReceivedNowFields
+			<div className="flex min-w-0 flex-col gap-4">
+				<FieldErrorsProvider value={refusal.fieldErrors}>
+					{appointment && receiptCount > 0 ? (
+						<ReceiptsNotice count={receiptCount} />
+					) : null}
+					<div className="grid gap-4 sm:grid-cols-2">
+						<FormField label="Data" htmlFor="appointment-date">
+							<FormInput
+								id="appointment-date"
+								name="date"
+								type="date"
+								value={draft.date}
+								onChange={(event) => change({ date: event.currentTarget.value })}
+								required
+							/>
+						</FormField>
+					</div>
+					<AppointmentFields
+						clinic={clinic}
+						patient={draft.patient}
+						onPatient={(patient) => change({ patient })}
+						procedures={pickable(options.procedures, appointment?.procedureId)}
+						procedureId={appointment?.procedureId ?? ""}
+						onProcedure={chooseProcedure}
+					/>
+					<MoneyTermsFields
+						appointment={appointment}
+						invoiceCount={invoiceCount}
 						draft={draft}
 						change={change}
-						paymentMethods={pickable(options.paymentMethods, null)}
+						partners={pickable(options.partners, appointment?.partnerId)}
+						hasPartner={partner !== null}
+						terms={terms}
+						today={options.today}
 					/>
-				) : null}
-				<FormField label="Observações" htmlFor="appointment-notes">
-					<LimitedTextarea
-						id="appointment-notes"
-						name="notes"
-						defaultValue={appointment?.notes ?? ""}
-						limit={TEXT_LIMITS.text}
-						rows={3}
-					/>
-				</FormField>
-			</FieldErrorsProvider>
-			<ConcernWarnings concerns={concerns} subject="appointment" />
-			<FormFooter
-				clinic={clinic}
-				appointment={appointment}
-				refusal={refusal}
-				onReload={reload}
-				pending={pending}
-				saveLabel={confirmed ? SAVE_ANYWAY : "Salvar"}
-			/>
+					{isNew ? (
+						<ReceivedNowFields
+							draft={draft}
+							change={change}
+							paymentMethods={pickable(options.paymentMethods, null)}
+						/>
+					) : null}
+					<FormField label="Observações" htmlFor="appointment-notes">
+						<LimitedTextarea
+							id="appointment-notes"
+							name="notes"
+							defaultValue={appointment?.notes ?? ""}
+							limit={TEXT_LIMITS.text}
+							rows={3}
+						/>
+					</FormField>
+				</FieldErrorsProvider>
+			</div>
+			{/* Beside the fields from `lg` on, always in sight; under them before that. */}
+			<div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+				<SidePreview draft={draft} terms={terms} partnerName={partner?.name ?? null} />
+				<ConcernWarnings concerns={concerns} subject="appointment" />
+				<FormFooter
+					clinic={clinic}
+					appointment={appointment}
+					refusal={refusal}
+					onReload={reload}
+					pending={pending}
+					saveLabel={confirmed ? SAVE_ANYWAY : "Salvar"}
+				/>
+			</div>
 		</form>
 	);
 }

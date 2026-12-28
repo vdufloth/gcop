@@ -37,9 +37,11 @@ import { getClinicOptions, getClinicShell } from "../../server/clinic.functions.
 /**
  * How long the options of forms and filters are reused while moving between
  * screens. A change saved in this browser reloads them at once
- * (`router.invalidate()`); one made elsewhere shows up after this long.
+ * (`router.invalidate()`); one made on another device shows up on the first
+ * move after this long. Nothing is read when the tab comes back to the front:
+ * that would reload the screen below too, under a form being filled.
  */
-const OPTIONS_STALE_MS = 5 * 60 * 1000;
+const OPTIONS_STALE_MS = 60 * 1000;
 
 export const Route = createFileRoute("/$clinic")({
 	beforeLoad: async ({ params, location }) => {

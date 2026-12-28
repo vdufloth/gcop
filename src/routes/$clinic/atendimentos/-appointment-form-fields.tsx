@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { ForecastSummary } from "../../../components/forecast-summary.tsx";
+import {
+	ForecastBill,
+	ForecastSummary,
+} from "../../../components/forecast-summary.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { FormRefusal } from "../../../components/form-refusal.tsx";
 import { InvoiceLine } from "../../../components/invoice-line.tsx";
@@ -27,6 +30,7 @@ import {
 	INVALID_RECEIVED,
 	materialWithoutPartner,
 	type PreviewTerms,
+	typedAmount,
 } from "./-appointment-draft.ts";
 
 /** The groups of fields of the appointment form (`-appointment-form.tsx`). */
@@ -39,12 +43,14 @@ export function AppointmentFields({
 	onPatient,
 	procedures,
 	procedureId,
+	onProcedure,
 }: {
 	clinic: string;
 	patient: PickedPatient | null;
 	onPatient: (patient: PickedPatient | null) => void;
 	procedures: SelectOption[];
 	procedureId: string;
+	onProcedure: (procedureId: string) => void;
 }) {
 	return (
 		<>
@@ -63,6 +69,7 @@ export function AppointmentFields({
 					defaultValue={procedureId}
 					emptyLabel="Não informado"
 					options={procedures}
+					onChange={(event) => onProcedure(event.currentTarget.value)}
 				/>
 			</FormField>
 		</>
@@ -110,7 +117,7 @@ function CommissionField({
 	);
 }
 
-/** Amount, material, partner, commission, invoice and the live preview. */
+/** Amount, material, partner, commission, invoice and, on narrow screens, the live preview. */
 export function MoneyTermsFields({
 	appointment,
 	invoiceCount,
@@ -133,12 +140,20 @@ export function MoneyTermsFields({
 	return (
 		<>
 			<div className="grid gap-4 sm:grid-cols-2">
-				<FormField label="Valor" htmlFor="appointment-amount">
+				<FormField
+					label="Valor"
+					htmlFor="appointment-amount"
+					hint={draft.amountFill.isPrice ? "Preço padrão do procedimento." : undefined}
+				>
 					<MoneyInput
+						// Starts over when the app writes the price of a procedure in it.
+						key={draft.amountFill.times}
 						id="appointment-amount"
 						name="amount"
-						defaultCents={appointment?.amountCents}
-						onCentsChange={(amountCents) => change({ amountCents })}
+						defaultCents={draft.amountFill.cents}
+						onCentsChange={(amountCents, isReadable) =>
+							change(typedAmount(draft, amountCents, isReadable))
+						}
 						invalidText={INVALID_APPOINTMENT_AMOUNT}
 						required
 					/>
@@ -152,7 +167,12 @@ export function MoneyTermsFields({
 						id="appointment-material"
 						name="material"
 						defaultCents={appointment?.materialCents || undefined}
-						onCentsChange={(materialCents) => change({ materialCents })}
+						onCentsChange={(materialCents, isReadable) =>
+							change({
+								materialCents,
+								unreadable: { ...draft.unreadable, material: !isReadable },
+							})
+						}
 						invalidText={INVALID_MATERIAL}
 					/>
 				</FormField>
@@ -207,7 +227,8 @@ export function MoneyTermsFields({
 						: "Nota ainda não emitida: registre na página do atendimento."}
 				</p>
 			) : null}
-			<section aria-label="Prévia" className="flex flex-col gap-2">
+			{/* From `lg` on it is beside the fields (`SidePreview`). */}
+			<section aria-label="Prévia" className="flex flex-col gap-2 lg:hidden">
 				<h2 className="text-sm font-medium">Prévia</h2>
 				<ForecastSummary
 					announce
@@ -235,7 +256,6 @@ export function ReceivedNowFields({
 	change: Change;
 	paymentMethods: SelectOption[];
 }) {
-	const follow = useFollowKey(draft.amountCents);
 	return (
 		<section
 			aria-label="Recebido agora"
@@ -253,27 +273,7 @@ export function ReceivedNowFields({
 			</div>
 			{draft.receivedNow ? (
 				<div className="grid gap-4 sm:grid-cols-2">
-					<FormField
-						label="Valor recebido"
-						htmlFor="appointment-received-amount"
-						hint="O recebimento fica com a data do atendimento."
-					>
-						<MoneyInput
-							// Untouched, it follows the appointment's amount.
-							key={follow.key}
-							id="appointment-received-amount"
-							defaultCents={
-								draft.receivedCents === undefined
-									? draft.amountCents
-									: draft.receivedCents
-							}
-							onCentsChange={(receivedCents) => {
-								follow.stop();
-								change({ receivedCents });
-							}}
-							invalidText={INVALID_RECEIVED}
-						/>
-					</FormField>
+					<ReceivedAmountField draft={draft} change={change} />
 					<FormField label="Forma de pagamento" htmlFor="appointment-received-method">
 						<OptionSelect
 							id="appointment-received-method"
@@ -287,6 +287,70 @@ export function ReceivedNowFields({
 					</FormField>
 				</div>
 			) : null}
+		</section>
+	);
+}
+
+/**
+ * The appointment's amount until something else is typed. It is a component of
+ * its own to live as long as the switch is on: turned off and on, it follows the
+ * amount again, as the draft does.
+ */
+function ReceivedAmountField({
+	draft,
+	change,
+}: {
+	draft: AppointmentDraft;
+	change: Change;
+}) {
+	const follow = useFollowKey(draft.amountCents);
+	return (
+		<FormField
+			label="Valor recebido"
+			htmlFor="appointment-received-amount"
+			hint="O recebimento fica com a data do atendimento."
+		>
+			<MoneyInput
+				key={follow.key}
+				id="appointment-received-amount"
+				defaultCents={
+					draft.receivedCents === undefined ? draft.amountCents : draft.receivedCents
+				}
+				onCentsChange={(receivedCents) => {
+					follow.stop();
+					change({ receivedCents });
+				}}
+				invalidText={INVALID_RECEIVED}
+			/>
+		</FormField>
+	);
+}
+
+/** The preview beside the fields, from `lg` on: from the amount down to the profit. */
+export function SidePreview({
+	draft,
+	terms,
+	partnerName,
+}: {
+	draft: AppointmentDraft;
+	terms: PreviewTerms;
+	partnerName: string | null;
+}) {
+	return (
+		<section
+			aria-label="Prévia"
+			className="hidden flex-col gap-3 rounded-lg border bg-muted/40 p-4 lg:flex"
+		>
+			<h2 className="font-medium">Prévia</h2>
+			<ForecastBill
+				forecast={terms.preview}
+				amountCents={terms.amountCents}
+				materialCents={terms.materialCents}
+				partnerName={partnerName}
+				hasInvoice={draft.hasInvoice}
+				taxRateBps={terms.taxRateBps}
+				commissionRateBps={terms.commissionRateBps}
+			/>
 		</section>
 	);
 }
@@ -310,7 +374,7 @@ export function FormFooter({
 	return (
 		<>
 			<FormRefusal refusal={refusal} pending={pending} onReload={onReload} />
-			<div className="flex justify-end gap-2">
+			<div className="flex justify-end gap-2 lg:[&>*]:flex-1">
 				<Button variant="outline" disabled={pending} asChild>
 					{appointment ? (
 						<Link

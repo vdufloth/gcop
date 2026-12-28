@@ -143,7 +143,7 @@ export const getClinicShell = createServerFn({ method: "GET" })
 
 /**
  * What forms and filters offer, with today's terms: loaded once by the clinic
- * layout and kept for a few minutes, instead of on every list change. Inactive
+ * layout and kept for a minute, instead of on every list change. Inactive
  * records come too (flagged): filters list them, pickers leave them out.
  */
 export const getClinicOptions = createServerFn({ method: "GET" })
