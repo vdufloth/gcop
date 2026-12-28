@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckedInput } from "../../../../components/checked-input.tsx";
 import { FormField } from "../../../../components/form-field.tsx";
@@ -72,6 +72,8 @@ export function RegistrationForm({
 	const contactPicked = useRef(false);
 	const problem = useRef<HTMLDivElement>(null);
 	const [failure, setFailure] = useState<Failure | null>(null);
+	/** The save that was stopped; a new object each time, to show it again. */
+	const [stopped, setStopped] = useState<{ form: HTMLFormElement } | null>(null);
 	const releaseGuard = useDirtyGuard(dirty);
 	const page = {
 		to: "/$clinic/pacientes/$patientId",
@@ -102,20 +104,22 @@ export function RegistrationForm({
 		requestAnimationFrame(() => addButton.current?.focus());
 	}
 
-	/** Shows what stopped the save: the wrong field or, with none marked, the message. */
-	function showProblem(form: HTMLFormElement) {
-		requestAnimationFrame(() => {
-			if (form.querySelector('[aria-invalid="true"]')) return focusFirstInvalid(form);
-			problem.current?.focus({ preventScroll: true });
-			problem.current?.scrollIntoView({ block: "center" });
-		});
-	}
+	// Shows what stopped the save: the wrong field or, with none marked, the
+	// message. In an effect, because the message must already be on the page.
+	useEffect(() => {
+		if (!stopped) return;
+		if (stopped.form.querySelector('[aria-invalid="true"]')) {
+			return focusFirstInvalid(stopped.form);
+		}
+		problem.current?.focus({ preventScroll: true });
+		problem.current?.scrollIntoView({ block: "center" });
+	}, [stopped]);
 
 	async function save(form: HTMLFormElement) {
 		const registration = registrationOf(new FormData(form), blocks, contactKey);
 		if (contactPicked.current && isContactBlank(registration.guardians)) {
 			setFailure({ error: BLANK_CONTACT, conflict: false });
-			return showProblem(form);
+			return setStopped({ form });
 		}
 		const result = await savePatient({
 			data: {
@@ -130,11 +134,11 @@ export function RegistrationForm({
 		});
 		if (!result.ok) {
 			setFailure({ error: result.message, conflict: result.code === "conflict" });
-			return showProblem(form);
+			return setStopped({ form });
 		}
 		if (result.value.status === "duplicate") {
 			setDuplicates(result.value.matches);
-			return showProblem(form);
+			return setStopped({ form });
 		}
 		releaseGuard();
 		// Fresh data first: the page must not open on what was cached.
@@ -154,7 +158,7 @@ export function RegistrationForm({
 			await save(form);
 		} catch {
 			setFailure({ error: "Não foi possível salvar. Tente de novo.", conflict: false });
-			showProblem(form);
+			setStopped({ form });
 		} finally {
 			submitting.current = false;
 			setPending(false);
