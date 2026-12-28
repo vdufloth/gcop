@@ -23,6 +23,8 @@ const A4 = { width: 595, height: 842 };
 /** What only the screen has: none of it may reach the paper. */
 const SCREEN_ONLY = [
 	"Sair",
+	"Usuária Teste",
+	"Configurações",
 	"Atendimentos",
 	"Início",
 	"Compartilhar",

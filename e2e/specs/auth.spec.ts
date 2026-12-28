@@ -1,7 +1,8 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { CLINIC, OTHER_CLINIC, OTHER_CLINIC_DATA } from "../model/dataset.ts";
-import { MAIN_USER, OTHER_USER, SUITE_PASSWORD } from "../support/accounts.ts";
+import { MAIN_USER, SUITE_PASSWORD } from "../support/accounts.ts";
 import { expect, signIn, signOut, test } from "../support/fixtures.ts";
+import { accountMenu, askToSignOut } from "../support/screen.ts";
 import { OTHER_STATE, SIGNED_OUT } from "../support/sessions.ts";
 import { suiteBaseUrl } from "../support/suite-env.ts";
 
@@ -32,7 +33,7 @@ async function expectNoClinicAt(page: Page, path: string): Promise<void> {
 	await expect(
 		page.getByRole("navigation", { name: "Navegação principal" }),
 	).toHaveCount(0);
-	await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(0);
+	await expect(accountMenu(page)).toHaveCount(0);
 }
 
 function attemptSignIn(
@@ -144,11 +145,10 @@ test.describe("signed out", () => {
 
 	test("signing out asks first and ends the session @phone", async ({ page }) => {
 		await signIn(page, MAIN_USER);
-		// One "Sair" per layout, in the header; the phone's "Mais" sheet has none.
-		await expect(page.getByRole("button", { name: "Sair" })).toHaveCount(1);
+		// One "Sair" per layout, in the account menu.
+		await expect(accountMenu(page)).toHaveCount(1);
 		// A slip of the thumb is undone with "Cancelar".
-		await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
-		const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+		const asking = await askToSignOut(page);
 		await asking.getByRole("button", { name: "Cancelar" }).click();
 		await expect(asking).toBeHidden();
 		await expect(page.getByRole("heading", { name: /^Resumo de / })).toBeVisible();
@@ -251,7 +251,7 @@ test.describe("between clinics", () => {
 			other.getByRole("link", { name: OTHER_CLINIC_DATA.patient }),
 		).toBeVisible();
 		await expect(other.getByText("Paciente Teste")).toHaveCount(0);
-		await expect(other.getByText(OTHER_USER.name)).toHaveCount(0);
+		await expect(other.getByText(MAIN_USER.name)).toHaveCount(0);
 	});
 
 	test("addresses the system keeps for itself are never a clinic", async ({

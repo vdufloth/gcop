@@ -1,6 +1,7 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import { AppError } from "./components/app-error.tsx";
+import { watchBackEntries } from "./lib/back-entry.ts";
 import { routeTree } from "./routeTree.gen";
 
 /** The nonce the server entry made for the request being served. */
@@ -32,6 +33,8 @@ const pageNonce = createIsomorphicFn()
 	);
 
 export function getRouter() {
+	// Before the router: its own listener of "back" must come after this one.
+	watchBackEntries();
 	const router = createTanStackRouter({
 		routeTree,
 		scrollRestoration: true,

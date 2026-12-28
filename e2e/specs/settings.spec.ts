@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { MAIN_USER } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { uniqueName } from "../support/screen.ts";
+import { brandArea, uniqueName } from "../support/screen.ts";
 import {
 	activeSwitch,
 	addNamedItem,
@@ -46,7 +46,7 @@ test.describe("clinic data", () => {
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(page.getByText("Configurações salvas.").first()).toBeVisible();
 		// The header shows the new name without a reload.
-		await expect(page.getByRole("banner").first()).toContainText(SAVED_CLINIC.name);
+		await expect(brandArea(page)).toContainText(SAVED_CLINIC.name);
 
 		await page.reload();
 		await expect(page.getByLabel("Nome da clínica")).toHaveValue(SAVED_CLINIC.name);

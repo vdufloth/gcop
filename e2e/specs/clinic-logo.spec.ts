@@ -9,6 +9,7 @@ import {
 	SVG_FILE,
 	TEXT_FILE,
 } from "../support/logo-files.ts";
+import { brandArea } from "../support/screen.ts";
 import { OTHER_STATE, SIGNED_OUT } from "../support/sessions.ts";
 import { openSettings } from "../support/settings-screen.ts";
 import { suiteBaseUrl } from "../support/suite-env.ts";
@@ -58,7 +59,7 @@ function wrongToken(address: string): string {
 }
 
 function headerLogo(page: Page, clinic: Workshop): Locator {
-	return page.getByRole("banner").getByRole("img", { name: clinic.name, exact: true });
+	return brandArea(page).getByRole("img", { name: clinic.name, exact: true });
 }
 
 function isServerFunctionPost(request: Request): boolean {
@@ -214,6 +215,22 @@ function postDeclaring(path: string, size: number): Promise<RawAnswer> {
 }
 
 test.describe("clinic logo", () => {
+	test("a square logo stays beside the name in the sidebar", async ({
+		page,
+	}, testInfo) => {
+		const clinic = logoClinicOf(testInfo);
+		await openSettings(page, clinic.slug);
+		await upload(page, clinic, { ...SMALL_PNG, buffer: pngFile(200, 200) });
+		const logo = await headerLogo(page, clinic).boundingBox();
+		const name = await brandArea(page)
+			.getByText(clinic.name, { exact: true })
+			.boundingBox();
+		if (!logo || !name) throw new Error("the logo and the name must be on screen");
+		expect(Math.round(logo.width)).toBe(32);
+		expect(name.x).toBeGreaterThan(logo.x + logo.width);
+		expect(name.y).toBeLessThan(logo.y + logo.height);
+	});
+
 	test("a PNG is stored as sent and shown in the settings and the header", async ({
 		page,
 	}, testInfo) => {
@@ -221,7 +238,7 @@ test.describe("clinic logo", () => {
 		await openSettings(page, clinic.slug);
 		await removeLogoIfAny(page);
 		await expect(headerLogo(page, clinic)).toHaveCount(0);
-		await expect(page.getByRole("banner").first()).toContainText(clinic.name);
+		await expect(brandArea(page)).toContainText(clinic.name);
 		await expect(page.getByRole("button", { name: "Escolher imagem" })).toBeVisible();
 
 		await upload(page, clinic, SMALL_PNG);
@@ -365,7 +382,7 @@ test.describe("clinic logo", () => {
 		await expect(page.getByText("Logo removido.").first()).toBeVisible();
 		await expect(page.getByText("Nenhum logo cadastrado.")).toBeVisible();
 		await expect(headerLogo(page, clinic)).toHaveCount(0);
-		await expect(page.getByRole("banner").first()).toContainText(clinic.name);
+		await expect(brandArea(page)).toContainText(clinic.name);
 		// The address of the removed image no longer works.
 		expect((await page.request.get(address)).status()).toBe(404);
 	});

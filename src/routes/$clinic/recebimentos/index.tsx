@@ -17,6 +17,10 @@ import { Section } from "../../../components/section.tsx";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
+import {
+	newFromSearch,
+	useNewRequested,
+} from "../../../components/use-form-shortcut.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { monthOf } from "../../../core/domain/dates.ts";
 import { formatBRL } from "../../../core/domain/money.ts";
@@ -36,7 +40,7 @@ interface ReceiptsSearch {
 	month?: string;
 	/** Only what paid appointments, or only other revenue. */
 	source?: ReceiptSource["of"];
-	/** Opens the "registrar recebimento" dialog (shortcut from the home screen). */
+	/** Opens the "registrar recebimento" dialog (the home and the "+" of the bottom bar). */
 	new?: boolean;
 }
 
@@ -54,7 +58,7 @@ export const Route = createFileRoute("/$clinic/recebimentos/")({
 	validateSearch: (search: Record<string, unknown>): ReceiptsSearch => ({
 		month: monthFromSearch(search),
 		source: sourceFromSearch(search.source),
-		new: search.new === true || search.new === "true" || undefined,
+		new: newFromSearch(search),
 	}),
 	loaderDeps: ({ search }) => ({ month: search.month }),
 	loader: async ({ params, deps }) => {
@@ -94,11 +98,12 @@ function Receipts() {
 				replace: true,
 			}),
 	);
+	const newRequested = useNewRequested();
 	const receiptDialogs = useReceiptDialogs(clinic, {
-		startAdding: search.new === true,
+		addRequested: newRequested,
 		// Drops `?new=true`, so a reload does not open the dialog again.
 		onClosed: () => {
-			if (search.new) show({ new: undefined });
+			if (newRequested) show({ new: undefined });
 		},
 	});
 

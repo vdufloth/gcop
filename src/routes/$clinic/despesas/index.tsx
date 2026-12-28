@@ -9,6 +9,7 @@ import { PageHeader } from "../../../components/page-header.tsx";
 import { useProgressiveRows } from "../../../components/progressive-rows.ts";
 import { StatCards } from "../../../components/stat-cards.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { useNewRequested } from "../../../components/use-form-shortcut.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { formatMonth, monthOf } from "../../../core/domain/dates.ts";
 import type { ExpenseStatus } from "../../../core/domain/expense.ts";
@@ -62,14 +63,16 @@ function Expenses() {
 				replace: true,
 			}),
 	);
+	const newRequested = useNewRequested();
 	const dialogs = useExpenseDialogs({
 		clinic,
 		chart: list.chart,
 		today: list.today,
 		month: list.month,
+		addRequested: newRequested,
 		// Drops `?new=true`, so a reload does not open the dialog again.
 		onClosed: () => {
-			if (search.new) show({ new: undefined });
+			if (newRequested) show({ new: undefined });
 		},
 	});
 	const category = knownCategory(list, shown.category);

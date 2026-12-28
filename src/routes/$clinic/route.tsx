@@ -8,15 +8,22 @@ import {
 	rootRouteId,
 	useMatches,
 } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ClinicLogo } from "../../components/clinic-logo.tsx";
-import { ClinicBottomNav, ClinicTopNav } from "../../components/clinic-nav.tsx";
+import { type CSSProperties, useEffect, useState } from "react";
+import {
+	AccountMenu,
+	AccountMenuText,
+	UserAvatar,
+} from "../../components/account-menu.tsx";
+import { ClinicBottomNav } from "../../components/clinic-bottom-nav.tsx";
+import { ClinicBrand } from "../../components/clinic-brand.tsx";
 import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
+import { ClinicSidebar } from "../../components/clinic-sidebar.tsx";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
 import { Button } from "../../components/ui/button.tsx";
+import { SidebarProvider } from "../../components/ui/sidebar.tsx";
 import { Toaster } from "../../components/ui/sonner.tsx";
 import { useScreenFocus } from "../../components/use-screen-focus.ts";
+import { useSidebarOpen } from "../../components/use-sidebar-open.ts";
 import { loginPath } from "../../core/domain/return-path.ts";
 import { authClient } from "../../lib/auth-client.ts";
 import { keepForOffline, keptWhileOffline } from "../../lib/offline.ts";
@@ -68,16 +75,23 @@ export const Route = createFileRoute("/$clinic")({
 	notFoundComponent: ClinicNotFound,
 });
 
-/** The destinations are listed in `components/clinic-nav.tsx`. */
+/**
+ * The app's frame: from `xl` (1280 px) a sidebar; below it, a header with the
+ * account menu and a bottom bar. The destinations are listed in
+ * `components/clinic-nav.tsx`.
+ */
 function ClinicLayout() {
 	const { shell } = Route.useRouteContext();
 	const options = Route.useLoaderData();
 	const params = Route.useParams();
 	const [askingSignOut, setAskingSignOut] = useState(false);
-	// A twelve-month grid asks for a wider panel (`staticData.widePanel`).
-	const widePanel = useMatches({
-		select: (matches) => matches.some((match) => match.staticData.widePanel === true),
+	// A twelve-month grid asks for a wider panel (`staticData.widePanel`) and
+	// gets the sidebar as icons: at 1280 px it needs the width of both.
+	const grid = useMatches({
+		select: (matches) =>
+			matches.find((match) => match.staticData.widePanel === true)?.routeId ?? null,
 	});
+	const sidebar = useSidebarOpen(shell.sidebarOpen, grid);
 	useScreenFocus();
 
 	// The first screen came as HTML: its shell and options were loaded on the
@@ -99,34 +113,52 @@ function ClinicLayout() {
 		return "stay";
 	}
 
+	const askSignOut = () => setAskingSignOut(true);
 	return (
-		<div className="app-backdrop flex min-h-dvh flex-col">
+		<SidebarProvider
+			{...sidebar}
+			className="app-backdrop print:block"
+			style={SIDEBAR_WIDTH}
+		>
 			<SkipToContent />
 			{/* Header and navigation never go to paper (the partner report prints). */}
-			{/* Safe areas: under the notch and beside it in landscape (viewport-fit=cover). */}
-			{/* The theme's band: its tint over the flowers (styles.css, `.app-band`). */}
-			<header className="app-band flex items-center justify-between gap-3 border-b pt-[calc(0.75rem+env(safe-area-inset-top))] pr-[calc(1rem+env(safe-area-inset-right))] pb-3 pl-[calc(1rem+env(safe-area-inset-left))] print:hidden">
-				<ClinicBrand clinic={shell.clinic} />
-				{/* The only "Sair" of every layout; it asks first (a slip of the thumb). */}
-				<Button
-					variant="ghost"
-					size="sm"
-					className="shrink-0"
-					onClick={() => setAskingSignOut(true)}
+			<ClinicSidebar
+				clinic={params.clinic}
+				overdueFollowUps={shell.overdueFollowUps}
+				brand={shell.clinic}
+				userName={shell.userName}
+				onSignOut={askSignOut}
+			/>
+			<div className="flex min-w-0 flex-1 flex-col print:block">
+				{/* Safe areas: under the notch and beside it in landscape (viewport-fit=cover). */}
+				{/* The theme's band: its tint over the flowers (styles.css, `.app-band`). */}
+				<header className="app-band flex items-center justify-between gap-3 border-b pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[calc(0.75rem+env(safe-area-inset-right))] pb-2 pl-[calc(1rem+env(safe-area-inset-left))] xl:hidden print:hidden">
+					<ClinicBrand clinic={shell.clinic} />
+					<AccountMenu
+						clinic={params.clinic}
+						userName={shell.userName}
+						onSignOut={askSignOut}
+						side="bottom"
+					>
+						<Button
+							variant="ghost"
+							size="icon"
+							className="size-11 shrink-0 rounded-full"
+						>
+							<UserAvatar name={shell.userName} className="size-9" />
+							<AccountMenuText name={shell.userName} hidden />
+						</Button>
+					</AccountMenu>
+				</header>
+				{/* Focusable by script only: the skip link and a dialog whose opener is gone. */}
+				<main
+					id={MAIN_ID}
+					tabIndex={-1}
+					className={`app-panel mx-auto w-full flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] outline-none xl:mt-[calc(1.5rem+env(safe-area-inset-top))] xl:mb-6 xl:pt-6 xl:pb-8 ${grid === null ? "max-w-5xl xl:px-8" : GRID_PANEL}`}
 				>
-					<LogOut aria-hidden="true" />
-					Sair
-				</Button>
-			</header>
-			<ClinicTopNav clinic={params.clinic} overdueFollowUps={shell.overdueFollowUps} />
-			{/* Focusable by script only: the skip link and a dialog whose opener is gone. */}
-			<main
-				id={MAIN_ID}
-				tabIndex={-1}
-				className={`app-panel mx-auto outline-none w-full max-w-5xl ${widePanel ? "xl:max-w-7xl" : ""} flex-1 pt-4 pr-[calc(1rem+env(safe-area-inset-right))] pb-[calc(6rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] lg:my-6 lg:px-8 lg:pt-6 lg:pb-8`}
-			>
-				<Outlet />
-			</main>
+					<Outlet />
+				</main>
+			</div>
 			<ClinicBottomNav
 				clinic={params.clinic}
 				overdueFollowUps={shell.overdueFollowUps}
@@ -152,9 +184,20 @@ function ClinicLayout() {
 					right: "calc(1rem + env(safe-area-inset-right))",
 				}}
 			/>
-		</div>
+		</SidebarProvider>
 	);
 }
+
+/** Leaves the usual panel (1024 px) whole beside the sidebar at 1280 px. */
+const SIDEBAR_WIDTH = { "--sidebar-width": "14.5rem" } as CSSProperties;
+
+/**
+ * The panel of a twelve-month grid: up to 1280 px wide. Beside the rail of
+ * icons that much only fits from 1344 px on; until then it is the whole
+ * width, with thin sides, so the table keeps its 1216 px.
+ */
+const GRID_PANEL =
+	"max-w-5xl max-[84rem]:rounded-none xl:max-w-7xl xl:px-2 min-[84rem]:px-8";
 
 /** The `id` of the clinic layout's `<main>`, target of "Pular para o conteúdo". */
 const MAIN_ID = "conteudo";
@@ -179,34 +222,5 @@ function SkipToContent() {
 		>
 			Pular para o conteúdo
 		</a>
-	);
-}
-
-/**
- * The clinic in the header: its logo with the name beside it, or just the
- * name when there is no logo. With a logo the name is decoration for who
- * sees it (the image already says it to a screen reader). On a phone the
- * logo takes at most 40% of the row and the name wraps to two lines.
- */
-function ClinicBrand({ clinic }: { clinic: { name: string; logoUrl: string | null } }) {
-	const nameClass =
-		"min-w-0 line-clamp-2 font-heading text-base leading-tight font-semibold wrap-anywhere sm:text-lg";
-	const name = <span className={nameClass}>{clinic.name}</span>;
-	if (clinic.logoUrl === null) return name;
-	return (
-		<span className="flex min-w-0 items-center gap-3">
-			{/* A light plate behind it: a logo drawn in a dark line stays visible on the tint. */}
-			<span className="flex max-w-[40%] shrink-0 items-center rounded-md bg-card/80 p-1 sm:max-w-none">
-				<ClinicLogo
-					src={clinic.logoUrl}
-					name={clinic.name}
-					className="h-auto max-h-8 max-w-full sm:h-8 sm:max-w-48"
-					fallback={<span className="sr-only">{clinic.name}</span>}
-				/>
-			</span>
-			<span aria-hidden="true" className={nameClass}>
-				{clinic.name}
-			</span>
-		</span>
 	);
 }

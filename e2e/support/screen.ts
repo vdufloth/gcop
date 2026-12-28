@@ -224,3 +224,35 @@ export async function expectInsidePanel(page: Page): Promise<void> {
 	expect(table.x).toBeGreaterThanOrEqual(panel.x);
 	expect(table.x + table.width).toBeLessThanOrEqual(panel.x + panel.width);
 }
+
+/**
+ * The button of the signed-in user's menu, one per layout: in the sidebar on
+ * wide screens, in the header on the others. Its name ends the same for every
+ * user; it is also what tells that someone is signed in.
+ *
+ * Example: `await expect(accountMenu(page)).toBeVisible()`.
+ */
+export function accountMenu(page: Page): Locator {
+	return page.getByRole("button", { name: /: minha conta e sair$/ });
+}
+
+/**
+ * Chooses "Sair" in the user's menu and answers the question that comes up.
+ *
+ * Example: `const asking = await askToSignOut(page)`.
+ */
+export async function askToSignOut(page: Page): Promise<Locator> {
+	await accountMenu(page).click();
+	await page.getByRole("menuitem", { name: "Sair" }).click();
+	const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+	await expect(asking).toBeVisible();
+	return asking;
+}
+
+/** Where the clinic's logo and name are: the header or, on wide screens, the sidebar. */
+export function brandArea(page: Page): Locator {
+	return page
+		.getByRole("banner")
+		.or(page.getByRole("navigation", { name: "Navegação principal" }))
+		.first();
+}

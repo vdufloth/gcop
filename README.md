@@ -86,7 +86,9 @@ Disponível hoje:
 - Configurações: nome, tema e logo da clínica, alíquota de nota fiscal, antecedência do
   alerta de retorno, parceiros e % de comissão, pagadores, procedimentos, formas de pagamento e
   lista de usuários com acesso.
-- Navegação pensada para celular: barra inferior com os destinos principais e "Mais";
+- Navegação de aplicativo: no computador, menu lateral em grupos, que recolhe a ícones;
+  no celular e no tablet, barra inferior com os destinos principais, "+" para registrar
+  atendimento, recebimento, despesa ou paciente de qualquer tela, e "Mais";
   campos de 16 px (sem zoom no iPhone) e toques de 44 px, abas que rolam de lado,
   diálogos com os botões sempre à vista, avisos embaixo, escolha de mês em português
   e contador nos campos com limite de caracteres. Enquanto a tela termina de
@@ -291,9 +293,10 @@ Sem internet, as telas mostram "Sem conexão" com "Tentar de novo" (e tentam de 
 sozinhas quando a conexão volta); nada é salvo para enviar depois. O aparelho guarda
 só os arquivos do próprio aplicativo (código, estilos, ícones): páginas e dados vão
 com `no-store`, e "Sair" limpa o cache do navegador e recarrega a página, então
-nenhum dado de paciente fica no aparelho depois de sair. Fica só um cookie com o
-endereço da clínica, para a tela de entrada seguinte mostrar o logo e o nome dela. Um deploy novo substitui
-esses arquivos na próxima abertura.
+nenhum dado de paciente fica no aparelho depois de sair. Ficam só dois
+cookies: o endereço da clínica, para a tela de entrada seguinte mostrar o logo e o nome
+dela, e `sidebar_state`, que diz se o menu lateral estava aberto (`true` ou `false`). Um
+deploy novo substitui esses arquivos na próxima abertura.
 
 ## Dados e privacidade
 

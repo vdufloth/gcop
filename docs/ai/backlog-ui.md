@@ -48,9 +48,10 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       (decisão de 2026-12-20; o manifesto é um só). Rever depois.
 
 ## Posicionamento e navegação
-- [ ] Navegação: barra inferior no celular, lateral no desktop; quais itens ficam na
-      barra e quais em "Mais".
-- [ ] Botão de ação principal (novo atendimento) sempre ao alcance do polegar.
+- [x] Navegação: barra inferior no celular, lateral no desktop; quais itens ficam na
+      barra e quais em "Mais" (14a).
+- [x] Botão de ação principal (novo atendimento) sempre ao alcance do polegar: o "+"
+      no meio da barra inferior (14a).
 - [ ] Tabelas largas (resumo anual, custos fixos) no celular: cartões por mês ou
       rolagem horizontal com primeira coluna fixa.
 - [ ] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
@@ -105,7 +106,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Linha do seletor de mês (setas + mês + ano) apertada a 360 px.
 - [ ] Trocar de mês pelas setas substitui a entrada do histórico (`replace`): o
       "voltar" não volta ao mês anterior. Decidir o comportamento.
-- [ ] Rótulos da barra inferior encostados uns nos outros a 360 px.
+- [x] Rótulos da barra inferior encostados uns nos outros a 360 px (14a).
 - [x] Depois de Esc em "Sair da conta?", o foco volta ao `body`: volta a "Sair"
       (`useReturnFocus`, 9.2b).
 - [ ] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
@@ -153,7 +154,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ### Toque e celular
 - [x] Áreas de toque abaixo de 44 px: campos (36 px), botões de ícone (36 px),
       interruptores, abas (29 px), fechar do diálogo (16 px) (9.2a).
-- [ ] Rótulos da barra inferior encostando um no outro em 360 px.
+- [x] Rótulos da barra inferior encostando um no outro em 360 px (14a).
 - [x] Abas de Configurações cortadas no celular, sem indicação de rolagem: rolam de
       lado com esmaecido e seta (`ScrollTabsList`, 9.2a).
 - [ ] Os três filtros de Atendimentos empilhados (~130 px): virar uma linha "Filtros"
@@ -203,12 +204,12 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ### Navegação
 - [x] O menu de telas largas tinha 10 destinos e quebrava em duas linhas: agora são
       seis e um menu "Mais" a partir de `lg`, e a barra inferior abaixo disso
-      (rodada 7.2). Continua em aberto avaliar o agrupamento (Financeiro: Resumo,
-      Relatórios, Custos fixos, Contratos) ou a navegação lateral.
+      (rodada 7.2). Desde a 14a, menu lateral em grupos a partir de `xl` e
+      barra inferior abaixo disso.
 - [ ] Avaliar promover Retornos à barra inferior do celular (hoje fica em "Mais",
       com o selo).
-- [ ] Rótulos da barra inferior encostando um no outro em 360 px ("Atendimentos" e
-      "Recebimentos").
+- [x] Rótulos da barra inferior encostando um no outro em 360 px ("Atendimentos" e
+      "Recebimentos"): Recebimentos saiu da barra (14a).
 - [x] Toasts no topo cobrem o cabeçalho e parte da navegação por alguns segundos (9.2a).
 
 ### Início e Retornos
@@ -347,8 +348,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       (a grade precisa de ~1214 px úteis).
 - [ ] Grade do Resumo mensal: em "Lucro líquido", negativos realizados em vermelho e
       previstos em cinza itálico lado a lado ficam carregados.
-- [ ] Ícones verde/vermelho do menu continuam na cor própria com o item ativo (o rótulo
-      fica roxo); avaliar se o ícone acompanha o rótulo.
+- [x] Ícones verde/vermelho do menu continuam na cor própria com o item ativo (o rótulo
+      fica roxo): no menu lateral os ícones têm a cor do rótulo; as cores ficam nas
+      folhas "Mais" e "Registrar" (14a).
 - [ ] "Detalhes" da grade: pequeno e fraco fechado (sublinhado só aberto); dar o mesmo
       peso nos dois estados.
 - [ ] Resumo mensal e Fluxo de caixa entre 1024 e 1279 px usam a apresentação do
@@ -436,3 +438,19 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
 - [ ] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde.
 - [ ] O erro do servidor continua na tela depois de corrigir o campo.
+
+## Navegação (revisão de interface da 14a, dez/2026)
+
+- [ ] Barra inferior a 320 px: "Atendimentos" encosta no "+".
+- [ ] Folha "Mais" a 320×568 e no celular deitado: nada indica que há mais itens abaixo.
+- [ ] A 1280 px com o menu aberto, as flores ficam reduzidas a uns 12 px de margem.
+- [ ] Grades de doze meses de 1280 a 1343 px: o painel encosta nos lados, mas sobra uma
+      faixa em cima.
+- [ ] Seletor de mês a 320 px: o ano aparece cortado ("202"). Anterior à 14a.
+- [ ] Resumo com "Detalhes" aberto a 1280 px rola 13 px de lado quando a barra de rolagem
+      do sistema ocupa espaço. Anterior à 14a.
+- [ ] Folha da barra inferior e histórico: recarregar com a folha aberta, ou fechá-la com
+      "voltar" e usar "avançar", deixa um passo a mais na mesma tela (com um formulário
+      preenchido, o "avançar" pergunta se é para descartar). Nada se perde.
+- [ ] Dois "voltar" muito rápidos com a folha aberta: a tela certa aparece, mas o foco
+      fica em "Mais" e não no título.

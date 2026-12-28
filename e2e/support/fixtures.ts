@@ -11,6 +11,7 @@ import {
 	type TestInfo,
 } from "@playwright/test";
 import { SUITE_PASSWORD, type SuiteUser } from "./accounts.ts";
+import { accountMenu, askToSignOut } from "./screen.ts";
 import { SUITE_NOW } from "./suite-env.ts";
 
 /*
@@ -222,17 +223,16 @@ export async function signIn(
 	await page.getByLabel("E-mail").fill(user.email);
 	await page.getByLabel("Senha").fill(password);
 	await page.getByRole("button", { name: "Entrar" }).click();
-	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+	await expect(accountMenu(page)).toBeVisible();
 }
 
 /**
- * Signs out through the header's "Sair", the only one on every layout, and
- * its confirmation. Only for a session of the test's own (`signIn`).
+ * Signs out through "Sair" in the account menu, the only one on every layout,
+ * and its confirmation. Only for a session of the test's own (`signIn`).
  *
  * Example: `await signOut(page)`.
  */
 export async function signOut(page: Page): Promise<void> {
-	await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
-	const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+	const asking = await askToSignOut(page);
 	await asking.getByRole("button", { name: "Sair", exact: true }).click();
 }

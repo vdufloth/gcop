@@ -38,6 +38,7 @@ import {
 	WIDE_PATIENT,
 } from "../support/patient-workshop-data.ts";
 import {
+	accountMenu,
 	expectTableFits,
 	figureOf,
 	loosely,
@@ -305,7 +306,7 @@ test.describe("list and search", () => {
 		// The tab names the failure, never a patient: "Paciente" is not even left.
 		await expect(page).toHaveTitle(`Página não encontrada · ${CLINIC.name} · GCOP`);
 		// The clinic's header and navigation stay.
-		await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+		await expect(accountMenu(page)).toBeVisible();
 	});
 });
 

@@ -80,7 +80,8 @@ Diferenças da proposta, todas por contraste (WCAG AA, conferido em
 
 Papel de parede refeito: pétalas em elipse em volta do miolo, folhas pontudas, as
 mesmas cores da tabela acima, 60% de opacidade, ladrilho de 180 px desenhado a 220 px.
-Fica só nas margens (de `lg` em diante) e no cabeçalho; nunca atrás do conteúdo.
+Fica só nas margens (dentro da clínica, de `xl` em diante; no login, de `lg`) e no
+cabeçalho; nunca atrás do conteúdo.
 
 Pesos: as fontes variáveis têm todos os pesos num arquivo por subconjunto; o app usa
 400 a 700 (Baloo 2 e Nunito Sans até 800 declarados).

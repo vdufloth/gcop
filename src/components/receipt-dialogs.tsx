@@ -15,6 +15,7 @@ import { ReceiptDialog } from "./receipt-dialog.tsx";
 import type { ReceiptRow } from "./receipt-list.tsx";
 import type { ReceiptTarget } from "./receipt-target.tsx";
 import { useAppointmentChoices, useClinicOptions } from "./use-clinic.ts";
+import { useFormShortcut } from "./use-form-shortcut.ts";
 import { useSaved } from "./use-saved.ts";
 
 const NEW_SOURCES: { value: ReceiptSource["of"]; label: string }[] = [
@@ -84,9 +85,9 @@ export interface ReceiptDialogs {
 /**
  * State and wiring of the receipt dialogs (new, edit, delete) for a screen
  * that lists receipts: which one is open, reloading the screen after a change,
- * the toast, and remembering the payment method. `startAdding` opens the new
- * receipt dialog right away and `onClosed` runs whenever a dialog closes (the
- * receipts list uses both for its `?new=true` shortcut).
+ * the toast, and remembering the payment method. `addRequested` opens the new
+ * receipt dialog when it is, or becomes, true and `onClosed` runs whenever a
+ * dialog closes (the receipts list uses both for its `?new=true` shortcut).
  *
  * Example: `const receipts = useReceiptDialogs(clinic);` then `<Button
  * onClick={() => receipts.add(target)}>…</Button>` and `{receipts.dialogs}`.
@@ -94,16 +95,15 @@ export interface ReceiptDialogs {
 export function useReceiptDialogs(
 	clinic: string,
 	{
-		startAdding = false,
+		addRequested = false,
 		onClosed,
-	}: { startAdding?: boolean; onClosed?: () => void } = {},
+	}: { addRequested?: boolean; onClosed?: () => void } = {},
 ): ReceiptDialogs {
 	const reload = useSaved();
 	const options = useClinicOptions();
 	const choices = useAppointmentChoices();
-	const [open, setOpen] = useState<Open>(
-		startAdding ? { kind: "new", target: undefined } : null,
-	);
+	const [open, setOpen] = useState<Open>(null);
+	useFormShortcut(addRequested, () => setOpen({ kind: "new", target: undefined }));
 
 	const revenues = useOtherRevenueDialogs(clinic, { onClosed });
 

@@ -42,7 +42,7 @@ Comum a todas as telas (fase 9.2a):
   controles com pelo menos 44 px de altura (botões de ícone também de largura);
   interruptores com área de toque maior que o desenho.
 - **Avisos (toasts):** embaixo, acima da barra inferior e da área segura, no celular e
-  no tablet; no canto inferior direito a partir de `lg`. Nunca cobrem o cabeçalho.
+  no tablet; no canto inferior direito a partir de `xl`. Nunca cobrem o cabeçalho.
 - **Diálogos de formulário:** os campos rolam e os botões ficam fixos embaixo, à
   vista mesmo em 360×640; o X de fechar tem 44 px no celular.
 - **Abas** (Configurações, Retornos): uma linha só, que rola de lado no celular, com
@@ -66,7 +66,7 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
   que leva o foco ao conteúdo (`<main id="conteudo">`), depois do cabeçalho e do menu.
 - **Foco ao abrir um diálogo:** no primeiro campo (no celular, no próprio diálogo,
   sem abrir o teclado); confirmação e aviso abrem em "Cancelar"/"Fechar".
-- **Foco ao trocar de tela:** no título da tela nova (também vindo da folha "Mais");
+- **Foco ao trocar de tela:** no título da tela nova (também vindo das folhas "Mais" e "Registrar");
   setas de mês e filtros não mexem no foco.
 - **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
   foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela.
@@ -80,15 +80,21 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 - **Tabelas** têm legenda (visível ou só para leitor de tela) e cabeçalhos com
   `scope`; o selo "Inativo" fica ao lado do título, fora do nome dele.
 
-## Cabeçalho
+## Cabeçalho e conta
 
-Em toda tela da clínica (`routes/$clinic/route.tsx`): o logo da clínica (até 32 px de
-altura, `alt` com o nome, sobre uma placa clara) com o nome ao lado, em qualquer
-largura, e "Sair", o único da tela em qualquer largura, que pergunta "Sair da conta?"
-antes. Sem logo, ou se a imagem falhar, só o nome. O cabeçalho é a faixa do tema (a
-cor clara do tema sobre as flores); a navegação de cima é branca, com o item atual na
-cor do tema; o conteúdo fica num painel branco (no computador, com as flores nas
-margens). Cabeçalho e navegação não vão para o papel (`print:hidden`).
+Abaixo de `xl` (1280 px), toda tela da clínica (`routes/$clinic/route.tsx`) tem um
+cabeçalho: o logo da clínica (até 32 px de altura, `alt` com o nome, sobre uma placa
+clara) com o nome ao lado e, à direita, o círculo com as iniciais de quem entrou. Sem
+logo, ou se a imagem falhar, só o nome. O cabeçalho é a faixa do tema (a cor clara do
+tema sobre as flores). De `xl` para cima não há cabeçalho: o logo e o nome ficam no
+alto do menu lateral (um logo largo vai acima do nome), e as iniciais, com o nome da
+pessoa, no pé dele. O conteúdo fica
+num painel branco (com o menu lateral, há flores nas margens).
+
+As iniciais abrem o **menu da conta** (`components/account-menu.tsx`): "Minha conta" e
+"Sair", o único da tela em qualquer largura, que pergunta "Sair da conta?" antes; Esc
+na pergunta devolve o foco às iniciais. Cabeçalho e menus não vão para o papel
+(`print:hidden`).
 
 ## Login
 
@@ -106,24 +112,42 @@ sessão, vai direto à página pedida.
 
 ## Navegação
 
-Definida em `src/components/clinic-nav.tsx`, na ordem de uso: Início, Atendimentos,
-Recebimentos, Despesas, Pacientes, Resumo mensal, Fluxo de caixa,
-Notas fiscais, Retornos, Relatórios (o relatório do parceiro), Configurações, Minha conta.
-Recebimentos tem o ícone de mais em verde e Despesas o de menos em vermelho
-(tokens `text-status-paid-foreground` e `text-urgency-overdue`, `MONEY_IN` /
-`MONEY_OUT`), em todo menu, ativos ou não. Abaixo de `lg` (1024 px), celular e tablet em
-pé: barra inferior com os quatro primeiros (Início, Atendimentos, Recebimentos,
-Despesas) e o botão "Mais", que abre uma folha com
-os demais, na mesma ordem, e "Instalar app" (quando o aparelho permite; ver "Minha
-conta"); "Sair" fica só no cabeçalho, e a folha abre com o foco no X de fechar (Esc devolve o
-foco a "Mais"). De `lg` para cima: uma linha abaixo do
-cabeçalho com os seis primeiros destinos (sete a partir de `xl`, 1280 px: Fluxo de
-caixa entra na linha) e o menu "Mais" com os outros; a
-linha não quebra nem rola de lado, com ou sem o selo. "Retornos" leva o selo com a
-quantidade de atrasados, e "Mais" também, onde Retornos estiver nele (na folha do
-celular e no menu do computador); o número vem
-com a casca da clínica, já no HTML do servidor. Uma tela nova acrescenta sua linha na
-lista de destinos.
+A lista de destinos é uma só, `NAV` em `src/components/clinic-nav.tsx`; uma tela nova
+acrescenta sua linha nela.
+
+**De `xl` (1280 px) para cima: menu lateral** (`components/clinic-sidebar.tsx`), com a
+tela aberta marcada na cor clara do tema:
+
+- sem título: Início, Atendimentos, Pacientes, Retornos;
+- Dinheiro: Recebimentos, Despesas, Notas fiscais, Fluxo de caixa;
+- Análise: Resumo mensal, Relatórios (o relatório do parceiro);
+- no pé: Configurações e o menu da conta.
+
+O botão no alto (ou Ctrl+B) recolhe o menu a uma coluna de ícones, com o nome de cada
+um ao passar o mouse; o aparelho lembra a escolha por uma semana. As grades de doze
+meses (Resumo mensal e Fluxo de caixa) abrem sempre com os ícones, porque precisam da
+largura; abrir ou recolher o menu ali vale só até trocar de tela e não muda a escolha
+lembrada para as outras.
+
+**Abaixo de `xl`, celular e tablet: barra inferior** (`components/clinic-bottom-nav.tsx`)
+com Início, Atendimentos, "+", Pacientes e "Mais".
+
+- **"+" (Registrar)** (`components/register-sheet.tsx`) abre uma folha com Novo
+  atendimento, Recebimento, Despesa e Paciente. O primeiro é uma tela; os outros abrem
+  o formulário na lista correspondente (`?new=true`). Já estando na lista, o formulário
+  abre sobre ela, com o mês e os filtros mantidos. Fechar o formulário tira o parâmetro
+  do endereço.
+- **"Mais"** abre uma folha com os demais destinos, na ordem da lista, e "Instalar app"
+  (quando o aparelho permite; ver "Minha conta"). Nela, Recebimentos tem o ícone de mais
+  em verde e Despesas o de menos em vermelho (`MONEY_IN` / `MONEY_OUT`).
+  Nas telas que ficam nela, "Mais" aparece marcado como a tela aberta.
+- As duas folhas abrem com o foco no X de fechar; Esc devolve o foco ao botão. O
+  "voltar" do aparelho ou do navegador fecha a folha e continua na mesma tela.
+
+"Retornos" leva o selo com a quantidade de atrasados, e "Mais" também (ali, "99+" acima
+de 99, com o número exato para o leitor de tela); no menu
+recolhido, um ponto vermelho sobre o ícone. O número vem com a casca da clínica, já no
+HTML do servidor.
 
 Endereço que não existe dentro da clínica, ou registro excluído, mostra "Página não
 encontrada" sem perder o cabeçalho e a navegação: `notFoundComponent` da rota `$clinic`
@@ -209,7 +233,8 @@ ou pagador, data e procedimento, forma de pagamento em linha própria,
 comissão, observações). Como em Atendimentos, o mês vem inteiro e a lista
 mostra 50 por vez, com rolagem infinita e "Mostrar mais"; totais do mês (recebido e
 comissão, com o link "Resumo do mês" para onde está o lucro) e o total por forma de pagamento;
-filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=appointment|other`). "Registrar recebimento"
+filtros por nome e por forma de pagamento, no navegador, e por origem (`?source=appointment|other`). `?new=true` abre "Registrar
+recebimento", ao chegar ou já estando na tela, e sai do endereço ao fechar. "Registrar recebimento"
 (`components/receipt-dialog.tsx` + `receipt-target.tsx`, abertos por
 `useReceiptDialogs`, também no detalhe do atendimento): escolhe um atendimento com
 saldo, de qualquer mês, buscando por paciente; o valor sugerido é o saldo,
@@ -258,9 +283,11 @@ paciente já vem fixo; a partir do atendimento os atalhos de meses contam da dat
 atendimento ("a partir do atendimento"), nos outros casos de hoje.
 
 O menu mostra a quantidade de retornos atrasados ao lado de "Retornos" (e em "Mais",
-abaixo de `lg`); ver "Navegação".
+abaixo de `xl`); ver "Navegação".
 
 ## 5. Pacientes
+- `?new=true` abre "Novo paciente", ao chegar ou já estando na lista, e sai do endereço
+  ao fechar.
 - Lista: busca pelo nome do paciente ou do responsável, ignorando maiúsculas e
   acentos, em páginas de 50 vindas do servidor (paginação por cursor, na ordem do
   nome): a página seguinte chega ao rolar até o fim ou em "Mostrar mais" e entra
@@ -360,7 +387,7 @@ assim"; trocar a origem com algo digitado pergunta antes. Os diálogos são de
 em `?month=` (`MonthPicker`; sem o parâmetro, o mês atual), filtros na URL:
 `?category=` (categoria do plano de contas, `CategorySelect` agrupado por grupo) e
 `?status=` (`due` a pagar, `overdue` vencida, `paid` paga). `?new=true` abre "Nova
-despesa". `?basis=cash` (os links do fluxo de caixa) lista o mês como o fluxo de caixa
+despesa", ao chegar ou já estando na tela, e sai do endereço ao fechar. `?basis=cash` (os links do fluxo de caixa) lista o mês como o fluxo de caixa
 o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com um aviso e
 "Ver as que vencem no mês" para voltar ao normal.
 
@@ -386,8 +413,7 @@ o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com
 Os diálogos são abertos por `useExpenseDialogs` (`-expense-dialogs.tsx`).
 
 ## 7b. Fluxo de caixa
-`/$clinic/fluxo-de-caixa` ("Fluxo de caixa", na linha do menu a partir de `xl`;
-painel largo, `staticData.widePanel`). Ano em `?year=` (`YearPicker`),
+`/$clinic/fluxo-de-caixa` ("Fluxo de caixa"; painel largo e menu em ícones, `staticData.widePanel`). Ano em `?year=` (`YearPicker`),
 `?month=` abre naquele mês (e no ano dele) e `?view=all` mostra "Geral". O endereço
 antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 
@@ -462,7 +488,7 @@ Os cartões do Início levam ao detalhe do mês corrente e mostram os mesmos nú
 centavo (mesmo cálculo: `monthlySummary`).
 
 ## 9. Relatório do parceiro
-`/$clinic/relatorios/parceiro` ("Relatórios", em "Mais"; também se chega pelo "Repasse
+`/$clinic/relatorios/parceiro` ("Relatórios"; também se chega pelo "Repasse
 por parceiro" do Resumo do mês). O endereço guarda o mês
 (`?month=`, de 2000-01 a 2099-12; fora disso, o mês atual), o parceiro
 (`?partner=<id>`, nunca o nome) e, só junto com um parceiro, `?names=initials`
@@ -538,7 +564,7 @@ arquivo acima de 15 MB ou que não é imagem é recusado sem enviar. O servidor 
 tudo de novo (até 1 MB e 2000 px de lado) e responde a mensagem em português.
 
 ## 11. Minha conta
-`/$clinic/conta` ("Minha conta", em "Mais" no celular e no computador; também pelo
+`/$clinic/conta` ("Minha conta", no menu da conta e, no celular, também em "Mais"; também pelo
 link da aba Usuários de Configurações). É da pessoa, não da clínica, mas fica no
 layout da clínica porque não há outra área com login. Mostra nome, e-mail e papel
 (somente leitura) e o formulário "Alterar senha" (`-password-form.tsx`): senha atual,

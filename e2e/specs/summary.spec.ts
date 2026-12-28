@@ -16,6 +16,7 @@ import { CLINIC, CURRENT_MONTH, CURRENT_YEAR, PARTNERS } from "../model/dataset.
 import { brl, monthName, plain } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
+	accountMenu,
 	expectInsidePanel,
 	figureOf,
 	lineOf,
@@ -410,7 +411,7 @@ test.describe("month range", () => {
 				page.getByRole("heading", { name: "Página não encontrada" }),
 			).toBeVisible();
 			await expect(page.getByRole("link", { name: "Voltar ao início" })).toBeVisible();
-			await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+			await expect(accountMenu(page)).toBeVisible();
 		});
 	}
 

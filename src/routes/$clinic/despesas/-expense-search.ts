@@ -1,4 +1,5 @@
 import { monthFromSearch } from "../../../components/month-search.ts";
+import { newFromSearch } from "../../../components/use-form-shortcut.ts";
 import type { YearMonth } from "../../../core/domain/dates.ts";
 import type { ExpenseStatus } from "../../../core/domain/expense.ts";
 
@@ -38,7 +39,7 @@ export function expensesSearch(search: Record<string, unknown>): ExpensesSearch 
 		month: monthFromSearch(search),
 		category,
 		status,
-		new: search.new === true || search.new === "true" || undefined,
+		new: newFromSearch(search),
 		basis: search.basis === "cash" ? "cash" : undefined,
 	};
 }

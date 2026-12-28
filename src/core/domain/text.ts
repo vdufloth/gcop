@@ -45,6 +45,18 @@ export function compareNames(a: string, b: string): number {
 }
 
 /**
+ * The two letters that stand for a user in the account menu: the first of the
+ * first name and of the last one; a single name gives one letter.
+ *
+ * Example: `avatarInitials("Usuária de Teste")` → `"UT"`.
+ */
+export function avatarInitials(name: string): string {
+	const words = name.trim().split(/\s+/);
+	const ends = words.length > 1 ? [words[0], words.at(-1)] : words;
+	return ends.map((word) => [...(word ?? "")][0]?.toUpperCase() ?? "").join("");
+}
+
+/**
  * A count with its noun in the right number, as Portuguese writes it: only 1
  * is singular ("0 atendimentos", "1 atendimento", "2 atendimentos").
  *

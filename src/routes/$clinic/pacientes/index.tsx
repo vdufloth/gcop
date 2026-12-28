@@ -12,13 +12,26 @@ import { Input } from "../../../components/ui/input.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
+import {
+	newFromSearch,
+	useFormShortcut,
+	useNewRequested,
+} from "../../../components/use-form-shortcut.ts";
 import { counted } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
 import { PatientRows } from "./-patient-rows.tsx";
 import { usePatientSearch } from "./-patient-search.ts";
 
+interface PatientsSearch {
+	/** Opens the "novo paciente" dialog (the "+" of the bottom bar). */
+	new?: boolean;
+}
+
 export const Route = createFileRoute("/$clinic/pacientes/")({
+	validateSearch: (search: Record<string, unknown>): PatientsSearch => ({
+		new: newFromSearch(search),
+	}),
 	// The first page of active patients. Searches and the next pages run from
 	// the page itself (`usePatientSearch`), so no name ever goes to the address.
 	loader: ({ params }) =>
@@ -32,13 +45,28 @@ function Patients() {
 	const navigate = useNavigate();
 	const list = usePatientSearch(clinic, Route.useLoaderData());
 	const { today } = useClinicOptions();
+	const newRequested = useNewRequested();
 	const [creating, setCreating] = useState(false);
+	useFormShortcut(newRequested, () => setCreating(true));
 	const searching = list.criteria.query !== "";
 
 	function search(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
 		void list.search({ query });
+	}
+
+	function changeCreating(open: boolean) {
+		setCreating(open);
+		// Drops `?new=true`, so a reload does not open the dialog again.
+		if (!open && newRequested) {
+			void navigate({
+				to: "/$clinic/pacientes",
+				params: { clinic },
+				search: {},
+				replace: true,
+			});
+		}
 	}
 
 	/** Stays on the list: the next patient is usually registered right after. */
@@ -115,7 +143,7 @@ function Patients() {
 			<PatientDialog
 				clinic={clinic}
 				open={creating}
-				onOpenChange={setCreating}
+				onOpenChange={changeCreating}
 				onSaved={created}
 			/>
 		</section>

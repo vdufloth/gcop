@@ -40,6 +40,8 @@ commit.
 | 13c | Telas e endereços de Lançamentos passam a Atendimentos; `/lancamentos/...` redireciona | feito |
 | 13d | Notas fiscais (`invoices`): Faturamento e imposto pela data de emissão, "notas a emitir"; imposto no mês seguinte no fluxo de caixa; `scripts/verify-revenue-migration.ts` confere os meses antes do deploy | feito |
 | 13e | Código e banco: `entry` → `appointment` (migration `0010_appointments`, só nomes) | feito |
+| 14a | Navegação de aplicativo: menu lateral em grupos a partir de 1280 px (recolhe a ícones), barra inferior com "+" (Registrar) abaixo disso, menu da conta; `?new=true` abre o formulário em Recebimentos, Despesas e Pacientes também já estando na tela | feito |
+| 14b | Início novo (desenho G): quatro indicadores iguais, próximos atendimentos e cobranças em aberto | pendente |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja

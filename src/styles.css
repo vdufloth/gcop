@@ -147,14 +147,15 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.9rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.871 0.006 286.286);
+  /* The sidebar of wide screens: the theme's own colours, on white. */
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 /*
@@ -378,11 +379,12 @@ body {
  * The theme's frame (routes/$clinic/route.tsx and routes/login.tsx). Content
  * always sits on white; the flowers appear only around it:
  *
- * - `.app-backdrop`, the page: white on phones and tablets; from `lg`, the
- *   theme's muted tint with the flower wallpaper in the margins, around the
- *   white panel of the content (`.app-panel`);
- * - `.app-band`, the header (and the login's top band on phones): the
- *   secondary tint at 70% over the flowers, on every width.
+ * - `.app-backdrop`, the page: white below `xl`; from there (with the
+ *   sidebar), the theme's muted tint with the flower wallpaper in the margins,
+ *   around the white panel of the content (`.app-panel`);
+ * - `.app-backdrop-quiet` and `.app-card`, the same for the login, from `lg`;
+ * - `.app-band`, the header below `xl` (and the login's top band): the
+ *   secondary tint at 70% over the flowers.
  *
  * Neither goes to paper, and with reduced transparency the band is a plain tint.
  */
@@ -398,14 +400,10 @@ body {
     background-size: auto, 220px 220px;
   }
   @media (min-width: 64rem) {
-    .app-backdrop {
-      background-color: var(--muted);
-      background-image: var(--wallpaper);
-      background-size: 220px 220px;
-    }
     /* The login: a small card amid the whole screen of flowers, so they are
        fainter and larger there. */
     .app-backdrop-quiet {
+      background-color: var(--muted);
       background-image:
         linear-gradient(
           color-mix(in oklch, var(--muted) 55%, transparent),
@@ -413,6 +411,18 @@ body {
         ),
         var(--wallpaper);
       background-size: auto, 300px 300px;
+    }
+    .app-card {
+      background-color: var(--card);
+      border-radius: 1.4rem;
+      box-shadow: var(--shadow-panel);
+    }
+  }
+  @media (min-width: 80rem) {
+    .app-backdrop {
+      background-color: var(--muted);
+      background-image: var(--wallpaper);
+      background-size: 220px 220px;
     }
     .app-panel {
       background-color: var(--card);
@@ -425,14 +435,17 @@ body {
       background-image: none;
       background-color: var(--secondary);
     }
-    .app-backdrop {
+    .app-backdrop,
+    .app-backdrop-quiet {
       background-image: none;
     }
   }
   @media print {
     .app-band,
     .app-backdrop,
-    .app-panel {
+    .app-backdrop-quiet,
+    .app-panel,
+    .app-card {
       background: none;
       box-shadow: none;
       border-radius: 0;
@@ -449,16 +462,27 @@ body {
 }
 
 /*
- * Toasts (routes/$clinic/route.tsx): on phones and tablets they sit above the
- * bottom menu bar and the home indicator; from `lg` on there is no bar.
+ * Toasts (routes/$clinic/route.tsx): below `xl` they sit above the
+ * bottom menu bar and the home indicator; from there on there is no bar.
  */
 :root {
-  --toast-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  --toast-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   :root {
     --toast-bottom: 1.5rem;
+  }
+}
+
+/*
+ * While the bottom bar is there, what gets the focus stops above it, by the
+ * same distance, instead of behind it. Only then: not on the login, nor from
+ * `xl` on.
+ */
+@media (max-width: 79.99rem) {
+  html:has(.app-bottom-bar) {
+    scroll-padding-bottom: var(--toast-bottom);
   }
 }
 

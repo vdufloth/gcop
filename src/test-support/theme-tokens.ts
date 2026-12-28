@@ -38,10 +38,15 @@ export function themeTokens(theme: ClinicTheme): Map<string, string> {
 	]);
 }
 
-/** A colour token of the theme, as linear sRGB; throws when it is missing. */
+/**
+ * A colour token of the theme, as linear sRGB; throws when it is missing. A
+ * token that repeats another (`--sidebar: var(--card)`) is followed.
+ */
 export function themeColor(tokens: Map<string, string>, name: string): LinearRgb {
 	const value = tokens.get(name);
 	if (value === undefined) throw new Error(`token ${name} is missing`);
+	const [, repeated] = /^var\((--[\w-]+)\)$/.exec(value) ?? [];
+	if (repeated !== undefined) return themeColor(tokens, repeated);
 	return parseColor(value);
 }
 
@@ -141,6 +146,22 @@ export function themeContrastPairs(theme: ClinicTheme): ContrastPair[] {
 	);
 	add("input outline on card", color("--input"), color("--card"), 3);
 	add("input outline on background", color("--input"), color("--background"), 3);
+	for (const surface of ["--sidebar", "--sidebar-accent"]) {
+		for (const text of [
+			"--sidebar-foreground",
+			"--sidebar-accent-foreground",
+			"--muted-foreground",
+		]) {
+			add(`${text} on ${surface}`, color(text), color(surface), 4.5);
+		}
+		add(`--sidebar-ring on ${surface}`, color("--sidebar-ring"), color(surface), 3);
+	}
+	add(
+		"--sidebar-primary-foreground on --sidebar-primary",
+		color("--sidebar-primary-foreground"),
+		color("--sidebar-primary"),
+		4.5,
+	);
 	add("foreground on header", color("--foreground"), band.plain, 4.5);
 	// The login's subtitle ("Entrar no GCOP") sits on the band.
 	add("muted-foreground on header", color("--muted-foreground"), band.plain, 4.5);

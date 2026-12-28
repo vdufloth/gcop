@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareNames, counted, searchKey } from "./text.ts";
+import { avatarInitials, compareNames, counted, searchKey } from "./text.ts";
 
 describe("searchKey", () => {
 	it("ignores case, accents, punctuation and extra spaces", () => {
@@ -30,5 +30,17 @@ describe("counted", () => {
 		expect(counted(1, "atendimento", "atendimentos")).toBe("1 atendimento");
 		expect(counted(0, "atendimento", "atendimentos")).toBe("0 atendimentos");
 		expect(counted(2, "retorno", "retornos")).toBe("2 retornos");
+	});
+});
+
+describe("avatarInitials", () => {
+	it("takes the first and the last name", () => {
+		expect(avatarInitials("Usuária Teste")).toBe("UT");
+		expect(avatarInitials("  élida da  silva exemplo ")).toBe("ÉE");
+	});
+
+	it("takes one letter of a single name, and none of an empty one", () => {
+		expect(avatarInitials("Teste")).toBe("T");
+		expect(avatarInitials(" ")).toBe("");
 	});
 });

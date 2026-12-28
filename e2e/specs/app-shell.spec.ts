@@ -2,7 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { CLINIC } from "../model/dataset.ts";
 import { MAIN_USER, SUITE_PASSWORD } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { clinicPath, expectMonth, monthField, openScreen } from "../support/screen.ts";
+import {
+	accountMenu,
+	clinicPath,
+	expectMonth,
+	monthField,
+	openScreen,
+} from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 import { suiteBaseUrl } from "../support/suite-env.ts";
 
@@ -148,7 +154,8 @@ test("on a phone fields are 16 px (no zoom on iOS) and controls are 44 px tall @
 		search,
 		page.getByRole("button", { name: "Buscar" }),
 		page.getByRole("button", { name: "Novo paciente" }),
-		page.getByRole("banner").getByRole("button", { name: "Sair" }),
+		accountMenu(page),
+		page.getByRole("button", { name: "Registrar", exact: true }),
 	]) {
 		const box = await control.boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

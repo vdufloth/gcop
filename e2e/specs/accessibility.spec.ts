@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { CLINIC, CURRENT_MONTH, PARTNERS } from "../model/dataset.ts";
 import { axeViolations } from "../support/axe.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { recordRows } from "../support/screen.ts";
+import { accountMenu, askToSignOut, recordRows } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 
@@ -150,8 +150,11 @@ test.describe("axe", () => {
 		expect(await axeViolations(page), "Recebi").toEqual([]);
 		await page.keyboard.press("Escape");
 
-		await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
-		await expect(page.getByRole("dialog", { name: "Sair da conta?" })).toBeVisible();
+		await accountMenu(page).click();
+		await expect(page.getByRole("menuitem", { name: "Minha conta" })).toBeVisible();
+		expect(await axeViolations(page, "[role=menu]"), "account menu").toEqual([]);
+		await page.keyboard.press("Escape");
+		await askToSignOut(page);
 		expect(await axeViolations(page), "Sair da conta?").toEqual([]);
 		await page.keyboard.press("Escape");
 
@@ -159,6 +162,11 @@ test.describe("axe", () => {
 			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
 			await expect(page.getByRole("dialog", { name: "Mais" })).toBeVisible();
 			expect(await axeViolations(page), "Mais").toEqual([]);
+			await page.keyboard.press("Escape");
+			await expect(page.getByRole("dialog")).toHaveCount(0);
+			await mainMenu(page).getByRole("button", { name: "Registrar" }).click();
+			await expect(page.getByRole("dialog", { name: "Registrar" })).toBeVisible();
+			expect(await axeViolations(page), "Registrar").toEqual([]);
 			await page.keyboard.press("Escape");
 		}
 
@@ -241,16 +249,14 @@ test.describe("landmarks and skip link", () => {
 });
 
 test.describe("focus after a dialog", () => {
-	test("Escape on 'Sair da conta?' gives focus back to 'Sair' @phone", async ({
+	test("Escape on 'Sair da conta?' gives focus back to the account menu @phone", async ({
 		page,
 	}) => {
 		await page.goto(HOME);
-		const signOut = page.getByRole("banner").getByRole("button", { name: "Sair" });
-		await signOut.click();
-		await expect(page.getByRole("dialog", { name: "Sair da conta?" })).toBeVisible();
+		await askToSignOut(page);
 		await page.keyboard.press("Escape");
 		await expect(page.getByRole("dialog")).toHaveCount(0);
-		await expect(signOut).toBeFocused();
+		await expect(accountMenu(page)).toBeFocused();
 	});
 
 	test("Cancelar and the X give focus back to the button that opened the form", async ({
@@ -288,21 +294,26 @@ test.describe("focus after a dialog", () => {
 		await expect(notice).toBeHidden();
 		await expect(remove).toBeFocused();
 
-		await page.getByRole("banner").getByRole("button", { name: "Sair" }).click();
-		const asking = page.getByRole("dialog", { name: "Sair da conta?" });
+		const asking = await askToSignOut(page);
 		await expect(asking).toHaveAccessibleDescription(/entre de novo/);
 		await expect(asking.getByRole("button", { name: "Cancelar" })).toBeFocused();
 		await page.keyboard.press("Escape");
 	});
 
-	test("the 'Mais' sheet gives focus back to 'Mais' @phone-only", async ({ page }) => {
+	test("the sheets of the bottom bar give focus back to their buttons @phone-only", async ({
+		page,
+	}) => {
 		await page.goto(HOME);
-		const more = mainMenu(page).getByRole("button", { name: /^Mais/ });
-		await more.click();
-		await expect(page.getByRole("dialog", { name: "Mais" })).toBeVisible();
-		await page.keyboard.press("Escape");
-		await expect(page.getByRole("dialog")).toHaveCount(0);
-		await expect(more).toBeFocused();
+		for (const name of ["Mais", "Registrar"]) {
+			const opener = mainMenu(page).getByRole("button", {
+				name: new RegExp(`^${name}`),
+			});
+			await opener.click();
+			await expect(page.getByRole("dialog", { name })).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(page.getByRole("dialog")).toHaveCount(0);
+			await expect(opener).toBeFocused();
+		}
 	});
 });
 
@@ -332,20 +343,20 @@ test.describe("where focus starts", () => {
 			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
 			await page
 				.getByRole("dialog", { name: "Mais" })
-				.getByRole("link", { name: "Pacientes" })
+				.getByRole("link", { name: "Despesas" })
 				.click();
 			await expect(
-				page.getByRole("heading", { name: "Pacientes", level: 1 }),
+				page.getByRole("heading", { name: "Despesas", level: 1 }),
 			).toBeFocused();
 		} else {
 			await mainMenu(page).getByRole("link", { name: "Recebimentos" }).click();
 			await expect(
 				page.getByRole("heading", { name: "Recebimentos", level: 1 }),
 			).toBeFocused();
-			await mainMenu(page).getByRole("button", { name: /^Mais/ }).click();
-			await page.getByRole("menuitem", { name: /^Retornos/ }).click();
+			await accountMenu(page).click();
+			await page.getByRole("menuitem", { name: "Minha conta" }).click();
 			await expect(
-				page.getByRole("heading", { name: "Retornos", level: 1 }),
+				page.getByRole("heading", { name: "Minha conta", level: 1 }),
 			).toBeFocused();
 		}
 

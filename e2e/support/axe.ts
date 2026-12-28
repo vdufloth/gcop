@@ -12,13 +12,18 @@ import type { Page } from "@playwright/test";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 const FAILING_IMPACTS = ["moderate", "serious", "critical"];
 
-/** The violations on the page as it is now, one line each (rule, impact, where). */
-export async function axeViolations(page: Page): Promise<string[]> {
+/**
+ * The violations on the page as it is now, one line each (rule, impact, where).
+ * `within` narrows it to a selector: an open menu hides the rest of the page
+ * from screen readers, landmarks and heading included.
+ */
+export async function axeViolations(page: Page, within?: string): Promise<string[]> {
 	// A dialog still fading in would be measured half transparent.
 	await page.waitForFunction(() =>
 		document.getAnimations().every((animation) => animation.playState !== "running"),
 	);
-	const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+	const builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
+	const result = await (within ? builder.include(within) : builder).analyze();
 	return result.violations
 		.filter((violation) => FAILING_IMPACTS.includes(violation.impact ?? ""))
 		.map(

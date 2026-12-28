@@ -78,11 +78,11 @@ function Login() {
 	}
 
 	return (
-		<div className="app-backdrop app-backdrop-quiet flex min-h-dvh flex-col">
+		<div className="app-backdrop-quiet flex min-h-dvh flex-col">
 			{/* One card: the theme's band with who the login is for, then the form.
 			    Phones: the whole screen, the band on top; wide screens: a card in
 			    the middle of the flowers. */}
-			<main className="app-panel flex w-full flex-1 flex-col lg:mx-auto lg:my-auto lg:max-w-md lg:flex-none lg:overflow-hidden">
+			<main className="app-card flex w-full flex-1 flex-col lg:mx-auto lg:my-auto lg:max-w-md lg:flex-none lg:overflow-hidden">
 				<div className="app-band border-b pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[calc(1.5rem+env(safe-area-inset-right))] pb-5 pl-[calc(1.5rem+env(safe-area-inset-left))] lg:px-10 lg:pt-8">
 					<LoginBrand branding={branding ?? null} />
 				</div>

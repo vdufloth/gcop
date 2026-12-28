@@ -9,6 +9,7 @@ import { publicLogoPath } from "../core/domain/logo.ts";
 import { listUserClinics, signInLanding } from "../core/use-cases/clinic-access.ts";
 import { loginBranding } from "../core/use-cases/clinic-branding.ts";
 import { getClinicLogoToken } from "../core/use-cases/clinic-logo.ts";
+import { getOwnAccount } from "../core/use-cases/clinic-settings.ts";
 import { countOverdueFollowUps } from "../core/use-cases/follow-ups.ts";
 import { listPartners } from "../core/use-cases/partners.ts";
 import { listPayers } from "../core/use-cases/payers.ts";
@@ -20,6 +21,7 @@ import { withClinic } from "./clinic-middleware.ts";
 import { readLastClinic, rememberLastClinic } from "./last-clinic.ts";
 import { takePublicRequest } from "./public-request-limit.ts";
 import { currentUser, repositories } from "./session.ts";
+import { readSidebarOpen } from "./sidebar-state.ts";
 
 /**
  * Where "/" should send the visitor: their clinic, or the login page. Outside
@@ -104,9 +106,10 @@ export const getClinicShell = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		const repos = repositories();
-		const [logoToken, overdueFollowUps] = await Promise.all([
+		const [logoToken, overdueFollowUps, account] = await Promise.all([
 			getClinicLogoToken(repos, context),
 			countOverdueFollowUps(repos, context),
+			getOwnAccount(repos, context),
 		]);
 		return {
 			clinic: {
@@ -120,6 +123,10 @@ export const getClinicShell = createServerFn({ method: "GET" })
 			role: context.role,
 			/** Names what this user keeps on the device (see `lib/device-choices.ts`). */
 			userId: context.userId,
+			/** Who is signed in, for the account menu. */
+			userName: account.name,
+			/** How this device left the sidebar: already right in the server's HTML. */
+			sidebarOpen: readSidebarOpen(),
 			/**
 			 * The number on the menu's "Retornos" badge. The shell is read on every
 			 * navigation and reload, so the badge follows what was just saved and is

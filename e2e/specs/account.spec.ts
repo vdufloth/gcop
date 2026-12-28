@@ -7,7 +7,7 @@ import {
 } from "../support/account-users.ts";
 import { SUITE_PASSWORD, type SuiteUser } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, openScreen } from "../support/screen.ts";
+import { accountMenu, figureOf, openScreen } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 
 /*
@@ -22,7 +22,7 @@ const REFUSED_SIGN_IN = /HTTP 401: POST .*\/api\/auth\/sign-in\/email/;
 const WRONG_PASSWORD = "senha-errada-123";
 
 function signedInMark(page: Page): Locator {
-	return page.getByRole("button", { name: "Sair" }).first();
+	return accountMenu(page);
 }
 
 async function fillSignIn(

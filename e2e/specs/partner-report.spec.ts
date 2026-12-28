@@ -19,7 +19,7 @@ import {
 	STATEMENTS,
 	statementHeading,
 } from "../support/partner-report-screen.ts";
-import { figureOf } from "../support/screen.ts";
+import { accountMenu, figureOf } from "../support/screen.ts";
 
 /*
  * Relatório do parceiro, read-only on "exemplo": every figure comes from the
@@ -246,7 +246,7 @@ test("statement: a partner id that is not of the clinic is not found", async ({
 		page.getByRole("heading", { name: "Página não encontrada" }),
 	).toBeVisible();
 	// The clinic's header and navigation stay.
-	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+	await expect(accountMenu(page)).toBeVisible();
 });
 
 const FULL_NAMES = [...new Set(PATIENTS.map((patient) => patient.name))];
@@ -363,7 +363,8 @@ test("print: on paper the app's chrome is gone and the total comes first @phone"
 	await openStatement(page, "A", "2027-03");
 	await page.emulateMedia({ media: "print" });
 	for (const name of [
-		"Sair",
+		"minha conta e sair",
+		"Registrar",
 		"Compartilhar",
 		"Imprimir / salvar PDF",
 		"Mês anterior",

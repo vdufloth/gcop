@@ -3,7 +3,7 @@ import { APP_ICON_VERSION } from "../../src/lib/app-icons.ts";
 import { CLINIC } from "../model/dataset.ts";
 import { MAIN_USER } from "../support/accounts.ts";
 import { expect, signIn, signOut, test } from "../support/fixtures.ts";
-import { clinicPath, openScreen } from "../support/screen.ts";
+import { accountMenu, clinicPath, openScreen } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 
 /*
@@ -196,14 +196,14 @@ test("moving between screens without connection keeps the menu and retries when 
 	const menu = page.getByRole("navigation", { name: "Navegação principal" });
 
 	await context.setOffline(true);
-	await menu.getByRole("link", { name: "Despesas" }).click();
+	await menu.getByRole("link", { name: "Pacientes" }).click();
 	await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
 	await expect(menu.getByRole("link", { name: "Atendimentos" })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Sair" }).first()).toBeVisible();
+	await expect(accountMenu(page)).toBeVisible();
 
 	// Back online, the screen loads by itself.
 	await context.setOffline(false);
-	await expect(page.getByRole("heading", { name: "Despesas" }).first()).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Pacientes" }).first()).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Sem conexão" })).toHaveCount(0);
 });
 

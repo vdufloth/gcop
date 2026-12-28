@@ -8,6 +8,7 @@ import {
 import { FormField } from "../../../components/form-field.tsx";
 import { clampMonth } from "../../../components/month-search.ts";
 import { MonthSelect } from "../../../components/month-select.tsx";
+import { useFormShortcut } from "../../../components/use-form-shortcut.ts";
 import { useSaved } from "../../../components/use-saved.ts";
 import {
 	addMonths,
@@ -48,6 +49,8 @@ interface Shared {
 	today: IsoDate;
 	/** The month shown: a new expense falls due on its first day, or today in it. */
 	month: YearMonth;
+	/** Opens the new expense dialog when it is, or becomes, true (`?new=true`). */
+	addRequested?: boolean;
 	onClosed?: () => void;
 }
 
@@ -61,12 +64,14 @@ interface Shared {
 export function useExpenseDialogs(shared: Shared): ExpenseDialogs {
 	const saved = useSaved();
 	const [open, setOpen] = useState<Open>(null);
+	const add = () => setOpen({ kind: "new", id: newId() });
+	useFormShortcut(shared.addRequested ?? false, add);
 	const close = () => {
 		setOpen(null);
 		shared.onClosed?.();
 	};
 	return {
-		add: () => setOpen({ kind: "new", id: newId() }),
+		add,
 		edit: (expense) => setOpen({ kind: "edit", expense }),
 		pay: (expense) => setOpen({ kind: "pay", expense }),
 		dialogs: (

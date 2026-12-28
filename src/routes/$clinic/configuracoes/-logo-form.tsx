@@ -79,7 +79,7 @@ export function LogoForm({
 					Logo da clínica
 				</h2>
 				<p className="text-xs text-muted-foreground">
-					Aparece no cabeçalho, na tela de entrada e no relatório do parceiro. É
+					Aparece no alto do app, na tela de entrada e no relatório do parceiro. É
 					pública: quem tiver o endereço da clínica vê o logo e o nome. PNG, JPEG ou
 					WebP; imagens grandes são reduzidas ao enviar.
 				</p>
@@ -134,7 +134,7 @@ export function LogoForm({
 				open={removing}
 				onOpenChange={setRemoving}
 				title="Remover o logo?"
-				description="O cabeçalho e o relatório do parceiro voltam a mostrar só o nome da clínica."
+				description="O alto do app e o relatório do parceiro voltam a mostrar só o nome da clínica."
 				confirmLabel="Remover"
 				pendingLabel="Removendo…"
 				onConfirm={remove}

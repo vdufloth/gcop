@@ -183,6 +183,18 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 | `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
 | `FollowUpList` com `compact` | retornos em duas linhas (Início) |
 
+Desde a fase 14a (navegação):
+
+| Componente | Para quê |
+|---|---|
+| `NAV` (`clinic-nav.tsx`), `ClinicSidebar`, `ClinicBottomNav` | os destinos e os dois menus (ver "Navegação" abaixo) |
+| `BottomSheet` (`bottom-sheet.tsx`) | folha aberta por um botão da barra inferior, com X em português, área segura e foco de volta ao botão (ou à tela nova, com `leave`); o "voltar" a fecha |
+| `useBackToClose` (`use-back-to-close.ts`), `lib/back-entry.ts` | o "voltar" do navegador fecha o que está aberto sobre a tela, sem sair dela (ver "Voltar com uma folha aberta") |
+| `RegisterSheet` (`register-sheet.tsx`) | o "+" e a folha "Registrar" |
+| `AccountMenu`, `UserAvatar` (`account-menu.tsx`), `avatarInitials` (`core/domain/text.ts`) | menu da conta com "Minha conta" e "Sair" |
+| `ClinicBrand` (`clinic-brand.tsx`) | logo e nome da clínica no cabeçalho e no menu lateral |
+| `useFormShortcut`, `useNewRequested`, `newFromSearch` (`use-form-shortcut.ts`) | `?new=true` abre o formulário da lista |
+
 Desde a fase 9.2b (ver "Acessibilidade"):
 
 | Componente | Para quê |
@@ -219,22 +231,53 @@ Padrões de tela que as próximas fases devem repetir:
   `overflow-x-auto`), com a primeira coluna fixa (`STICKY_FIRST`), sempre dentro do
   painel branco: a rota de uma grade de doze meses declara
   `staticData: { widePanel: true }` (tipo em `src/router.tsx`) e o layout da clínica
-  (`routes/$clinic/route.tsx`, por `useMatches`) alarga o `<main>` para `xl:max-w-7xl`.
+  (`routes/$clinic/route.tsx`, por `useMatches`) alarga o `<main>` para `xl:max-w-7xl` e
+  recolhe o menu lateral a ícones. Em 1280 px a grade tem 1216 px (menu de 48, laterais
+  de 8 em cada lado); a do Resumo com "Detalhes" aberto precisa de 1212 com os dados
+  fictícios, então não há folga para laterais maiores antes de 1344 px (`GRID_PANEL`).
   `printWide` faz o
   papel usar sempre a tabela. Valores sem "R$" (`formatAmount`; a legenda avisa),
   negativos em vermelho, previsões em cinza e itálico sem vermelho. A página nunca
   rola de lado.
-- **Navegação:** barra inferior com "Mais" abaixo de `lg`; de `lg` para cima, uma
-  linha com os seis primeiros destinos (sete a partir de `xl`) e um menu "Mais" com
-  os demais (`TOP_ROW_ITEMS` / `TOP_ROW_ITEMS_XL` em `clinic-nav.tsx`). Destino novo
-  entra na lista `NAV`, na ordem; `primary` põe na barra do celular (no máximo
-  quatro) e `iconClass` dá cor ao ícone (só token). A linha de cima não quebra nem rola.
+- **Navegação:** menu lateral a partir de `xl` (`clinic-sidebar.tsx`, sobre o `sidebar`
+  do shadcn) e, abaixo, cabeçalho com barra inferior (`clinic-bottom-nav.tsx`). As duas
+  leem a mesma lista, `NAV` (`clinic-nav.tsx`): destino novo entra nela, na ordem;
+  `group` diz onde fica no menu lateral, `primary` põe na barra (exatamente três, por
+  causa do "+") e `iconClass` dá cor ao ícone em "Mais" (só token). Do `sidebar` gerado,
+  que não se edita: o ponto de troca dele é 768 px, por isso ele fica dentro de um `nav`
+  `hidden xl:block`, e `ClinicSidebar` não o desenha no celular (ele responderia a
+  Ctrl+B com uma folha própria, em inglês); recolhido, o título invisível do grupo cobre
+  o ícone de cima, daí o `pointer-events-none`.
+- **Menu lateral sem piscar:** aberto ou recolhido fica no cookie `sidebar_state`
+  (`true`/`false`, uma semana), que o componente gerado grava e a casca lê
+  (`server/sidebar-state.ts` → `shell.sidebarOpen`), então o HTML do servidor já sai
+  certo, sem script inline nem mudança na CSP. É cookie e não `localStorage`
+  (`lib/device-choices.ts`) porque o servidor precisa dele; não tem dado de paciente e
+  fica depois de "Sair". `useSidebarOpen` recolhe nas grades, e abrir ou recolher o menu
+  numa grade vale só para aquela visita: a escolha das outras telas não muda. Abaixo de
+  `xl`, sem menu lateral, Ctrl+B não faz nada. Como o componente gerado grava o cookie a
+  cada troca, logo depois de chamar `onOpenChange`, nesses casos o hook põe de volta o
+  valor que estava lá.
+- **Voltar com uma folha aberta:** ao abrir, o `BottomSheet` põe no histórico uma entrada
+  sua, com o mesmo endereço (`lib/back-entry.ts`); todo jeito de fechar volta por ela, e
+  um destino escolhido na folha só é seguido depois que ela saiu, então não sobra passo.
+  O roteador não fica sabendo: a entrada usa o `pushState` do navegador (o que o
+  roteador põe no lugar recarregaria a tela e perguntaria pelo formulário não salvo), e
+  o `popstate` dela é parado antes do ouvinte dele. Por isso `watchBackEntries` é
+  chamado em `getRouter` **antes** de criar o roteador: em `window`, os ouvintes rodam na
+  ordem em que foram postos.
+- **Formulário pelo endereço (`?new=true`):** a rota valida com `newFromSearch`, lê o
+  pedido com `useNewRequested` e abre com `useFormShortcut` (`use-form-shortcut.ts`),
+  ao chegar e já estando na tela; ao fechar, a tela tira o parâmetro com `replace`.
+  `useNewRequested` olha o endereço pedido, não o `useSearch` da rota: este só muda
+  quando o servidor responde, e numa conexão lenta fechar e pedir de novo pareceria um
+  pedido só.
 - **Título do documento:** toda rota de clínica define `head` com
   `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
   (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
   de um atendimento usam um título genérico.
 - **Tela que se imprime** (relatório do parceiro e ficha de saúde): não há rota de impressão; o que se
-  vê é o que vai para o papel. O cabeçalho do app e as duas navegações têm
+  vê é o que vai para o papel. O cabeçalho do app, o menu lateral e a barra inferior têm
   `print:hidden` no layout da clínica, em todas as telas; a tela marca com
   `print:hidden` os próprios controles (título da página, filtros, botões) e com
   `hidden print:block` o que só existe no papel (nome e logo da clínica). Regras que
@@ -760,7 +803,9 @@ tela ainda pode aumentar um controle. No computador com mouse nada muda. O X do
 
 **Avisos (toasts).** Um `Toaster` no layout da clínica, embaixo à direita, com o
 deslocamento em `--toast-bottom` (`styles.css`): acima da barra inferior e da área
-segura abaixo de `lg`, 1,5 rem a partir de `lg`. O aviso de sucesso vem depois do
+segura abaixo de `xl`, 1,5 rem a partir de `xl`. A mesma distância é o
+`scroll-padding-bottom` da página enquanto há barra inferior: o que recebe o foco pelo
+teclado para acima dela, não atrás. O aviso de sucesso vem depois do
 `await router.invalidate()` (`useSaved` e os demais): quando aparece, a tela já
 mostra o dado novo.
 
@@ -858,7 +903,8 @@ página uma vez; se falhar de novo em até 30 s (o servidor é que está quebrad
 recarrega e o erro vai para a tela como os outros. O instante fica no
 `sessionStorage` da aba, medido por `performance.timeOrigin + performance.now()`.
 
-**Sair.** Um só "Sair" por leiaute, no cabeçalho, com a pergunta "Sair da conta?".
+**Sair.** Um só "Sair" por leiaute, no menu da conta, com a pergunta "Sair da conta?"
+(aberta quando o menu já fechou e o foco voltou ao botão dele, para onde ela o devolve).
 `/login` com sessão aberta não mostra o formulário: segue para a página pedida ou
 para `/`, que leva à clínica (`loginLanding`, ver "Voltar à página pedida").
 
@@ -902,8 +948,9 @@ título da tela (`main h1`, com `tabindex="-1"`). Se o elemento sai da página l
 depois de receber o foco (a lista ainda não tinha tirado a linha excluída), um
 `MutationObserver` de 2 s leva o foco ao título. Se outro diálogo abriu no lugar, ele
 fica com o foco. O `FormDialog` (e, com ele, `ConfirmDialog` e `NoticeDialog`) usa o
-hook; diálogo novo feito direto com `DialogContent` deve usá-lo também. A folha "Mais"
-e o menu "Mais" têm gatilho próprio e o Radix já devolve o foco.
+hook; diálogo novo feito direto com `DialogContent` deve usá-lo também. As folhas
+"Mais" e "Registrar" e o menu da conta têm gatilho próprio e o Radix já devolve o foco;
+o `BottomSheet` só registra quem o abriu, para o formulário aberto pelo "+" voltar a ele.
 
 **Onde o foco começa num diálogo.** O `FormDialog` não deixa o Radix focar o X:
 `focusDialogStart` (`lib/dialog-start.ts`) põe o foco no primeiro campo; numa tela de
@@ -916,8 +963,8 @@ diálogo: o foco já foi para dentro antes de o diálogo saber quem o abriu.
 leiaute da clínica) leva o foco ao `h1` da tela nova quando a rota muda (a rota, não o
 endereço: as setas de mês de `/resumo/$month` e os filtros não tiram o foco do
 controle). Não age no primeiro carregamento, nem quando a tela nova já pôs o foco
-dentro do `main`, nem com um diálogo aberto. A folha e o menu "Mais", ao fechar depois
-de escolher um destino, chamam `focusScreenTitle` em vez de voltar a "Mais".
+dentro do `main`, nem com um diálogo aberto. As folhas da barra e o menu da conta, ao fechar
+depois de escolher um destino, chamam `focusScreenTitle` em vez de voltar ao botão.
 
 **Descrição dos diálogos.** Sem `description`, o `FormDialog` não renderiza
 `DialogDescription` e passa `aria-describedby={undefined}` (o Radix então não aponta
@@ -947,8 +994,8 @@ controles, então o `TabPanel` tira essa parada (`tabIndex=-1`).
 **Anel de foco.** `styles.css` desenha o anel sólido em `:focus-visible` só no que
 não tem `data-slot` (links e elementos do app); os componentes do shadcn (todos com
 `data-slot`) têm o anel deles, e os dois não se somam. Gatilhos do Radix estilizados
-pelo app (barra e menu "Mais") repetem o anel por classe (`FOCUS_RING` em
-`clinic-nav.tsx`).
+pelo app ("Mais" e "+") repetem o anel por classe (`FOCUS_RING` em
+`clinic-bottom-nav.tsx`).
 
 **Tabelas e títulos.** Toda `<table>` tem `caption` curta (visível ou `sr-only` quando
 um título já está à vista; a legenda longa, como a do Resumo do ano e do fluxo de
@@ -960,12 +1007,12 @@ Tabela que rola de lado precisa de algo focável dentro ou de quebrar o texto (r
 sobreposto `aria-hidden` e `tabIndex=-1`, com um link de texto para teclado e leitor
 de tela (o nome de um link não pode ser todos os números do cartão).
 
-**Marcos.** Um `main` por tela; as duas navegações (barra inferior e linha de cima,
+**Marcos.** Um `main` por tela; as duas navegações (barra inferior e menu lateral,
 uma só visível por largura) se chamam "Navegação principal".
 
 **Verificação automática.** `e2e/specs/accessibility.spec.ts` roda o axe
 (`@axe-core/playwright`, WCAG 2.1 A e AA e boas práticas) em todas as telas, em todas
-as abas de Configurações, com diálogos e a folha "Mais" abertos e na página de login,
+as abas de Configurações, com diálogos, o menu da conta e as folhas "Mais" e "Registrar" abertos e na página de login,
 em 390 e 1280 px. Falha com violação de impacto moderado ou maior (só "minor" passa).
 O contraste (`color-contrast`) entra desde a fase 9.3: todas as telas no tema padrão,
 as telas de mais cor em cada outro tema (o spec troca o `data-theme` da página de
@@ -1014,12 +1061,14 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   cada troca de tema, chegava depois da fonte e o navegador avisava que não foi usado.
 - **Moldura.** Conteúdo sempre em painel branco. `.app-band` (cabeçalho, e o topo do
   cartão do login com o logo e o nome): `--secondary` a 70% sobre as flores.
-  `.app-backdrop` (a página): branca até `lg`; de `lg` em diante, `--muted` com as
+  `.app-backdrop` (a página): branca até `xl`; de `xl` em diante, `--muted` com as
   flores nas margens, em volta do `.app-panel` (o `main`, cantos de 1,4rem e sombra
-  com o acento); no login, `.app-backdrop-quiet` deixa as flores mais claras e maiores
-  em volta do cartão pequeno. Tabela larga (Resumo mensal e Fluxo de caixa) fica
+  com o acento); no login, desde `lg`, `.app-backdrop-quiet` e `.app-card` fazem o
+  mesmo, com as flores mais claras e maiores em volta do cartão pequeno. Tabela larga (Resumo mensal e Fluxo de caixa) fica
   dentro do painel, que se alarga na rota dela (`staticData.widePanel`), num cartão
-  com borda (`WideTableFrame`), nunca linhas sobre as flores. Navegação de cima branca; item
+  com borda (`WideTableFrame`), nunca linhas sobre as flores. Menu lateral branco,
+  item ativo em `--sidebar-accent`: os tokens `--sidebar-*` repetem os do tema
+  (`--sidebar: var(--card)`…), uma vez para os quatro. Barra inferior branca, item
   ativo com `--primary`. Menta escreve o texto em peso 500 (Quicksand fica fina em
   tamanho pequeno). Sem flores na impressão; com
   `prefers-reduced-transparency`, faixa lisa e sem flores.
@@ -1032,7 +1081,8 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   contorno dos campos (`--input`) 3:1. As cores comuns (situação, urgência, alerta)
   4,5:1 sobre o próprio fundo e sobre branco. Também: branco sobre o hover do
   primário, a primária sobre `--accent` e `--secondary` (link ou item ativo sobre linha
-  em hover) e o texto suave sobre o cabeçalho com flores (subtítulo do login). Para
+  em hover), o texto suave sobre o cabeçalho com flores (subtítulo do login) e os textos e o anel
+  do menu lateral. Para
   isso a primária ficou mais escura que a proposta (L de 0,51 a 0,53 em vez de 0,58 a
   0,63) e `--ring` é a primária.
   O axe confere o resultado nas telas.
@@ -1051,7 +1101,7 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   hierarquia não depender da cor nem do peso da fonte do tema. O Chromium grava fontes variáveis no PDF como Type 3 (código de 1
   byte, com mapa ToUnicode): o texto continua selecionável, e o leitor de PDF dos
   testes (`e2e/support/pdf-text.ts`) entende os dois formatos.
-- **Logo e nome.** O cabeçalho mostra o logo (sobre uma placa clara, para um logo de
+- **Logo e nome.** O cabeçalho (ou o alto do menu lateral) mostra o logo (sobre uma placa clara, para um logo de
   traço escuro não sumir na faixa) e o nome ao lado em todas as larguras; no celular o
   logo ocupa no máximo 40% da linha e o nome quebra em até duas linhas. O login
   mostra os dois (ver "Login com a marca da clínica"); sem logo, o dente do app na
@@ -1119,8 +1169,9 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   - a resposta de `/api/auth/sign-out` leva `Clear-Site-Data: "cache"`: o
     navegador esvazia o cache HTTP do site. Com páginas e dados em `no-store` e o
     logo público, nada privado deveria estar lá; fica como segunda trava. O Cache
-    Storage do worker (só arquivos estáticos) fica. O cookie `gcop-last-clinic`
-    também fica (só o slug; o login seguinte mostra a clínica);
+    Storage do worker (só arquivos estáticos) fica. Também ficam
+    dois cookies: `gcop-last-clinic` (só o slug; o login seguinte mostra a clínica) e
+    `sidebar_state` (só `true` ou `false`: menu lateral aberto ou recolhido);
   - "Sair" termina com `window.location.assign("/login")`: a página é recarregada
     e nada do que estava na memória (telas, dados do roteador) sobrevive. "Voltar"
     pede a página ao servidor, que responde o login; uma página que ainda assim
@@ -1148,8 +1199,8 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   tema da clínica, `THEME_COLORS` em `lib/clinic-theme.ts`; o manifesto continua um
   só, neutro: "GCOP" e o dente), `apple-touch-icon` e as metas
   `apple-mobile-web-app-*` em `__root.tsx`; o cabeçalho, o `main` e a barra
-  inferior do layout da clínica, a folha "Mais" (que também tem altura máxima de
-  85dvh e rola), o `FormDialog`, o login e as páginas de erro somam
+  inferior do layout da clínica, o menu lateral, as folhas "Mais" e "Registrar" (que também têm altura máxima de
+  85dvh e rolam), o `FormDialog`, o login e as páginas de erro somam
   `env(safe-area-inset-*)` ao espaçamento.
 - **Testes:** `e2e/specs/pwa.spec.ts` confere manifesto e ícones, o registro, a
   página sem conexão, a troca de tela sem conexão, que o cache só tem arquivos

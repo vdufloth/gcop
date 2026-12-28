@@ -49,7 +49,8 @@ export interface BrandClinic extends Workshop {
 export const BRAND_CLINICS: BrandClinic[] = [
 	{
 		slug: "oficina-marca-lavanda",
-		name: "Oficina Marca Lavanda",
+		// A long word, for the narrow sidebar.
+		name: "Odontopediatria Marca Lavanda",
 		theme: "lavanda",
 		withLogo: true,
 	},
@@ -72,6 +73,9 @@ export const BRAND_CLINICS: BrandClinic[] = [
 		withLogo: false,
 	},
 ];
+
+/** Overdue follow-ups seeded in the brand clinic "ceu": three digits, for the menus. */
+export const MANY_OVERDUE = 120;
 
 /** The brand clinic of a theme. */
 export function brandClinic(theme: string): BrandClinic {
