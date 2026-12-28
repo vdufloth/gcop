@@ -29,9 +29,11 @@ export const changeOwnPasswordInput = z
 	})
 	.refine((input) => input.confirmation === input.newPassword, {
 		error: "A confirmação não é igual à nova senha.",
+		path: ["confirmation"],
 	})
 	.refine((input) => input.newPassword !== input.currentPassword, {
 		error: "A nova senha deve ser diferente da atual.",
+		path: ["newPassword"],
 	});
 
 export type ChangeOwnPasswordInput = z.input<typeof changeOwnPasswordInput>;
@@ -59,7 +61,7 @@ export async function changeOwnPassword(
 	});
 	if (outcome === "signed_out") throw new SessionEndedError();
 	if (outcome === "wrong_current_password") {
-		throw new DomainError("invalid", WRONG_CURRENT_PASSWORD);
+		throw new DomainError("invalid", WRONG_CURRENT_PASSWORD, "currentPassword");
 	}
 	if (outcome === "too_many_attempts") {
 		throw new DomainError(

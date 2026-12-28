@@ -14,11 +14,11 @@ import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
 import { addFollowUp, saveFollowUp } from "../server/follow-ups.functions.ts";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { FormInput } from "./form-input.tsx";
 import { LimitedTextarea } from "./limited-field.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import { PatientPicker, type PickedPatient } from "./patient-picker.tsx";
 import { Button } from "./ui/button.tsx";
-import { Input } from "./ui/input.tsx";
 
 /** Who a new follow-up is for, and the appointment it comes from, when known. */
 export interface FollowUpTarget {
@@ -51,6 +51,9 @@ interface FollowUpDialogProps {
 function statusOptions(statuses: readonly FollowUpStatus[]): SelectOption[] {
 	return statuses.map((value) => ({ value, label: FOLLOW_UP_STATUS_LABELS[value] }));
 }
+
+/** Where each thing the server may refuse is typed. */
+const FIELD_IDS = { dueDate: "follow-up-due-date", notes: "follow-up-notes" };
 
 /** The status chosen in the form, or null when it is not one the app knows. */
 export function statusIn(form: FormData): FollowUpStatus | null {
@@ -130,7 +133,7 @@ export function FollowUpDialog({
 		if (status === null) return { error: "Situação inválida. Recarregue a página." };
 		const notes = String(form.get("notes") ?? "");
 		const result = await save({ dueDate, status, notes });
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, FIELD_IDS);
 		await onSaved({ status });
 		return "done";
 	}
@@ -157,7 +160,7 @@ export function FollowUpDialog({
 				htmlFor="follow-up-due-date"
 				hint={shortcutsHint(monthsFrom, target?.appointment !== undefined)}
 			>
-				<Input
+				<FormInput
 					id="follow-up-due-date"
 					name="dueDate"
 					type="date"
@@ -209,7 +212,7 @@ function FollowUpWho({
 		return <p className="rounded-md border px-3 py-2 text-sm break-words">{fixed}</p>;
 	}
 	return (
-		<FormField label="Paciente" htmlFor="follow-up-patient">
+		<FormField label="Paciente" htmlFor="follow-up-patient" errorInside>
 			<PatientPicker
 				clinic={clinic}
 				id="follow-up-patient"

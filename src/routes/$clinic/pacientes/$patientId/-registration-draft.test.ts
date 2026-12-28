@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GuardianDetails } from "../../../../core/domain/guardian.ts";
 import {
 	contactBlock,
+	fieldIds,
 	guardianBlocks,
 	isContactBlank,
 	registrationOf,
@@ -116,5 +117,16 @@ describe("isContactBlank", () => {
 	it("accepts a filled contact, and a form with no guardian at all", () => {
 		expect(isContactBlank([{ ...filled, isContact: true }, blank])).toBe(false);
 		expect(isContactBlank([{ ...blank, isContact: true }, blank])).toBe(false);
+	});
+});
+
+describe("fieldIds", () => {
+	it("follows the order the guardians are sent in", () => {
+		const blocks = guardianBlocks([guardian({ relationship: "unknown" })]);
+		const ids = fieldIds(blocks);
+		expect(ids["guardians.0.phone"]).toBe("guardian-registered0-phone");
+		expect(ids["guardians.1.cpf"]).toBe("guardian-mother-cpf");
+		expect(ids["guardians.3.cpf"]).toBeUndefined();
+		expect(ids.birthDate).toBe("patient-birth-date");
 	});
 });

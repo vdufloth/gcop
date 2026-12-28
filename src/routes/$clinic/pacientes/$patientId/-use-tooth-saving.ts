@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { inTime } from "../../../../lib/in-time.ts";
+import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
+import { inTime, NO_ANSWER } from "../../../../lib/in-time.ts";
+import { failureText } from "../../../../lib/session-gate.ts";
 import type { ActionResult } from "../../../../server/action.ts";
 
 export interface ToothSaving {
@@ -49,7 +51,7 @@ export function useToothSaving(): ToothSaving {
 		try {
 			const result = await inTime(change());
 			if (result === "timeout") {
-				toast.error("Sem resposta ao salvar. Confira a conexão e tente de novo.");
+				toast.error(NO_ANSWER);
 				return null;
 			}
 			if (!result.ok) {
@@ -62,8 +64,8 @@ export function useToothSaving(): ToothSaving {
 			// Two frames: the caller may still take the button that was tapped away.
 			requestAnimationFrame(() => requestAnimationFrame(keepFocus));
 			return { value: result.value };
-		} catch {
-			toast.error("Não foi possível salvar. Tente de novo.");
+		} catch (error) {
+			toast.error(failureText(error, SAVE_FAILED));
 			return null;
 		} finally {
 			running.current = false;

@@ -347,6 +347,18 @@ body {
   min-height: 100%;
 }
 
+/* The session ended: only the dialog that asks to sign in again is seen, and
+   nothing once the page is being replaced (lib/page-cover.ts). */
+html[data-cover] body * {
+  visibility: hidden !important;
+  /* A button that animates its changes would take a moment to go. */
+  transition: none !important;
+}
+html[data-cover="page"] body [data-over-cover],
+html[data-cover="page"] body [data-over-cover] * {
+  visibility: visible !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -366,6 +378,10 @@ body {
   :where(:focus-visible:not([data-slot])) {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+  /* Checkboxes and radios in the theme's colour, not the browser's blue. */
+  :where(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--primary);
   }
   /* Typography: the theme's text face everywhere (html, from `--font-sans`),
      its heading face on headings. Sizes stay the screens' own: 16 px text,

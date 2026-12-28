@@ -13,7 +13,7 @@ import {
 	openRegistration,
 	saveRegistration,
 } from "../support/registration-screen.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import { expectRefused, figureOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -129,7 +129,8 @@ test("a wrong number is pointed out in its field and refused on saving @phone", 
 	await page.getByLabel("Observações").click();
 	await expect(guardianBlock(page, "Pai").getByText("CPF inválido.")).toBeVisible();
 	await page.getByRole("button", { name: "Salvar" }).click();
-	await expect(page.getByRole("alert")).toHaveText("CPF do responsável inválido.");
+	await expectRefused(cpf, "CPF inválido.");
+	await expect(guardianBlock(page, "Pai").getByText("CPF inválido.")).toHaveCount(1);
 	// It takes the person to the field to fix.
 	await expect(cpf).toBeFocused();
 	// Enter saves without leaving the field: the mistake is marked all the same.
@@ -152,7 +153,7 @@ test("pressing “Salvar” straight from a wrong field saves nothing and says w
 	await email.fill("pai@");
 	// A held press: the message that shows up must not move the button away.
 	await page.getByRole("button", { name: "Salvar" }).click({ delay: 120 });
-	await expect(page.getByRole("alert")).toHaveText("E-mail do responsável inválido.");
+	await expectRefused(email, "E-mail inválido.");
 	await expect(email).toBeFocused();
 });
 

@@ -1,6 +1,13 @@
 import { cn } from "cn";
-import { type ComponentProps, type FormEvent, useState } from "react";
+import {
+	type ComponentProps,
+	type FormEvent,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { charCount } from "./char-count.ts";
+import { useFieldAria, useFieldError } from "./form-field.tsx";
 import { Input } from "./ui/input.tsx";
 import { Textarea } from "./ui/textarea.tsx";
 
@@ -8,9 +15,8 @@ import { Textarea } from "./ui/textarea.tsx";
  * Fields with a character limit (`TEXT_LIMITS` of core/domain/text.ts). They
  * have no `maxLength`: the browser would cut a pasted text without a word.
  * Near the limit a counter shows under the field; past it the field is marked
- * invalid and saving answers the case's own message ("As observações devem
- * ter no máximo 2000 caracteres."); the form then takes the user to the first
- * invalid field (`focusFirstInvalid`).
+ * invalid and says how much to cut. A form refused for it says the same under
+ * the field (`problemsIn`), in place of the counter, and takes the person there.
  */
 
 interface Limit {
@@ -31,23 +37,35 @@ interface FieldAria {
 }
 
 /** Tracks the length of an uncontrolled field and words its counter. */
-function useCounter(field: FieldAria, limit: number) {
+function useCounter<Control extends HTMLInputElement | HTMLTextAreaElement>(
+	field: FieldAria,
+	limit: number,
+) {
+	const control = useRef<Control>(null);
+	const refused = useFieldError(field.id ?? "").error !== undefined;
 	const [length, setLength] = useState(() =>
 		initialLength(field.defaultValue as string),
 	);
 	const count = charCount(length, limit);
+	const problem = count?.over ? count.text : "";
+	const isCounting = count !== null && !(refused && count.over);
 	const counterId = field.id ? `${field.id}-count` : undefined;
-	const describedBy = [field["aria-describedby"], count ? counterId : undefined]
+	const describedBy = [field["aria-describedby"], isCounting ? counterId : undefined]
 		.filter(Boolean)
 		.join(" ");
+	// Read by the form before it saves (lib/field-problems.ts).
+	useEffect(() => {
+		control.current?.setCustomValidity(problem);
+	}, [problem]);
 	return {
+		control,
 		onInput: (event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) =>
 			setLength(event.currentTarget.value.length),
 		fieldProps: {
 			"aria-invalid": count?.over ? true : field["aria-invalid"],
 			"aria-describedby": describedBy || undefined,
 		},
-		counter: count ? (
+		counter: isCounting ? (
 			<p
 				id={counterId}
 				// Announced only past the limit; the count itself would be noise.
@@ -70,10 +88,14 @@ export function LimitedInput({
 	onInput,
 	...props
 }: ComponentProps<"input"> & Limit) {
-	const counter = useCounter(props, limit);
+	const counter = useCounter<HTMLInputElement>(
+		{ ...props, ...useFieldAria(props) },
+		limit,
+	);
 	return (
 		<>
 			<Input
+				ref={counter.control}
 				{...props}
 				{...counter.fieldProps}
 				onInput={(event) => {
@@ -97,10 +119,14 @@ export function LimitedTextarea({
 	onInput,
 	...props
 }: ComponentProps<"textarea"> & Limit) {
-	const counter = useCounter(props, limit);
+	const counter = useCounter<HTMLTextAreaElement>(
+		{ ...props, ...useFieldAria(props) },
+		limit,
+	);
 	return (
 		<>
 			<Textarea
+				ref={counter.control}
 				{...props}
 				{...counter.fieldProps}
 				className={cn("max-h-48", props.className)}

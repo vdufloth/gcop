@@ -120,16 +120,33 @@ describe("readAppointmentInput", () => {
 		expect(asksForInvoice({ hasInvoice: false }, undefined)).toBe(false);
 	});
 
-	it("refuses an invalid amount, material or commission", () => {
+	it("refuses every field that cannot be read at once", () => {
+		const wrong = draftOf({
+			amountCents: null,
+			commissionText: "abc",
+			receivedNow: true,
+			receivedCents: null,
+		});
 		expect(
-			readAppointmentInput(formOf(), draftOf({ amountCents: null }), partner),
-		).toHaveProperty("error");
-		expect(
-			readAppointmentInput(formOf({ material: "x" }), draftOf(), partner),
-		).toHaveProperty("error");
-		expect(
-			readAppointmentInput(formOf(), draftOf({ commissionText: "abc" }), partner),
-		).toHaveProperty("error");
+			readAppointmentInput(formOf({ amount: "x", material: "x" }), wrong, partner),
+		).toEqual({
+			fields: {
+				"appointment-amount": "Valor inválido. Use um número como 250,00.",
+				"appointment-material":
+					"Material a repassar inválido. Use um número como 50,00.",
+				"appointment-commission":
+					"Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5.",
+				"appointment-received-amount":
+					"Valor recebido inválido. Use um número como 150,00.",
+			},
+		});
+	});
+
+	it("does not blame what only follows a blank amount", () => {
+		const blank = draftOf({ amountCents: null, receivedNow: true, hasInvoice: true });
+		expect(readAppointmentInput(formOf(), blank, partner)).toEqual({
+			fields: { "appointment-amount": "Informe o valor." },
+		});
 	});
 
 	it("adds the receipt of 'recebido agora', defaulting to the appointment's amount", () => {
@@ -142,7 +159,7 @@ describe("readAppointmentInput", () => {
 			value: { receivedNow: { amountCents: 4000 } },
 		});
 		const invalid = { ...whole, receivedCents: null };
-		expect(readAppointmentInput(formOf(), invalid, partner)).toHaveProperty("error");
+		expect(readAppointmentInput(formOf(), invalid, partner)).toHaveProperty("fields");
 	});
 });
 

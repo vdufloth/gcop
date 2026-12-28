@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { focusDialogStart } from "../lib/dialog-start.ts";
 
 /**
  * Who opened each open dialog, by its content element: a dialog opened from
@@ -8,6 +9,15 @@ import { useRef } from "react";
 const openersOf = new WeakMap<Element, HTMLElement[]>();
 
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
+
+/**
+ * Spread on a block that swaps what it holds while a dialog opened from inside
+ * it is open (a picker, once the new patient is chosen): with the opener gone,
+ * the focus goes to the first thing of the block that takes it.
+ */
+export const FOCUS_HOME = { "data-focus-home": "" };
+
+const FOCUSABLE = "button, input, select, textarea, a[href]";
 
 /** The element focused now and, when it sits in a dialog, that dialog's openers. */
 function openerChain(): HTMLElement[] {
@@ -50,21 +60,54 @@ function focusNearestTitle(block: Element | null): void {
 	target.focus({ preventScroll: true });
 }
 
+/** What an opener was in, read while it is still on the page. */
+interface Around {
+	home: Element | null;
+	dialog: Element | null;
+	block: Element | null;
+}
+
+function aroundOf(openers: HTMLElement[]): Around {
+	const [opener] = openers;
+	return {
+		home: opener?.closest(`[${Object.keys(FOCUS_HOME)[0]}]`) ?? null,
+		dialog: opener?.closest(DIALOG) ?? null,
+		block: blockOf(openers),
+	};
+}
+
+/**
+ * Where the focus goes when the opener itself is gone, the nearest first: its
+ * block that swapped faces, the dialog it was in (still open), the opener of
+ * that one, a title.
+ */
+function focusNear({ home, dialog, block }: Around, openers: HTMLElement[]): void {
+	const stand = home?.isConnected
+		? [...home.querySelectorAll<HTMLElement>(FOCUSABLE)].find(canTakeFocus)
+		: undefined;
+	const outer = openers.find(canTakeFocus);
+	if (stand) stand.focus();
+	else if (dialog instanceof HTMLElement && canTakeFocus(dialog)) {
+		focusDialogStart(dialog);
+	} else if (outer) outer.focus();
+	else focusNearestTitle(block);
+}
+
 /** How long a returned focus is watched for its element leaving the page. */
 const WATCH_MS = 2000;
 
 /**
  * Focuses the opener and, if the screen removes it right after (the dialog
  * closed before the list re-rendered without the deleted row), moves focus
- * to the nearest title instead of leaving it on the `<body>`.
+ * near where it was instead of leaving it on the `<body>`.
  */
-function focusAndWatch(opener: HTMLElement, block: Element | null): void {
+function focusAndWatch(opener: HTMLElement, focusElsewhere: () => void): void {
 	opener.focus();
 	const watcher = new MutationObserver(() => {
 		if (opener.isConnected) return;
 		watcher.disconnect();
 		const active = document.activeElement;
-		if (active === null || active === document.body) focusNearestTitle(block);
+		if (active === null || active === document.body) focusElsewhere();
 	});
 	watcher.observe(document.body, { childList: true, subtree: true });
 	setTimeout(() => watcher.disconnect(), WATCH_MS);
@@ -76,10 +119,10 @@ function focusAndWatch(opener: HTMLElement, block: Element | null): void {
  * `DialogTrigger`, and otherwise leaves it on the `<body>` (a keyboard or
  * screen reader user is then thrown to the top of the page). This remembers
  * what had focus when the dialog opened and returns there when it closes
- * (Escape, Cancelar, the X, after saving). When that element is gone, it
- * tries the opener of the dialog it was in, then the title of the block the
- * element was in or the page's, without scrolling (also when the element
- * leaves the page just after: a deleted row).
+ * (Escape, Cancelar, the X, after saving). When that element is gone, it goes
+ * near it (`focusNear`), at worst to the title of the block the element was in
+ * or the page's, without scrolling (also when the element leaves the page just
+ * after: a deleted row).
  *
  * Spread the handlers on the Radix content element.
  *
@@ -90,12 +133,12 @@ export function useReturnFocus(): {
 	onCloseAutoFocus: (event: Event) => void;
 } {
 	const openers = useRef<HTMLElement[]>([]);
-	const block = useRef<Element | null>(null);
+	const around = useRef<Around>({ home: null, dialog: null, block: null });
 	const content = useRef<Element | null>(null);
 	return {
 		onOpenAutoFocus: (event) => {
 			openers.current = openerChain();
-			block.current = blockOf(openers.current);
+			around.current = aroundOf(openers.current);
 			content.current = event.target instanceof Element ? event.target : null;
 			if (content.current) openersOf.set(content.current, openers.current);
 		},
@@ -105,9 +148,10 @@ export function useReturnFocus(): {
 			// Another dialog opened as this one closed (an exit): it keeps the focus.
 			const other = active instanceof Element ? active.closest(DIALOG) : null;
 			if (other && other !== content.current && other.isConnected) return;
-			const opener = openers.current.find(canTakeFocus);
-			if (opener) focusAndWatch(opener, block.current);
-			else focusNearestTitle(block.current);
+			const [opener] = openers.current;
+			const elsewhere = () => focusNear(around.current, openers.current);
+			if (opener && canTakeFocus(opener)) focusAndWatch(opener, elsewhere);
+			else elsewhere();
 		},
 	};
 }

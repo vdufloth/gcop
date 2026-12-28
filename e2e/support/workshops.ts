@@ -25,6 +25,8 @@ export const WORKSHOPS = {
 	homeReceipts: { slug: "oficina-cobrancas", name: "Oficina Cobranças" },
 	homeRevenue: { slug: "oficina-primeira", name: "Oficina Primeira" },
 	expenses: { slug: "oficina-despesas", name: "Oficina Despesas" },
+	session: { slug: "oficina-sessao", name: "Oficina Sessão" },
+	formErrors: { slug: "oficina-campos", name: "Oficina Campos" },
 	logo: { slug: "oficina-logo", name: "Oficina Logo" },
 	theme: { slug: "oficina-tema", name: "Oficina Tema" },
 } satisfies Record<string, Workshop>;

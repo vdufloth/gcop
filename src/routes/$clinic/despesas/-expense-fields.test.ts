@@ -46,15 +46,28 @@ describe("readExpenseFields", () => {
 		});
 	});
 
-	it("says what is missing", () => {
-		expect(readExpenseFields(form({ ...filled, categoryId: "" }))).toEqual({
-			error: "Escolha a categoria.",
+	it("says what is wrong with every field at once", () => {
+		const blank = {
+			description: " ",
+			categoryId: "",
+			amount: "",
+			dueDate: "",
+			paid: "on",
+		};
+		expect(readExpenseFields(form({ ...filled, ...blank }))).toEqual({
+			problems: {
+				"expense-description": "Informe a descrição.",
+				"expense-category": "Escolha a categoria.",
+				"expense-amount": "Informe o valor.",
+				"expense-due": "Informe o vencimento.",
+				"expense-paid": "Informe a data do pagamento.",
+			},
 		});
+	});
+
+	it("tells an amount that is not one from a blank one", () => {
 		expect(readExpenseFields(form({ ...filled, amount: "abc" }))).toEqual({
-			error: "Informe o valor.",
-		});
-		expect(readExpenseFields(form({ ...filled, paid: "on" }))).toEqual({
-			error: "Informe a data do pagamento.",
+			problems: { "expense-amount": "Valor inválido. Use um número como 150,00." },
 		});
 	});
 
@@ -63,7 +76,9 @@ describe("readExpenseFields", () => {
 			form({ ...filled, repeats: "on", endMonth: "2027-02" }),
 		);
 		expect(read).toEqual({
-			error: "O último mês não pode ser anterior ao do vencimento.",
+			problems: {
+				"expense-end": "O último mês não pode ser anterior ao do vencimento.",
+			},
 		});
 	});
 });

@@ -4,6 +4,7 @@
  */
 import {
 	type InvoiceDraft,
+	ISSUED_FIELD_IDS,
 	invoiceDraftConcerns,
 	newInvoiceDraft,
 	readInvoiceDraft,
@@ -31,6 +32,13 @@ import type {
 	CreateAppointmentInput,
 } from "../../../core/use-cases/appointments.ts";
 import type { AppointmentChoices } from "../../../lib/device-choices.ts";
+import type { FieldErrors } from "../../../lib/field-problems.ts";
+
+export const INVALID_MATERIAL =
+	"Material a repassar inválido. Use um número como 50,00.";
+export const INVALID_RECEIVED = "Valor recebido inválido. Use um número como 150,00.";
+export const INVALID_COMMISSION =
+	"Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5.";
 
 export interface Named {
 	id: string;
@@ -79,6 +87,23 @@ export interface AppointmentDraft {
 }
 
 export type ReadResult<T> = { value: T } | { error: string };
+
+/** Where each thing the server may refuse is typed, by its path in the input. */
+export const APPOINTMENT_FIELD_IDS = {
+	date: "appointment-date",
+	patientId: "appointment-patient",
+	procedureId: "appointment-procedure",
+	partnerId: "appointment-partner",
+	amountCents: "appointment-amount",
+	materialCents: "appointment-material",
+	commissionRateBps: "appointment-commission",
+	notes: "appointment-notes",
+	"receivedNow.amountCents": "appointment-received-amount",
+	"receivedNow.paymentMethodId": "appointment-received-method",
+	...ISSUED_FIELD_IDS,
+};
+
+export const INVALID_APPOINTMENT_AMOUNT = "Valor inválido. Use um número como 250,00.";
 
 /** The fields of an appointment as the use cases take them, without what identifies it. */
 export type AppointmentInputFields = Omit<CreateAppointmentInput, "id">;
@@ -170,7 +195,7 @@ export function typedCommission(
 	if (text === "") return { value: partner.commissionRateBps };
 	const bps = parsePercent(text);
 	if (bps === null || bps > 10_000) {
-		return { error: "Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5." };
+		return { error: INVALID_COMMISSION };
 	}
 	return { value: bps };
 }
@@ -179,8 +204,7 @@ export function typedCommission(
 function optionalMoney(value: FormDataEntryValue | null): ReadResult<Cents> {
 	if (typeof value !== "string" || value.trim() === "") return { value: 0 };
 	const cents = readMoney(value);
-	if (cents === null)
-		return { error: "Material a repassar inválido. Use um número como 50,00." };
+	if (cents === null) return { error: INVALID_MATERIAL };
 	return { value: cents };
 }
 
@@ -198,7 +222,7 @@ function receivedNowOf(
 	if (!draft.receivedNow) return { value: null };
 	const amountCents = receivedNowCents(draft);
 	if (amountCents === null) {
-		return { error: "Valor recebido inválido. Use um número como 150,00." };
+		return { error: INVALID_RECEIVED };
 	}
 	return { value: { amountCents, paymentMethodId: draft.paymentMethodId } };
 }
@@ -216,28 +240,42 @@ export function asksForInvoice(
 	return draft.hasInvoice && !appointment?.hasInvoice && invoiceCount === 0;
 }
 
-/** Turns the form into what the use case takes; field rules stay in the use case. */
+/**
+ * Turns the form into what the use case takes, or the message of each field
+ * that cannot be read, by the control's id. Field rules stay in the use case.
+ */
 export function readAppointmentInput(
 	form: FormData,
 	draft: AppointmentDraft,
 	partner: PartnerOption | null,
 	appointment?: Pick<AppointmentView, "hasInvoice">,
 	invoiceCount = 0,
-): ReadResult<AppointmentInputFields> {
-	if (draft.amountCents === null) {
-		return { error: "Valor inválido. Use um número como 250,00." };
-	}
+): { value: AppointmentInputFields } | { fields: FieldErrors } {
+	const { amountCents } = draft;
 	const material = optionalMoney(form.get("material"));
-	if ("error" in material) return material;
 	const commission = typedCommission(draft, partner);
-	if ("error" in commission) return commission;
 	const received = receivedNowOf(draft);
-	if ("error" in received) return received;
 	const invoice = readInvoiceDraft(
 		asksForInvoice(draft, appointment, invoiceCount) ? draft.invoice : null,
-		draft.amountCents,
+		amountCents,
 	);
-	if ("error" in invoice) return invoice;
+	if (
+		amountCents === null ||
+		"error" in material ||
+		"error" in commission ||
+		"error" in received ||
+		"fields" in invoice
+	) {
+		return {
+			fields: {
+				...problemAt("appointment-material", material),
+				...problemAt("appointment-commission", commission),
+				...amountProblems(form, draft, received),
+				// Following a wrong amount above, the invoice's own is not the problem.
+				...("fields" in invoice && amountCents !== null ? invoice.fields : {}),
+			},
+		};
+	}
 	const text = (name: string) => String(form.get(name) ?? "");
 	return {
 		value: {
@@ -245,7 +283,7 @@ export function readAppointmentInput(
 			patientId: draft.patient?.id ?? "",
 			procedureId: text("procedureId"),
 			partnerId: draft.partnerId,
-			amountCents: draft.amountCents,
+			amountCents,
 			hasInvoice: draft.hasInvoice,
 			invoice: invoice.value,
 			materialCents: material.value,
@@ -253,6 +291,28 @@ export function readAppointmentInput(
 			notes: text("notes"),
 			receivedNow: received.value,
 		},
+	};
+}
+
+function problemAt(id: string, read: ReadResult<unknown>): FieldErrors {
+	return "error" in read ? { [id]: read.error } : {};
+}
+
+/** The amount and what was received of it, which follows the amount until typed. */
+function amountProblems(
+	form: FormData,
+	draft: AppointmentDraft,
+	received: ReadResult<unknown>,
+): FieldErrors {
+	if (draft.amountCents !== null) {
+		return problemAt("appointment-received-amount", received);
+	}
+	const isBlank = String(form.get("amount") ?? "").trim() === "";
+	return {
+		"appointment-amount": isBlank ? "Informe o valor." : INVALID_APPOINTMENT_AMOUNT,
+		...(draft.receivedCents === null
+			? problemAt("appointment-received-amount", received)
+			: {}),
 	};
 }
 

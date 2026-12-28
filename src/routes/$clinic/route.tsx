@@ -8,7 +8,7 @@ import {
 	rootRouteId,
 	useMatches,
 } from "@tanstack/react-router";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useState } from "react";
 import {
 	AccountMenu,
 	AccountMenuText,
@@ -19,6 +19,7 @@ import { ClinicBrand } from "../../components/clinic-brand.tsx";
 import { ClinicNotFound } from "../../components/clinic-not-found.tsx";
 import { ClinicSidebar } from "../../components/clinic-sidebar.tsx";
 import { ConfirmDialog } from "../../components/confirm-dialog.tsx";
+import { SignInAgain } from "../../components/sign-in-again.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { SidebarProvider } from "../../components/ui/sidebar.tsx";
 import { Toaster } from "../../components/ui/sonner.tsx";
@@ -26,7 +27,8 @@ import { useScreenFocus } from "../../components/use-screen-focus.ts";
 import { useSidebarOpen } from "../../components/use-sidebar-open.ts";
 import { loginPath } from "../../core/domain/return-path.ts";
 import { authClient } from "../../lib/auth-client.ts";
-import { keepForOffline, keptWhileOffline } from "../../lib/offline.ts";
+import { isOutdated, keepForLater, keptWhileUnreachable } from "../../lib/offline.ts";
+import { setPageAccount } from "../../lib/page-account.ts";
 import { clinicHead } from "../../lib/page-title.ts";
 import { getClinicOptions, getClinicShell } from "../../server/clinic.functions.ts";
 
@@ -40,9 +42,10 @@ const OPTIONS_STALE_MS = 5 * 60 * 1000;
 export const Route = createFileRoute("/$clinic")({
 	beforeLoad: async ({ params, location }) => {
 		try {
-			// Without connection, the last shell of this page keeps the header and
-			// menu; the screen itself then says "Sem conexão" (lib/offline.ts).
-			const shell = await keptWhileOffline(`shell:${params.clinic}`, () =>
+			// Without connection, or with the server failing, the last shell of this
+			// page keeps the header and menu; the screen itself then says what went
+			// wrong, if it fails too (lib/offline.ts).
+			const shell = await keptWhileUnreachable(`shell:${params.clinic}`, () =>
 				getClinicShell({ data: { clinicSlug: params.clinic } }),
 			);
 			// The root sets it on <html> (lib/clinic-theme.ts).
@@ -51,20 +54,23 @@ export const Route = createFileRoute("/$clinic")({
 			// Unknown clinic (or no access): there is no layout to keep, so the
 			// plain root page answers instead of this route's own "not found".
 			if (isNotFound(error)) throw notFound({ routeId: rootRouteId });
-			// No session (a page opened from a link or a bookmark): the login page,
-			// which comes back here afterwards. In the browser the middleware
-			// already did the same (`withClinic`).
-			if (isRedirect(error)) throw redirect({ href: loginPath(location.href) });
+			// No session: the login page, which comes back here afterwards. A whole
+			// page load, so nothing of this one is left in memory.
+			if (isRedirect(error)) {
+				throw redirect({ href: loginPath(location.href), reloadDocument: true });
+			}
 			throw error;
 		}
 	},
 	// Partners, procedures, payers and payment methods, for every screen below
 	// (`useClinicOptions`), instead of one read per list change.
 	loader: ({ params }) =>
-		keptWhileOffline(`options:${params.clinic}`, () =>
+		keptWhileUnreachable(`options:${params.clinic}`, () =>
 			getClinicOptions({ data: { clinicSlug: params.clinic } }),
 		),
 	staleTime: OPTIONS_STALE_MS,
+	// Kept from before because the server failed: the next move asks again.
+	shouldReload: ({ params }) => isOutdated(`options:${params.clinic}`) || undefined,
 	// The clinic's name until a screen names itself; "not found" for an
 	// address under the clinic that matches no screen.
 	head: ({ match }) => clinicHead("", match),
@@ -98,11 +104,14 @@ function ClinicLayout() {
 	const sidebar = useSidebarOpen(shell.sidebarOpen, grid);
 	useScreenFocus();
 
+	// Before any effect of the screens below, which may send something.
+	useLayoutEffect(() => setPageAccount(shell.userId), [shell.userId]);
+
 	// The first screen came as HTML: its shell and options were loaded on the
-	// server, so they are kept here for moving between screens offline.
+	// server, so they are kept here for when the server cannot be reached.
 	useEffect(() => {
-		keepForOffline(`shell:${params.clinic}`, shell);
-		keepForOffline(`options:${params.clinic}`, options);
+		keepForLater(`shell:${params.clinic}`, shell);
+		keepForLater(`options:${params.clinic}`, options);
 	}, [params.clinic, shell, options]);
 
 	/**
@@ -176,6 +185,7 @@ function ClinicLayout() {
 				pendingLabel="Saindo…"
 				onConfirm={signOut}
 			/>
+			<SignInAgain account={{ id: shell.userId, email: shell.userEmail }} />
 			{/* Phones: at the bottom, above the menu bar; wide screens: bottom right
 			    (the offset lives in styles.css, "--toast-bottom"). */}
 			<Toaster

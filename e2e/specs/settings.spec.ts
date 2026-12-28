@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { MAIN_USER } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { brandArea, uniqueName } from "../support/screen.ts";
+import { brandArea, expectRefused, uniqueName } from "../support/screen.ts";
 import {
 	activeSwitch,
 	addNamedItem,
@@ -30,10 +30,6 @@ const SAVED_CLINIC = {
 	taxRate: "6,25",
 	alertDays: "20",
 };
-
-function alertOf(page: Page) {
-	return page.getByRole("alert");
-}
 
 test.describe("clinic data", () => {
 	test("saves name, tax rate and alert days, and keeps them after a reload", async ({
@@ -65,13 +61,11 @@ test.describe("clinic data", () => {
 
 		await taxRate.fill("seis");
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
-		await expect(alertOf(page)).toHaveText(
-			"Alíquota inválida. Use um número como 6 ou 6,5.",
-		);
+		await expectRefused(taxRate, "Alíquota inválida. Use um número como 6 ou 6,5.");
 
 		await taxRate.fill("100,01");
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
-		await expect(alertOf(page)).toHaveText("O percentual deve ficar entre 0% e 100%.");
+		await expectRefused(taxRate, "O percentual deve ficar entre 0% e 100%.");
 
 		// Nothing was saved: the form reloads with a valid rate (6 as seeded, or the
 		// 6,25 another test of this file saves).
@@ -130,11 +124,13 @@ test.describe("partners", () => {
 		await page.getByRole("button", { name: "Novo parceiro" }).click();
 
 		await submitDialog(page, { Nome: name, Comissão: "muito" });
-		await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
+		await expectRefused(
+			page.getByRole("dialog").getByLabel("Comissão"),
 			"Comissão inválida. Use um número como 40 ou 37,5.",
 		);
 		await submitDialog(page, { Nome: name, Comissão: "101" });
-		await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
+		await expectRefused(
+			page.getByRole("dialog").getByLabel("Comissão"),
 			"O percentual deve ficar entre 0% e 100%.",
 		);
 
@@ -154,9 +150,9 @@ test.describe("partners", () => {
 			Nome: name.replace("Ágata", "AGATA").toUpperCase(),
 			Comissão: "10",
 		});
-		await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
-			"Já existe um parceiro com esse nome.",
-		);
+		const field = page.getByRole("dialog").getByLabel("Nome");
+		await expectRefused(field, "Já existe um parceiro com esse nome.");
+		await expect(field).toBeFocused();
 		await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
 		await expect(page.getByRole("row").filter({ hasText: /AGATA/ })).toHaveCount(0);
 	});
@@ -275,9 +271,7 @@ for (const list of NAMED_LISTS) {
 
 			await page.getByRole("button", { name: list.add }).click();
 			await submitDialog(page, { Nome: sameKey });
-			await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(
-				list.duplicate,
-			);
+			await expectRefused(page.getByRole("dialog").getByLabel("Nome"), list.duplicate);
 			await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
 			await expect(settingsRow(page, sameKey)).toHaveCount(0);
 		});
@@ -394,7 +388,8 @@ test.describe("chart of accounts", () => {
 			.getByRole("button", { name: "Nova categoria em Marketing" })
 			.click();
 		await submitDialog(page, { Nome: "ALUGUEL E CONDOMINIO" });
-		await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+		await expectRefused(
+			page.getByRole("dialog").getByLabel("Nome"),
 			"Já existe uma categoria com esse nome.",
 		);
 	});

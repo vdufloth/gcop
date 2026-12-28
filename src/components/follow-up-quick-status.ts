@@ -6,10 +6,10 @@ import {
 	type FollowUpStatus,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
+import { failureText } from "../lib/session-gate.ts";
 import { saveFollowUp } from "../server/follow-ups.functions.ts";
+import { SAVE_FAILED } from "./use-one-tap.ts";
 import { useSaved } from "./use-saved.ts";
-
-const FAILED = "Não foi possível salvar. Tente de novo.";
 
 export interface QuickStatus {
 	/** The follow-ups whose one-tap change is on its way: their buttons wait. */
@@ -62,8 +62,8 @@ export function useQuickStatus(clinic: string): QuickStatus {
 		mark(id, true);
 		try {
 			return await work();
-		} catch {
-			toast.error(FAILED);
+		} catch (error) {
+			toast.error(failureText(error, SAVE_FAILED));
 			return false;
 		} finally {
 			mark(id, false);

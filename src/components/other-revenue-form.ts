@@ -1,5 +1,8 @@
 import { type BasisPoints, type Cents, readMoney } from "../core/domain/money.ts";
-import { NEW_PAYER } from "./other-revenue-fields.tsx";
+import type { FieldErrors } from "../lib/field-problems.ts";
+import { ISSUED_FIELD_IDS } from "./invoice-form.ts";
+import { INVALID_AMOUNT } from "./money-input.tsx";
+import { INVALID_COMMISSION, NEW_PAYER } from "./other-revenue-fields.tsx";
 import { readPercent } from "./percent-input.tsx";
 
 /** What the "outra receita" form sends, besides what identifies the record. */
@@ -19,6 +22,25 @@ export interface TermsInput {
 	commissionRateBps: BasisPoints | null;
 }
 
+/** Where each thing the server may refuse is typed, by its path in the input. */
+export const REVENUE_FIELD_IDS = {
+	payerId: "revenue-payer",
+	newPayerName: "revenue-new-payer",
+	// A new payer is registered along: "there is one by that name already".
+	name: "revenue-new-payer",
+	description: "revenue-description",
+	date: "revenue-date",
+	expectedDate: "revenue-expected",
+	amountCents: "revenue-amount",
+	paymentMethodId: "revenue-method",
+	partnerId: "revenue-partner",
+	commissionRateBps: "revenue-commission",
+	"terms.partnerId": "revenue-partner",
+	"terms.commissionRateBps": "revenue-commission",
+	notes: "revenue-notes",
+	...ISSUED_FIELD_IDS,
+};
+
 /**
  * Reads the form; the rules stay in the use case. A field the form does not
  * show ("Previsto para" of what already arrived) comes as null.
@@ -27,12 +49,10 @@ export interface TermsInput {
  */
 export function readRevenueFields(
 	form: FormData,
-): { fields: OtherRevenueFields } | { error: string } {
+): { fields: OtherRevenueFields } | { problems: FieldErrors } {
 	const text = (name: string) => String(form.get(name) ?? "");
 	const amountCents = readMoney(text("amount"));
-	if (amountCents === null) {
-		return { error: "Valor inválido. Use um número como 150,00." };
-	}
+	if (amountCents === null) return { problems: { "revenue-amount": INVALID_AMOUNT } };
 	const payerId = text("payerId");
 	const isNewPayer = payerId === NEW_PAYER;
 	return {
@@ -50,14 +70,16 @@ export function readRevenueFields(
 }
 
 /** Partner and commission of the form. */
-export function readTerms(form: FormData): { terms: TermsInput } | { error: string } {
+export function readTerms(
+	form: FormData,
+): { terms: TermsInput } | { problems: FieldErrors } {
 	const partnerId = String(form.get("partnerId") ?? "");
 	if (partnerId === "") {
 		return { terms: { partnerId, commissionRateBps: null } };
 	}
 	const commissionRateBps = readPercent(form.get("commission"));
 	if (commissionRateBps === null) {
-		return { error: "Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5." };
+		return { problems: { "revenue-commission": INVALID_COMMISSION } };
 	}
 	return { terms: { partnerId, commissionRateBps } };
 }

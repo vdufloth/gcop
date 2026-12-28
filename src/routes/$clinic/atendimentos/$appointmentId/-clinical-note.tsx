@@ -5,17 +5,21 @@ import {
 	useNoteDialogs,
 } from "../../../../components/clinical-note-dialogs.tsx";
 import { ClinicalNoteText } from "../../../../components/clinical-note-text.tsx";
-import { FormField } from "../../../../components/form-field.tsx";
+import { FieldErrorsProvider, FormField } from "../../../../components/form-field.tsx";
+import { FormRefusal } from "../../../../components/form-refusal.tsx";
 import { LimitedTextarea } from "../../../../components/limited-field.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../../components/use-dirty-guard.ts";
+import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
+import { useRefusal } from "../../../../components/use-refusal.ts";
 import { useSaved } from "../../../../components/use-saved.ts";
 import type { IsoDate } from "../../../../core/domain/dates.ts";
 import { newId } from "../../../../core/domain/id.ts";
 import { TEXT_LIMITS } from "../../../../core/domain/text.ts";
 import type { ClinicalNoteView } from "../../../../core/use-cases/clinical-notes.ts";
-import { inTime } from "../../../../lib/in-time.ts";
+import { inTime, NO_ANSWER } from "../../../../lib/in-time.ts";
+import { failureText } from "../../../../lib/session-gate.ts";
 import { writeNote } from "../../../../server/clinical-notes.functions.ts";
 
 /**
@@ -90,10 +94,6 @@ export function AppointmentNote({
 	);
 }
 
-const NO_ANSWER =
-	"Sem resposta ao salvar. Se a sua sessão terminou, entre de novo em outra aba e tente outra vez.";
-const NOT_SAVED = "Não foi possível salvar. Tente de novo.";
-
 function NewAppointmentNote({
 	clinic,
 	appointmentId,
@@ -115,8 +115,8 @@ function NewAppointmentNote({
 	const saved = useSaved();
 	const [id] = useState(() => newId());
 	const [pending, setPending] = useState(false);
-	const [problem, setProblem] = useState<string | null>(null);
 	const field = useRef<HTMLFormElement>(null);
+	const refusal = useRefusal(field);
 	/** Set synchronously: two taps in the same tick must not save twice. */
 	const submitting = useRef(false);
 	useDirtyGuard(dirty);
@@ -138,30 +138,41 @@ function NewAppointmentNote({
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (submitting.current) return;
+		if (submitting.current || refusal.refuseInvalid()) return;
 		submitting.current = true;
 		setPending(true);
 		const text = String(new FormData(event.currentTarget).get("text") ?? "");
-		const refusal = await send(text).catch(() => NOT_SAVED);
+		const problem = await send(text).catch((error) => failureText(error, SAVE_FAILED));
 		submitting.current = false;
 		setPending(false);
-		setProblem(refusal);
-		if (refusal) field.current?.querySelector("textarea")?.focus();
+		if (problem === null) return refusal.clear();
+		refusal.refuse({ error: problem });
+		field.current?.querySelector("textarea")?.focus();
 	}
 
 	return (
-		<form ref={field} method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
-			<FormField label={NOTE_LABEL} htmlFor="appointment-note">
-				<LimitedTextarea
-					id="appointment-note"
-					name="text"
-					className="min-h-28"
-					required
-					readOnly={pending}
-					limit={TEXT_LIMITS.clinicalNote}
-					onChange={(event) => onDirty(event.target.value.trim() !== "")}
-				/>
-			</FormField>
+		<form
+			ref={field}
+			method="post"
+			noValidate
+			onSubmit={onSubmit}
+			onChange={(event) => refusal.edited(event.target)}
+			className="flex flex-col gap-3"
+		>
+			<FieldErrorsProvider value={refusal.fieldErrors}>
+				<FormField label={NOTE_LABEL} htmlFor="appointment-note">
+					<LimitedTextarea
+						id="appointment-note"
+						name="text"
+						className="min-h-28"
+						required
+						data-missing="Escreva a anotação."
+						readOnly={pending}
+						limit={TEXT_LIMITS.clinicalNote}
+						onChange={(event) => onDirty(event.target.value.trim() !== "")}
+					/>
+				</FormField>
+			</FieldErrorsProvider>
 			{alreadyNoted && !pending ? (
 				<div role="alert" className="flex flex-col items-start gap-2 text-sm">
 					<p className="text-destructive">
@@ -181,11 +192,7 @@ function NewAppointmentNote({
 					</Button>
 				</div>
 			) : null}
-			{problem && !alreadyNoted ? (
-				<p role="alert" className="text-sm wrap-anywhere text-destructive">
-					{problem}
-				</p>
-			) : null}
+			{alreadyNoted ? null : <FormRefusal refusal={refusal} pending={pending} />}
 			<div
 				className="flex flex-wrap items-center gap-3"
 				hidden={alreadyNoted && !pending}

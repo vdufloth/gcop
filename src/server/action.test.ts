@@ -74,7 +74,38 @@ describe("runAction", () => {
 		});
 		expect(domain).toEqual({ ok: false, message: "Nome repetido.", code: "invalid" });
 		const invalid = await runAction(async () => z.string("Informe o nome.").parse(1));
-		expect(invalid).toEqual({ ok: false, message: "Informe o nome." });
+		expect(invalid).toEqual({
+			ok: false,
+			message: "Informe o nome.",
+			problems: [{ path: "", message: "Informe o nome." }],
+		});
+	});
+
+	it("says which field a rule refused", async () => {
+		const refused = await runAction(async () => {
+			throw new DomainError("invalid", "Nome repetido.", "name");
+		});
+		expect(refused).toEqual({
+			ok: false,
+			message: "Nome repetido.",
+			code: "invalid",
+			problems: [{ path: "name", message: "Nome repetido." }],
+		});
+	});
+
+	it("places each problem of the input, inside lists too", async () => {
+		const schema = z.object({
+			name: z.string().min(1, "Informe o nome."),
+			guardians: z.array(z.object({ phone: z.string().min(3, "Celular inválido.") })),
+		});
+		const guardians = [{ phone: "123" }, { phone: "1" }];
+		const invalid = await runAction(async () => schema.parse({ name: "", guardians }));
+		expect(invalid).toMatchObject({
+			problems: [
+				{ path: "name", message: "Informe o nome." },
+				{ path: "guardians.1.phone", message: "Celular inválido." },
+			],
+		});
 	});
 
 	it("names every problem of the input at once, each once", async () => {
@@ -86,7 +117,7 @@ describe("runAction", () => {
 		const invalid = await runAction(async () =>
 			schema.parse({ description: "abc", notes: "abc", other: "abc" }),
 		);
-		expect(invalid).toEqual({
+		expect(invalid).toMatchObject({
 			ok: false,
 			message: "A descrição é longa. As observações são longas.",
 		});

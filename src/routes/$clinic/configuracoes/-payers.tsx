@@ -22,6 +22,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
+import { useOneTap } from "../../../components/use-one-tap.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { addPayer, savePayer, togglePayer } from "../../../server/payers.functions.ts";
 
@@ -35,6 +36,7 @@ interface PayerRow {
 /** Who pays the clinic without being a patient (a city hall, a company). */
 export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRow[] }) {
 	const router = useRouter();
+	const save = useOneTap();
 	/** `"new"`, the payer being edited, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<PayerRow | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -49,19 +51,19 @@ export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRo
 					data: { clinicSlug: clinic, input: { id: current.id, ...fields } },
 				})
 			: await addPayer({ data: { clinicSlug: clinic, input: fields } });
-		if (!result.ok) return failureOf(result);
+		if (!result.ok)
+			return failureOf(result, { name: "payer-name", notes: "payer-notes" });
 		await router.invalidate();
 		toast.success(current ? "Pagador salvo." : "Pagador cadastrado.");
 		return "done";
 	}
 
-	async function toggle(payer: PayerRow, active: boolean) {
-		const result = await togglePayer({
-			data: { clinicSlug: clinic, input: { id: payer.id, active } },
-		});
-		if (!result.ok) return toast.error(result.message);
-		await router.invalidate();
-		toast.success(active ? "Pagador reativado." : "Pagador desativado.");
+	function toggle(payer: PayerRow, active: boolean) {
+		const input = { id: payer.id, active };
+		return save(
+			() => togglePayer({ data: { clinicSlug: clinic, input } }),
+			active ? "Pagador reativado." : "Pagador desativado.",
+		);
 	}
 
 	return (
@@ -100,6 +102,7 @@ export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRo
 						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
+						data-missing="Informe o nome."
 					/>
 				</FormField>
 				<FormField label="Observações" htmlFor="payer-notes">

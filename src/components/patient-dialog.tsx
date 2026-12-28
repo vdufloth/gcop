@@ -1,11 +1,22 @@
 import { useState } from "react";
+import { EARLIEST_BIRTH_DATE } from "../core/domain/dates.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { addPatient } from "../server/patients.functions.ts";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { FormInput } from "./form-input.tsx";
 import { HomonymWarning, type PatientIdentity } from "./homonym-warning.tsx";
 import { LimitedInput, LimitedTextarea } from "./limited-field.tsx";
-import { Input } from "./ui/input.tsx";
+import { useClinicOptions } from "./use-clinic.ts";
+
+/** Where each thing the server may refuse is typed. */
+const FIELD_IDS = {
+	name: "patient-name",
+	birthDate: "patient-birth-date",
+	guardianName: "patient-guardian-name",
+	guardianPhone: "patient-guardian-phone",
+	notes: "patient-notes",
+};
 
 function fieldsOf(form: FormData) {
 	const text = (name: string) => String(form.get(name) ?? "");
@@ -37,6 +48,7 @@ export function PatientDialog({
 	onOpenChange: (open: boolean) => void;
 	onSaved: (patient: PatientIdentity) => void | Promise<void>;
 }) {
+	const { today } = useClinicOptions();
 	const [duplicates, setDuplicates] = useState<PatientIdentity[]>([]);
 	const allowDuplicate = duplicates.length > 0;
 
@@ -49,7 +61,7 @@ export function PatientDialog({
 		const result = await addPatient({
 			data: { clinicSlug: clinic, input: { ...fieldsOf(form), allowDuplicate } },
 		});
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, FIELD_IDS);
 		if (result.value.status === "duplicate") {
 			setDuplicates(result.value.matches);
 			return "stay";
@@ -75,6 +87,7 @@ export function PatientDialog({
 					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 					required
+					data-missing="Informe o nome."
 					// A different name needs a new duplicate check.
 					onChange={() => setDuplicates([])}
 				/>
@@ -83,7 +96,13 @@ export function PatientDialog({
 				<HomonymWarning clinic={clinic} homonyms={duplicates} saveLabel="Cadastrar" />
 			) : null}
 			<FormField label="Data de nascimento" htmlFor="patient-birth-date">
-				<Input id="patient-birth-date" name="birthDate" type="date" />
+				<FormInput
+					id="patient-birth-date"
+					name="birthDate"
+					type="date"
+					min={EARLIEST_BIRTH_DATE}
+					max={today}
+				/>
 			</FormField>
 			<FormField label="Responsável" htmlFor="patient-guardian-name">
 				<LimitedInput
@@ -98,7 +117,7 @@ export function PatientDialog({
 				htmlFor="patient-guardian-phone"
 				hint="Com DDD. Ex.: (11) 98765-4321"
 			>
-				<Input
+				<FormInput
 					id="patient-guardian-phone"
 					name="guardianPhone"
 					type="tel"

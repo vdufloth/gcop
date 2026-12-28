@@ -4,9 +4,9 @@ import {
 	type SubmitOutcome,
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
-import { MoneyInput } from "../../../components/money-input.tsx";
-import { Input } from "../../../components/ui/input.tsx";
-import { formatDate, type IsoDate, isIsoDate } from "../../../core/domain/dates.ts";
+import { FormInput } from "../../../components/form-input.tsx";
+import { INVALID_AMOUNT, MoneyInput } from "../../../components/money-input.tsx";
+import { formatDate, type IsoDate } from "../../../core/domain/dates.ts";
 import { readMoney } from "../../../core/domain/money.ts";
 import type { ExpenseView } from "../../../core/use-cases/expenses.ts";
 import { markExpensePaid } from "../../../server/expenses.functions.ts";
@@ -28,11 +28,15 @@ export function PayDialog({
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		const paidDate = String(form.get("paidDate") ?? "");
 		const amountCents = readMoney(String(form.get("amount") ?? ""));
-		if (!isIsoDate(paidDate)) return { error: "Informe a data do pagamento." };
-		if (amountCents === null) return { error: "Informe o valor pago." };
+		// The fields say so themselves before this runs (`FormDialog`).
+		if (amountCents === null) return { fields: { "pay-amount": INVALID_AMOUNT } };
 		const input = { id: expense.id, version: expense.version, paidDate, amountCents };
 		const result = await markExpensePaid({ data: { clinicSlug: clinic, input } });
-		if (!result.ok) return failureOf(result);
+		if (!result.ok)
+			return failureOf(result, {
+				paidDate: "pay-date",
+				amountCents: "pay-amount",
+			});
 		await onSaved("Pagamento registrado.");
 		return "done";
 	}
@@ -50,13 +54,14 @@ export function PayDialog({
 			onSubmit={submit}
 		>
 			<FormField label="Pago em" htmlFor="pay-date">
-				<Input
+				<FormInput
 					id="pay-date"
 					name="paidDate"
 					type="date"
 					defaultValue={today}
 					max={today}
 					required
+					data-missing="Informe a data do pagamento."
 				/>
 			</FormField>
 			<FormField
@@ -64,7 +69,13 @@ export function PayDialog({
 				htmlFor="pay-amount"
 				hint="Com juros ou desconto, o valor da despesa passa a ser este."
 			>
-				<MoneyInput id="pay-amount" name="amount" defaultCents={expense.amountCents} />
+				<MoneyInput
+					id="pay-amount"
+					name="amount"
+					defaultCents={expense.amountCents}
+					required
+					data-missing="Informe o valor pago."
+				/>
 			</FormField>
 		</FormDialog>
 	);

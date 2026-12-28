@@ -58,6 +58,49 @@ export function contactBlock(blocks: readonly GuardianBlock[]): string {
 	return contact?.key ?? "";
 }
 
+/** The `id` of a field of a guardian's block. */
+export function guardianFieldId(key: string, field: string): string {
+	return `guardian-${key}-${field}`;
+}
+
+const GUARDIAN_FIELDS = [
+	"relationship",
+	"name",
+	"profession",
+	"workplace",
+	"cpf",
+	"phone",
+	"email",
+];
+
+/**
+ * Where each thing of the input is typed, by its path in it, for what the
+ * server refuses (`failureOf`). Guardians go by the order of their blocks.
+ *
+ * Example: `fieldIds(blocks)["guardians.0.phone"]` → `"guardian-mother-phone"`.
+ */
+export function fieldIds(blocks: readonly GuardianBlock[]): Record<string, string> {
+	const guardians = blocks.flatMap(({ key }, index) =>
+		GUARDIAN_FIELDS.map((field) => [
+			`guardians.${index}.${field}`,
+			guardianFieldId(key, field),
+		]),
+	);
+	return {
+		name: "patient-name",
+		sex: "patient-sex",
+		birthDate: "patient-birth-date",
+		cpf: "patient-cpf",
+		zipCode: "patient-zip-code",
+		address: "patient-address",
+		addressNumber: "patient-address-number",
+		district: "patient-district",
+		city: "patient-city",
+		notes: "patient-notes",
+		...Object.fromEntries(guardians),
+	};
+}
+
 /** The form as the use case takes it (which trims, checks and drops blanks). */
 export function registrationOf(
 	form: FormData,

@@ -67,30 +67,44 @@ export function createChartOfAccountsRepository(db: Db): ChartOfAccountsReposito
 		},
 		async insertGroup(clinicId, group) {
 			const row = { ...group, clinicId, nameKey: searchKey(group.name) };
-			await rejecting("unique", DUPLICATE_GROUP, () =>
-				db.insert(expenseGroups).values(row),
+			await rejecting(
+				"unique",
+				DUPLICATE_GROUP,
+				() => db.insert(expenseGroups).values(row),
+				"name",
 			);
 		},
 		async updateGroup(clinicId, groupId, changes) {
-			await rejecting("unique", DUPLICATE_GROUP, () =>
-				db
-					.update(expenseGroups)
-					.set(withNameKey(changes))
-					.where(groupById(clinicId, groupId)),
+			await rejecting(
+				"unique",
+				DUPLICATE_GROUP,
+				() =>
+					db
+						.update(expenseGroups)
+						.set(withNameKey(changes))
+						.where(groupById(clinicId, groupId)),
+				"name",
 			);
 		},
 		async insertCategory(clinicId, category) {
 			const row = { ...category, clinicId, nameKey: searchKey(category.name) };
-			await rejecting("unique", DUPLICATE_CATEGORY, () =>
-				db.insert(expenseCategories).values(row),
+			await rejecting(
+				"unique",
+				DUPLICATE_CATEGORY,
+				() => db.insert(expenseCategories).values(row),
+				"name",
 			);
 		},
 		async updateCategory(clinicId, categoryId, changes) {
-			await rejecting("unique", DUPLICATE_CATEGORY, () =>
-				db
-					.update(expenseCategories)
-					.set(withNameKey(changes))
-					.where(categoryById(clinicId, categoryId)),
+			await rejecting(
+				"unique",
+				DUPLICATE_CATEGORY,
+				() =>
+					db
+						.update(expenseCategories)
+						.set(withNameKey(changes))
+						.where(categoryById(clinicId, categoryId)),
+				"name",
 			);
 		},
 	};

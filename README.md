@@ -96,7 +96,9 @@ Disponível hoje:
 - Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
   ao botão que abriu um diálogo, busca de paciente com setas, prévia do atendimento
   lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma
-  página depois de entrar. Verificado automaticamente (axe, contraste incluído) em
+  página depois de entrar. Se a sessão termina ao salvar, o app pede para entrar por cima
+  da tela e o salvar continua, sem perder o que foi digitado; campos com problema são
+  apontados todos de uma vez, cada um com a sua mensagem. Verificado automaticamente (axe, contraste incluído) em
   todas as telas e em cada tema.
 - Instalável como aplicativo (PWA) no Android e no iPhone: ícone na tela inicial,
   janela própria e uma página "Sem conexão" quando falta internet. Nenhum dado da

@@ -33,14 +33,18 @@ export function createPayerRepository(db: Db): PayerRepository {
 		},
 		async insert(clinicId, payer) {
 			const row = { ...payer, clinicId, nameKey: searchKey(payer.name) };
-			await rejecting("unique", DUPLICATE, () => db.insert(payers).values(row));
+			await rejecting("unique", DUPLICATE, () => db.insert(payers).values(row), "name");
 		},
 		async update(clinicId, payerId, changes) {
-			await rejecting("unique", DUPLICATE, () =>
-				db
-					.update(payers)
-					.set(withNameKey(changes))
-					.where(and(eq(payers.clinicId, clinicId), eq(payers.id, payerId))),
+			await rejecting(
+				"unique",
+				DUPLICATE,
+				() =>
+					db
+						.update(payers)
+						.set(withNameKey(changes))
+						.where(and(eq(payers.clinicId, clinicId), eq(payers.id, payerId))),
+				"name",
 			);
 		},
 	};

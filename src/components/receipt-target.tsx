@@ -2,7 +2,9 @@ import { useState } from "react";
 import { nettedBalanceCents } from "../core/domain/appointment.ts";
 import { formatDate, type IsoDate } from "../core/domain/dates.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
+import { signInUnlessDeclined } from "../lib/session-gate.ts";
 import { findOpenAppointments } from "../server/appointments.functions.ts";
+import { signInFetch } from "../server/sign-in-fetch.ts";
 import type { AppointmentRow } from "./appointment-list.tsx";
 import { SearchPicker } from "./search-picker.tsx";
 
@@ -71,9 +73,10 @@ export function OpenAppointmentPicker({
 }) {
 	const [picked, setPicked] = useState<OpenAppointment | null>(null);
 
-	async function search(query: string): Promise<OpenAppointment[]> {
+	async function search(query: string, asked: boolean): Promise<OpenAppointment[]> {
 		const found = await findOpenAppointments({
 			data: { clinicSlug: clinic, input: { query, limit: 8 } },
+			fetch: asked ? undefined : signInFetch({ signIn: signInUnlessDeclined }),
 		});
 		return found.appointments.map((appointment) => ({
 			...appointment,
@@ -94,6 +97,7 @@ export function OpenAppointmentPicker({
 			itemKey={(appointment) => appointment.id}
 			renderItem={(appointment) => <OpenAppointmentLine appointment={appointment} />}
 			emptyText="Nenhum atendimento em aberto encontrado."
+			missingText="Escolha o atendimento."
 		/>
 	);
 }

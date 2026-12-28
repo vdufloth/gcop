@@ -5,6 +5,7 @@ import { formatDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import { formatBRL } from "../core/domain/money.ts";
 import type { InvoiceListItem } from "../core/ports/index.ts";
+import { failureText } from "../lib/session-gate.ts";
 import { addInvoice, removeInvoice } from "../server/invoices.functions.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
@@ -69,8 +70,8 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 		try {
 			const outcome = await removeById(id);
 			if (typeof outcome === "object") toast.error(outcome.error);
-		} catch {
-			toast.error("Não foi possível desfazer. Tente de novo.");
+		} catch (error) {
+			toast.error(failureText(error, "Não foi possível desfazer. Tente de novo."));
 		}
 	}
 
@@ -94,11 +95,11 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 				duration: 8000,
 				action: { label: "Desfazer", onClick: () => void undo(id) },
 			});
-		} catch {
+		} catch (error) {
 			// The answer may have been lost after saving: the list says which it was.
-			toast.error(
-				"Não foi possível confirmar a nota. Confira se ela já saiu da lista.",
-			);
+			const unsure =
+				"Não foi possível confirmar a nota. Confira se ela já saiu da lista.";
+			toast.error(failureText(error, unsure));
 			await router.invalidate({ sync: true }).catch(() => undefined);
 		} finally {
 			setTimeout(() => setIssuing(false), DOUBLE_TAP_MS);

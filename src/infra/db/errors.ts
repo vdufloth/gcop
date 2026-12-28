@@ -30,20 +30,24 @@ function isViolation(error: unknown, violation: Violation): boolean {
 /**
  * Runs a write and turns a constraint violation of the given kind into a
  * `DomainError("invalid", message)`: when two requests race past the checks of
- * a use case, the loser gets a message to show, not a crash.
+ * a use case, the loser gets a message to show, not a crash. `field`: what of
+ * the input the message is about (`DomainError.field`).
  *
  * Example: `await rejecting("unique", "Já existe um parceiro com esse nome.",
- * () => db.insert(partners).values(row))`.
+ * () => db.insert(partners).values(row), "name")`.
  */
 export async function rejecting(
 	violation: Violation,
 	message: string,
 	write: () => PromiseLike<unknown>,
+	field?: string,
 ): Promise<void> {
 	try {
 		await write();
 	} catch (error) {
-		if (isViolation(error, violation)) throw new DomainError("invalid", message);
+		if (isViolation(error, violation)) {
+			throw new DomainError("invalid", message, field);
+		}
 		throw error;
 	}
 }

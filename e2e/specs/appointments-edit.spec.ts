@@ -154,6 +154,11 @@ test.describe("editing", () => {
 			page.getByRole("heading", { name: "Editar atendimento" }),
 		).toBeVisible();
 
+		// Only loading it again solves it: typing on does not take the message away.
+		await expect(refusal).toBeFocused();
+		await page.getByLabel("Observações").fill("Escrito mais um pouco.");
+		await expect(refusal).toBeVisible();
+
 		// "Recarregar" starts the form over on the other tab's version.
 		await refusal.getByRole("button", { name: "Recarregar" }).click();
 		await expect(amountField(page)).toHaveValue("150,00");

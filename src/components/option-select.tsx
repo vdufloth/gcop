@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { useFieldAria } from "./form-field.tsx";
 import { NativeSelect, NativeSelectOption } from "./ui/native-select.tsx";
 
 export interface SelectOption {
@@ -22,7 +23,7 @@ export function OptionSelect({
 }) {
 	return (
 		<div className="grid [&>div]:w-full">
-			<NativeSelect {...props}>
+			<NativeSelect {...props} {...useFieldAria(props)}>
 				{emptyLabel === undefined ? null : (
 					<NativeSelectOption value="">{emptyLabel}</NativeSelectOption>
 				)}

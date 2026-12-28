@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	INVALID_TAX_RATE,
 	invoiceDraftConcerns,
 	newInvoiceDraft,
 	readInvoiceDraft,
@@ -26,9 +27,9 @@ describe("readInvoiceDraft", () => {
 		expect(readInvoiceDraft({ ...draft, taxRateBps: 900 }, 40_000)).toMatchObject({
 			value: { taxRateBps: 900 },
 		});
-		expect(readInvoiceDraft({ ...draft, taxRateBps: null }, 40_000)).toHaveProperty(
-			"error",
-		);
+		expect(readInvoiceDraft({ ...draft, taxRateBps: null }, 40_000)).toEqual({
+			fields: { "invoice-tax-rate": INVALID_TAX_RATE },
+		});
 	});
 
 	it("has nothing to register when it was not issued yet, or has no invoice", () => {
@@ -40,7 +41,11 @@ describe("readInvoiceDraft", () => {
 
 	it("refuses an amount that is not one", () => {
 		const draft = { ...newInvoiceDraft(TODAY), amountCents: null };
-		expect(readInvoiceDraft(draft, 40_000)).toHaveProperty("error");
+		expect(readInvoiceDraft(draft, 40_000)).toEqual({
+			fields: {
+				"invoice-amount": "Valor da nota inválido. Use um número como 150,00.",
+			},
+		});
 	});
 });
 
@@ -55,6 +60,11 @@ describe("invoiceDraftConcerns", () => {
 			{ kind: "invoice-excess", excessCents: 10_000 },
 			{ kind: "far-invoice", date: "2017-03-16" },
 		]);
+	});
+
+	it("does not ask to confirm a date ahead, which the field refuses", () => {
+		const draft = { ...newInvoiceDraft(TODAY), issueDate: "2029-03-16" };
+		expect(invoiceDraftConcerns(draft, 50_000, TODAY)).toEqual([]);
 	});
 
 	it("has nothing to ask about the suggested one, or one not issued", () => {

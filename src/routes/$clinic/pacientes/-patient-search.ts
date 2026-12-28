@@ -1,5 +1,11 @@
 import { useRef, useState } from "react";
+import {
+	failureText,
+	SESSION_ENDED_SEARCHING,
+	signInUnlessDeclined,
+} from "../../../lib/session-gate.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
+import { signInFetch } from "../../../server/sign-in-fetch.ts";
 
 type Found = Awaited<ReturnType<typeof findPatients>>;
 
@@ -13,7 +19,12 @@ export interface Listed extends Found {
 	criteria: PatientCriteria;
 }
 
+const SEARCH_FAILED = "Não foi possível buscar. Tente de novo.";
+
 const FIRST_CRITERIA: PatientCriteria = { query: "", includeInactive: false };
+
+const failureOf = (error: unknown) =>
+	failureText(error, SEARCH_FAILED, SESSION_ENDED_SEARCHING);
 
 /**
  * Appends a page to the list it was asked for. When the list on screen is no
@@ -53,7 +64,8 @@ export function usePatientSearch(clinic: string, initial: Found) {
 	/** Null until the first search or page: the list is then what the page loaded. */
 	const [listed, setListed] = useState<Listed | null>(null);
 	const shown: Listed = listed ?? { ...initial, criteria: FIRST_CRITERIA };
-	const [failed, setFailed] = useState(false);
+	/** Why the last search did not answer, or null. */
+	const [failure, setFailure] = useState<string | null>(null);
 	const [loadingMore, setLoadingMore] = useState(false);
 	/** Answers of superseded searches are dropped. */
 	const requests = useRef(0);
@@ -69,9 +81,9 @@ export function usePatientSearch(clinic: string, initial: Found) {
 			const answer = await findPatients({ data: { clinicSlug: clinic, input: next } });
 			if (requests.current !== request) return;
 			setListed({ ...answer, criteria: next });
-			setFailed(false);
-		} catch {
-			if (requests.current === request) setFailed(true);
+			setFailure(null);
+		} catch (error) {
+			if (requests.current === request) setFailure(failureOf(error));
 		} finally {
 			if (requests.current === request) searchOnItsWay.current = false;
 		}
@@ -86,11 +98,15 @@ export function usePatientSearch(clinic: string, initial: Found) {
 		const request = requests.current;
 		try {
 			const input = { ...askedFor.criteria, after: askedFor.nextCursor };
-			const page = await findPatients({ data: { clinicSlug: clinic, input } });
+			// The end of the list asks by itself as it comes near.
+			const page = await findPatients({
+				data: { clinicSlug: clinic, input },
+				fetch: signInFetch({ signIn: signInUnlessDeclined }),
+			});
 			setListed((current) => appendPage(current ?? askedFor, askedFor, page));
-			if (requests.current === request) setFailed(false);
-		} catch {
-			if (requests.current === request) setFailed(true);
+			if (requests.current === request) setFailure(null);
+		} catch (error) {
+			if (requests.current === request) setFailure(failureOf(error));
 		} finally {
 			pageOnItsWay.current = false;
 			setLoadingMore(false);
@@ -99,7 +115,9 @@ export function usePatientSearch(clinic: string, initial: Found) {
 
 	return {
 		criteria,
-		failed,
+		failure,
+		/** The search failed: what is on screen answers another one, and must go. */
+		isOutdated: failure !== null && shown.criteria !== criteria,
 		loadingMore,
 		patients: shown.patients,
 		hasMore: shown.hasMore,

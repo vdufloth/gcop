@@ -13,6 +13,7 @@ import { formatPhone } from "../../../../core/domain/phone.ts";
 import { TEXT_LIMITS } from "../../../../core/domain/text.ts";
 import {
 	type GuardianBlock,
+	guardianFieldId,
 	writtenCpf,
 	writtenEmail,
 	writtenPhone,
@@ -39,7 +40,7 @@ export function GuardianFields({
 	onRemove: () => void;
 }) {
 	const { key, relationship, fixed, added, guardian } = block;
-	const id = (field: string) => `guardian-${key}-${field}`;
+	const id = (field: string) => guardianFieldId(key, field);
 	const text = (field: "name" | "profession" | "workplace", label: string) => (
 		<FormField label={label} htmlFor={id(field)}>
 			<LimitedInput

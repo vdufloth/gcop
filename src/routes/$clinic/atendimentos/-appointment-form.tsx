@@ -2,21 +2,25 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConcernWarnings, SAVE_ANYWAY } from "../../../components/concern-warnings.tsx";
-import { FormField } from "../../../components/form-field.tsx";
+import { failureOf } from "../../../components/form-dialog.tsx";
+import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
+import { FormInput } from "../../../components/form-input.tsx";
 import { LimitedTextarea } from "../../../components/limited-field.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import { useAppointmentChoices } from "../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
+import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
+import { type Refusal, useRefusal } from "../../../components/use-refusal.ts";
 import { concernsKey, mustConfirm } from "../../../core/domain/confirmation.ts";
 import { newId } from "../../../core/domain/id.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
-import { focusFirstInvalid } from "../../../lib/focus-invalid.ts";
+import { failureText } from "../../../lib/session-gate.ts";
 import {
 	addAppointment,
 	saveAppointment,
 } from "../../../server/appointments.functions.ts";
 import {
+	APPOINTMENT_FIELD_IDS,
 	type AppointmentDraft,
 	type AppointmentFormOptions,
 	type AppointmentFormStart,
@@ -35,7 +39,7 @@ import {
 	ReceivedNowFields,
 } from "./-appointment-form-fields.tsx";
 
-type Saved = { id: string } | { error: string; conflict: boolean };
+type Saved = { id: string } | { refusal: Refusal };
 
 /** Ids of what this form creates, made once so a repeated save is harmless. */
 function newIds(): { appointmentId: string; receiptId: string } {
@@ -81,14 +85,14 @@ export function AppointmentForm({
 	const [pending, setPending] = useState(false);
 	/** Set synchronously: two taps in the same tick must not save twice. */
 	const submitting = useRef(false);
-	const [failure, setFailure] = useState<{ error: string; conflict: boolean } | null>(
-		null,
-	);
+	const formRef = useRef<HTMLFormElement>(null);
+	const refusal = useRefusal(formRef, { focusMessage: true });
 	const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
 	const releaseGuard = useDirtyGuard(dirty);
 
 	const change = (changes: Partial<AppointmentDraft>) => {
 		setDirty(true);
+		refusal.edited();
 		setDraft((current) => ({ ...current, ...changes }));
 	};
 
@@ -118,7 +122,9 @@ export function AppointmentForm({
 			: await addAppointment({
 					data: { clinicSlug: clinic, input: withIds(input, ids) },
 				});
-		if (!data.ok) return { error: data.message, conflict: data.code === "conflict" };
+		if (!data.ok) {
+			return { refusal: failureOf(data, APPOINTMENT_FIELD_IDS) };
+		}
 		return { id: appointment?.id ?? ids.appointmentId };
 	}
 
@@ -132,12 +138,9 @@ export function AppointmentForm({
 		});
 	}
 
-	async function saveAndLeave(input: AppointmentInputFields, form: HTMLFormElement) {
+	async function saveAndLeave(input: AppointmentInputFields) {
 		const saved = await save(input);
-		if ("error" in saved) {
-			setFailure(saved);
-			return focusFirstInvalid(form);
-		}
+		if ("refusal" in saved) return refusal.refuse(saved.refusal);
 		remember();
 		releaseGuard();
 		// Fresh data first: the detail must not open on what was cached.
@@ -154,29 +157,25 @@ export function AppointmentForm({
 		if (event.target !== event.currentTarget) return;
 		event.preventDefault();
 		if (submitting.current) return;
-		const form = event.currentTarget;
 		const read = readAppointmentInput(
-			new FormData(form),
+			new FormData(event.currentTarget),
 			draft,
 			partner,
 			appointment,
 			invoiceCount,
 		);
-		if ("error" in read) return setFailure({ error: read.error, conflict: false });
+		if (refusal.refuseInvalid("fields" in read ? read.fields : {})) return;
+		if ("fields" in read) return;
 		if (mustConfirm(concerns, confirmedKey)) {
-			setFailure(null);
+			refusal.clear();
 			return setConfirmedKey(concernsKey(concerns));
 		}
 		submitting.current = true;
 		setPending(true);
-		setFailure(null);
 		try {
-			await saveAndLeave(read.value, form);
-		} catch {
-			setFailure({
-				error: "Não foi possível salvar. Tente de novo.",
-				conflict: false,
-			});
+			await saveAndLeave(read.value);
+		} catch (error) {
+			refusal.refuse({ error: failureText(error, SAVE_FAILED) });
 		} finally {
 			submitting.current = false;
 			setPending(false);
@@ -190,63 +189,72 @@ export function AppointmentForm({
 
 	return (
 		<form
+			ref={formRef}
 			method="post"
+			noValidate
 			className="flex max-w-xl flex-col gap-4"
 			onSubmit={onSubmit}
-			onChange={() => setDirty(true)}
+			onChange={(event) => {
+				setDirty(true);
+				refusal.edited(event.target);
+			}}
 		>
-			{appointment && receiptCount > 0 ? <ReceiptsNotice count={receiptCount} /> : null}
-			<div className="grid gap-4 sm:grid-cols-2">
-				<FormField label="Data" htmlFor="appointment-date">
-					<Input
-						id="appointment-date"
-						name="date"
-						type="date"
-						value={draft.date}
-						onChange={(event) => change({ date: event.currentTarget.value })}
-						required
-					/>
-				</FormField>
-			</div>
-			<AppointmentFields
-				clinic={clinic}
-				patient={draft.patient}
-				onPatient={(patient) => change({ patient })}
-				procedures={pickable(options.procedures, appointment?.procedureId)}
-				procedureId={appointment?.procedureId ?? ""}
-			/>
-			<MoneyTermsFields
-				appointment={appointment}
-				invoiceCount={invoiceCount}
-				draft={draft}
-				change={change}
-				partners={pickable(options.partners, appointment?.partnerId)}
-				hasPartner={partner !== null}
-				terms={terms}
-				today={options.today}
-			/>
-			{isNew ? (
-				<ReceivedNowFields
+			<FieldErrorsProvider value={refusal.fieldErrors}>
+				{appointment && receiptCount > 0 ? (
+					<ReceiptsNotice count={receiptCount} />
+				) : null}
+				<div className="grid gap-4 sm:grid-cols-2">
+					<FormField label="Data" htmlFor="appointment-date">
+						<FormInput
+							id="appointment-date"
+							name="date"
+							type="date"
+							value={draft.date}
+							onChange={(event) => change({ date: event.currentTarget.value })}
+							required
+						/>
+					</FormField>
+				</div>
+				<AppointmentFields
+					clinic={clinic}
+					patient={draft.patient}
+					onPatient={(patient) => change({ patient })}
+					procedures={pickable(options.procedures, appointment?.procedureId)}
+					procedureId={appointment?.procedureId ?? ""}
+				/>
+				<MoneyTermsFields
+					appointment={appointment}
+					invoiceCount={invoiceCount}
 					draft={draft}
 					change={change}
-					paymentMethods={pickable(options.paymentMethods, null)}
+					partners={pickable(options.partners, appointment?.partnerId)}
+					hasPartner={partner !== null}
+					terms={terms}
+					today={options.today}
 				/>
-			) : null}
-			<FormField label="Observações" htmlFor="appointment-notes">
-				<LimitedTextarea
-					id="appointment-notes"
-					name="notes"
-					defaultValue={appointment?.notes ?? ""}
-					limit={TEXT_LIMITS.text}
-					rows={3}
-				/>
-			</FormField>
+				{isNew ? (
+					<ReceivedNowFields
+						draft={draft}
+						change={change}
+						paymentMethods={pickable(options.paymentMethods, null)}
+					/>
+				) : null}
+				<FormField label="Observações" htmlFor="appointment-notes">
+					<LimitedTextarea
+						id="appointment-notes"
+						name="notes"
+						defaultValue={appointment?.notes ?? ""}
+						limit={TEXT_LIMITS.text}
+						rows={3}
+					/>
+				</FormField>
+			</FieldErrorsProvider>
 			<ConcernWarnings concerns={concerns} subject="appointment" />
 			<FormFooter
 				clinic={clinic}
 				appointment={appointment}
-				error={failure?.error ?? null}
-				onReload={failure?.conflict ? reload : null}
+				refusal={refusal}
+				onReload={reload}
 				pending={pending}
 				saveLabel={confirmed ? SAVE_ANYWAY : "Salvar"}
 			/>

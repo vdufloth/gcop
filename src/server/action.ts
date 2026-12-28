@@ -3,6 +3,12 @@ import { ZodError } from "zod";
 import { isClinicSlug } from "../core/domain/clinic.ts";
 import { DomainError, SessionEndedError } from "../core/use-cases/context.ts";
 
+/** One thing wrong with an input: where, as Zod's path ("guardians.1.name"), and what. */
+export interface InputProblem {
+	path: string;
+	message: string;
+}
+
 /**
  * What a mutation answers. Expected failures (validation, duplicate name,
  * record not found) come back as a message to show; anything else is thrown.
@@ -10,20 +16,39 @@ import { DomainError, SessionEndedError } from "../core/use-cases/context.ts";
 export type ActionResult<T> =
 	| { ok: true; value: T }
 	/** `code` is the `DomainError` code ("conflict": edited elsewhere), when there is one. */
-	| { ok: false; message: string; code?: DomainError["code"] };
+	| {
+			ok: false;
+			message: string;
+			code?: DomainError["code"];
+			/**
+			 * The same, thing by thing, for a form to show each at its field
+			 * (`failureOf`, components/form-dialog.tsx). Absent when the refusal is
+			 * not about what was typed in one of them.
+			 */
+			problems?: InputProblem[];
+	  };
+
+function domainFailure({ message, code, field }: DomainError): ActionResult<never> {
+	if (field === undefined) return { ok: false, message, code };
+	return { ok: false, message, code, problems: [{ path: field, message }] };
+}
+
+function inputFailure({ issues }: ZodError): ActionResult<never> {
+	// Every problem at once (two texts past their limit): one save shows them all.
+	const messages = [...new Set(issues.map((issue) => issue.message))];
+	return {
+		ok: false,
+		message: messages.join(" ") || "Dados inválidos.",
+		problems: issues.map(({ path, message }) => ({ path: path.join("."), message })),
+	};
+}
 
 export async function runAction<T>(action: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
 		return { ok: true, value: await action() };
 	} catch (error) {
-		if (error instanceof DomainError) {
-			return { ok: false, message: error.message, code: error.code };
-		}
-		if (error instanceof ZodError) {
-			// Every problem at once (two texts past their limit): one save shows them all.
-			const messages = [...new Set(error.issues.map((issue) => issue.message))];
-			return { ok: false, message: messages.join(" ") || "Dados inválidos." };
-		}
+		if (error instanceof DomainError) return domainFailure(error);
+		if (error instanceof ZodError) return inputFailure(error);
 		// Same answer as the clinic middleware gives a request with no session:
 		// its browser side then loads the login page.
 		if (error instanceof SessionEndedError) throw redirect({ to: "/login" });

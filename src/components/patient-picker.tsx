@@ -1,6 +1,8 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { signInUnlessDeclined } from "../lib/session-gate.ts";
 import { findPatientChoices } from "../server/patients.functions.ts";
+import { signInFetch } from "../server/sign-in-fetch.ts";
 import { PatientHintLine, type PatientIdentity } from "./homonym-warning.tsx";
 import { PatientDialog } from "./patient-dialog.tsx";
 import { SearchPicker } from "./search-picker.tsx";
@@ -43,8 +45,11 @@ export function PatientPicker({
 	/** The name to start the registration with; null while the dialog is closed. */
 	const [creatingName, setCreatingName] = useState<string | null>(null);
 
-	async function search(query: string): Promise<PickedPatient[]> {
-		return findPatientChoices({ data: { clinicSlug: clinic, input: { query } } });
+	async function search(query: string, asked: boolean): Promise<PickedPatient[]> {
+		return findPatientChoices({
+			data: { clinicSlug: clinic, input: { query } },
+			fetch: asked ? undefined : signInFetch({ signIn: signInUnlessDeclined }),
+		});
 	}
 
 	return (
@@ -58,6 +63,7 @@ export function PatientPicker({
 				itemKey={(patient) => patient.id}
 				renderItem={(patient) => <PatientOption patient={patient} />}
 				emptyText="Nenhum paciente encontrado."
+				missingText="Escolha o paciente."
 				footer={(query) => (
 					<Button
 						type="button"

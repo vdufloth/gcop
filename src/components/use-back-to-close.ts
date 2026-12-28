@@ -22,10 +22,13 @@ function isPlainClick(event: MouseEvent): boolean {
  */
 export function useBackToClose(): {
 	open: boolean;
+	/** Asked to close: on its way out, even while still drawn. */
+	closing: boolean;
 	onOpenChange: (open: boolean) => void;
 	onClickCapture: (event: MouseEvent) => void;
 } {
 	const [open, setOpen] = useState(false);
+	const [closing, setClosing] = useState(false);
 	const pressed = useRef<HTMLAnchorElement | null>(null);
 
 	useEffect(() => {
@@ -40,17 +43,26 @@ export function useBackToClose(): {
 		else setOpen(false);
 	}
 
+	/** Starts going back over the sheet's entry; false when there is none. */
+	function leaveEntry(): boolean {
+		const isLeaving = leaveBackEntry();
+		if (isLeaving) setClosing(true);
+		return isLeaving;
+	}
+
 	return {
 		open,
+		closing: closing || !open,
 		onOpenChange: (next) => {
 			if (next) {
 				addBackEntry(onGone);
+				setClosing(false);
 				setOpen(true);
-			} else if (!leaveBackEntry()) setOpen(false);
+			} else if (!leaveEntry()) setOpen(false);
 		},
 		onClickCapture: (event) => {
 			const link = event.target instanceof Element ? event.target.closest("a") : null;
-			if (!link || !isPlainClick(event) || !leaveBackEntry()) return;
+			if (!link || !isPlainClick(event) || !leaveEntry()) return;
 			event.preventDefault();
 			event.stopPropagation();
 			pressed.current = link;

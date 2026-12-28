@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { ClinicLogo } from "../../../components/clinic-logo.tsx";
 import { ConfirmDialog } from "../../../components/confirm-dialog.tsx";
 import type { SubmitOutcome } from "../../../components/form-dialog.tsx";
+import { FormRefusal } from "../../../components/form-refusal.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { useRefusal } from "../../../components/use-refusal.ts";
 import { prepareLogoFile } from "../../../lib/logo-file.ts";
+import { failureText } from "../../../lib/session-gate.ts";
 import { clinicUploadForm } from "../../../server/action.ts";
 import {
 	deleteClinicLogo,
@@ -14,6 +17,8 @@ import {
 } from "../../../server/settings.functions.ts";
 
 const ACCEPTED = "image/png,image/jpeg,image/webp";
+/** The picker sends at once: there are no fields to mark. */
+const NO_FORM = { current: null };
 const UPLOAD_FAILED = "Não foi possível enviar a imagem. Tente de novo.";
 
 /**
@@ -32,7 +37,7 @@ export function LogoForm({
 	const router = useRouter();
 	const picker = useRef<HTMLInputElement>(null);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const refusal = useRefusal(NO_FORM);
 	const [removing, setRemoving] = useState(false);
 
 	/** Sends the picked file; answers the problem to show, or null. */
@@ -52,10 +57,12 @@ export function LogoForm({
 		input.value = "";
 		if (!picked) return;
 		setPending(true);
-		setError(null);
-		const problem = await send(picked).catch(() => UPLOAD_FAILED);
+		const problem = await send(picked).catch((error) =>
+			failureText(error, UPLOAD_FAILED),
+		);
 		setPending(false);
-		if (problem) return setError(problem);
+		if (problem) return refusal.refuse({ error: problem });
+		refusal.clear();
 		await router.invalidate();
 		toast.success("Logo salvo.");
 	}
@@ -63,7 +70,7 @@ export function LogoForm({
 	async function remove(): Promise<SubmitOutcome> {
 		const result = await deleteClinicLogo({ data: { clinicSlug: clinic } });
 		if (!result.ok) return { error: result.message };
-		setError(null);
+		refusal.clear();
 		await router.invalidate();
 		toast.success("Logo removido.");
 		return "done";
@@ -103,17 +110,15 @@ export function LogoForm({
 				tabIndex={-1}
 				onChange={onPick}
 			/>
-			{error ? (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			) : null}
+			<FormRefusal refusal={refusal} pending={pending} />
 			<div className="flex flex-wrap gap-2">
 				<Button
 					type="button"
 					variant="outline"
-					disabled={pending}
-					onClick={() => picker.current?.click()}
+					// Not `disabled`: the focus would go to the page while it sends.
+					aria-disabled={pending}
+					className="aria-disabled:opacity-50"
+					onClick={() => (pending ? undefined : picker.current?.click())}
 				>
 					<ImageUp aria-hidden="true" />
 					{pending ? "Enviando…" : logoUrl ? "Trocar imagem" : "Escolher imagem"}
@@ -122,8 +127,9 @@ export function LogoForm({
 					<Button
 						type="button"
 						variant="ghost"
-						disabled={pending}
-						onClick={() => setRemoving(true)}
+						aria-disabled={pending}
+						className="aria-disabled:opacity-50"
+						onClick={() => (pending ? undefined : setRemoving(true))}
 					>
 						<Trash2 aria-hidden="true" />
 						Remover

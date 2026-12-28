@@ -61,7 +61,14 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 - **Entrar volta à página pedida:** um endereço da clínica aberto sem sessão leva a
   `/login?redirect=<caminho>`; depois de entrar, abre aquela página (com `?month=`,
   `?year=` e afins), se for de uma clínica do usuário. Qualquer outra coisa vai a `/`.
-  O mesmo vale para a sessão que acaba no meio do uso.
+  O mesmo vale ao trocar de tela com a sessão encerrada.
+- **Sessão encerrada ao salvar:** abre "Sua sessão terminou", com o e-mail preenchido
+  e a página encoberta; o que foi digitado continua lá. Entrou: o salvar continua sozinho. Outra conta: a página
+  recarrega na clínica dela, sem nada do que estava na tela. "Cancelar" vai ao login,
+  perguntando antes se há algo digitado. Outra conta aberta em outra aba conta como
+  sessão encerrada: nada é gravado por ela.
+- **Campo vazio ou inválido:** mensagem embaixo de cada campo, todas de uma vez, com o
+  foco no primeiro; vale também para o que só o servidor confere (nome repetido).
 - **"Pular para o conteúdo":** o primeiro Tab de toda tela da clínica mostra o link,
   que leva o foco ao conteúdo (`<main id="conteudo">`), depois do cabeçalho e do menu.
 - **Foco ao abrir um diálogo:** no primeiro campo (no celular, no próprio diálogo,
@@ -69,7 +76,9 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 - **Foco ao trocar de tela:** no título da tela nova (também vindo das folhas "Mais" e "Registrar");
   setas de mês e filtros não mexem no foco.
 - **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
-  foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela.
+  foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela. De um
+  diálogo dentro de outro, volta para dentro do primeiro (paciente cadastrado em
+  "Novo retorno": o foco vai a "Trocar").
 - **Busca de paciente e de atendimento** (`SearchPicker`): setas percorrem os
   resultados, Enter escolhe, Esc fecha a lista (e só o segundo Esc fecha o diálogo);
   escolher leva o foco a "Trocar", e "Trocar" de volta à busca.
@@ -597,18 +606,18 @@ nova senha e a repetição, com `autocomplete` `current-password` / `new-passwor
 e-mail em um campo oculto `username`, para o gerenciador de senhas atualizar a conta
 certa.
 
-- Quem confere é o servidor (`changeOwnPassword`), e a mensagem aparece no
-  formulário: "Informe a senha atual.", "A nova senha deve ter pelo menos 10
+- Quem confere é o servidor (`changeOwnPassword`), e a mensagem aparece
+  embaixo do campo a que se refere: "Informe a senha atual.", "A nova senha deve ter pelo menos 10
   caracteres." (máximo 128), "A confirmação não é igual à nova senha.", "A nova senha
   deve ser diferente da atual." e, só depois disso, "Senha atual incorreta." (nada
   além disso é dito sobre a senha atual).
 - Deu certo: "Senha alterada." no formulário, campos esvaziados. As outras sessões da
-  conta são encerradas (outro aparelho volta ao login na próxima ação); a deste
+  conta são encerradas (outro aparelho pede para entrar na próxima ação); a deste
   aparelho é trocada por uma nova e continua valendo.
 - Mais de 10 tentativas em um minuto na mesma sessão (ou 30 na conta, somando os
   aparelhos): "Muitas tentativas. Aguarde um minuto e tente de novo.", inclusive com
   a senha certa. Erros de preenchimento não contam como tentativa.
-- Sessão encerrada em outro aparelho: ao enviar, a tela vai para o login.
+- Sessão encerrada em outro aparelho: ao enviar, abre "Sua sessão terminou".
 - A senha vai no corpo de um `POST`, nunca no endereço, e não é registrada em log.
 
 **Instalar app** (`components/install-app.tsx`), abaixo da senha e também na folha

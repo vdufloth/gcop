@@ -9,8 +9,10 @@ import {
 	type SubmitOutcome,
 } from "../../../../components/form-dialog.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
+import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { PatientDetail } from "../../../../core/use-cases/patients.ts";
+import { failureText } from "../../../../lib/session-gate.ts";
 import { removePatient, togglePatient } from "../../../../server/patients.functions.ts";
 import { toggledMessage } from "../-patient-labels.ts";
 
@@ -51,8 +53,8 @@ export function PatientLifecycle({
 		try {
 			const result = await setActive(!patient.active);
 			if (!result.ok) toast.error(result.message);
-		} catch {
-			toast.error("Não foi possível salvar. Tente de novo.");
+		} catch (error) {
+			toast.error(failureText(error, SAVE_FAILED));
 		} finally {
 			toggling.current = false;
 		}

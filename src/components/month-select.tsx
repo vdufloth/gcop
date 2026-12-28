@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type YearMonth, yearOf } from "../core/domain/dates.ts";
+import { useFieldAria } from "./form-field.tsx";
 import {
 	clampMonth,
 	MONTH_RANGE,
@@ -91,6 +92,7 @@ export function MonthSelect({
 		>
 			<NativeSelect
 				id={id}
+				{...useFieldAria({ id })}
 				aria-label="Mês"
 				className={SELECT}
 				value={month === NO_MONTH ? NO_MONTH : month.slice(5, 7)}

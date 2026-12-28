@@ -116,7 +116,8 @@ export async function pickNewPatient(page: Page, name: string): Promise<void> {
 	await expect(dialog.getByLabel("Nome", { exact: true })).toHaveValue(name);
 	await dialog.getByRole("button", { name: "Cadastrar", exact: true }).click();
 	await expect(dialog).toBeHidden();
-	await expect(page.getByRole("button", { name: "Trocar" })).toBeVisible();
+	// The button that opened the dialog is gone: the focus goes on from the patient.
+	await expect(page.getByRole("button", { name: "Trocar" })).toBeFocused();
 }
 
 /** The sections of an appointment's page; "Recebimentos" is on every one. */

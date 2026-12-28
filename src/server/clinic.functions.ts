@@ -124,6 +124,8 @@ export const getClinicShell = createServerFn({ method: "GET" })
 			userId: context.userId,
 			/** Who is signed in, for the account menu. */
 			userName: account.name,
+			/** Already filled in when the session ends and they sign in again. */
+			userEmail: account.email,
 			/** How this device left the sidebar: already right in the server's HTML. */
 			sidebarOpen: readSidebarOpen(),
 			/**

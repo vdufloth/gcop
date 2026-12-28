@@ -115,12 +115,12 @@ function Patients() {
 				/>
 				<Label htmlFor="patients-inactive">Mostrar inativos</Label>
 			</div>
-			{list.failed ? (
+			{list.failure ? (
 				<p role="alert" className="mb-3 text-sm text-destructive">
-					Não foi possível buscar. Tente de novo.
+					{list.failure}
 				</p>
 			) : null}
-			{list.patients.length === 0 ? (
+			{list.isOutdated ? null : list.patients.length === 0 ? (
 				<EmptyState
 					title={
 						searching ? "Nenhum paciente encontrado." : "Nenhum paciente cadastrado."
@@ -131,7 +131,7 @@ function Patients() {
 			) : (
 				<PatientRows clinic={clinic} patients={list.patients} today={today} />
 			)}
-			{list.hasMore ? (
+			{list.hasMore && !list.isOutdated ? (
 				<div className="mt-3">
 					<LoadMore
 						shownText={`Mostrando ${counted(list.patients.length, "paciente", "pacientes")}; há mais.`}

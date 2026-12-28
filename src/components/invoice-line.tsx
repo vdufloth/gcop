@@ -3,12 +3,17 @@ import { formatDate, type IsoDate } from "../core/domain/dates.ts";
 import { type BasisPoints, type Cents, formatBRL } from "../core/domain/money.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { FormField } from "./form-field.tsx";
-import { type InvoiceDraft, invoiceDraftCents } from "./invoice-form.ts";
+import { FormInput } from "./form-input.tsx";
+import {
+	INVALID_INVOICE_AMOUNT,
+	INVALID_TAX_RATE,
+	type InvoiceDraft,
+	invoiceDraftCents,
+} from "./invoice-form.ts";
 import { LimitedInput } from "./limited-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
 import { PercentInput, readPercent } from "./percent-input.tsx";
 import { Button } from "./ui/button.tsx";
-import { Input } from "./ui/input.tsx";
 import { useClinicOptions } from "./use-clinic.ts";
 import { useFollowKey } from "./use-follow-key.ts";
 
@@ -132,7 +137,7 @@ export function InvoiceInputs({
 	return (
 		<div className="grid gap-4 sm:grid-cols-2">
 			<FormField label="Emitida em" htmlFor="invoice-date">
-				<Input
+				<FormInput
 					id="invoice-date"
 					type="date"
 					value={issueDate}
@@ -147,6 +152,7 @@ export function InvoiceInputs({
 					id="invoice-amount"
 					defaultCents={amountCents}
 					onCentsChange={(cents) => onChange({ amountCents: cents })}
+					invalidText={INVALID_INVOICE_AMOUNT}
 					required
 				/>
 			</FormField>
@@ -163,7 +169,10 @@ export function InvoiceInputs({
 			<FormField label="Alíquota do imposto" htmlFor="invoice-tax-rate">
 				<PercentInput
 					id="invoice-tax-rate"
-					defaultBps={taxRateBps ?? clinic.taxRateBps}
+					invalidText={INVALID_TAX_RATE}
+					defaultBps={
+						taxRateBps === null ? undefined : (taxRateBps ?? clinic.taxRateBps)
+					}
 					onChange={(event) => {
 						const typed = readPercent(event.currentTarget.value);
 						onChange({ taxRateBps: typed !== null && typed > 10_000 ? null : typed });

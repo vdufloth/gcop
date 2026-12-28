@@ -12,13 +12,13 @@ import { markOtherRevenueReceived } from "../server/other-revenues.functions.ts"
 import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
-import { MoneyInput } from "./money-input.tsx";
+import { FormInput } from "./form-input.tsx";
+import { INVALID_AMOUNT, MoneyInput } from "./money-input.tsx";
 import {
 	type OtherRevenueOptions,
 	type OtherRevenueValues,
 	PaymentMethodField,
 } from "./other-revenue-fields.tsx";
-import { Input } from "./ui/input.tsx";
 
 /**
  * Marks expected money as received: the day, the amount that arrived and how.
@@ -57,7 +57,7 @@ export function ReceiveRevenueDialog({
 	const restCents = typed === null ? 0 : revenue.amountCents - typed;
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
-		if (typed === null) return { error: "Valor inválido. Use um número como 150,00." };
+		if (typed === null) return { fields: { "receive-amount": INVALID_AMOUNT } };
 		if (mustConfirm(concerns, confirmedKey)) {
 			setConfirmedKey(concernsKey(concerns));
 			return "stay";
@@ -75,7 +75,11 @@ export function ReceiveRevenueDialog({
 		const result = await markOtherRevenueReceived({
 			data: { clinicSlug: clinic, input },
 		});
-		if (!result.ok) return failureOf(result);
+		if (!result.ok)
+			return failureOf(result, {
+				date: "receive-date",
+				amountCents: "receive-amount",
+			});
 		await onSaved("Recebimento registrado.", paymentMethodId);
 		const { restInvoicedCents } = result.value;
 		if (restInvoicedCents > 0) {
@@ -108,7 +112,7 @@ export function ReceiveRevenueDialog({
 			onSubmit={submit}
 		>
 			<FormField label="Recebido em" htmlFor="receive-date">
-				<Input
+				<FormInput
 					id="receive-date"
 					name="date"
 					type="date"

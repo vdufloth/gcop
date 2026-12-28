@@ -7,6 +7,7 @@ import { EmptyState } from "../../../../components/empty-state.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
 import { Badge } from "../../../../components/ui/badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
+import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { useSaved } from "../../../../components/use-saved.ts";
 import { formatDate } from "../../../../core/domain/dates.ts";
 import { counted } from "../../../../core/domain/text.ts";
@@ -14,6 +15,7 @@ import type {
 	HealthFormSummary,
 	PatientHealth,
 } from "../../../../core/use-cases/health-forms.ts";
+import { failureText } from "../../../../lib/session-gate.ts";
 import {
 	addHealthForm,
 	dropHealthForm,
@@ -27,8 +29,6 @@ interface PatientOfForms {
 	/** An inactive patient gets no new form. */
 	active: boolean;
 }
-
-const SAVE_FAILED = "Não foi possível salvar. Tente de novo.";
 
 /** Every health form of the patient, newest first, with what can be done to each. */
 export function HealthFormsPanel({
@@ -92,8 +92,8 @@ function StartFormButton({
 				to: "/$clinic/pacientes/$patientId/fichas/$formId/preencher",
 				params: { clinic, patientId, formId: result.value.id },
 			});
-		} catch {
-			toast.error(SAVE_FAILED);
+		} catch (error) {
+			toast.error(failureText(error, SAVE_FAILED));
 		} finally {
 			starting.current = false;
 			setPending(false);
@@ -101,7 +101,7 @@ function StartFormButton({
 	}
 
 	return (
-		<Button size="sm" onClick={start} disabled={pending}>
+		<Button size="sm" onClick={start} aria-disabled={pending}>
 			<Plus aria-hidden="true" />
 			{label}
 		</Button>
@@ -302,8 +302,8 @@ export function ArchiveButton({
 			await saved(
 				archived ? "Arquivamento desfeito." : "Ficha marcada como arquivada.",
 			);
-		} catch {
-			toast.error(SAVE_FAILED);
+		} catch (error) {
+			toast.error(failureText(error, SAVE_FAILED));
 		} finally {
 			setPending(false);
 		}

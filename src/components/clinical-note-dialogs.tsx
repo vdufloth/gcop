@@ -8,8 +8,8 @@ import { removeNote, saveNote, writeNote } from "../server/clinical-notes.functi
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { FormInput } from "./form-input.tsx";
 import { LimitedTextarea } from "./limited-field.tsx";
-import { Input } from "./ui/input.tsx";
 import { useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
@@ -89,9 +89,9 @@ async function outcomeOf(
 	done: () => Promise<void>,
 ): Promise<SubmitOutcome> {
 	if (!result.ok) {
-		const failure = failureOf(result);
+		const failure = failureOf(result, { date: "note-date", text: "note-text" });
 		// Reloading drops what was typed: a clinical text is worth the warning.
-		if (result.code !== "conflict" || typeof failure === "string") return failure;
+		if (result.code !== "conflict") return failure;
 		return { ...failure, error: CONFLICT };
 	}
 	await done();
@@ -106,6 +106,7 @@ function NoteText({ label, text = "" }: { label: string; text?: string }) {
 				name="text"
 				className="min-h-36"
 				required
+				data-missing="Escreva o texto."
 				defaultValue={text}
 				limit={TEXT_LIMITS.clinicalNote}
 			/>
@@ -170,7 +171,7 @@ function VisitDialog({
 			})}
 		>
 			<FormField label="Data" htmlFor="note-date">
-				<Input
+				<FormInput
 					id="note-date"
 					name="date"
 					type="date"

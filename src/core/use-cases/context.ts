@@ -25,11 +25,17 @@ export class DomainError extends Error {
 	 * no longer be changed at all.
 	 */
 	readonly code: "not_found" | "forbidden" | "invalid" | "conflict" | "locked";
+	/**
+	 * What of the input the message is about, when it is about one thing: its
+	 * path, as Zod names it ("birthDate"). A form shows it at that field.
+	 */
+	readonly field?: string;
 
-	constructor(code: DomainError["code"], message: string) {
+	constructor(code: DomainError["code"], message: string, field?: string) {
 		super(message);
 		this.name = "DomainError";
 		this.code = code;
+		this.field = field;
 	}
 }
 

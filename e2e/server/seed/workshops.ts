@@ -43,6 +43,9 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	// Never gets an appointment or a follow-up: other revenue is all it has.
 	homeRevenue: async () => {},
 	expenses: seedExpensesWorkshop,
+	// Both need only the common registrations.
+	session: async () => {},
+	formErrors: async () => {},
 	logo: seedLogoWorkshop,
 	theme: seedThemeWorkshop,
 };

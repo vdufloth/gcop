@@ -1,5 +1,7 @@
+import { INVALID_AMOUNT } from "../../../components/money-input.tsx";
 import { isIsoDate, monthOf, type YearMonth } from "../../../core/domain/dates.ts";
 import { type Cents, readMoney } from "../../../core/domain/money.ts";
+import type { FieldErrors } from "../../../lib/field-problems.ts";
 
 /** What the expense form holds, read and checked before it is sent. */
 export interface ExpenseFields {
@@ -22,41 +24,68 @@ export interface NewExpenseFields extends ExpenseFields {
 /** "Só este mês" or "este e os seguintes", for a recurring expense being edited. */
 export type EditScope = "this" | "following";
 
+/** Where each thing the server may refuse is typed, by its path in the input. */
+export const EXPENSE_FIELD_IDS = {
+	description: "expense-description",
+	categoryId: "expense-category",
+	amountCents: "expense-amount",
+	dueDate: "expense-due",
+	endMonth: "expense-end",
+	paidDate: "expense-paid",
+	firstPaidDate: "expense-paid",
+	notes: "expense-notes",
+};
+
+/** What is wrong with the fields, all of it, by the control's id. */
+function problemsOf(
+	fields: Omit<NewExpenseFields, "amountCents"> & { amountCents: Cents | null },
+	typedAmount: string,
+): FieldErrors {
+	const { dueDate, endMonth, paidDate } = fields;
+	const isDueRight = isIsoDate(dueDate);
+	const endsBefore =
+		fields.repeats && isDueRight && endMonth !== "" && endMonth < monthOf(dueDate);
+	const problems = {
+		"expense-description": fields.description === "" && "Informe a descrição.",
+		"expense-category": fields.categoryId === "" && "Escolha a categoria.",
+		"expense-amount":
+			fields.amountCents === null &&
+			(typedAmount === "" ? "Informe o valor." : INVALID_AMOUNT),
+		"expense-due": !isDueRight && "Informe o vencimento.",
+		"expense-end": endsBefore && "O último mês não pode ser anterior ao do vencimento.",
+		"expense-paid":
+			paidDate !== null && !isIsoDate(paidDate) && "Informe a data do pagamento.",
+	};
+	return Object.fromEntries(
+		Object.entries(problems).filter((entry): entry is [string, string] =>
+			Boolean(entry[1]),
+		),
+	);
+}
+
 /**
- * The fields as typed, or the message of what is wrong with them (shown in the
- * dialog, in Portuguese).
+ * The fields as typed, or the message of each one that is wrong (shown under
+ * it, in Portuguese).
  *
  * Example: `readExpenseFields(form)` → `{ fields: { description: "Aluguel", ... } }`.
  */
 export function readExpenseFields(
 	form: FormData,
-): { fields: NewExpenseFields } | { error: string } {
+): { fields: NewExpenseFields } | { problems: FieldErrors } {
 	const text = (name: string) => String(form.get(name) ?? "").trim();
 	const amountCents = readMoney(text("amount"));
-	if (text("description") === "") return { error: "Informe a descrição." };
-	if (text("categoryId") === "") return { error: "Escolha a categoria." };
-	if (amountCents === null) return { error: "Informe o valor." };
-	if (!isIsoDate(text("dueDate"))) return { error: "Informe o vencimento." };
-	const paid = form.get("paid") === "on";
-	if (paid && !isIsoDate(text("paidDate")))
-		return { error: "Informe a data do pagamento." };
-	const endMonth = text("endMonth") as YearMonth | "";
-	const repeats = form.get("repeats") === "on";
-	if (repeats && endMonth !== "" && endMonth < monthOf(text("dueDate"))) {
-		return { error: "O último mês não pode ser anterior ao do vencimento." };
-	}
-	return {
-		fields: {
-			description: text("description"),
-			categoryId: text("categoryId"),
-			amountCents,
-			dueDate: text("dueDate"),
-			notes: text("notes"),
-			repeats,
-			endMonth,
-			paidDate: paid ? text("paidDate") : null,
-		},
+	const fields = {
+		description: text("description"),
+		categoryId: text("categoryId"),
+		dueDate: text("dueDate"),
+		notes: text("notes"),
+		repeats: form.get("repeats") === "on",
+		endMonth: text("endMonth") as YearMonth | "",
+		paidDate: form.get("paid") === "on" ? text("paidDate") : null,
 	};
+	const problems = problemsOf({ ...fields, amountCents }, text("amount"));
+	if (amountCents === null || Object.keys(problems).length > 0) return { problems };
+	return { fields: { ...fields, amountCents } };
 }
 
 /** The day of the month of an ISO date: the due day of a recurring expense. */

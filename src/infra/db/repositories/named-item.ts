@@ -45,11 +45,19 @@ export function createNamedItemRepository(
 		},
 		async insert(clinicId, item) {
 			const row = { ...item, clinicId, nameKey: searchKey(item.name) };
-			await rejecting("unique", duplicateMessage, () => db.insert(table).values(row));
+			await rejecting(
+				"unique",
+				duplicateMessage,
+				() => db.insert(table).values(row),
+				"name",
+			);
 		},
 		async update(clinicId, itemId, changes) {
-			await rejecting("unique", duplicateMessage, () =>
-				db.update(table).set(withNameKey(changes)).where(byId(clinicId, itemId)),
+			await rejecting(
+				"unique",
+				duplicateMessage,
+				() => db.update(table).set(withNameKey(changes)).where(byId(clinicId, itemId)),
+				"name",
 			);
 		},
 	};

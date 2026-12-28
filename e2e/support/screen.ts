@@ -256,3 +256,14 @@ export function brandArea(page: Page): Locator {
 		.or(page.getByRole("navigation", { name: "Navegação principal" }))
 		.first();
 }
+
+/**
+ * Checks that a save was refused because of `field`: marked invalid, with the
+ * app's message as its description.
+ *
+ * Example: `await expectRefused(dialog.getByLabel("Valor"), "Informe o valor.")`.
+ */
+export async function expectRefused(field: Locator, message: string): Promise<void> {
+	await expect(field).toHaveAttribute("aria-invalid", "true");
+	await expect(field).toHaveAccessibleDescription(new RegExp(escapeRegExp(message)));
+}

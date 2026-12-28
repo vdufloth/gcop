@@ -41,7 +41,7 @@ export function BottomSheet({
 	trigger: ReactNode;
 	children: (exits: SheetExits) => ReactNode;
 }) {
-	const { open, onOpenChange, onClickCapture } = useBackToClose();
+	const { open, closing, onOpenChange, onClickCapture } = useBackToClose();
 	const leaving = useRef(false);
 	// Only its start: a form opened from here then knows the way back to the trigger.
 	const { onOpenAutoFocus } = useReturnFocus();
@@ -57,6 +57,8 @@ export function BottomSheet({
 				side="bottom"
 				className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 				showCloseButton={false}
+				// A second tap while it goes away would press what is under the finger.
+				inert={closing}
 				onClickCapture={onClickCapture}
 				{...(description ? {} : { "aria-describedby": undefined })}
 				onOpenAutoFocus={(event) => {

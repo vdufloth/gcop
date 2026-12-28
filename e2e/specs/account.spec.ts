@@ -7,7 +7,7 @@ import {
 } from "../support/account-users.ts";
 import { SUITE_PASSWORD, type SuiteUser } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { accountMenu, figureOf, openScreen } from "../support/screen.ts";
+import { accountMenu, expectRefused, figureOf, openScreen } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 
 /*
@@ -71,8 +71,12 @@ async function submitPasswords(
 	await page.getByRole("button", { name: "Alterar senha" }).click();
 }
 
-async function expectRefusal(page: Page, message: string): Promise<void> {
-	await expect(page.getByRole("main").getByRole("alert")).toHaveText(message);
+/** The message is at the field it is about, which has the focus. */
+async function expectRefusal(page: Page, label: string, message: string) {
+	const field = page.getByLabel(label, { exact: true });
+	await expectRefused(field, message);
+	await expect(field).toBeFocused();
+	await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Alterar senha" })).toBeEnabled();
 }
 
@@ -111,15 +115,27 @@ test("each mistake in the form gets its own message and changes nothing", async 
 	await openAccount(page);
 
 	await submitPasswords(page, current, next, `${next}x`);
-	await expectRefusal(page, "A confirmação não é igual à nova senha.");
+	await expectRefusal(
+		page,
+		"Repita a nova senha",
+		"A confirmação não é igual à nova senha.",
+	);
 	await submitPasswords(page, current, "curta-123");
-	await expectRefusal(page, "A nova senha deve ter pelo menos 10 caracteres.");
+	await expectRefusal(
+		page,
+		"Nova senha",
+		"A nova senha deve ter pelo menos 10 caracteres.",
+	);
 	await submitPasswords(page, current, "x".repeat(129));
-	await expectRefusal(page, "A nova senha deve ter no máximo 128 caracteres.");
+	await expectRefusal(
+		page,
+		"Nova senha",
+		"A nova senha deve ter no máximo 128 caracteres.",
+	);
 	await submitPasswords(page, current, current);
-	await expectRefusal(page, "A nova senha deve ser diferente da atual.");
+	await expectRefusal(page, "Nova senha", "A nova senha deve ser diferente da atual.");
 	await submitPasswords(page, WRONG_PASSWORD, next);
-	await expectRefusal(page, "Senha atual incorreta.");
+	await expectRefusal(page, "Senha atual", "Senha atual incorreta.");
 
 	// Nothing changed: the same password still signs in elsewhere.
 	const other = await openBrowser({ storageState: SIGNED_OUT });
@@ -153,9 +169,11 @@ test("changing the password keeps this session, ends the others and retires the 
 	await page.reload();
 	await expect(page.getByRole("heading", { name: "Minha conta" })).toBeVisible();
 
-	// The other device finds out at its next action: it lands on the login page.
+	// The other device finds out at its next action: it is asked to sign in again.
 	await submitPasswords(other, next, old);
-	await expect(other.getByRole("button", { name: "Entrar" })).toBeVisible();
+	await expect(
+		other.getByRole("dialog", { name: "Sua sessão terminou" }),
+	).toBeVisible();
 	const session = await other.context().request.get("/api/auth/get-session");
 	expect(await session.text()).toBe("null");
 
@@ -175,10 +193,10 @@ test("the eleventh guess of a session is refused, even with the right password",
 	await openAccount(page);
 	for (let attempt = 1; attempt <= 10; attempt += 1) {
 		await submitPasswords(page, WRONG_PASSWORD, otherPassword(current));
-		await expectRefusal(page, "Senha atual incorreta.");
+		await expectRefusal(page, "Senha atual", "Senha atual incorreta.");
 	}
 	await submitPasswords(page, WRONG_PASSWORD, otherPassword(current));
-	await expectRefusal(page, tooMany);
+	await expect(page.getByRole("main").getByRole("alert")).toHaveText(tooMany);
 	await submitPasswords(page, current, otherPassword(current));
-	await expectRefusal(page, tooMany);
+	await expect(page.getByRole("main").getByRole("alert")).toHaveText(tooMany);
 });

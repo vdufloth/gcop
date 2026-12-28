@@ -7,7 +7,7 @@ import {
 	type RevenueFields,
 	registerRevenue,
 } from "../support/revenue-screen.ts";
-import { openScreen, sectionOf, uniqueName } from "../support/screen.ts";
+import { expectRefused, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
 import { settingsRow } from "../support/settings-screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
@@ -203,7 +203,8 @@ test.describe("payers in the settings", () => {
 		await page.getByRole("button", { name: "Novo pagador" }).click();
 		await dialog.getByLabel("Nome", { exact: true }).fill(name.toUpperCase());
 		await dialog.getByRole("button", { name: "Salvar" }).click();
-		await expect(dialog.getByRole("alert")).toContainText(
+		await expectRefused(
+			dialog.getByLabel("Nome", { exact: true }),
 			"Já existe um pagador com esse nome.",
 		);
 		await dialog.getByRole("button", { name: "Cancelar" }).click();

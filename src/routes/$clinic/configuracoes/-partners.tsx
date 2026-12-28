@@ -3,7 +3,11 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import {
+	FormDialog,
+	failureOf,
+	type SubmitOutcome,
+} from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
@@ -19,6 +23,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
+import { useOneTap } from "../../../components/use-one-tap.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import {
@@ -26,6 +31,8 @@ import {
 	savePartner,
 	togglePartner,
 } from "../../../server/settings.functions.ts";
+
+const INVALID_COMMISSION = "Comissão inválida. Use um número como 40 ou 37,5.";
 
 interface PartnerRow {
 	id: string;
@@ -42,6 +49,7 @@ export function PartnersList({
 	partners: PartnerRow[];
 }) {
 	const router = useRouter();
+	const save = useOneTap();
 	/** `"new"`, the partner being edited, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<PartnerRow | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -49,7 +57,7 @@ export function PartnersList({
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		const commissionRateBps = readPercent(form.get("commissionRate"));
 		if (commissionRateBps === null) {
-			return { error: "Comissão inválida. Use um número como 40 ou 37,5." };
+			return { fields: { "partner-commission": INVALID_COMMISSION } };
 		}
 		const fields = { name: String(form.get("name") ?? ""), commissionRateBps };
 		const result = current
@@ -57,19 +65,22 @@ export function PartnersList({
 					data: { clinicSlug: clinic, input: { id: current.id, ...fields } },
 				})
 			: await addPartner({ data: { clinicSlug: clinic, input: fields } });
-		if (!result.ok) return { error: result.message };
+		if (!result.ok)
+			return failureOf(result, {
+				name: "partner-name",
+				commissionRateBps: "partner-commission",
+			});
 		await router.invalidate();
 		toast.success(current ? "Parceiro salvo." : "Parceiro cadastrado.");
 		return "done";
 	}
 
-	async function toggle(partner: PartnerRow, active: boolean) {
-		const result = await togglePartner({
-			data: { clinicSlug: clinic, input: { id: partner.id, active } },
-		});
-		if (!result.ok) return toast.error(result.message);
-		await router.invalidate();
-		toast.success(active ? "Parceiro reativado." : "Parceiro desativado.");
+	function toggle(partner: PartnerRow, active: boolean) {
+		const input = { id: partner.id, active };
+		return save(
+			() => togglePartner({ data: { clinicSlug: clinic, input } }),
+			active ? "Parceiro reativado." : "Parceiro desativado.",
+		);
 	}
 
 	return (
@@ -152,6 +163,7 @@ export function PartnersList({
 						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
+						data-missing="Informe o nome."
 					/>
 				</FormField>
 				<FormField label="Comissão" htmlFor="partner-commission">
@@ -160,6 +172,7 @@ export function PartnersList({
 						name="commissionRate"
 						defaultBps={current?.commissionRateBps}
 						required
+						invalidText={INVALID_COMMISSION}
 					/>
 				</FormField>
 			</FormDialog>

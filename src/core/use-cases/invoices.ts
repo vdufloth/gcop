@@ -94,9 +94,13 @@ export type ListInvoicesOfInput = z.input<typeof listInvoicesOfInput>;
 
 /** An invoice is a document that exists: it is never dated ahead. */
 function assertIssueDate(date: IsoDate, context: ClinicContext): void {
-	assertRecordDate(date, context);
+	assertRecordDate(date, context, "issueDate");
 	if (date <= context.today) return;
-	throw new DomainError("invalid", "A data da nota não pode ser depois de hoje.");
+	throw new DomainError(
+		"invalid",
+		"A data da nota não pode ser depois de hoje.",
+		"issueDate",
+	);
 }
 
 /**

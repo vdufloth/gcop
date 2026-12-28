@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import type { ChartGroup } from "../core/use-cases/expense-categories.ts";
+import { useFieldAria } from "./form-field.tsx";
 import {
 	NativeSelect,
 	NativeSelectOptGroup,
@@ -26,7 +27,7 @@ export function CategorySelect({
 }) {
 	return (
 		<div className="grid [&>div]:w-full">
-			<NativeSelect {...props}>
+			<NativeSelect {...props} {...useFieldAria(props)}>
 				{emptyLabel === undefined ? null : (
 					<NativeSelectOption value="">{emptyLabel}</NativeSelectOption>
 				)}

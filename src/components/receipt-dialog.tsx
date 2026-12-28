@@ -12,15 +12,15 @@ import { addReceipt, saveReceipt } from "../server/receipts.functions.ts";
 import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
+import { FormInput } from "./form-input.tsx";
 import { LimitedTextarea } from "./limited-field.tsx";
-import { MoneyInput } from "./money-input.tsx";
+import { INVALID_AMOUNT, MoneyInput } from "./money-input.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import {
 	OpenAppointmentPicker,
 	type ReceiptTarget,
 	TargetSummary,
 } from "./receipt-target.tsx";
-import { Input } from "./ui/input.tsx";
 
 /** The receipt being edited. */
 export interface ReceiptFormValues {
@@ -40,6 +40,15 @@ export interface ReceiptOptions {
 	/** The payment method a new receipt starts with (the last one used here). */
 	lastPaymentMethodId?: string;
 }
+
+/** Where each thing the server may refuse is typed. */
+const FIELD_IDS = {
+	appointmentId: "receipt-appointment",
+	date: "receipt-date",
+	amountCents: "receipt-amount",
+	paymentMethodId: "receipt-payment-method",
+	notes: "receipt-notes",
+};
 
 /** Active payment methods, plus the receipt's own when it is inactive by now. */
 function paymentMethodOptions(
@@ -149,10 +158,9 @@ export function ReceiptDialog({
 	}
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
+		// The fields say so themselves before this runs (`FormDialog`).
 		if (!target) return { error: "Escolha o atendimento." };
-		if (amountCents === null) {
-			return { error: "Valor inválido. Use um número como 150,00." };
-		}
+		if (amountCents === null) return { fields: { "receipt-amount": INVALID_AMOUNT } };
 		if (mustConfirm(concerns, confirmedKey)) {
 			setConfirmedKey(concernsKey(concerns));
 			return "stay";
@@ -160,7 +168,7 @@ export function ReceiptDialog({
 		const paymentMethodId = String(form.get("paymentMethodId") ?? "");
 		const notes = String(form.get("notes") ?? "");
 		const result = await save(target.id, { date, amountCents, paymentMethodId, notes });
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, FIELD_IDS);
 		await onSaved({ paymentMethodId });
 		return "done";
 	}
@@ -183,7 +191,7 @@ export function ReceiptDialog({
 			{appointment ? (
 				<TargetSummary target={appointment} />
 			) : (
-				<FormField label="Atendimento" htmlFor="receipt-appointment">
+				<FormField label="Atendimento" htmlFor="receipt-appointment" errorInside>
 					<OpenAppointmentPicker clinic={clinic} selected={target} onSelect={pick} />
 				</FormField>
 			)}
@@ -199,7 +207,7 @@ export function ReceiptDialog({
 				/>
 			</FormField>
 			<FormField label="Data" htmlFor="receipt-date">
-				<Input
+				<FormInput
 					id="receipt-date"
 					name="date"
 					type="date"

@@ -4,7 +4,7 @@ import { axeViolations } from "../support/axe.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { openPatientTab } from "../support/health-form-screen.ts";
 import { registerPatient } from "../support/patient-screen.ts";
-import { uniqueName } from "../support/screen.ts";
+import { expectRefused, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -79,6 +79,13 @@ test("a molar told as missing says so, and filling the mouth keeps it", async ({
 	await fill(page, "Toda permanente");
 	await tooth(page, 46).click();
 	await choice(page, "Condição", "Ausente ou esfoliado (A)").click();
+	// A date the server would refuse is pointed out in its field.
+	const day = page.getByLabel("Data", { exact: true });
+	const today = await day.inputValue();
+	await day.fill("2030-01-01");
+	await page.getByRole("button", { name: "Registrar marcação" }).click();
+	await expectRefused(day, "Use uma data até 15/03/2027.");
+	await day.fill(today);
 	await page.getByRole("button", { name: "Registrar marcação" }).click();
 	await expect(tooth(page, 46)).toHaveAccessibleName("Dente 46, ausente");
 	await expect(choice(page, "Nesta posição, hoje", "Ausente")).toHaveAttribute(

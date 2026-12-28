@@ -7,10 +7,10 @@ import {
 	type SubmitOutcome,
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { FormInput } from "../../../components/form-input.tsx";
 import { LimitedInput, LimitedTextarea } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
 import { MonthSelect } from "../../../components/month-select.tsx";
-import { Input } from "../../../components/ui/input.tsx";
 import {
 	formatMonth,
 	type IsoDate,
@@ -28,6 +28,7 @@ import { addExpense, saveExpense } from "../../../server/expenses.functions.ts";
 import {
 	dayOf,
 	type EditScope,
+	EXPENSE_FIELD_IDS,
 	type NewExpenseFields,
 	readExpenseFields,
 	seriesDueDay,
@@ -126,12 +127,12 @@ export function ExpenseDialog({
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		const read = readExpenseFields(form);
-		if ("error" in read) return read;
+		if ("problems" in read) return { fields: read.problems };
 		const result =
 			"expense" in target
 				? await edit(clinic, target.expense, read.fields, scope)
 				: await create(clinic, target.newId, read.fields);
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, EXPENSE_FIELD_IDS);
 		await onSaved(expense ? "Despesa salva." : "Despesa cadastrada.");
 		return "done";
 	}
@@ -144,6 +145,10 @@ export function ExpenseDialog({
 			}}
 			title={expense ? "Editar despesa" : "Nova despesa"}
 			exits={exitsOf(expense, onExit)}
+			check={(form) => {
+				const read = readExpenseFields(form);
+				return "problems" in read ? read.problems : {};
+			}}
 			onSubmit={submit}
 		>
 			{expense?.series ? (
@@ -255,12 +260,13 @@ function CommonFields({
 						: undefined
 				}
 			>
-				<Input
+				<FormInput
 					id="expense-due"
 					name="dueDate"
 					type="date"
 					defaultValue={dueDate}
 					required
+					data-missing="Informe o vencimento."
 				/>
 			</FormField>
 			<FormField label="Observações" htmlFor="expense-notes">
@@ -320,13 +326,14 @@ function NewOnlyFields({ today }: { today: IsoDate }) {
 			</label>
 			{paid ? (
 				<FormField label="Pago em" htmlFor="expense-paid">
-					<Input
+					<FormInput
 						id="expense-paid"
 						name="paidDate"
 						type="date"
 						defaultValue={today}
 						max={today}
 						required
+						data-missing="Informe a data do pagamento."
 					/>
 				</FormField>
 			) : null}

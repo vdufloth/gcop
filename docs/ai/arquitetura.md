@@ -181,7 +181,8 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 | `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular; dê um `aria-label` |
 | `LimitedInput`, `LimitedTextarea` (`limited-field.tsx`), `charCount` | campo com limite de caracteres (`TEXT_LIMITS` de `core/domain/text.ts`), contador perto do limite, sem `maxLength` |
 | `useAppStarted`, `HOLD_INPUT_SCRIPT` (`lib/app-ready.ts`) | o `<body>` ocupado até o app assumir a página; teclas e envio segurados; barra de recarregar |
-| `focusFirstInvalid` (`lib/focus-invalid.ts`) | depois de um salvar com erro, foco no primeiro campo inválido |
+| `useRefusal`, `FormRefusal`, `FieldErrorsProvider`, `FormInput` | erros de um formulário, por campo e do todo (ver "Erros de formulário") |
+| `useOneTap`, `failureText` | ação de um toque com aviso de falha; texto de uma falha, sabendo da sessão encerrada |
 | `reloadOnStaleBuild` (`lib/stale-build.ts`) | recarrega uma vez no `vite:preloadError` |
 | `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
 
@@ -226,7 +227,7 @@ Padrões de tela que as próximas fases devem repetir:
   nunca abrir sobre uma cópia velha.
 - **Criar:** o formulário gera o id com `newId()` ao montar e o envia; o caso de uso
   devolve o registro existente se o id já foi gravado naquela clínica.
-- **Editar:** enviar a `version` carregada; `failureOf(result)` leva o erro (e o
+- **Editar:** enviar a `version` carregada; `failureOf(result, ids)` leva o erro (e o
   "Recarregar" do conflito) ao `FormDialog`.
 - **Buscas com nome digitado** são server functions `POST` (o teste de guarda
   confere) e o nome nunca vai para a URL.
@@ -450,9 +451,48 @@ origem (CSRF) às server functions. Se um dia for criado (middleware global), o 
 CSRF precisa ser listado nele à mão.
 
 **Sessão expirada.** Sem sessão, o middleware responde com um redirecionamento para
-`/login`. Em carregamento de tela o roteador segue; em chamada feita por formulário ou
-botão, o lado cliente do mesmo middleware carrega `/login` (antes aparecia "Não foi
-possível salvar").
+`/login`. O que acontece depende do método da server function:
+
+- **Leitura de tela (GET):** a navegação vai ao login, recarregando a página
+  (`reloadDocument`). Um pré-carregamento (mouse sobre um link) ignora a resposta e
+  não tira ninguém da tela.
+- **Todo o resto (POST: salvar, ações de um toque, buscas por nome):** a página fica
+  como está. O lado cliente do `withClinic` passa `signInFetch()`
+  (`server/sign-in-fetch.ts`) à chamada: ao receber o redirecionamento, ele pede para
+  entrar (`signInAgain`, `lib/session-gate.ts`) e, depois, **manda de novo a mesma
+  requisição**. Isso é seguro: a primeira foi recusada antes do handler, as criações
+  levam id próprio e as edições, `version`. Quem chama só vê uma resposta demorada, e o
+  limite de `inTime` não conta o tempo do diálogo.
+
+O diálogo é o `SignInAgain` (`components/sign-in-again.tsx`), um só, no layout da
+clínica, fora de qualquer `<form>`; usa a chamada e as mensagens de `/login`
+(`lib/sign-in.ts`), então vale o mesmo limite de tentativas.
+
+- **Enquanto pergunta, a página fica encoberta** (`lib/page-cover.ts`, `data-cover` no
+  `<html>`): tudo fica invisível, portais do Radix inclusive, menos o que leva
+  `OVER_COVER`. O formulário segue montado e reaparece em "Continuar editando".
+- **Outra conta entrou:** nada do que esperava é enviado; `coverForGood()` esconde
+  tudo na hora, antes da ida ao `/login`, que leva à clínica de quem entrou.
+- **Outra conta entrou em outra aba** (o cookie é um só): toda chamada do `withClinic`
+  leva no cabeçalho `x-gcop-page-account` a conta com que a página foi carregada
+  (`lib/page-account.ts`, vinda da casca). Diferente da conta da sessão,
+  `requireClinicContext` responde como sessão encerrada, antes do handler. O valor só
+  nega, nunca dá acesso; não vai para a URL nem para log.
+- **Desistir:** vai ao login. Com algo digitado (`lib/unsaved-input.ts`, onde os
+  formulários se registram por `useDirtyGuard`/`useUnsavedInput`), pergunta antes;
+  "Continuar editando" devolve o formulário com "Sua sessão terminou. Entre de novo
+  para salvar." (`SignInDeclinedError`). O rascunho da ficha de saúde então para de
+  salvar sozinho até "Tentar de novo".
+- **Busca enquanto se digita:** depois de uma desistência não pergunta de novo sozinha
+  (`signInUnlessDeclined`); diz "Entre de novo para buscar." e só "Tentar de novo"
+  reabre o diálogo. A lista que não corresponde ao texto some.
+- **"Voltar" recusado:** ao responder "Cancelar" à pergunta do navegador, o histórico
+  avisava o roteador mesmo sem ter saído, e o GET sem sessão levava ao login.
+  `ignoreRefusedMoves` (`lib/refused-moves.ts`, em `router.tsx`) descarta esse aviso.
+- Nada digitado é guardado no aparelho.
+
+Todo `catch` de uma chamada usa `failureText(error, "Não foi possível…")`: é ele que
+separa a desistência das outras falhas. Ação de um toque nova usa `useOneTap`.
 
 "Hoje" é lido do relógio uma única vez por requisição, em `resolveClinicContext`, e
 fica em `context.today` (data no fuso da clínica). Casos de uso usam esse valor, não
@@ -461,7 +501,9 @@ fica em `context.today` (data no fuso da clínica). Casos de uso usam esse valor
 
 Leituras devolvem o dado direto. Alterações (`POST`) devolvem `ActionResult` por meio
 de `runAction` (`server/action.ts`): falhas esperadas (`DomainError`, erro do Zod)
-viram `{ ok: false, message }` com a mensagem em português para a tela mostrar;
+viram `{ ok: false, message, problems? }` com a mensagem em português para a tela
+mostrar (`problems` diz de que campo é cada uma: o `path` do Zod ou o `field` do
+`DomainError`);
 qualquer outra coisa é lançada e cai no `errorComponent` da raiz ou no aviso do
 formulário. Depois de alterar, a tela chama `router.invalidate()` para recarregar os
 dados. As mensagens do Zod são as dos esquemas; onde um esquema não define a sua, vale
@@ -825,9 +867,35 @@ mostra o dado novo.
 fixo em cima (com o X, que nunca cobre texto rolando), o corpo (descrição, campos,
 saídas) rola e o rodapé (erro, Cancelar/Salvar ou a pergunta "Descartar
 alterações?") fica fixo embaixo. O `LimitedTextarea` cresce com o texto até
-`max-h-48` e então rola por dentro. Se salvar falhar, o foco vai ao primeiro campo
-`aria-invalid` (`focusFirstInvalid`, `lib/focus-invalid.ts`; o formulário de
-atendimento também).
+`max-h-48` e então rola por dentro. Assim que começa a fechar, o conteúdo fica
+`inert` (a `BottomSheet` também): toques e teclas durante a animação não chegam a ele.
+
+**Erros de formulário** (fase 15.1). Todo formulário tem `noValidate` e usa
+`useRefusal` (o `FormDialog` já faz isso):
+
+- `refuseInvalid(found?)` junta **todos** os campos com problema (`problemsIn`,
+  `lib/field-problems.ts`) e põe o foco no primeiro. O que vem do próprio controle
+  (`required`, `min`, `max`, `type`) tem mensagem em português; `data-missing` dá a do
+  campo vazio, e `MoneyInput`, `PercentInput` e `CheckedInput` dizem a sua. O que só o
+  formulário sabe vai em `found` (no `FormDialog`, a prop `check`), por `id` do campo.
+- O `FormField` mostra a mensagem embaixo do campo; o controle precisa ser um dos do
+  app (`FormInput`, `LimitedInput`, `OptionSelect`…), que leem `aria-invalid` e
+  `aria-describedby` de `useFieldAria`. `error` é para a mensagem que muda enquanto se
+  digita.
+- É só conveniência: a regra continua no esquema do caso de uso. A recusa dele também
+  vai ao campo, com o foco: `failureOf(result, ids)` casa os `problems` com o mapa
+  `ids` (nome do campo na entrada → `id` na tela). O que não tem campo na tela
+  aparece no `FormRefusal`, junto do botão. Nome repetido e afins: o repositório passa
+  o campo a `rejecting(…, field)`.
+- O problema próprio do controle (data inexistente) vence o de `found`. Um controle que
+  remonta com um valor errado (seções da ficha) volta a ser inválido ao montar.
+- Na busca com lista (`SearchPicker`), a mensagem fica logo abaixo da caixa
+  (`errorInside` + `FieldErrorText`).
+- A mensagem de uma tentativa fica, esmaecida, até chegar a resposta da seguinte;
+  mudar um campo tira a dele e a do formulário, menos a de conflito, que só
+  "Recarregar" resolve.
+- Sem campo marcado, o foco vai à mensagem nas páginas (`focusMessage`). O botão de
+  salvar usa `aria-disabled`, não `disabled`, que jogaria o foco na página.
 
 **Escolha de mês.** `<input type="month">` mostra o rótulo na língua do navegador
 ("December 2026") e é texto livre no Firefox e no Safari de computador. O app usa o
@@ -845,8 +913,8 @@ língua do aparelho, e no Firefox e no Safari de computador já tem seletor pró
 pelos esquemas Zod e pelos campos (`LimitedInput`, `LimitedTextarea`). O campo não
 tem `maxLength` (o navegador cortaria um texto colado sem avisar): perto do limite
 aparece "110 de 120 caracteres"; passou, o campo fica `aria-invalid`, o contador
-pede para encurtar e salvar responde com a mensagem do caso de uso, que nomeia o
-campo (`optionalText("A descrição deve")`, `notesText`). `runAction` junta todas as
+pede para encurtar e nada é enviado. O caso de uso confere de novo, com uma mensagem
+que nomeia o campo (`optionalText("A descrição deve")`, `notesText`). `runAction` junta todas as
 mensagens do Zod (sem repetir), então um salvar só aponta todos os campos passados do
 limite. Campos de busca mantêm `maxLength`.
 
@@ -926,7 +994,7 @@ para `/`, que leva à clínica (`loginLanding`, ver "Voltar à página pedida").
 a `/login?redirect=<caminho>`: no servidor, o `beforeLoad` de `routes/$clinic/route.tsx`
 transforma o redirecionamento da casca (`getClinicShell`) em
 `redirect({ href: loginPath(location.href) })`; no navegador (sessão que acabou no
-meio do uso), o lado cliente do `withClinic` faz o mesmo com `window.location`. A
+meio do uso, ao trocar de tela), o lado cliente do `withClinic` faz o mesmo. A
 página de login guarda o valor como texto e pergunta ao servidor para onde ir
 (`loginLanding`, server function POST fora de clínica, listada em
 `server-functions.test.ts`; caso de uso `landingAfterSignIn`), ao abrir (já com sessão)
@@ -938,7 +1006,8 @@ e logo depois de entrar. Regras (`core/domain/return-path.ts`, com testes):
 - o primeiro segmento precisa ser um slug válido (`isClinicSlug`, que já recusa
   `login`, `api` e os outros reservados) **e** uma clínica do usuário;
 - da consulta ficam só os parâmetros conhecidos das telas (`month`, `year`, `status`,
-  `source`, `tab`, `show`, `partner`, `names`, `patient`, `new`), cada um com valor de
+  `source`, `tab`, `show`, `partner`, `names`, `patient`, `new`, `category`, `basis`,
+  `view`, `dia`), cada um com valor de
   até 64 caracteres em `[A-Za-z0-9_-]` (ids, meses, anos, códigos), uma vez; o resto e
   o `#` são descartados. Nenhum deles leva nome (nome nunca vai para o endereço; a
   busca é POST). Parâmetro novo de tela só volta depois de entrar na lista;
@@ -1202,8 +1271,11 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
   sozinha quando a conexão volta (evento `online`). `AppError` é o
   `defaultErrorComponent` do roteador, então dentro da clínica aparece no lugar da
   tela, com cabeçalho e menu. Para isso o `beforeLoad` e o `loader` de `$clinic`
-  usam `keptWhileOffline`: sem conexão, respondem a casca e as opções que a página
-  já tinha (só na memória da página, nunca no servidor, e apagadas no "Sair").
+  usam `keptWhileUnreachable`: sem conexão ou com erro do servidor, respondem a casca
+  e as opções que a página já tinha (só na memória da página, nunca no servidor, e
+  apagadas no "Sair"), e só a tela mostra o erro. O que foi reaproveitado fica marcado
+  (`isOutdated`), e a próxima navegação pede de novo. Um redirecionamento (sessão
+  encerrada) ou "não encontrado" (clínica sem acesso) nunca é coberto por elas.
 - **Convite para instalar** (`components/install-app.tsx`, em "Mais" no celular e
   em "Minha conta"): no Chromium, o `beforeinstallprompt` é guardado (sem o banner
   do navegador) e "Instalar app" o abre uma vez (fecha a folha "Mais"; recusa do

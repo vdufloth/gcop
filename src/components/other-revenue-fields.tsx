@@ -4,11 +4,11 @@ import type { IsoDate } from "../core/domain/dates.ts";
 import { type BasisPoints, type Cents, formatPercent } from "../core/domain/money.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
 import { FormField } from "./form-field.tsx";
+import { FormInput } from "./form-input.tsx";
 import { LimitedInput, LimitedTextarea } from "./limited-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import { PercentInput } from "./percent-input.tsx";
-import { Input } from "./ui/input.tsx";
 
 /* The fields of the "outra receita" form (`other-revenue-dialog.tsx`). */
 
@@ -42,6 +42,9 @@ export interface OtherRevenueOptions {
 	lastPaymentMethodId?: string;
 }
 
+export const INVALID_COMMISSION =
+	"Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5.";
+
 /** The value of "Novo pagador…" in the payer field. */
 export const NEW_PAYER = "new";
 
@@ -73,6 +76,7 @@ export function PayerField({
 					options={[...known, { value: NEW_PAYER, label: "Novo pagador…" }]}
 					onChange={(event) => setChosen(event.currentTarget.value)}
 					required
+					data-missing="Escolha o pagador."
 				/>
 			</FormField>
 			{chosen === NEW_PAYER ? (
@@ -83,6 +87,7 @@ export function PayerField({
 						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
+						data-missing="Informe o nome do pagador."
 					/>
 				</FormField>
 			) : null}
@@ -181,7 +186,7 @@ export function WhenFields({
 			{received ? (
 				<>
 					<FormField label="Recebido em" htmlFor="revenue-date">
-						<Input
+						<FormInput
 							id="revenue-date"
 							name="date"
 							type="date"
@@ -201,7 +206,7 @@ export function WhenFields({
 					htmlFor="revenue-expected"
 					hint="Fica em “A receber” até você marcar como recebido."
 				>
-					<Input
+					<FormInput
 						id="revenue-expected"
 						name="expectedDate"
 						type="date"
@@ -248,6 +253,7 @@ export function TermsFields({
 						key={partnerId}
 						id="revenue-commission"
 						name="commission"
+						invalidText={INVALID_COMMISSION}
 						defaultBps={rateBps}
 						required
 					/>

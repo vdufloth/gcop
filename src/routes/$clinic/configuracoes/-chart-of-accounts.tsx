@@ -3,7 +3,11 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import {
+	FormDialog,
+	failureOf,
+	type SubmitOutcome,
+} from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
@@ -11,6 +15,7 @@ import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
+import { useOneTap } from "../../../components/use-one-tap.ts";
 import type { ExpenseGroupKind } from "../../../core/domain/chart-of-accounts.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ExpenseCategory } from "../../../core/ports/chart-of-accounts.ts";
@@ -50,6 +55,7 @@ export function ChartOfAccountsList({
 	chart: ChartGroup[];
 }) {
 	const router = useRouter();
+	const save = useOneTap();
 	const [editing, setEditing] = useState<Editing>(null);
 
 	async function done(message: string) {
@@ -57,20 +63,20 @@ export function ChartOfAccountsList({
 		toast.success(message);
 	}
 
-	async function toggleGroup(group: ChartGroup, active: boolean) {
-		const result = await toggleExpenseGroup({
-			data: { clinicSlug: clinic, input: { id: group.id, active } },
-		});
-		if (!result.ok) return toast.error(result.message);
-		await done(active ? "Grupo reativado." : "Grupo desativado.");
+	function toggleGroup(group: ChartGroup, active: boolean) {
+		const input = { id: group.id, active };
+		return save(
+			() => toggleExpenseGroup({ data: { clinicSlug: clinic, input } }),
+			active ? "Grupo reativado." : "Grupo desativado.",
+		);
 	}
 
-	async function toggleCategory(category: ExpenseCategory, active: boolean) {
-		const result = await toggleExpenseCategory({
-			data: { clinicSlug: clinic, input: { id: category.id, active } },
-		});
-		if (!result.ok) return toast.error(result.message);
-		await done(active ? "Categoria reativada." : "Categoria desativada.");
+	function toggleCategory(category: ExpenseCategory, active: boolean) {
+		const input = { id: category.id, active };
+		return save(
+			() => toggleExpenseCategory({ data: { clinicSlug: clinic, input } }),
+			active ? "Categoria reativada." : "Categoria desativada.",
+		);
 	}
 
 	return (
@@ -202,7 +208,7 @@ function GroupDialog({
 					data: { clinicSlug: clinic, input: { id: group.id, ...fields } },
 				})
 			: await addExpenseGroup({ data: { clinicSlug: clinic, input: fields } });
-		if (!result.ok) return { error: result.message };
+		if (!result.ok) return failureOf(result, { name: "group-name" });
 		await onSaved(group ? "Grupo salvo." : "Grupo cadastrado.");
 		return "done";
 	}
@@ -229,6 +235,7 @@ function GroupDialog({
 					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 					required
+					data-missing="Informe o nome."
 				/>
 			</FormField>
 			<FormField label="No Resumo mensal" htmlFor="group-kind" hint={KIND_HINT}>
@@ -271,7 +278,11 @@ function CategoryDialog({
 					data: { clinicSlug: clinic, input: { id: category.id, ...fields } },
 				})
 			: await addExpenseCategory({ data: { clinicSlug: clinic, input: fields } });
-		if (!result.ok) return { error: result.message };
+		if (!result.ok)
+			return failureOf(result, {
+				name: "category-name",
+				groupId: "category-group",
+			});
 		await onSaved(category ? "Categoria salva." : "Categoria cadastrada.");
 		return "done";
 	}
@@ -299,6 +310,7 @@ function CategoryDialog({
 					limit={TEXT_LIMITS.name}
 					autoComplete="off"
 					required
+					data-missing="Informe o nome."
 				/>
 			</FormField>
 			<FormField label="Grupo" htmlFor="category-group">

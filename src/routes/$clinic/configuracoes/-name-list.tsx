@@ -3,7 +3,11 @@ import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
-import { FormDialog, type SubmitOutcome } from "../../../components/form-dialog.tsx";
+import {
+	FormDialog,
+	failureOf,
+	type SubmitOutcome,
+} from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { InactiveBadge } from "../../../components/status-badge.tsx";
@@ -18,6 +22,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
+import { useOneTap } from "../../../components/use-one-tap.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ActionResult, ClinicRequest } from "../../../server/action.ts";
 
@@ -56,6 +61,7 @@ export function NameList({
 	};
 }) {
 	const router = useRouter();
+	const save = useOneTap();
 	/** `"new"`, the item being renamed, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<Item | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -67,19 +73,18 @@ export function NameList({
 					data: { clinicSlug: clinic, input: { id: current.id, name } },
 				})
 			: await actions.add({ data: { clinicSlug: clinic, input: { name } } });
-		if (!result.ok) return { error: result.message };
+		if (!result.ok) return failureOf(result, { name: "item-name" });
 		await router.invalidate();
 		toast.success("Salvo.");
 		return "done";
 	}
 
-	async function toggle(item: Item, active: boolean) {
-		const result = await actions.toggle({
-			data: { clinicSlug: clinic, input: { id: item.id, active } },
-		});
-		if (!result.ok) return toast.error(result.message);
-		await router.invalidate();
-		toast.success(active ? labels.reactivated : labels.deactivated);
+	function toggle(item: Item, active: boolean) {
+		const input = { id: item.id, active };
+		return save(
+			() => actions.toggle({ data: { clinicSlug: clinic, input } }),
+			active ? labels.reactivated : labels.deactivated,
+		);
 	}
 
 	return (
@@ -153,6 +158,7 @@ export function NameList({
 						limit={TEXT_LIMITS.name}
 						autoComplete="off"
 						required
+						data-missing="Informe o nome."
 					/>
 				</FormField>
 			</FormDialog>

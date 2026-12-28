@@ -9,8 +9,16 @@ import {
 	useState,
 } from "react";
 import { focusDialogStart, SAFE_ACTION_ATTRIBUTE } from "../lib/dialog-start.ts";
-import { focusFirstInvalid } from "../lib/focus-invalid.ts";
+import {
+	type FieldErrors,
+	type FieldIds,
+	placeProblems,
+} from "../lib/field-problems.ts";
 import { isOpenCombobox } from "../lib/open-combobox.ts";
+import { failureText } from "../lib/session-gate.ts";
+import type { InputProblem } from "../server/action.ts";
+import { FieldErrorsProvider } from "./form-field.tsx";
+import { FormRefusal } from "./form-refusal.tsx";
 import { Button } from "./ui/button.tsx";
 import {
 	Dialog,
@@ -22,24 +30,34 @@ import {
 	DialogTitle,
 } from "./ui/dialog.tsx";
 import { useDirtyGuard } from "./use-dirty-guard.ts";
+import { type Refusal, useRefusal } from "./use-refusal.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 
 /**
  * What a submit handler answers: "done" closes the dialog, "stay" keeps it
- * open (the handler changed what is shown), and an error is displayed.
- * `conflict` marks the error of a change made over an old copy of the record
- * (edited, locked or deleted since): the dialog then offers to reload.
+ * open (the handler changed what is shown), and a refusal is displayed: a
+ * message for the whole form, messages under fields (`fields`, by the
+ * control's `id`), or both. `conflict` marks the refusal of a change made over
+ * an old copy of the record (edited, locked or deleted since): the dialog
+ * then offers to reload.
  */
-export type SubmitOutcome = "done" | "stay" | { error: string; conflict?: boolean };
+export type SubmitOutcome = "done" | "stay" | Refusal;
 
 /**
- * The outcome for a server answer that is not ok.
+ * The outcome for a server answer that is not ok. `ids`: the control of each
+ * thing of the input, by its path; what is wrong with one of them is shown
+ * under it, and the rest as the form's message.
  *
- * Example: `if (!result.ok) return failureOf(result)`.
+ * Example: `if (!result.ok) return failureOf(result, { name: "payer-name" })`.
  */
-export function failureOf(result: { message: string; code?: string }): SubmitOutcome {
-	const outdated = ["conflict", "locked", "not_found"].includes(result.code ?? "");
-	return { error: result.message, conflict: outdated };
+export function failureOf(
+	result: { message: string; code?: string; problems?: InputProblem[] },
+	ids: FieldIds = {},
+): Refusal {
+	const conflict = ["conflict", "locked", "not_found"].includes(result.code ?? "");
+	const { fields, others } = placeProblems(result.problems ?? [], ids);
+	if (Object.keys(fields).length === 0) return { error: result.message, conflict };
+	return { error: others.join(" "), fields, conflict };
 }
 
 /** A button that leaves the form for something else (see `FormDialogProps.exits`). */
@@ -81,6 +99,18 @@ interface FormDialogProps {
 	 * dialog first asks "Descartar alterações?".
 	 */
 	exits?: FormExit[];
+	/**
+	 * What only this form can tell is wrong with its fields, by `id`. Shown
+	 * together with what the fields say of themselves (`required`, `max`, an
+	 * amount that is not one: `problemsIn`), before `onSubmit` runs.
+	 */
+	check?: (form: FormData) => FieldErrors;
+	/** What is typed here is not worth a question when it closes (a password). */
+	disposable?: boolean;
+	/** The submit button loses something: it is red. */
+	destructive?: boolean;
+	/** Attributes of the dialog's element (`COVER_DIALOG`, lib/page-cover.ts). */
+	contentProps?: Record<`data-${string}`, string>;
 	onSubmit: (form: FormData) => Promise<SubmitOutcome>;
 	/** The fields. They are unmounted when the dialog closes. */
 	children: ReactNode;
@@ -93,6 +123,12 @@ interface FormDialogProps {
  * browser when the page is left (back button, closing the tab); "Cancelar" is an
  * explicit choice and closes at once. A second submit while the first is
  * running is ignored.
+ *
+ * Fields with a problem get their message under them, all at once, and the
+ * focus goes to the first; the handler runs only when there is none. The
+ * message of a refused save stays until the next answer or the next change
+ * (`useRefusal`). Once closing, the dialog takes no more taps: a second one
+ * during the closing animation would press a button that is going away.
  */
 export function FormDialog({
 	open,
@@ -105,6 +141,10 @@ export function FormDialog({
 	hideSubmit = false,
 	cancelLabel = "Cancelar",
 	exits = [],
+	check,
+	disposable = false,
+	destructive = false,
+	contentProps,
 	onSubmit,
 	children,
 }: FormDialogProps) {
@@ -113,18 +153,17 @@ export function FormDialog({
 	const [pending, setPending] = useState(false);
 	/** Set synchronously: two taps in the same tick must not submit twice. */
 	const submitting = useRef(false);
-	const [failure, setFailure] = useState<{ error: string; conflict?: boolean } | null>(
-		null,
-	);
+	const formRef = useRef<HTMLFormElement>(null);
+	const refusal = useRefusal(formRef);
 	const [dirty, setDirty] = useState(false);
 	const [askingDiscard, setAskingDiscard] = useState(false);
 	// Off while saving: what the handler does next (often leaving) is wanted.
-	useDirtyGuard(open && dirty && !pending);
+	useDirtyGuard(open && dirty, { paused: pending });
 	/** Where an exit leads once the form was closed (or its discard confirmed). */
 	const afterClose = useRef<(() => void) | null>(null);
 
 	function close() {
-		setFailure(null);
+		refusal.clear();
 		setDirty(false);
 		setAskingDiscard(false);
 		onOpenChange(false);
@@ -158,24 +197,26 @@ export function FormDialog({
 		// A dialog nested in this one bubbles its submit up to here.
 		if (event.target !== event.currentTarget) return;
 		if (submitting.current) return;
+		const form = new FormData(event.currentTarget);
+		if (refusal.refuseInvalid(check?.(form))) return;
 		submitting.current = true;
-		const formElement = event.currentTarget;
-		const form = new FormData(formElement);
 		setPending(true);
-		setFailure(null);
 		try {
 			const outcome = await onSubmit(form);
 			if (outcome === "done") close();
-			else if (outcome !== "stay") {
-				setFailure(outcome);
-				focusFirstInvalid(formElement);
-			}
-		} catch {
-			setFailure({ error: failureMessage });
+			else if (outcome === "stay") refusal.clear();
+			else refusal.refuse(outcome);
+		} catch (error) {
+			refusal.refuse({ error: failureText(error, failureMessage) });
 		} finally {
 			submitting.current = false;
 			setPending(false);
 		}
+	}
+
+	function handleChange(event: FormEvent<HTMLFormElement>) {
+		if (!disposable) setDirty(true);
+		refusal.edited(event.target);
 	}
 
 	async function reload() {
@@ -191,6 +232,8 @@ export function FormDialog({
 				// sideways, or a long form at 360×640, would push them off screen).
 				className="flex max-h-[90dvh] max-w-[calc(100%-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] flex-col gap-0 overflow-hidden p-0"
 				showCloseButton={false}
+				inert={!open}
+				{...contentProps}
 				onCloseAutoFocus={returnFocus.onCloseAutoFocus}
 				onOpenAutoFocus={(event) => {
 					returnFocus.onOpenAutoFocus(event);
@@ -208,10 +251,12 @@ export function FormDialog({
 				{/* With "Fechar" in the footer the X would be a second "Fechar". */}
 				<CloseButton redundant={cancelLabel === "Fechar"} />
 				<form
+					ref={formRef}
 					method="post"
+					noValidate
 					className="flex min-h-0 flex-1 flex-col"
 					onSubmit={handleSubmit}
-					onChange={() => setDirty(true)}
+					onChange={handleChange}
 				>
 					{/* The title stays put above the fields, and the close button over it
 					    never sits on text scrolling by. */}
@@ -224,7 +269,9 @@ export function FormDialog({
 								{description}
 							</DialogDescription>
 						) : null}
-						<LeaveForm value={leaveTo}>{children}</LeaveForm>
+						<FieldErrorsProvider value={refusal.fieldErrors}>
+							<LeaveForm value={leaveTo}>{children}</LeaveForm>
+						</FieldErrorsProvider>
 						{exits.length > 0 && !askingDiscard ? (
 							<div className="flex flex-wrap gap-2 border-t pt-4">
 								{exits.map((exit) => (
@@ -243,20 +290,11 @@ export function FormDialog({
 						) : null}
 					</div>
 					<div className="flex shrink-0 flex-col gap-3 border-t px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-6">
-						{failure ? (
-							<div role="alert" className="flex flex-col items-start gap-2">
-								<p className="text-sm break-words text-destructive">{failure.error}</p>
-								{failure.conflict ? (
-									<Button type="button" size="sm" variant="outline" onClick={reload}>
-										Recarregar
-									</Button>
-								) : null}
-							</div>
-						) : null}
+						<FormRefusal refusal={refusal} pending={pending} onReload={reload} />
 						{askingDiscard ? (
 							<DiscardQuestion onKeep={keepEditing} onDiscard={close} />
 						) : (
-							<DialogFooter className="flex-row flex-wrap justify-end">
+							<DialogFooter className={`flex-row flex-wrap justify-end ${WHOLE_LINES}`}>
 								<Button
 									type="button"
 									variant="outline"
@@ -271,6 +309,7 @@ export function FormDialog({
 									// saves. A second submit is ignored above.
 									<Button
 										type="submit"
+										variant={destructive ? "destructive" : "default"}
 										aria-disabled={pending}
 										className="aria-disabled:opacity-50"
 									>
@@ -304,6 +343,9 @@ function CloseButton({ redundant }: { redundant: boolean }) {
 		</DialogClose>
 	);
 }
+
+/** Below 360 px of dialog the buttons may not fit on a line: each then fills its own. */
+const WHOLE_LINES = "max-[24rem]:[&>button]:grow";
 
 function DiscardQuestion({
 	onKeep,

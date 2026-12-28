@@ -260,6 +260,7 @@ export function assertPaidDate(date: IsoDate, context: ClinicContext): void {
 	throw new DomainError(
 		"invalid",
 		`A data do pagamento deve ficar entre ${formatDate(EARLIEST_RECORD_DATE)} e hoje (${formatDate(context.today)}).`,
+		"paidDate",
 	);
 }
 
@@ -299,7 +300,7 @@ export async function createExpense(
 	rawInput: unknown,
 ): Promise<{ id: string }> {
 	const { id: sentId, ...input } = createExpenseInput.parse(rawInput);
-	assertRecordDate(input.dueDate, context);
+	assertRecordDate(input.dueDate, context, "dueDate");
 	if (input.paidDate !== null) assertPaidDate(input.paidDate, context);
 	const clinicId = context.clinic.id;
 	const id = sentId ?? newId();
@@ -326,7 +327,7 @@ export async function updateExpense(
 	rawInput: unknown,
 ): Promise<void> {
 	const { id, version, ...changes } = updateExpenseInput.parse(rawInput);
-	assertRecordDate(changes.dueDate, context);
+	assertRecordDate(changes.dueDate, context, "dueDate");
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
 		const expense = await findExpense(tx, clinicId, id);

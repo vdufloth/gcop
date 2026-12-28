@@ -62,6 +62,7 @@ function assertMaterialFits(input: AppointmentFields): void {
 	throw new DomainError(
 		"invalid",
 		"O material a repassar não pode ser maior que o valor do atendimento.",
+		"materialCents",
 	);
 }
 

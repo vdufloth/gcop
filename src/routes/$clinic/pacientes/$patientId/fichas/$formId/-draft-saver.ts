@@ -1,15 +1,17 @@
 import { cleanAnswers } from "../../../../../../core/domain/health-form/answers.ts";
 import type { Questionnaire } from "../../../../../../core/domain/health-form/questionnaire.ts";
 import type { SaveHealthFormInput } from "../../../../../../core/use-cases/health-forms.ts";
-import { inTime } from "../../../../../../lib/in-time.ts";
+import { inTime, NO_ANSWER } from "../../../../../../lib/in-time.ts";
+import {
+	failureText,
+	SignInDeclinedError,
+} from "../../../../../../lib/session-gate.ts";
 import type { ActionResult } from "../../../../../../server/action.ts";
 
 /** How long after the last change the draft is sent. */
 export const SAVE_DELAY_MS = 800;
 
 const FAILED = "Não foi possível salvar.";
-const NO_ANSWER =
-	"Sem resposta ao salvar. Se a sua sessão terminou, entre de novo em outra aba e tente outra vez.";
 
 /** What the person fills in; the rest of the draft stays as it was opened. */
 export type DraftFields = Omit<SaveHealthFormInput, "id" | "version">;
@@ -30,7 +32,11 @@ export interface DraftServer {
 }
 
 export interface DraftSaver {
-	/** Takes a change; it is sent a moment later. */
+	/**
+	 * Takes a change; it is sent a moment later. Once the person chose not to
+	 * sign in again it only waits for the next `flush`, or every letter typed
+	 * would ask again.
+	 */
 	change(fields: DraftFields): void;
 	/**
 	 * Sends what is pending now. Answers the draft's version once everything is
@@ -38,6 +44,8 @@ export interface DraftSaver {
 	 */
 	flush(): Promise<number | null>;
 	isUnsaved(): boolean;
+	/** The session ended and the person did not sign in: only they try again. */
+	isWaitingForPerson(): boolean;
 	/** Forgets what was not saved: the person chose to lose it. */
 	abandon(): void;
 }
@@ -94,6 +102,7 @@ export function createDraftSaver({
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	/** Sent, and nobody knows whether they were accepted. */
 	let unsure: DraftFields[] = [];
+	let hasDeclined = false;
 
 	/** On a conflict: whether the draft is just as one of the unsure saves left it. */
 	async function adoptOwnSave(): Promise<boolean> {
@@ -124,9 +133,11 @@ export function createDraftSaver({
 			if (result.code === "conflict" && (await adoptOwnSave())) return send(fields);
 			const stale = STALE_CODES.includes(result.code ?? "");
 			return { status: "failed", message: result.message, stale };
-		} catch {
-			unsure.push(fields);
-			return { status: "failed", message: FAILED, stale: false };
+		} catch (error) {
+			hasDeclined = error instanceof SignInDeclinedError;
+			// Refused for lack of a session: that one surely was not accepted.
+			if (!hasDeclined) unsure.push(fields);
+			return { status: "failed", message: failureText(error, FAILED), stale: false };
 		}
 	}
 
@@ -149,6 +160,7 @@ export function createDraftSaver({
 
 	function flush(): Promise<number | null> {
 		clearTimeout(timer);
+		hasDeclined = false;
 		running ??= sendAll().finally(() => {
 			running = null;
 		});
@@ -158,12 +170,14 @@ export function createDraftSaver({
 	return {
 		change(fields) {
 			pending = fields;
+			if (hasDeclined) return;
 			onState({ status: "saving" });
 			clearTimeout(timer);
 			timer = setTimeout(flush, SAVE_DELAY_MS);
 		},
 		flush,
 		isUnsaved: () => pending !== null || running !== null,
+		isWaitingForPerson: () => hasDeclined,
 		abandon() {
 			clearTimeout(timer);
 			pending = null;

@@ -216,12 +216,17 @@ function guardianSearchName(guardianName: string | null): string | null {
 function assertBirthDate(birthDate: string | null, context: ClinicContext): void {
 	if (birthDate === null) return;
 	if (birthDate > context.today) {
-		throw new DomainError("invalid", "A data de nascimento não pode estar no futuro.");
+		throw new DomainError(
+			"invalid",
+			"A data de nascimento não pode estar no futuro.",
+			"birthDate",
+		);
 	}
 	if (birthDate < EARLIEST_BIRTH_DATE) {
 		throw new DomainError(
 			"invalid",
 			"A data de nascimento não pode ser anterior a 1900.",
+			"birthDate",
 		);
 	}
 }

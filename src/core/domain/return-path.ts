@@ -35,6 +35,10 @@ const SAFE_QUERY_KEYS: readonly string[] = [
 	"names",
 	"patient",
 	"new",
+	"category",
+	"basis",
+	"view",
+	"dia",
 ];
 
 /** An id, a month ("2027-03"), a year, a code ("initials", "true"). */

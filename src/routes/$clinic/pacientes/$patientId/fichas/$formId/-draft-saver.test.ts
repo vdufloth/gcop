@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_QUESTIONNAIRE } from "../../../../../../core/domain/health-form/questionnaire.ts";
 import { SAVE_TIMEOUT_MS } from "../../../../../../lib/in-time.ts";
 import {
+	SESSION_ENDED,
+	SignInDeclinedError,
+} from "../../../../../../lib/session-gate.ts";
+import {
 	createDraftSaver,
 	type DraftFields,
 	type DraftSaver,
@@ -26,12 +30,13 @@ class FakeServer {
 	version = 1;
 	fields = draft("");
 	/** One entry per save to come: what happens to it. Without one, it works. */
-	readonly plan: ("lost" | "down" | "hangs")[] = [];
+	readonly plan: ("lost" | "down" | "hangs" | "declined")[] = [];
 	readonly received: string[] = [];
 
 	async save(fields: DraftFields, version: number) {
 		const fate = this.plan.shift();
 		if (fate === "down") throw new Error("offline");
+		if (fate === "declined") throw new SignInDeclinedError();
 		if (fate === "hangs") return never();
 		if (version !== this.version) return CONFLICT;
 		this.store(fields);
@@ -130,5 +135,20 @@ describe("createDraftSaver", () => {
 		expect(state).toMatchObject({ status: "failed", message: "Alterado", stale: true });
 		saver.abandon();
 		expect(saver.isUnsaved()).toBe(false);
+	});
+
+	it("does not ask to sign in again at every letter after the person gave up", async () => {
+		server.plan.push("declined");
+		saver.change(draft("A"));
+		expect(await saver.flush()).toBeNull();
+		expect(state).toMatchObject({ status: "failed", message: SESSION_ENDED });
+		expect(saver.isWaitingForPerson()).toBe(true);
+		saver.change(draft("AB"));
+		await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS * 2);
+		expect(server.received).toEqual([]);
+		expect(state).toMatchObject({ status: "failed" });
+		expect(await saver.flush()).toBe(2);
+		expect(server.received).toEqual(["AB"]);
+		expect(saver.isWaitingForPerson()).toBe(false);
 	});
 });

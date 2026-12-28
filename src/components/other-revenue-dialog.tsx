@@ -32,7 +32,11 @@ import {
 	WhatFields,
 	WhenFields,
 } from "./other-revenue-fields.tsx";
-import { readRevenueFields, readTerms } from "./other-revenue-form.ts";
+import {
+	REVENUE_FIELD_IDS,
+	readRevenueFields,
+	readTerms,
+} from "./other-revenue-form.ts";
 
 /**
  * Registers other revenue (received, or still expected), or edits `revenue`
@@ -80,11 +84,11 @@ export function OtherRevenueDialog({
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		const read = readRevenueFields(form);
-		if ("error" in read) return read;
+		if ("problems" in read) return { fields: read.problems };
 		const readT = arrived ? { terms: null } : readTerms(form);
-		if ("error" in readT) return readT;
+		if ("problems" in readT) return { fields: readT.problems };
 		const issued = readInvoiceDraft(asksInvoice ? invoice : null, amountCents);
-		if ("error" in issued) return issued;
+		if ("fields" in issued) return issued;
 		if (mustConfirm(concerns, confirmedKey)) {
 			setConfirmedKey(concernsKey(concerns));
 			return "stay";
@@ -96,7 +100,7 @@ export function OtherRevenueDialog({
 			const expectedDate = arrived ? revenue.expectedDate : fields.expectedDate;
 			const input = { ...fields, id, version, expectedDate, terms: readT.terms };
 			const result = await saveOtherRevenue({ data: { clinicSlug: clinic, input } });
-			if (!result.ok) return failureOf(result);
+			if (!result.ok) return failureOf(result, REVENUE_FIELD_IDS);
 			await onSaved(arrived ? "Recebimento salvo." : "Valor a receber salvo.");
 			return "done";
 		}
@@ -106,7 +110,7 @@ export function OtherRevenueDialog({
 			...readT.terms,
 		};
 		const result = await addOtherRevenue({ data: { clinicSlug: clinic, input } });
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, REVENUE_FIELD_IDS);
 		if (fields.date === null) await onSaved("Registrado em “A receber”.");
 		else await onSaved("Recebimento registrado.", fields.paymentMethodId);
 		return "done";
@@ -125,6 +129,11 @@ export function OtherRevenueDialog({
 					? SAVE_ANYWAY
 					: "Salvar"
 			}
+			check={() => {
+				const issued = readInvoiceDraft(asksInvoice ? invoice : null, amountCents);
+				// Following a wrong amount above, the invoice's own is not the problem.
+				return "fields" in issued && amountCents !== null ? issued.fields : {};
+			}}
 			onSubmit={submit}
 		>
 			{header}

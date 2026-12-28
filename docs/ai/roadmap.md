@@ -42,6 +42,7 @@ commit.
 | 13e | Código e banco: `entry` → `appointment` (migration `0010_appointments`, só nomes) | feito |
 | 14a | Navegação de aplicativo: menu lateral em grupos a partir de 1280 px (recolhe a ícones), barra inferior com "+" (Registrar) abaixo disso, menu da conta; `?new=true` abre o formulário em Recebimentos, Despesas e Pacientes também já estando na tela | feito |
 | 14b | Início novo (desenho G): quatro indicadores iguais, próximos atendimentos (`/atendimentos/proximos`) e cobranças em aberto, agora com as outras receitas | feito |
+| 15.1 | Sessão e formulários: entrar de novo por cima do que está sendo salvo, erros por campo em português em todo formulário, foco na recusa, menu mantido quando o servidor falha | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja

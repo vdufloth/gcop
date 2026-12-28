@@ -2,6 +2,11 @@ import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { questionnaireOf } from "../../../../../../core/domain/health-form/questionnaire.ts";
 import type { HealthFormDetail } from "../../../../../../core/use-cases/health-forms.ts";
+import { readSignedIn } from "../../../../../../lib/session-gate.ts";
+import {
+	isInputDiscarded,
+	registerUnsaved,
+} from "../../../../../../lib/unsaved-input.ts";
 import {
 	getHealthFormRecord,
 	saveHealthFormDraft,
@@ -31,9 +36,11 @@ export function useDraftSaver(
 						data: { clinicSlug: clinic, input: { ...fields, id: form.id, version } },
 					}),
 				async read() {
-					const stored = await getHealthFormRecord({
-						data: { clinicSlug: clinic, input: { id: form.id } },
-					});
+					const stored = await readSignedIn(() =>
+						getHealthFormRecord({
+							data: { clinicSlug: clinic, input: { id: form.id } },
+						}),
+					);
 					return { version: stored.version, fields: stored };
 				},
 			},
@@ -42,10 +49,13 @@ export function useDraftSaver(
 
 	useEffect(() => {
 		const onHidden = () => {
-			if (document.visibilityState === "hidden" && saver.isUnsaved()) saver.flush();
+			if (document.visibilityState !== "hidden" || !saver.isUnsaved()) return;
+			if (!saver.isWaitingForPerson()) saver.flush();
 		};
 		document.addEventListener("visibilitychange", onHidden);
+		const forget = registerUnsaved(saver.isUnsaved);
 		return () => {
+			forget();
 			document.removeEventListener("visibilitychange", onHidden);
 			saver.abandon();
 		};
@@ -53,12 +63,15 @@ export function useDraftSaver(
 
 	useBlocker({
 		shouldBlockFn: async () => {
-			if (!saver.isUnsaved() || (await saver.flush()) !== null) return false;
+			if (isInputDiscarded() || !saver.isUnsaved()) return false;
+			if ((await saver.flush()) !== null) return false;
+			// Given up meanwhile, in the question of the session that ended.
+			if (isInputDiscarded()) return false;
 			return !window.confirm(
 				"As últimas respostas não foram salvas. Sair mesmo assim e perdê-las?",
 			);
 		},
-		enableBeforeUnload: () => saver.isUnsaved(),
+		enableBeforeUnload: () => !isInputDiscarded() && saver.isUnsaved(),
 	});
 
 	return { state, saver };

@@ -119,10 +119,10 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ## Da revisão da fase 9.2b
 - [ ] A aba de Configurações não fica na URL (recarregar volta à primeira; o
       `redirect` do login também não a leva).
-- [ ] Sessão que expira no meio de um salvar perde o que foi digitado no formulário
-      (a página vai ao login e volta vazia).
-- [ ] Teclas apertadas durante a animação de fechar de uma folha ou diálogo ainda
-      chegam ao conteúdo que está fechando.
+- [x] Sessão que expira no meio de um salvar perde o que foi digitado no formulário
+      (a página vai ao login e volta vazia). (15.1)
+- [x] Teclas apertadas durante a animação de fechar de uma folha ou diálogo ainda
+      chegam ao conteúdo que está fechando. (15.1)
 - [ ] "Mês atual" fica sozinho numa linha em 390 px.
 
 ## Impressão
@@ -181,7 +181,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       procedimentos, formas de pagamento e pagadores (9.2a).
 - [x] "Sair" com um toque, sem confirmação, e com o foco inicial nele na folha "Mais":
       só no cabeçalho, com "Sair da conta?" (9.2a).
-- [ ] Balões de validação do navegador e erros na página: dois estilos.
+- [x] Balões de validação do navegador e erros na página: dois estilos. (15.1)
 - [ ] A aba de Configurações não fica na URL.
 - [x] `/login` com sessão aberta mostra o formulário: leva à clínica (9.2a).
 - [x] Título do documento sempre "GCOP": cada tela tem o seu desde a 7.2; na 9.2a,
@@ -323,15 +323,15 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       vazia em 1280.
 - [ ] Despesas: o total da tela inclui despesas "só no caixa" (guia de imposto) e o
       "(−) Despesas" do Resumo não; marcar essas linhas ou explicar na tela.
-- [ ] Caixas de seleção e opções nativas nos diálogos de despesa saem no azul do
-      navegador, não na cor do tema (`accent-color` ou o controle do app).
-- [ ] "Nova despesa" vazia: um erro por vez no rodapé, e o foco fica em "Salvar";
-      levar o foco (ou a marca) ao campo inválido.
+- [x] Caixas de seleção e opções nativas nos diálogos de despesa saem no azul do
+      navegador, não na cor do tema (`accent-color` ou o controle do app). (15.1)
+- [x] "Nova despesa" vazia: um erro por vez no rodapé, e o foco fica em "Salvar";
+      levar o foco (ou a marca) ao campo inválido. (15.1)
 - [ ] "Encerrar recorrência…": dizer quantas despesas a pagar serão excluídas antes
       de confirmar (hoje só no aviso depois) e estilo destrutivo em "Encerrar".
 - [ ] "Desfazer pagamento": o valor alterado ao pagar fica; dizer isso na confirmação.
-- [ ] "Pagar" com data futura: a mensagem é a bolha do navegador (no idioma dele),
-      não a do app dentro do diálogo; conferir com Recebimentos e unificar.
+- [x] "Pagar" com data futura: a mensagem é a bolha do navegador (no idioma dele),
+      não a do app dentro do diálogo; conferir com Recebimentos e unificar. (15.1)
 - [ ] Plano de contas em 390: nome de grupo longo joga a chave e o lápis para outra
       linha, com uma faixa vazia.
 - [ ] Plano de contas: chaves de ativo com 32×18 em 390 (o lápis tem 44×44);
@@ -401,9 +401,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       "Anotação" fica estranho.
 - [ ] Celular com alertas: o campo da anotação começa abaixo da faixa e de duas linhas de
       botões.
-- [ ] "Editar atendimento" recusado (troca de paciente): o foco cai na página, não na
-      mensagem.
-- [ ] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura.
+- [x] "Editar atendimento" recusado (troca de paciente): o foco cai na página, não na
+      mensagem. (15.1)
+- [x] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura. (15.1)
 
 ## Odontograma (revisão de interface, dez/2026)
 
@@ -438,7 +438,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro.
 - [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
 - [ ] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde.
-- [ ] O erro do servidor continua na tela depois de corrigir o campo.
+- [x] O erro do servidor continua na tela depois de corrigir o campo. (15.1)
 
 ## Início (fase 14b, dez/2026)
 

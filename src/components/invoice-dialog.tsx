@@ -1,9 +1,5 @@
 import { useState } from "react";
-import {
-	concernsKey,
-	invoiceConcerns,
-	mustConfirm,
-} from "../core/domain/confirmation.ts";
+import { concernsKey, mustConfirm } from "../core/domain/confirmation.ts";
 import type { IsoDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import { type BasisPoints, type Cents, formatBRL } from "../core/domain/money.ts";
@@ -11,7 +7,13 @@ import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
 import { addInvoice, saveInvoice } from "../server/invoices.functions.ts";
 import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
-import { INVALID_TAX_RATE } from "./invoice-form.ts";
+import {
+	INVALID_INVOICE_AMOUNT,
+	INVALID_TAX_RATE,
+	INVOICE_FIELD_IDS,
+	invoiceProblems,
+	issueConcerns,
+} from "./invoice-form.ts";
 import { InvoiceInputs } from "./invoice-line.tsx";
 
 /** What a new invoice is for, and how much is still to be invoiced of it. */
@@ -58,7 +60,7 @@ export function InvoiceDialog({
 	/** `concernsKey` of what the user already agreed to save. */
 	const [confirmedKey, setConfirmedKey] = useState<string | null>(null);
 	// The amount above what is missing has its own line below: only the date asks.
-	const concerns = invoiceConcerns({
+	const concerns = issueConcerns({
 		issueDate: fields.issueDate,
 		amountCents: fields.amountCents ?? 0,
 		today,
@@ -67,10 +69,10 @@ export function InvoiceDialog({
 	async function submit(): Promise<SubmitOutcome> {
 		const { issueDate, number, taxRateBps } = fields;
 		const amountCents = fields.amountCents ?? null;
-		if (amountCents === null) {
-			return { error: "Valor inválido. Use um número como 150,00." };
-		}
-		if (taxRateBps === null) return { error: INVALID_TAX_RATE };
+		if (amountCents === null)
+			return { fields: { "invoice-amount": INVALID_INVOICE_AMOUNT } };
+		if (taxRateBps === null)
+			return { fields: { "invoice-tax-rate": INVALID_TAX_RATE } };
 		if (mustConfirm(concerns, confirmedKey)) {
 			setConfirmedKey(concernsKey(concerns));
 			return "stay";
@@ -81,7 +83,7 @@ export function InvoiceDialog({
 			const result = await saveInvoice({
 				data: { clinicSlug: clinic, input: { ...values, id, version } },
 			});
-			if (!result.ok) return failureOf(result);
+			if (!result.ok) return failureOf(result, INVOICE_FIELD_IDS);
 			await onSaved("Nota fiscal salva.");
 			return "done";
 		}
@@ -92,7 +94,7 @@ export function InvoiceDialog({
 				input: { ...values, id: newInvoiceId, source: target.source },
 			},
 		});
-		if (!result.ok) return failureOf(result);
+		if (!result.ok) return failureOf(result, INVOICE_FIELD_IDS);
 		await onSaved("Nota fiscal registrada.");
 		return "done";
 	}
@@ -110,6 +112,7 @@ export function InvoiceDialog({
 					? SAVE_ANYWAY
 					: "Salvar"
 			}
+			check={() => invoiceProblems(fields)}
 			onSubmit={submit}
 		>
 			<InvoiceInputs

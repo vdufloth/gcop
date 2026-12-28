@@ -164,7 +164,7 @@ function assertDates({ date, expectedDate }: Dates, context: ClinicContext): voi
 		);
 	}
 	if (date !== null) assertRecordDate(date, context);
-	if (expectedDate !== null) assertRecordDate(expectedDate, context);
+	if (expectedDate !== null) assertRecordDate(expectedDate, context, "expectedDate");
 }
 
 /** The payer to link: a new one, registered now, or one of the clinic's. */

@@ -2,12 +2,13 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { type Choice, ChoiceChips } from "../../../../components/choice-chips.tsx";
-import { FormField } from "../../../../components/form-field.tsx";
+import { FieldErrorsProvider, FormField } from "../../../../components/form-field.tsx";
+import { FormInput } from "../../../../components/form-input.tsx";
 import { MARK_COLORS } from "../../../../components/odontogram/marks.ts";
 import { ToothViews } from "../../../../components/odontogram/tooth-views.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
-import { Input } from "../../../../components/ui/input.tsx";
 import { useClinicOptions } from "../../../../components/use-clinic.ts";
+import { useRefusal } from "../../../../components/use-refusal.ts";
 import { formatDate, type IsoDate } from "../../../../core/domain/dates.ts";
 import { newId } from "../../../../core/domain/id.ts";
 import { ALL_DECIDUOUS_MONTHS } from "../../../../core/domain/odontogram/eruption.ts";
@@ -320,6 +321,8 @@ function NewMark({
 	const { whole, kinds } = CONDITIONS[condition];
 	const kind = kinds.includes(chosenKind) ? chosenKind : (kinds[0] as MarkKind);
 	const register = useRegister(saving);
+	const when = useRef<HTMLFieldSetElement>(null);
+	const refusal = useRefusal(when);
 	const mark = { date, tooth, surfaces: whole ? [] : [...surfaces], condition, kind };
 
 	return (
@@ -353,24 +356,33 @@ function NewMark({
 					onPick={setKind}
 				/>
 			) : null}
-			<div className="flex flex-wrap items-end gap-3">
-				<FormField label="Data" htmlFor="mark-date">
-					<Input
-						id="mark-date"
-						type="date"
-						required
-						max={today}
-						value={date}
-						onChange={(event) => onDate(event.currentTarget.value)}
-					/>
-				</FormField>
+			<fieldset
+				ref={when}
+				onChange={(event) => refusal.edited(event.target)}
+				className="flex flex-wrap items-end gap-3"
+			>
+				<FieldErrorsProvider value={refusal.fieldErrors}>
+					<FormField label="Data" htmlFor="mark-date">
+						<FormInput
+							id="mark-date"
+							data-missing="Informe a data."
+							type="date"
+							required
+							max={today}
+							value={date}
+							onChange={(event) => onDate(event.currentTarget.value)}
+						/>
+					</FormField>
+				</FieldErrorsProvider>
 				<Button
 					aria-disabled={saving.pending}
-					onClick={() => (saving.pending ? undefined : register(mark))}
+					onClick={() => {
+						if (!saving.pending && !refusal.refuseInvalid()) register(mark);
+					}}
 				>
 					{saving.pending ? "Registrando…" : "Registrar marcação"}
 				</Button>
-			</div>
+			</fieldset>
 			{isDeciduous(tooth) && condition === "missing" ? (
 				<Hint>
 					O permanente não aparece sozinho: quando nascer, marque em “Nesta posição,

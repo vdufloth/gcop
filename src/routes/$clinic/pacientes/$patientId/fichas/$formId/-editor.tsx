@@ -2,10 +2,15 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, CloudAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FormField } from "../../../../../../components/form-field.tsx";
+import {
+	FieldErrorsProvider,
+	FormField,
+} from "../../../../../../components/form-field.tsx";
+import { FormRefusal } from "../../../../../../components/form-refusal.tsx";
 import { OptionSelect } from "../../../../../../components/option-select.tsx";
 import { Button } from "../../../../../../components/ui/button.tsx";
 import { useClinicOptions } from "../../../../../../components/use-clinic.ts";
+import { useRefusal } from "../../../../../../components/use-refusal.ts";
 import type { IsoDate } from "../../../../../../core/domain/dates.ts";
 import {
 	type AnswerChange,
@@ -20,10 +25,11 @@ import {
 	questionsOf,
 } from "../../../../../../core/domain/health-form/questionnaire.ts";
 import type { HealthFormDetail } from "../../../../../../core/use-cases/health-forms.ts";
-import { focusFirstInvalid } from "../../../../../../lib/focus-invalid.ts";
+import type { FieldErrors } from "../../../../../../lib/field-problems.ts";
+import { failureText } from "../../../../../../lib/session-gate.ts";
 import { finishHealthForm } from "../../../../../../server/health-forms.functions.ts";
 import { writtenCpf } from "../../-registration-draft.ts";
-import { Conclusion, isFormDate, type RespondentFields } from "./-conclusion.tsx";
+import { Conclusion, INVALID_FORM_DATE, isFormDate } from "./-conclusion.tsx";
 import type { DraftFields, SaveState } from "./-draft-saver.ts";
 import { SectionQuestions } from "./-questions.tsx";
 import { useDraftSaver } from "./-use-draft-saver.ts";
@@ -175,7 +181,7 @@ export function HealthFormEditor({
 					reviewed={fields.reviewedSections}
 					onStep={goTo}
 				/>
-				{/* Room to scroll the buttons out from under the save warning. */}
+				{/* Room to scroll the buttons out from under the save warning (wide screens). */}
 				<div className="min-w-0 pb-32">
 					<h2
 						ref={heading}
@@ -284,7 +290,8 @@ function StepList({
 /**
  * One line in the bar, always the same height. A failure also shows a warning
  * fixed on the screen: it is seen from any point of a long section, and the
- * page never moves under a finger that is pressing something.
+ * page never moves under a finger that is pressing something. On a phone it
+ * is at the top, over the app's header: the buttons to go on are below.
  */
 function SaveStatus({
 	state,
@@ -307,7 +314,7 @@ function SaveStatus({
 				</span>
 				<div
 					role="alert"
-					className="fixed right-4 bottom-(--toast-bottom) left-4 z-30 flex items-center justify-between gap-3 rounded-lg border border-destructive bg-background px-4 py-3 text-destructive shadow-lg lg:left-auto lg:max-w-md"
+					className="fixed top-[calc(0.5rem+env(safe-area-inset-top))] right-4 left-4 z-30 flex items-center justify-between gap-3 rounded-lg border border-destructive bg-background px-4 py-3 text-destructive shadow-lg lg:left-auto lg:max-w-md xl:top-auto xl:bottom-(--toast-bottom)"
 				>
 					<span className="min-w-0 wrap-anywhere">{state.message}</span>
 					<Button
@@ -356,19 +363,14 @@ function ConclusionStep({
 	const navigate = useNavigate();
 	const router = useRouter();
 	const [pending, setPending] = useState(false);
-	const [problem, setProblem] = useState<string | null>(null);
-	const [marksMissing, setMarksMissing] = useState(false);
 	const step = useRef<HTMLFieldSetElement>(null);
-	const message = useRef<HTMLParagraphElement>(null);
+	const refusal = useRefusal(step, { focusMessage: true });
 	const toReview = questionnaire.sections.filter(
 		({ id }) => !fields.reviewedSections.includes(id),
 	);
 
+	/** Sends it; answers what stopped it from being completed, or null. */
 	async function complete(): Promise<string | null> {
-		if (!isFormDate(fields.date, today)) return "Informe a data da ficha, até hoje.";
-		const missing = missingRespondent(fields.respondent);
-		setMarksMissing(missing !== null);
-		if (missing) return missing;
 		const version = await flush();
 		if (version === null) return "O rascunho não foi salvo. Veja o aviso.";
 		const input = { id: form.id, version };
@@ -387,64 +389,55 @@ function ConclusionStep({
 		return null;
 	}
 
-	/** To the field that is wrong or, with none marked, to the message. */
-	function showRefusal() {
-		requestAnimationFrame(() => {
-			if (step.current?.querySelector('[aria-invalid="true"]')) {
-				return focusFirstInvalid(step.current);
-			}
-			message.current?.focus({ preventScroll: true });
-			message.current?.scrollIntoView({ block: "center" });
-		});
-	}
-
 	async function onComplete() {
+		if (pending || refusal.refuseInvalid(conclusionProblems(fields, today))) return;
 		setPending(true);
-		setProblem(null);
 		try {
-			const refusal = await complete();
-			setProblem(refusal);
-			if (refusal) showRefusal();
-		} catch {
-			setProblem("Não foi possível concluir. Tente de novo.");
+			const problem = await complete();
+			if (problem === null) refusal.clear();
+			else refusal.refuse({ error: problem });
+		} catch (error) {
+			const failed = "Não foi possível concluir. Tente de novo.";
+			refusal.refuse({ error: failureText(error, failed) });
 		} finally {
 			setPending(false);
 		}
 	}
 
 	return (
-		<fieldset ref={step} disabled={pending} className="min-w-0">
-			<Conclusion
-				date={fields.date}
-				today={today}
-				respondent={fields.respondent}
-				toReview={toReview.map((section) => section.title)}
-				unansweredCount={unanswered(questionsOf(questionnaire), fields.answers).length}
-				marksMissing={marksMissing}
-				onDate={(date) => onChange({ date })}
-				onRespondent={(changes) =>
-					onChange({ respondent: { ...fields.respondent, ...changes } })
-				}
-			/>
-			{problem ? (
-				<p
-					ref={message}
-					role="alert"
-					tabIndex={-1}
-					className="mb-4 text-sm wrap-anywhere text-destructive outline-none"
-				>
-					{problem}
-				</p>
-			) : null}
-			<div className="flex justify-between gap-2 border-t pt-4">
-				<Button variant="outline" onClick={onBack}>
+		<div onChange={(event) => refusal.edited(event.target)}>
+			{/* What is being completed must not change on the way. */}
+			<fieldset ref={step} disabled={pending} className="min-w-0">
+				<FieldErrorsProvider value={refusal.fieldErrors}>
+					<Conclusion
+						date={fields.date}
+						today={today}
+						respondent={fields.respondent}
+						toReview={toReview.map((section) => section.title)}
+						unansweredCount={
+							unanswered(questionsOf(questionnaire), fields.answers).length
+						}
+						onDate={(date) => onChange({ date })}
+						onRespondent={(changes) =>
+							onChange({ respondent: { ...fields.respondent, ...changes } })
+						}
+					/>
+				</FieldErrorsProvider>
+			</fieldset>
+			<FormRefusal refusal={refusal} pending={pending} />
+			<div className="mt-4 flex justify-between gap-2 border-t pt-4">
+				<Button variant="outline" onClick={onBack} disabled={pending}>
 					Voltar
 				</Button>
-				<Button onClick={onComplete} disabled={pending}>
+				<Button
+					onClick={onComplete}
+					aria-disabled={pending}
+					className="aria-disabled:opacity-50"
+				>
 					{pending ? "Concluindo…" : "Concluir ficha"}
 				</Button>
 			</div>
-		</fieldset>
+		</div>
 	);
 }
 
@@ -459,13 +452,17 @@ function leftOut({ date, respondent }: DraftFields, today: IsoDate): string {
 		.join(" e ");
 }
 
-/** What stops the form from being completed about who answered it, if anything. */
-function missingRespondent({
-	name,
-	relationship,
-	cpf,
-}: RespondentFields): string | null {
-	if (!name?.trim() || !relationship) return "Informe quem respondeu e o parentesco.";
-	if (cpf?.trim() && writtenCpf(cpf) === null) return "CPF de quem respondeu inválido.";
-	return null;
+/** What stops the form from being completed on the last step, by the field's id. */
+function conclusionProblems(
+	{ date, respondent }: DraftFields,
+	today: IsoDate,
+): FieldErrors {
+	const { name, relationship } = respondent;
+	const cpf = respondent.cpf?.trim();
+	return {
+		...(name?.trim() ? {} : { "respondent-name": "Informe quem respondeu." }),
+		...(relationship ? {} : { "respondent-relationship": "Informe o parentesco." }),
+		...(cpf && writtenCpf(cpf) === null ? { "respondent-cpf": "CPF inválido." } : {}),
+		...(isFormDate(date, today) ? {} : { "form-date": INVALID_FORM_DATE }),
+	};
 }

@@ -1,3 +1,5 @@
+import { isNotFound, isRedirect } from "@tanstack/react-router";
+
 /*
  * Moving between screens without connection. The pages themselves are never
  * cached (see `service-worker.js`): a screen that needs the server shows
@@ -25,25 +27,50 @@ export function isOfflineError(
 /** Last answers kept in this page's memory, by key; never on the server. */
 const kept = new Map<string, unknown>();
 
+/** The keys last answered from memory, not by the server. */
+const outdated = new Set<string>();
+
+/**
+ * Whether the last answer for `key` came from memory: it is shown, and must be
+ * asked for again at the next chance.
+ *
+ * Example: `shouldReload: () => isOutdated(`options:${slug}`) || undefined`.
+ */
+export function isOutdated(key: string): boolean {
+	return outdated.has(key);
+}
+
 /**
  * Keeps an answer the page already has (one that came with the server's HTML,
- * so `keptWhileOffline` never loaded it here). Browser only.
+ * so `keptWhileUnreachable` never loaded it here). Browser only.
  *
- * Example: `keepForOffline(`shell:${slug}`, shell)`.
+ * Example: `keepForLater(`shell:${slug}`, shell)`.
  */
-export function keepForOffline(key: string, value: unknown): void {
+export function keepForLater(key: string, value: unknown): void {
 	if (typeof window !== "undefined") kept.set(key, value);
 }
 
 /**
- * Runs `load`; if it fails only for lack of connection, answers what the
- * same key answered last time in this page, if anything. In the browser's
+ * Whether a failed read says nothing about the person's access: no connection,
+ * or a server that failed. A redirect (the session ended) and "not found" (the
+ * clinic is gone, or no longer theirs) are answers, and must be obeyed.
+ *
+ * Example: `saysNothing(new Error("HTTP 500"))` → `true`; `saysNothing(notFound())` → `false`.
+ */
+function saysNothing(error: unknown): boolean {
+	return !isRedirect(error) && !isNotFound(error);
+}
+
+/**
+ * Runs `load`; if the server cannot be reached or fails, answers what the
+ * same key answered last time in this page, if anything: the header and the
+ * menu stay, and the screen itself says what went wrong. In the browser's
  * memory only (gone with the page, and with "Sair", which reloads it), and
  * never on the server, where one process serves everybody.
  *
- * Example: `keptWhileOffline(`shell:${slug}`, () => getClinicShell(...))`.
+ * Example: `keptWhileUnreachable(`shell:${slug}`, () => getClinicShell(...))`.
  */
-export async function keptWhileOffline<T>(
+export async function keptWhileUnreachable<T>(
 	key: string,
 	load: () => Promise<T>,
 ): Promise<T> {
@@ -51,9 +78,11 @@ export async function keptWhileOffline<T>(
 	try {
 		const value = await load();
 		kept.set(key, value);
+		outdated.delete(key);
 		return value;
 	} catch (error) {
-		if (isOfflineError(error) && kept.has(key)) return kept.get(key) as T;
-		throw error;
+		if (!saysNothing(error) || !kept.has(key)) throw error;
+		outdated.add(key);
+		return kept.get(key) as T;
 	}
 }

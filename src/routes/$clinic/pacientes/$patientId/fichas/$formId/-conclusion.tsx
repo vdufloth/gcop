@@ -1,8 +1,8 @@
 import { CheckedInput } from "../../../../../../components/checked-input.tsx";
 import { FormField } from "../../../../../../components/form-field.tsx";
+import { FormInput } from "../../../../../../components/form-input.tsx";
 import { LimitedInput } from "../../../../../../components/limited-field.tsx";
 import { OptionSelect } from "../../../../../../components/option-select.tsx";
-import { Input } from "../../../../../../components/ui/input.tsx";
 import {
 	type IsoDate,
 	isIsoDate,
@@ -22,6 +22,8 @@ const RELATIONSHIP_OPTIONS = GUARDIAN_RELATIONSHIPS.filter(
 
 export type RespondentFields = DraftFields["respondent"];
 
+export const INVALID_FORM_DATE = "Data inválida: use uma data até hoje.";
+
 /** Whether a form can have this date: a paper may be old, never of a day to come. */
 export function isFormDate(date: string, today: IsoDate): boolean {
 	return isIsoDate(date) && isRecordDate(date, today) && date <= today;
@@ -34,7 +36,6 @@ export function Conclusion({
 	respondent,
 	toReview,
 	unansweredCount,
-	marksMissing,
 	onDate,
 	onRespondent,
 }: {
@@ -44,8 +45,6 @@ export function Conclusion({
 	/** Titles of the sections not gone through yet. */
 	toReview: string[];
 	unansweredCount: number;
-	/** After a refusal: marks who answered and the relationship when blank. */
-	marksMissing: boolean;
 	onDate: (date: string) => void;
 	onRespondent: (changes: Partial<RespondentFields>) => void;
 }) {
@@ -58,7 +57,6 @@ export function Conclusion({
 						id="respondent-name"
 						defaultValue={respondent.name ?? ""}
 						limit={TEXT_LIMITS.name}
-						aria-invalid={(marksMissing && !respondent.name?.trim()) || undefined}
 						autoComplete="off"
 						onChange={(event) => onRespondent({ name: event.target.value })}
 					/>
@@ -68,7 +66,6 @@ export function Conclusion({
 						id="respondent-relationship"
 						defaultValue={respondent.relationship ?? ""}
 						emptyLabel="Escolha"
-						aria-invalid={(marksMissing && !respondent.relationship) || undefined}
 						options={RELATIONSHIP_OPTIONS}
 						onChange={(event) =>
 							onRespondent({
@@ -102,17 +99,14 @@ export function Conclusion({
 				<FormField
 					label="Data da ficha"
 					htmlFor="form-date"
-					hint={
-						isDateRight
-							? "Copiando de um papel antigo, use a data dele."
-							: "Data inválida: use uma data até hoje."
-					}
+					hint="Copiando de um papel antigo, use a data dele."
+					error={isDateRight ? null : INVALID_FORM_DATE}
 				>
-					<Input
+					<FormInput
 						id="form-date"
 						type="date"
 						max={today}
-						aria-invalid={isDateRight ? undefined : true}
+						required
 						defaultValue={date}
 						onChange={(event) => onDate(event.target.value)}
 					/>

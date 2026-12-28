@@ -156,14 +156,21 @@ export const optionalId = z
  * the clinic's time zone): anything else is a typo, and it would land in a
  * month nobody looks at.
  *
+ * `field`: where the date is in the input.
+ *
  * Example: `assertRecordDate("1999-12-31", context)` throws "A data deve ficar entre…".
  */
-export function assertRecordDate(date: IsoDate, context: ClinicContext): void {
+export function assertRecordDate(
+	date: IsoDate,
+	context: ClinicContext,
+	field = "date",
+): void {
 	if (isRecordDate(date, context.today)) return;
 	const latest = formatDate(latestRecordDate(context.today));
 	throw new DomainError(
 		"invalid",
 		`A data deve ficar entre ${formatDate(EARLIEST_RECORD_DATE)} e ${latest}.`,
+		field,
 	);
 }
 

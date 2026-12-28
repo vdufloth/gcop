@@ -33,14 +33,23 @@ export function createPartnerRepository(db: Db): PartnerRepository {
 		},
 		async insert(clinicId, partner) {
 			const row = { ...partner, clinicId, nameKey: searchKey(partner.name) };
-			await rejecting("unique", DUPLICATE, () => db.insert(partners).values(row));
+			await rejecting(
+				"unique",
+				DUPLICATE,
+				() => db.insert(partners).values(row),
+				"name",
+			);
 		},
 		async update(clinicId, partnerId, changes) {
-			await rejecting("unique", DUPLICATE, () =>
-				db
-					.update(partners)
-					.set(withNameKey(changes))
-					.where(and(eq(partners.clinicId, clinicId), eq(partners.id, partnerId))),
+			await rejecting(
+				"unique",
+				DUPLICATE,
+				() =>
+					db
+						.update(partners)
+						.set(withNameKey(changes))
+						.where(and(eq(partners.clinicId, clinicId), eq(partners.id, partnerId))),
+				"name",
 			);
 		},
 	};

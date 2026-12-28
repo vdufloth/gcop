@@ -19,7 +19,7 @@ import {
 	registerPatient,
 	searchPatients,
 } from "../support/patient-screen.ts";
-import { uniqueName } from "../support/screen.ts";
+import { expectRefused, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -62,7 +62,8 @@ test("a new follow-up picks or registers the patient, and “Agendado” asks fo
 	await page.getByRole("button", { name: "Novo retorno" }).click();
 	const dialog = followUpDialog(page);
 	await dialog.getByRole("button", { name: "Salvar" }).click();
-	await expect(dialog.getByRole("alert")).toHaveText("Escolha o paciente.");
+	await expectRefused(dialog.getByLabel("Paciente"), "Escolha o paciente.");
+	await expect(dialog.getByLabel("Paciente")).toBeFocused();
 
 	await dialog.getByLabel("Paciente").fill(name);
 	await expect(dialog.getByText("Nenhum paciente encontrado.")).toBeVisible();
@@ -72,11 +73,12 @@ test("a new follow-up picks or registers the patient, and “Agendado” asks fo
 	await expect(registration.getByLabel("Nome", { exact: true })).toHaveValue(name);
 	await registration.getByRole("button", { name: "Cadastrar" }).click();
 	await expect(registration).toBeHidden();
-	await expect(dialog.getByRole("button", { name: "Trocar" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: "Trocar" })).toBeFocused();
 
 	await fillFollowUp(dialog, { status: "Agendado" });
 	await dialog.getByRole("button", { name: "Salvar" }).click();
-	await expect(dialog.getByRole("alert")).toHaveText(NEEDS_DATE);
+	await expectRefused(dialog.getByLabel("Data prevista"), NEEDS_DATE);
+	await expect(dialog.getByLabel("Data prevista")).toBeFocused();
 	await fillFollowUp(dialog, { dueDate: UPCOMING, notes: "Confirmar na véspera." });
 	await saveFollowUp(dialog);
 	await expect(toast(page, "Retorno criado.")).toBeVisible();
@@ -122,7 +124,8 @@ test("“Agendado” on a follow-up without date asks for the day first", async 
 		"true",
 	);
 	await dialog.getByRole("button", { name: "Salvar" }).click();
-	await expect(dialog.getByRole("alert")).toHaveText(NEEDS_DATE);
+	await expectRefused(dialog.getByLabel("Data prevista"), NEEDS_DATE);
+	await expect(dialog.getByLabel("Data prevista")).toBeFocused();
 
 	await dialog.getByRole("button", { name: "3 meses" }).click();
 	await expect(dialog.getByLabel("Data prevista")).toHaveValue("2027-06-15");

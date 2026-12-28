@@ -1,13 +1,20 @@
 import { useRouter } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FormField } from "../../../components/form-field.tsx";
+import { failureOf } from "../../../components/form-dialog.tsx";
+import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
+import { FormInput } from "../../../components/form-input.tsx";
+import { FormRefusal } from "../../../components/form-refusal.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Input } from "../../../components/ui/input.tsx";
+import { useUnsavedInput } from "../../../components/use-dirty-guard.ts";
+import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
+import { useRefusal } from "../../../components/use-refusal.ts";
 import type { ClinicTheme } from "../../../core/domain/clinic-theme.ts";
+import type { BasisPoints } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
+import { failureText } from "../../../lib/session-gate.ts";
 import { saveClinicSettings } from "../../../server/settings.functions.ts";
 import { ThemePicker } from "./-theme-picker.tsx";
 
@@ -24,92 +31,122 @@ export function ClinicForm({
 	};
 }) {
 	const router = useRouter();
+	const formRef = useRef<HTMLFormElement>(null);
+	const refusal = useRefusal(formRef, { focusMessage: true });
+	const [dirty, setDirty] = useState(false);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	/** Where each thing the server may refuse is typed. */
+	const FIELD_IDS = {
+		name: "clinic-name",
+		taxRateBps: "clinic-tax-rate",
+		followUpAlertDays: "clinic-alert-days",
+	};
+
+	/** Set synchronously: two taps in the same tick must not save twice. */
+	const submitting = useRef(false);
+	useUnsavedInput(dirty);
+
+	async function save(form: FormData, taxRateBps: BasisPoints) {
+		const result = await saveClinicSettings({
+			data: {
+				clinicSlug: clinic,
+				input: {
+					name: String(form.get("name") ?? ""),
+					taxRateBps,
+					followUpAlertDays: Number(form.get("followUpAlertDays")),
+					// Checked by the use case against the offered themes.
+					theme: String(form.get("theme") ?? "") as ClinicTheme,
+				},
+			},
+		});
+		if (!result.ok) return refusal.refuse(failureOf(result, FIELD_IDS));
+		refusal.clear();
+		setDirty(false);
+		await router.invalidate();
+		toast.success("Configurações salvas.");
+	}
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (submitting.current || refusal.refuseInvalid()) return;
 		const form = new FormData(event.currentTarget);
 		const taxRateBps = readPercent(form.get("taxRate"));
-		if (taxRateBps === null) {
-			setError("Alíquota inválida. Use um número como 6 ou 6,5.");
-			return;
-		}
+		// The field says so itself, just above.
+		if (taxRateBps === null) return;
+		submitting.current = true;
 		setPending(true);
-		setError(null);
 		try {
-			const result = await saveClinicSettings({
-				data: {
-					clinicSlug: clinic,
-					input: {
-						name: String(form.get("name") ?? ""),
-						taxRateBps,
-						followUpAlertDays: Number(form.get("followUpAlertDays")),
-						// Checked by the use case against the offered themes.
-						theme: String(form.get("theme") ?? "") as ClinicTheme,
-					},
-				},
-			});
-			if (!result.ok) {
-				setError(result.message);
-				return;
-			}
-			await router.invalidate();
-			toast.success("Configurações salvas.");
-		} catch {
-			setError("Não foi possível salvar. Tente de novo.");
+			await save(form, taxRateBps);
+		} catch (error) {
+			refusal.refuse({ error: failureText(error, SAVE_FAILED) });
 		} finally {
+			submitting.current = false;
 			setPending(false);
 		}
 	}
 
 	return (
-		<form method="post" className="flex max-w-md flex-col gap-4" onSubmit={onSubmit}>
-			<FormField label="Nome da clínica" htmlFor="clinic-name">
-				<LimitedInput
-					id="clinic-name"
-					name="name"
-					defaultValue={settings.name}
-					limit={TEXT_LIMITS.name}
-					required
-				/>
-			</FormField>
-			<FormField
-				label="Alíquota de nota fiscal"
-				htmlFor="clinic-tax-rate"
-				hint="Vale para os próximos atendimentos; os já criados mantêm a alíquota da época."
-			>
-				<PercentInput
-					id="clinic-tax-rate"
-					name="taxRate"
-					defaultBps={settings.taxRateBps}
-					required
-				/>
-			</FormField>
-			<FormField
-				label="Antecedência do alerta de retorno (dias)"
-				htmlFor="clinic-alert-days"
-				hint="Retornos com data dentro desse prazo aparecem como próximos. Vale também para os atendimentos já marcados em “Próximos atendimentos”."
-			>
-				<Input
-					id="clinic-alert-days"
-					name="followUpAlertDays"
-					type="number"
-					inputMode="numeric"
-					min={0}
-					max={365}
-					step={1}
-					defaultValue={settings.followUpAlertDays}
-					required
-				/>
-			</FormField>
+		<form
+			ref={formRef}
+			method="post"
+			noValidate
+			className="flex max-w-md flex-col gap-4"
+			onSubmit={onSubmit}
+			onChange={(event) => {
+				setDirty(true);
+				refusal.edited(event.target);
+			}}
+		>
+			<FieldErrorsProvider value={refusal.fieldErrors}>
+				<FormField label="Nome da clínica" htmlFor="clinic-name">
+					<LimitedInput
+						id="clinic-name"
+						name="name"
+						defaultValue={settings.name}
+						limit={TEXT_LIMITS.name}
+						required
+						data-missing="Informe o nome."
+					/>
+				</FormField>
+				<FormField
+					label="Alíquota de nota fiscal"
+					htmlFor="clinic-tax-rate"
+					hint="Vale para os próximos atendimentos; os já criados mantêm a alíquota da época."
+				>
+					<PercentInput
+						id="clinic-tax-rate"
+						name="taxRate"
+						invalidText="Alíquota inválida. Use um número como 6 ou 6,5."
+						defaultBps={settings.taxRateBps}
+						required
+					/>
+				</FormField>
+				<FormField
+					label="Antecedência do alerta de retorno (dias)"
+					htmlFor="clinic-alert-days"
+					hint="Retornos com data dentro desse prazo aparecem como próximos. Vale também para os atendimentos já marcados em “Próximos atendimentos”."
+				>
+					<FormInput
+						id="clinic-alert-days"
+						name="followUpAlertDays"
+						type="number"
+						inputMode="numeric"
+						min={0}
+						max={365}
+						step={1}
+						defaultValue={settings.followUpAlertDays}
+						required
+						data-missing="Informe um número de 0 a 365."
+					/>
+				</FormField>
+			</FieldErrorsProvider>
 			<ThemePicker current={settings.theme} />
-			{error ? (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			) : null}
-			<Button type="submit" disabled={pending} className="self-start">
+			<FormRefusal refusal={refusal} pending={pending} />
+			<Button
+				type="submit"
+				aria-disabled={pending}
+				className="self-start aria-disabled:opacity-50"
+			>
 				{pending ? "Salvando…" : "Salvar"}
 			</Button>
 		</form>

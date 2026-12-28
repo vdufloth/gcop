@@ -13,7 +13,7 @@ import {
 } from "../support/health-form-screen.ts";
 import { registerPatient } from "../support/patient-screen.ts";
 import { readPdfText } from "../support/pdf-text.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import { expectRefused, figureOf, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -144,18 +144,84 @@ test("is not completed with sections to go through or without who answered", asy
 	await expect(page.getByText(/^Falta conferir: Consulta, Saúde geral/)).toBeVisible();
 	const conclude = page.getByRole("button", { name: "Concluir ficha" });
 	await conclude.click();
-	const alert = page.getByRole("alert");
-	await expect(alert).toHaveText("Informe quem respondeu e o parentesco.");
+	await expectRefused(page.getByLabel("Preenchida por"), "Informe quem respondeu.");
+	await expectRefused(page.getByLabel("Parentesco"), "Informe o parentesco.");
 	await expect(page.getByLabel("Preenchida por")).toBeFocused();
 	await page.getByLabel("Preenchida por").fill("Pai Teste");
 	await page.getByLabel("Parentesco").selectOption("Pai");
 	await page.getByLabel("CPF").fill("123");
 	await conclude.click();
-	await expect(alert).toHaveText("CPF de quem respondeu inválido.");
+	await expectRefused(page.getByLabel("CPF"), "CPF inválido.");
 	await expect(page.getByLabel("CPF")).toBeFocused();
 	await page.getByLabel("CPF").fill("");
 	await conclude.click();
-	await expect(alert).toContainText("Falta conferir: Consulta");
+	await expect(page.getByRole("alert")).toContainText("Falta conferir: Consulta");
+});
+
+test("a wrong CPF left on another section still stops the form from being completed", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewFrom(page, "Consulta");
+	await page.getByLabel("Preenchida por").fill("Pai Teste");
+	await page.getByLabel("Parentesco").selectOption("Pai");
+	await page.getByLabel("CPF").fill("123");
+	const steps = page.getByRole("navigation", { name: "Seções da ficha" });
+	await steps.getByRole("button", { name: "Consulta" }).click();
+	await expectSection(page, "Consulta");
+	await steps.getByRole("button", { name: "Responsável e conclusão" }).click();
+	await expect(page.getByLabel("CPF")).toHaveValue("123");
+	await expect(page.getByLabel("CPF")).toHaveAttribute("aria-invalid", "true");
+	await page.getByRole("button", { name: "Concluir ficha" }).click();
+	await expectRefused(page.getByLabel("CPF"), "CPF inválido.");
+	await expect(page.getByLabel("CPF")).toBeFocused();
+	await completeForm(page);
+	await expect(page.getByText("529.982.247-25").first()).toBeAttached();
+});
+
+test("the warning of a failed save leaves the way on free @phone-only", async ({
+	page,
+	expectProblem,
+}, testInfo) => {
+	expectProblem(/net::ERR_FAILED/);
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await page.route("**/_serverFn/**", (route) => route.abort());
+	await page.getByLabel("Motivo da consulta").fill("Dor");
+	const warning = page.getByRole("alert").getByRole("button");
+	await expect(warning).toBeInViewport({ ratio: 1 });
+	// Pressed where they are, without scrolling them out from under anything.
+	const goOn = page.getByRole("button", { name: "Conferida, próxima seção" });
+	await goOn.scrollIntoViewIfNeeded();
+	await expect(goOn).toBeInViewport({ ratio: 1 });
+	const apart = await Promise.all([warning, goOn].map((each) => each.boundingBox()));
+	expect(apart[0]?.y).toBeLessThan((apart[1]?.y ?? 0) - 100);
+	await goOn.click();
+	await expectSection(page, "Saúde geral");
+	await page.unrouteAll();
+});
+
+test("a completion that does not reach the server takes the focus to its message", async ({
+	page,
+	expectProblem,
+}, testInfo) => {
+	expectProblem(/net::ERR_FAILED/);
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewFrom(page, "Consulta");
+	await page.getByLabel("Preenchida por").fill("Pai Teste");
+	await page.getByLabel("Parentesco").selectOption("Pai");
+	// Left alone, the draft saves itself: the next request is the completion.
+	await page.waitForResponse((response) => response.request().method() === "POST");
+	await expectDraftSaved(page);
+	await page.route("**/_serverFn/**", (route) => route.abort("failed"));
+	await page.getByRole("button", { name: "Concluir ficha" }).click();
+	const alert = page.getByRole("alert");
+	await expect(alert).toHaveText("Não foi possível concluir. Tente de novo.");
+	await expect(alert).toBeFocused();
+	await page.unrouteAll();
+	await completeForm(page);
 });
 
 test("an update brings the answers, marks what changed and lists it", async ({

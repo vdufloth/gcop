@@ -39,6 +39,7 @@ import {
 } from "../support/patient-workshop-data.ts";
 import {
 	accountMenu,
+	expectRefused,
 	expectTableFits,
 	figureOf,
 	loosely,
@@ -119,7 +120,8 @@ test.describe("list and search", () => {
 			guardianPhone: "123",
 		});
 		await dialog.getByRole("button", { name: "Cadastrar" }).click();
-		await expect(dialog.getByRole("alert")).toHaveText(
+		await expectRefused(
+			dialog.getByLabel("WhatsApp do responsável"),
 			"WhatsApp inválido: informe o DDD e o número.",
 		);
 		await fillPatient(dialog, { guardianPhone: "" });

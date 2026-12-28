@@ -255,6 +255,7 @@ function assertSchedulable(status: FollowUpStatus, dueDate: IsoDate | null): voi
 		throw new DomainError(
 			"invalid",
 			"Informe a data para marcar o retorno como agendado.",
+			"dueDate",
 		);
 	}
 }
@@ -299,7 +300,7 @@ export async function createFollowUp(
 	rawInput: unknown,
 ): Promise<{ id: string }> {
 	const { id: sentId, entryId: _, ...input } = createFollowUpInput.parse(rawInput);
-	if (input.dueDate !== null) assertRecordDate(input.dueDate, context);
+	if (input.dueDate !== null) assertRecordDate(input.dueDate, context, "dueDate");
 	assertSchedulable(input.status, input.dueDate);
 	const clinicId = context.clinic.id;
 	return repos.transaction(async (tx) => {
@@ -336,7 +337,7 @@ export async function updateFollowUp(
 		assertSameVersion(followUp.version, version);
 		// A date that stays as it was is not checked again: it was valid when set.
 		if (changes.dueDate !== null && changes.dueDate !== followUp.dueDate) {
-			assertRecordDate(changes.dueDate, context);
+			assertRecordDate(changes.dueDate, context, "dueDate");
 		}
 		assertSaved(await tx.followUps.update(clinicId, id, changes, version));
 	});

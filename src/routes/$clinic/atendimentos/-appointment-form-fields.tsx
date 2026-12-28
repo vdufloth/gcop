@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ForecastSummary } from "../../../components/forecast-summary.tsx";
 import { FormField } from "../../../components/form-field.tsx";
+import { FormRefusal } from "../../../components/form-refusal.tsx";
 import { InvoiceLine } from "../../../components/invoice-line.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
 import { OptionSelect, type SelectOption } from "../../../components/option-select.tsx";
@@ -13,12 +14,17 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Label } from "../../../components/ui/label.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { useFollowKey } from "../../../components/use-follow-key.ts";
+import type { RefusalState } from "../../../components/use-refusal.ts";
 import type { IsoDate } from "../../../core/domain/dates.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
 import {
 	type AppointmentDraft,
 	asksForInvoice,
+	INVALID_APPOINTMENT_AMOUNT,
+	INVALID_COMMISSION,
+	INVALID_MATERIAL,
+	INVALID_RECEIVED,
 	materialWithoutPartner,
 	type PreviewTerms,
 } from "./-appointment-draft.ts";
@@ -42,7 +48,7 @@ export function AppointmentFields({
 }) {
 	return (
 		<>
-			<FormField label="Paciente" htmlFor="appointment-patient">
+			<FormField label="Paciente" htmlFor="appointment-patient" errorInside>
 				<PatientPicker
 					clinic={clinic}
 					id="appointment-patient"
@@ -88,29 +94,18 @@ function CommissionField({
 			label="Comissão"
 			htmlFor="appointment-commission"
 			hint={commissionHint(hasPartner)}
+			error={terms.commissionError}
 		>
 			<PercentInput
 				// Another partner brings another rate: start the field over.
 				key={draft.partnerId}
 				id="appointment-commission"
+				invalidText={INVALID_COMMISSION}
 				defaultBps={hasPartner ? terms.untouchedRateBps : undefined}
 				placeholder={placeholder}
 				disabled={!hasPartner}
-				aria-invalid={terms.commissionError !== null}
-				aria-describedby={
-					terms.commissionError ? "appointment-commission-error" : undefined
-				}
 				onChange={(event) => change({ commissionText: event.currentTarget.value })}
 			/>
-			{terms.commissionError ? (
-				<p
-					id="appointment-commission-error"
-					role="alert"
-					className="text-sm text-destructive"
-				>
-					{terms.commissionError}
-				</p>
-			) : null}
 		</FormField>
 	);
 }
@@ -144,6 +139,7 @@ export function MoneyTermsFields({
 						name="amount"
 						defaultCents={appointment?.amountCents}
 						onCentsChange={(amountCents) => change({ amountCents })}
+						invalidText={INVALID_APPOINTMENT_AMOUNT}
 						required
 					/>
 				</FormField>
@@ -157,6 +153,7 @@ export function MoneyTermsFields({
 						name="material"
 						defaultCents={appointment?.materialCents || undefined}
 						onCentsChange={(materialCents) => change({ materialCents })}
+						invalidText={INVALID_MATERIAL}
 					/>
 				</FormField>
 			</div>
@@ -274,6 +271,7 @@ export function ReceivedNowFields({
 								follow.stop();
 								change({ receivedCents });
 							}}
+							invalidText={INVALID_RECEIVED}
 						/>
 					</FormField>
 					<FormField label="Forma de pagamento" htmlFor="appointment-received-method">
@@ -296,31 +294,22 @@ export function ReceivedNowFields({
 export function FormFooter({
 	clinic,
 	appointment,
-	error,
+	refusal,
 	onReload,
 	pending,
 	saveLabel,
 }: {
 	clinic: string;
 	appointment: AppointmentView | undefined;
-	error: string | null;
-	/** Set when the error is "changed elsewhere": offers to load the current version. */
-	onReload: (() => void) | null;
+	refusal: RefusalState;
+	/** Loads the current version, when the appointment changed elsewhere. */
+	onReload: () => void;
 	pending: boolean;
 	saveLabel: string;
 }) {
 	return (
 		<>
-			{error ? (
-				<div role="alert" className="flex flex-col items-start gap-2">
-					<p className="text-sm text-destructive">{error}</p>
-					{onReload ? (
-						<Button type="button" size="sm" variant="outline" onClick={onReload}>
-							Recarregar
-						</Button>
-					) : null}
-				</div>
-			) : null}
+			<FormRefusal refusal={refusal} pending={pending} onReload={onReload} />
 			<div className="flex justify-end gap-2">
 				<Button variant="outline" disabled={pending} asChild>
 					{appointment ? (
@@ -336,7 +325,12 @@ export function FormFooter({
 						</Link>
 					)}
 				</Button>
-				<Button type="submit" disabled={pending}>
+				{/* Not `disabled`: the focus would go to the page while it saves. */}
+				<Button
+					type="submit"
+					aria-disabled={pending}
+					className="aria-disabled:opacity-50"
+				>
 					{pending ? "Salvando…" : saveLabel}
 				</Button>
 			</div>

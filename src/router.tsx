@@ -1,7 +1,11 @@
-import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import {
+	createBrowserHistory,
+	createRouter as createTanStackRouter,
+} from "@tanstack/react-router";
 import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import { AppError } from "./components/app-error.tsx";
 import { watchBackEntries } from "./lib/back-entry.ts";
+import { ignoreRefusedMoves } from "./lib/refused-moves.ts";
 import { routeTree } from "./routeTree.gen";
 
 /** The nonce the server entry made for the request being served. */
@@ -37,6 +41,9 @@ export function getRouter() {
 	watchBackEntries();
 	const router = createTanStackRouter({
 		routeTree,
+		...(typeof window === "undefined"
+			? {}
+			: { history: ignoreRefusedMoves(createBrowserHistory()) }),
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
