@@ -198,3 +198,23 @@ export const OPEN_APPOINTMENTS: SeededAppointment[] = Array.from(
 		receipts: [],
 	}),
 );
+
+export const PENDING_PATIENT = "Paciente Nota Pendente";
+
+/** Paid (so not in "Em aberto") and not invoiced: more than a list shows at first. */
+export const PENDING_APPOINTMENTS: SeededAppointment[] = Array.from(
+	{ length: 52 },
+	(_, index) => {
+		const date = `2026-0${7 + (index % 3)}-${String(1 + (index % 28)).padStart(2, "0")}`;
+		const amount = 12000 + index * 100;
+		return {
+			date,
+			patient: PENDING_PATIENT,
+			procedure: "Restauração",
+			partner: null,
+			invoice: true,
+			amount,
+			receipts: [{ date, amount, method: "Pix" }],
+		};
+	},
+);

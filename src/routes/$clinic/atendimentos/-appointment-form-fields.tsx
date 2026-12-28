@@ -13,9 +13,8 @@ import {
 	type PickedPatient,
 } from "../../../components/patient-picker.tsx";
 import { PercentInput } from "../../../components/percent-input.tsx";
+import { SwitchField } from "../../../components/switch-field.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Label } from "../../../components/ui/label.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
 import { useFollowKey } from "../../../components/use-follow-key.ts";
 import type { RefusalState } from "../../../components/use-refusal.ts";
 import type { IsoDate } from "../../../core/domain/dates.ts";
@@ -203,14 +202,12 @@ export function MoneyTermsFields({
 					é de um parceiro, escolha-o acima.
 				</p>
 			) : null}
-			<div className="flex items-center gap-3">
-				<Switch
-					id="appointment-invoice"
-					checked={draft.hasInvoice}
-					onCheckedChange={(hasInvoice) => change({ hasInvoice })}
-				/>
-				<Label htmlFor="appointment-invoice">Com nota fiscal</Label>
-			</div>
+			<SwitchField
+				id="appointment-invoice"
+				label="Com nota fiscal"
+				checked={draft.hasInvoice}
+				onChange={(hasInvoice) => change({ hasInvoice })}
+			/>
 			{asksForInvoice(draft, appointment, invoiceCount) ? (
 				<InvoiceLine
 					draft={draft.invoice}
@@ -261,16 +258,12 @@ export function ReceivedNowFields({
 			aria-label="Recebido agora"
 			className="flex flex-col gap-4 rounded-lg border p-4"
 		>
-			<div className="flex items-center gap-3">
-				<Switch
-					id="appointment-received-now"
-					checked={draft.receivedNow}
-					onCheckedChange={(receivedNow) =>
-						change({ receivedNow, receivedCents: undefined })
-					}
-				/>
-				<Label htmlFor="appointment-received-now">Recebido agora</Label>
-			</div>
+			<SwitchField
+				id="appointment-received-now"
+				label="Recebido agora"
+				checked={draft.receivedNow}
+				onChange={(receivedNow) => change({ receivedNow, receivedCents: undefined })}
+			/>
 			{draft.receivedNow ? (
 				<div className="grid gap-4 sm:grid-cols-2">
 					<ReceivedAmountField draft={draft} change={change} />

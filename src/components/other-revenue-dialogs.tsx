@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
+import { counted } from "../core/domain/text.ts";
+import type { InvoicedSoFar } from "../core/ports/index.ts";
 import {
 	markOtherRevenueExpected,
 	removeOtherRevenue,
@@ -8,6 +10,7 @@ import {
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { type FormExit, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { useInvoiceDialogs } from "./invoice-dialogs.tsx";
+import { invoicesExitLabel } from "./invoice-form.ts";
 import { OtherRevenueDialog } from "./other-revenue-dialog.tsx";
 import type { OtherRevenueValues, ReceivedMoney } from "./other-revenue-fields.tsx";
 import { ReceiveRevenueDialog } from "./receive-revenue-dialog.tsx";
@@ -19,6 +22,7 @@ import { useSaved } from "./use-saved.ts";
 /** Other revenue as the lists show it: what the form needs and who pays. */
 export interface OtherRevenueRow extends OtherRevenueValues {
 	payerName: string;
+	invoiced: InvoicedSoFar;
 }
 
 type Open =
@@ -99,9 +103,8 @@ export function useOtherRevenueDialogs(
 		const leave = (kind: "invoices" | "undo" | "delete") => () =>
 			setOpen({ kind, revenue });
 		const removal = { label: "Excluir…", onLeave: leave("delete") };
-		const invoicing = revenue.hasInvoice
-			? [{ label: "Notas fiscais…", onLeave: leave("invoices") }]
-			: [];
+		const label = invoicesExitLabel(revenue);
+		const invoicing = label ? [{ label, onLeave: leave("invoices") }] : [];
 		const undoing =
 			revenue.date === null
 				? []
@@ -168,6 +171,14 @@ function dateOf({ date, expectedDate }: OtherRevenueRow): string {
 	return expectedDate === null ? "" : `, previsto para ${formatDate(expectedDate)}`;
 }
 
+/** Its invoices keep it from being deleted: how many, and where they are. */
+function invoicesFirst(revenue: OtherRevenueRow): string {
+	const { count } = revenue.invoiced;
+	if (count === 0) return "";
+	const issued = counted(count, "nota fiscal registrada", "notas fiscais registradas");
+	return `Tem ${issued}: exclua antes, em Editar → “${invoicesExitLabel(revenue)}”. `;
+}
+
 /** What the confirmation asks, for undoing or deleting. */
 function confirmationOf(open: Open) {
 	if (open?.kind === "undo") {
@@ -182,7 +193,7 @@ function confirmationOf(open: Open) {
 	return {
 		title: revenue?.date === null ? "Excluir valor a receber?" : "Excluir recebimento?",
 		description: revenue
-			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}${dateOf(revenue)}. ${revenue.hasInvoice ? "Se já houver nota registrada, exclua a nota antes, em Editar → “Notas fiscais…”. " : ""}A exclusão não pode ser desfeita.`
+			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}${dateOf(revenue)}. ${invoicesFirst(revenue)}A exclusão não pode ser desfeita.`
 			: undefined,
 		destructive: true,
 		confirmLabel: "Excluir",

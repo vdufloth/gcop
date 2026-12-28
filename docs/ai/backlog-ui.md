@@ -415,8 +415,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Recebimento salvo fora do mês mostrado: o aviso poderia dizer o mês. (15.2)
 - [x] "Outras receitas a receber" no Início sem o total: agora somam em "Cobranças em
       aberto" (14b).
-- [ ] "Com nota fiscal" e "Já recebido" são caixas de seleção; no atendimento são chaves.
-- [ ] Celular: alinhar valor, "Recebi" e lápis à direita na lista "a receber".
+- [x] "Com nota fiscal" e "Já recebido" são caixas de seleção; no atendimento são chaves. (15.8)
+- [x] Celular: alinhar valor, "Recebi" e lápis à direita na lista "a receber". (15.8)
 - [x] "Novo pagador…" poderia levar o foco para "Nome do pagador". (15.2)
 - [x] Trocar a origem e fechar com Esc leva o foco ao título, não a "Registrar
       recebimento". (15.2)
@@ -424,12 +424,12 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ## Notas fiscais (revisão de interface, dez/2026)
 
 - [x] Celular: os avisos cobrem o rodapé dos diálogos altos e "Registrar nota". (15.2)
-- [ ] Editar outra receita: dizer no botão se a nota foi emitida ("Notas fiscais (1)").
+- [x] Editar outra receita: dizer no botão se a nota foi emitida ("Notas fiscais (1)"). (15.8)
 - [x] Atendimentos: distinguir "com NF" de "NF a emitir". (15.6)
 - [x] Celular: nota pendente visível no alto da página do atendimento. (15.6)
-- [ ] "Notas a emitir": dizer "previsto para" na data de um valor a receber.
-- [ ] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro.
-- [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
+- [x] "Notas a emitir": dizer "previsto para" na data de um valor a receber. (15.8)
+- [x] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro. (15.8)
+- [x] Celular: o mês e os totais ficam abaixo de toda a lista a emitir. (15.8)
 - [x] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde. (15.2)
 - [x] O erro do servidor continua na tela depois de corrigir o campo. (15.1)
 

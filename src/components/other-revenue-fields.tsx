@@ -9,6 +9,7 @@ import { LimitedInput, LimitedTextarea } from "./limited-field.tsx";
 import { MoneyInput } from "./money-input.tsx";
 import { OptionSelect, type SelectOption } from "./option-select.tsx";
 import { PercentInput } from "./percent-input.tsx";
+import { SwitchField } from "./switch-field.tsx";
 
 /* The fields of the "outra receita" form (`other-revenue-dialog.tsx`). */
 
@@ -192,15 +193,12 @@ export function WhenFields({
 	return (
 		<>
 			{revenue ? null : (
-				<label className="flex min-h-10 shrink-0 items-center gap-3 text-sm">
-					<input
-						type="checkbox"
-						checked={received}
-						onChange={(event) => setReceived(event.currentTarget.checked)}
-						className="size-5 shrink-0"
-					/>
-					Já recebido
-				</label>
+				<SwitchField
+					id="revenue-received"
+					label="Já recebido"
+					checked={received}
+					onChange={setReceived}
+				/>
 			)}
 			{received ? (
 				<>

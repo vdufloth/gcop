@@ -160,7 +160,9 @@ de comissão e o parceiro (`receipts.commission_rate_bps`, `partner_id`; no cód
 - **"Com nota fiscal"** (`hasInvoice`) no atendimento ou na outra receita quer dizer "deve
   ter nota". **A emitir** (`listPendingInvoices`) é o que está marcado e cujas notas
   somam menos que o valor: atendimentos até hoje e toda outra receita, do mais antigo ao
-  mais novo, com o que falta (`missingInvoiceCents`).
+  mais novo, com o que falta (`missingInvoiceCents`). A data da outra receita é a do
+  recebimento ou, enquanto não recebida, a prevista (`isExpected`, "Previsto para …"); a de
+  um atendimento nunca é prevista, porque ele só entra na lista no seu dia.
 - A nota pode ser gravada junto com a origem (`invoice` na criação ou edição), na mesma
   transação. Desmarcar "Com nota fiscal" ou excluir a origem é recusado enquanto ela
   tiver nota. Mudar o valor da origem nunca muda a nota.

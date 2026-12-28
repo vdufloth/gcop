@@ -16,13 +16,16 @@ import {
 	receiptDialog,
 	saveAppointmentForm,
 } from "../support/appointment-screens.ts";
+import { PENDING_APPOINTMENTS } from "../support/appointment-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
 	expectDanger,
 	figureOf,
 	notices,
 	openScreen,
+	scrollTo,
 	sectionOf,
+	showMore,
 	uniqueName,
 } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
@@ -43,6 +46,12 @@ async function openInvoices(page: Page, slug: string, month?: string) {
 	await openScreen(page, `/${slug}/notas-fiscais${query}`, "Notas fiscais");
 }
 
+/** On a phone "Notas a emitir" starts folded: opens it when there is more. */
+async function showAllPending(page: Page) {
+	const all = page.getByRole("button", { name: /^Ver todas/ });
+	if (await all.isVisible()) await all.click();
+}
+
 /** The invoices on an appointment's page. */
 const appointmentInvoices = (page: Page) => sectionOf(page, "Notas fiscais");
 
@@ -55,14 +64,19 @@ test.describe("the screen, on the read-only clinic", () => {
 		page,
 	}) => {
 		await openInvoices(page, CLINIC.slug);
+		await showAllPending(page);
 		const expected = pendingInvoices();
 		const rows = rowsOf(sectionOf(page, "Notas a emitir"));
 		await expect(rows).toHaveCount(expected.length);
-		for (const [index, { date, amount, missing }] of expected.entries()) {
+		for (const [index, { key, date, amount, missing }] of expected.entries()) {
 			await expect(rows.nth(index)).toContainText(brDate(date));
 			await expect(rows.nth(index)).toContainText(brl(missing));
 			const partly = rows.nth(index).getByText(`falta emitir de ${brl(amount)}`);
 			await expect(partly).toHaveCount(missing < amount ? 1 : 0);
+			// Only money still to arrive has a date that is a forecast.
+			const forecast = rows.nth(index).getByText(`Previsto para ${brDate(date)}`);
+			const revenue = OTHER_REVENUES.find((each) => each.key === key);
+			await expect(forecast).toHaveCount(revenue?.date === null ? 1 : 0);
 		}
 	});
 
@@ -353,6 +367,7 @@ test.describe("together with the appointment", () => {
 			issued: false,
 		});
 		await openInvoices(page, SLUG);
+		await showAllPending(page);
 		const waiting = pendingRow(page, patient);
 		await waiting.getByRole("button", { name: /^Emitida hoje/ }).focus();
 		await page.keyboard.press("Enter");
@@ -425,6 +440,117 @@ test.describe("on the appointment's page", () => {
 	});
 });
 
+test("“Outra data” opens the form with what is missing, to change the day", async ({
+	page,
+}, testInfo) => {
+	const patient = uniqueName(testInfo, "Paciente Outra Data");
+	await createAppointment(page, SLUG, patient, {
+		amount: "180",
+		invoice: true,
+		issued: false,
+	});
+	await openInvoices(page, SLUG);
+	const other = pendingRow(page, patient).getByRole("button", { name: /^Outra data/ });
+	await expect(other).toHaveText("Outra data");
+	await other.click();
+	const dialog = page.getByRole("dialog", { name: "Registrar nota fiscal" });
+	await expect(dialog.getByLabel("Valor da nota")).toHaveValue("180,00");
+	await dialog.getByLabel("Emitida em").fill("2027-03-02");
+	await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(pendingRow(page, patient)).toHaveCount(0);
+	const issued = rowsOf(sectionOf(page, "Emitidas em março de 2027"));
+	await expect(issued.filter({ hasText: patient })).toContainText(
+		"Emitida em 02/03/2027",
+	);
+});
+
+test.describe("a long list to issue", () => {
+	const LONG = WORKSHOPS.longLists.slug;
+	const TOTAL = PENDING_APPOINTMENTS.length;
+	const list = (page: Page) => sectionOf(page, "Notas a emitir");
+
+	test("on a phone the menu's number leads to the first ones, with the month right below @phone-only", async ({
+		page,
+	}) => {
+		await openScreen(page, `/${LONG}/pacientes`, "Pacientes");
+		await page.getByRole("button", { name: /^Mais/ }).click();
+		await page
+			.getByRole("dialog", { name: "Mais" })
+			.getByRole("link", { name: `Notas fiscais ${TOTAL} notas a emitir` })
+			.click();
+		await expect(list(page).getByText(`${TOTAL} notas, `)).toBeInViewport();
+		await expect(rowsOf(list(page))).toHaveCount(3);
+		await expect(rowsOf(list(page)).first()).toBeInViewport();
+		const all = page.getByRole("button", { name: `Ver todas (${TOTAL})` });
+		await expect(all).toHaveAttribute("aria-expanded", "false");
+		// Folded, the list does not grow as it is scrolled by.
+		await figureOf(page, "Faturamento").scrollIntoViewIfNeeded();
+		await expect(rowsOf(list(page))).toHaveCount(3);
+
+		await all.click();
+		await expect(rowsOf(list(page)).nth(3)).toBeFocused();
+		await expect(rowsOf(list(page))).toHaveCount(50);
+		await showMore(page);
+		await expect(rowsOf(list(page))).toHaveCount(TOTAL);
+
+		const less = page.getByRole("button", { name: "Ver menos" });
+		await less.click();
+		await expect(rowsOf(list(page))).toHaveCount(3);
+		await expect(all).toBeFocused();
+		await expect(all).toBeInViewport();
+	});
+
+	test("back finds the list open and where it was, and another month keeps it @phone-only", async ({
+		page,
+	}) => {
+		await openInvoices(page, LONG);
+		await page.getByRole("button", { name: `Ver todas (${TOTAL})` }).click();
+		const row = rowsOf(list(page)).nth(20);
+		await scrollTo(page, row);
+		const place = await page.evaluate(() => window.scrollY);
+		expect(place).toBeGreaterThan(1000);
+		await row.getByRole("link").click();
+		await expect(page.getByRole("heading", { name: "Recebimentos" })).toBeVisible();
+		await page.goBack();
+		await expect(rowsOf(list(page))).toHaveCount(50);
+		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+
+		await showMore(page);
+		await expect(rowsOf(list(page))).toHaveCount(TOTAL);
+		const previous = page.getByRole("button", { name: "Mês anterior" });
+		await previous.click();
+		await expect(sectionOf(page, "Emitidas em fevereiro de 2027")).toBeVisible();
+		await expect(rowsOf(list(page))).toHaveCount(TOTAL);
+		// The month is under the list: changing it does not go back to the top.
+		await expect(previous).toBeInViewport();
+	});
+
+	test("on paper the folded list is whole, without its button @phone-only", async ({
+		page,
+	}) => {
+		await openInvoices(page, LONG);
+		const all = page.getByRole("button", { name: `Ver todas (${TOTAL})` });
+		await expect(rowsOf(list(page))).toHaveCount(3);
+		await page.emulateMedia({ media: "print" });
+		await expect(rowsOf(list(page))).toHaveCount(50);
+		await expect(all).toBeHidden();
+		await page.emulateMedia({ media: "screen" });
+		await expect(rowsOf(list(page))).toHaveCount(3);
+		await expect(all).toBeVisible();
+	});
+
+	test("a wide screen shows the list as before, without the fold", async ({ page }) => {
+		for (const width of [768, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			await openInvoices(page, LONG);
+			await expect(rowsOf(list(page))).toHaveCount(50);
+			await expect(page.getByRole("button", { name: /^Ver todas/ })).toHaveCount(0);
+		}
+		await showMore(page);
+		await expect(rowsOf(list(page))).toHaveCount(TOTAL);
+	});
+});
+
 test("other revenue still expected can have its nota, reached from its form", async ({
 	page,
 }, testInfo) => {
@@ -437,8 +563,9 @@ test("other revenue still expected can have its nota, reached from its form", as
 	await dialog.getByLabel("Pagador").selectOption({ label: "Novo pagador…" });
 	await dialog.getByLabel("Nome do pagador").fill(payer);
 	await dialog.getByLabel("Valor", { exact: true }).fill("900");
-	await dialog.getByLabel("Já recebido").uncheck();
-	await dialog.getByLabel("Com nota fiscal").check();
+	await dialog.getByRole("switch", { name: "Já recebido" }).uncheck();
+	await dialog.getByLabel("Previsto para").fill("2027-04-28");
+	await dialog.getByRole("switch", { name: "Com nota fiscal" }).check();
 	await expect(dialog).toContainText("Emitida hoje · R$ 900,00");
 	await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
 	await expect(dialog).toBeHidden();
@@ -448,14 +575,39 @@ test("other revenue still expected can have its nota, reached from its form", as
 	});
 	await waiting.getByRole("button", { name: /^Editar/ }).click();
 	const edit = page.getByRole("dialog", { name: "Editar valor a receber" });
-	await edit.getByRole("button", { name: "Notas fiscais…" }).click();
+	const toInvoices = edit.getByRole("button", { name: /^Nota/ });
+	await expect(toInvoices).toHaveText("Notas fiscais (1)…");
+	// Deleting says why it cannot be done yet, and where.
+	await edit.getByRole("button", { name: "Excluir…" }).click();
+	const removal = page.getByRole("dialog", { name: "Excluir valor a receber?" });
+	await expect(removal).toContainText(
+		"Tem 1 nota fiscal registrada: exclua antes, em Editar → “Notas fiscais (1)…”.",
+	);
+	await removal.getByRole("button", { name: "Cancelar" }).click();
+
+	// Half of it: the button says that something is missing.
+	const reopen = () => waiting.getByRole("button", { name: /^Editar/ }).click();
+	await reopen();
+	await toInvoices.click();
 	const notes = page.getByRole("dialog", { name: "Notas fiscais" });
 	await expect(rowsOf(notes)).toContainText("Emitida em 15/03/2027");
+	await notes.getByRole("button", { name: /^Editar nota/ }).click();
+	const half = page.getByRole("dialog", { name: "Editar nota fiscal" });
+	await half.getByLabel("Valor da nota").fill("450");
+	await half.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(half).toBeHidden();
+	await reopen();
+	await expect(toInvoices).toHaveText("Notas fiscais (1), falta emitir…");
+
+	await toInvoices.click();
 	await notes.getByRole("button", { name: /^Excluir nota/ }).click();
 	const question = page.getByRole("dialog", { name: "Excluir nota fiscal?" });
 	await question.getByRole("button", { name: "Excluir", exact: true }).click();
 	await expect(question).toBeHidden();
+	await reopen();
+	await expect(toInvoices).toHaveText("Nota a emitir…");
 
 	await openInvoices(page, SLUG);
 	await expect(pendingRow(page, payer)).toContainText("R$ 900,00");
+	await expect(pendingRow(page, payer)).toContainText("Previsto para 28/04/2027");
 });

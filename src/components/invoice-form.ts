@@ -1,6 +1,8 @@
 import { type Concern, invoiceConcerns } from "../core/domain/confirmation.ts";
 import type { IsoDate } from "../core/domain/dates.ts";
+import { missingInvoiceCents } from "../core/domain/invoice.ts";
 import type { BasisPoints, Cents } from "../core/domain/money.ts";
+import type { InvoicedSoFar } from "../core/ports/index.ts";
 import type { FieldErrors } from "../lib/field-problems.ts";
 
 /** What the invoice line of a form holds while "Com nota fiscal" is ticked. */
@@ -119,4 +121,22 @@ export function invoiceDraftConcerns(
 	if (amountCents === null) return [];
 	const { issueDate } = draft;
 	return issueConcerns({ issueDate, amountCents, valueCents: totalCents, today });
+}
+
+/**
+ * What the button to the invoices of other revenue says: how many there are and
+ * whether something is still to be issued. Null: it has none and needs none.
+ *
+ * Example: `invoicesExitLabel({ hasInvoice: true, amountCents: 40_000,
+ * invoiced: { count: 1, amountCents: 10_000 } })` → `"Notas fiscais (1), falta emitir…"`.
+ */
+export function invoicesExitLabel(revenue: {
+	hasInvoice: boolean;
+	amountCents: Cents;
+	invoiced: InvoicedSoFar;
+}): string | null {
+	const { count, amountCents } = revenue.invoiced;
+	if (count === 0) return revenue.hasInvoice ? "Nota a emitir…" : null;
+	const isMissing = missingInvoiceCents(revenue, amountCents) > 0;
+	return `Notas fiscais (${count})${isMissing ? ", falta emitir" : ""}…`;
 }

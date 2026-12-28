@@ -147,6 +147,7 @@ async function pendingAppointments(
 		who: row.patientName,
 		what: row.procedureName,
 		date: row.date,
+		isExpected: false,
 		amountCents: row.amountCents,
 		invoicedCents: Number(row.invoicedCents ?? 0),
 	}));
@@ -172,7 +173,8 @@ async function pendingRevenues(db: Db, clinicId: string): Promise<PendingInvoice
 		source: { of: "other", revenueId: row.id },
 		who: row.who,
 		what: row.what,
-		date: row.expectedDate ?? row.date ?? "",
+		date: row.date ?? row.expectedDate ?? "",
+		isExpected: row.date === null,
 		amountCents: row.amountCents,
 		invoicedCents: Number(row.invoicedCents ?? 0),
 	}));

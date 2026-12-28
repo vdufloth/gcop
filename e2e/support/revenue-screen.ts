@@ -5,6 +5,11 @@ import { openScreen } from "./screen.ts";
 
 /* Registering other revenue through the screens. */
 
+/** How many are still to arrive in "oficina-receitas" from the start. */
+export const SEEDED_EXPECTED = 5;
+/** A month of "oficina-receitas" with one receipt, which no test writes to. */
+export const SEEDED_MONTH = "2027-05";
+
 export interface RevenueFields {
 	amount: string;
 	description?: string;
@@ -45,10 +50,11 @@ export async function registerRevenue(
 	await dialog.getByLabel("Descrição").fill(fields.description ?? "");
 	await dialog.getByLabel("Valor", { exact: true }).fill(fields.amount);
 	if (fields.expected) {
-		await dialog.getByLabel("Já recebido").uncheck();
+		await dialog.getByRole("switch", { name: "Já recebido" }).uncheck();
 		await dialog.getByLabel("Previsto para").fill(fields.expected);
 	}
-	if (fields.invoice) await dialog.getByLabel("Com nota fiscal").check();
+	if (fields.invoice)
+		await dialog.getByRole("switch", { name: "Com nota fiscal" }).check();
 	if (fields.partner) {
 		await dialog.getByLabel("Parceiro").selectOption({ label: fields.partner });
 	}

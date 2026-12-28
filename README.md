@@ -30,7 +30,8 @@ Disponível hoje:
   edição e exclusão. Cada recebimento guarda comissão e parceiro do momento
   em que foi registrado: editar o atendimento depois não reescreve meses fechados.
 - Notas fiscais: registradas com um toque junto do atendimento ou da receita ("emitida
-  hoje, valor total"), com a lista das que faltam emitir. Faturamento e imposto do mês
+  hoje, valor total"), com a lista das que faltam emitir
+  (no celular, as três mais antigas e "Ver todas"). Faturamento e imposto do mês
   saem delas, pela data de emissão. O app registra as notas, não as emite.
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.

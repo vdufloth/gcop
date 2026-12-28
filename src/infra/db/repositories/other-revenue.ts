@@ -8,10 +8,12 @@ import type {
 import type { Db } from "../client.ts";
 import { rejecting } from "../errors.ts";
 import { partners, payers, receipts } from "../schema.ts";
+import { invoicedPerRevenue, invoicedSoFar } from "./revenue-sql.ts";
 
 /* Other revenue lives in `receipts`: the rows with a payer instead of an appointment. */
 
-function selectItems(db: Db) {
+function selectItems(db: Db, clinicId: string) {
+	const invoiced = invoicedPerRevenue(db, clinicId);
 	return db
 		.select({
 			id: receipts.id,
@@ -26,6 +28,8 @@ function selectItems(db: Db) {
 			notes: receipts.notes,
 			hasInvoice: receipts.hasInvoice,
 			version: receipts.version,
+			invoiceCount: invoiced.count,
+			invoicedCents: invoiced.totalCents,
 			terms: {
 				partnerId: receipts.partnerId,
 				commissionRateBps: receipts.commissionRateBps,
@@ -42,14 +46,20 @@ function selectItems(db: Db) {
 				eq(partners.id, receipts.partnerId),
 				eq(partners.clinicId, receipts.clinicId),
 			),
-		);
+		)
+		.leftJoin(invoiced, eq(invoiced.revenueId, receipts.id));
 }
 
 type ItemRow = Awaited<ReturnType<typeof selectItems>>[number];
 
 /** The table asks for the invoice mark on every row with a payer. */
 function itemOf(row: ItemRow): OtherRevenueItem {
-	return { ...row, hasInvoice: row.hasInvoice ?? false };
+	const { invoiceCount, invoicedCents, ...item } = row;
+	return {
+		...item,
+		hasInvoice: item.hasInvoice ?? false,
+		invoiced: invoicedSoFar({ invoiceCount, invoicedCents }),
+	};
 }
 
 function isExpected(item: OtherRevenueItem): item is ExpectedRevenueItem {
@@ -84,11 +94,11 @@ export function createOtherRevenueRepository(db: Db): OtherRevenueRepository {
 			);
 		},
 		async findById(clinicId, revenueId) {
-			const [row] = await selectItems(db).where(byId(clinicId, revenueId));
+			const [row] = await selectItems(db, clinicId).where(byId(clinicId, revenueId));
 			return row ? itemOf(row) : null;
 		},
 		async listExpected(clinicId) {
-			const rows = await selectItems(db)
+			const rows = await selectItems(db, clinicId)
 				.where(and(eq(receipts.clinicId, clinicId), isNull(receipts.date)))
 				.orderBy(asc(receipts.expectedDate), asc(receipts.id));
 			return rows.map(itemOf).filter(isExpected);

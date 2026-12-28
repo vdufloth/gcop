@@ -42,11 +42,19 @@ export type StatementInvoice = Pick<
 	"issueDate" | "amountCents" | "taxRateBps"
 >;
 
+/** The invoices one source has so far: how many, and what they add up to. */
+export interface InvoicedSoFar {
+	count: number;
+	amountCents: Cents;
+}
+
 /** Something marked as having an invoice whose invoices do not add up to it yet. */
 export interface PendingInvoice extends InvoicedNames {
 	source: InvoiceSource;
 	/** The appointment's date, or when other revenue arrived or is expected. */
 	date: IsoDate;
+	/** `date` is only a forecast: the money of this other revenue has not arrived. */
+	isExpected: boolean;
 	amountCents: Cents;
 	invoicedCents: Cents;
 }
@@ -73,10 +81,7 @@ export interface InvoiceRepository {
 	/** How many `listPending` answers, without reading them. */
 	countPending(clinicId: string, onOrBefore: IsoDate): Promise<number>;
 	/** How many invoices the source has and what they add up to. */
-	totalOf(
-		clinicId: string,
-		source: InvoiceSource,
-	): Promise<{ count: number; amountCents: Cents }>;
+	totalOf(clinicId: string, source: InvoiceSource): Promise<InvoicedSoFar>;
 	/**
 	 * Writes only if the invoice is still at `expectedVersion`, and moves it to
 	 * the next one. False: nothing was written.

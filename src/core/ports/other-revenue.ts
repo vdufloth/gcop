@@ -1,6 +1,7 @@
 import type { ReceiptTerms } from "../domain/appointment.ts";
 import type { IsoDate } from "../domain/dates.ts";
 import type { Cents } from "../domain/money.ts";
+import type { InvoicedSoFar } from "./invoice.ts";
 
 /**
  * Money from a payer that is not of any appointment ("outra receita"), such as the
@@ -32,6 +33,7 @@ export interface OtherRevenue extends NewOtherRevenue {
 export interface OtherRevenueItem extends OtherRevenue {
 	payerName: string;
 	partnerName: string | null;
+	invoiced: InvoicedSoFar;
 }
 
 /** Other revenue still to arrive. */

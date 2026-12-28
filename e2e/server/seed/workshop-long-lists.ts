@@ -3,6 +3,8 @@ import { createFollowUp } from "../../../src/core/use-cases/follow-ups.ts";
 import {
 	OPEN_APPOINTMENTS,
 	OPEN_PATIENT,
+	PENDING_APPOINTMENTS,
+	PENDING_PATIENT,
 } from "../../support/appointment-workshop-data.ts";
 import {
 	CLOSED_FOLLOW_UPS,
@@ -14,8 +16,8 @@ import { seedAppointments } from "./seeded-appointments.ts";
 
 /**
  * What the workshop "oficina-listas" needs beyond the common registrations:
- * more open appointments than the "Em aberto" screen shows at first, and more
- * than two pages of closed follow-ups.
+ * more open appointments than the "Em aberto" screen shows at first, more invoices
+ * to issue than their list does, and more than two pages of closed follow-ups.
  *
  * Example: `await seedLongListsWorkshop(kit, context, registry)`.
  */
@@ -30,6 +32,13 @@ export async function seedLongListsWorkshop(
 		registry,
 		[OPEN_PATIENT],
 		OPEN_APPOINTMENTS,
+	);
+	await seedAppointments(
+		kit.repos,
+		context,
+		registry,
+		[PENDING_PATIENT],
+		PENDING_APPOINTMENTS,
 	);
 	await seedClosedFollowUps(kit.repos, context);
 }

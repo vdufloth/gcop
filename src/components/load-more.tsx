@@ -22,10 +22,13 @@ export function LoadMore({
 	shownText,
 	onLoadMore,
 	busy = false,
+	className = "",
 }: {
 	shownText: string;
 	onLoadMore: () => void;
 	busy?: boolean;
+	/** For a list that is folded at some width; hidden, it asks for nothing. */
+	className?: string;
 }) {
 	const end = useRef<HTMLDivElement>(null);
 	const latest = useRef({ onLoadMore, busy });
@@ -65,7 +68,10 @@ export function LoadMore({
 	}, [shownText]);
 
 	return (
-		<div ref={end} className="flex flex-col items-center gap-2 py-2 print:hidden">
+		<div
+			ref={end}
+			className={`flex flex-col items-center gap-2 py-2 print:hidden ${className}`}
+		>
 			{/* Read out as it changes: a screen reader hears that more rows came in. */}
 			<p aria-live="polite" className="text-sm text-muted-foreground">
 				{shownText}

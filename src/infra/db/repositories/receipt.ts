@@ -22,6 +22,8 @@ import {
 import {
 	appointmentJoins,
 	appointmentNameColumns,
+	invoicedPerRevenue,
+	invoicedSoFar,
 	receiptsOfAppointmentsPaidIn,
 	receivedPerAppointment,
 	receivedSum,
@@ -77,6 +79,7 @@ function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
 		clinicId,
 		appointmentsOf(db, clinicId, filter),
 	);
+	const invoiced = invoicedPerRevenue(db, clinicId);
 	const inClinic = (
 		table:
 			| typeof appointments
@@ -99,6 +102,8 @@ function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
 			description: receipts.description,
 			expectedDate: receipts.expectedDate,
 			hasInvoice: receipts.hasInvoice,
+			invoiceCount: invoiced.count,
+			invoicedCents: invoiced.totalCents,
 		})
 		.from(receipts)
 		.leftJoin(
@@ -113,7 +118,8 @@ function selectListItems(db: Db, clinicId: string, filter: ReceiptFilter) {
 			paymentMethods,
 			and(eq(paymentMethods.id, receipts.paymentMethodId), inClinic(paymentMethods)),
 		)
-		.leftJoin(received, eq(received.appointmentId, receipts.appointmentId));
+		.leftJoin(received, eq(received.appointmentId, receipts.appointmentId))
+		.leftJoin(invoiced, eq(invoiced.revenueId, receipts.id));
 }
 
 /**
@@ -151,6 +157,7 @@ function sourceOf(row: ListRow): ReceiptSource {
 		description: row.description,
 		expectedDate: row.expectedDate,
 		hasInvoice: row.hasInvoice ?? false,
+		invoiced: invoicedSoFar(row),
 	};
 }
 

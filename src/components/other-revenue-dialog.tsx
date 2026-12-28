@@ -38,6 +38,7 @@ import {
 	readRevenueFields,
 	readTerms,
 } from "./other-revenue-form.ts";
+import { SwitchField } from "./switch-field.tsx";
 
 /**
  * Registers other revenue (received, or still expected), or edits `revenue`
@@ -145,15 +146,12 @@ export function OtherRevenueDialog({
 			<PayerField payers={options.payers} payerId={revenue?.payerId} />
 			<WhatFields revenue={revenue} onAmount={setAmountCents} />
 			<WhenFields revenue={revenue} options={options} date={date} onDate={setDate} />
-			<label className="flex min-h-10 shrink-0 items-center gap-3 text-sm">
-				<input
-					type="checkbox"
-					checked={hasInvoice}
-					onChange={(event) => setHasInvoice(event.currentTarget.checked)}
-					className="size-5 shrink-0"
-				/>
-				Com nota fiscal
-			</label>
+			<SwitchField
+				id="revenue-invoice"
+				label="Com nota fiscal"
+				checked={hasInvoice}
+				onChange={setHasInvoice}
+			/>
 			{asksInvoice ? (
 				<InvoiceLine
 					draft={invoice}

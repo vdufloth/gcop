@@ -104,6 +104,9 @@ function Receipts() {
 				to: "/$clinic/recebimentos",
 				params: { clinic },
 				search: next,
+				// The month and the filters are under "Outras receitas a receber", which
+				// stays the same: the page stays too.
+				resetScroll: false,
 				...how,
 			}),
 		{ steps: ["month"] },

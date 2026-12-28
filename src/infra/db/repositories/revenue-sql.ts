@@ -1,4 +1,15 @@
-import { and, between, eq, inArray, isNotNull, like, type SQL, sql } from "drizzle-orm";
+import {
+	and,
+	between,
+	count,
+	eq,
+	inArray,
+	isNotNull,
+	like,
+	type SQL,
+	sql,
+} from "drizzle-orm";
+import type { InvoicedSoFar } from "../../../core/ports/invoice.ts";
 import type { Db } from "../client.ts";
 import {
 	appointments,
@@ -97,6 +108,37 @@ export function invoicedPerAppointment(
 		)
 		.groupBy(invoices.appointmentId)
 		.as("invoiced");
+}
+
+/**
+ * The invoices of each other revenue of one clinic, counted and added up, to
+ * left-join on `revenueId`: one row per revenue, so the join never repeats it. One
+ * without invoices has no row: read it with `invoicedSoFar`.
+ *
+ * Example: `.leftJoin(invoiced, eq(invoiced.revenueId, receipts.id))`.
+ */
+export function invoicedPerRevenue(db: Db, clinicId: string) {
+	return db
+		.select({
+			revenueId: invoices.receiptId,
+			count: count().as("invoice_count"),
+			totalCents: invoicedSum.as("invoiced_cents"),
+		})
+		.from(invoices)
+		.where(and(eq(invoices.clinicId, clinicId), isNotNull(invoices.receiptId)))
+		.groupBy(invoices.receiptId)
+		.as("invoiced");
+}
+
+/** What a left join of `invoicedPerRevenue` found: null when there is no invoice. */
+export function invoicedSoFar(row: {
+	invoiceCount: number | null;
+	invoicedCents: number | null;
+}): InvoicedSoFar {
+	return {
+		count: Number(row.invoiceCount ?? 0),
+		amountCents: Number(row.invoicedCents ?? 0),
+	};
 }
 
 /** The clinic's appointments that match conditions on `appointments` columns only. */

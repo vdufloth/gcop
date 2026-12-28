@@ -113,6 +113,18 @@ export function InvoiceList({
 	);
 }
 
+/** How many rows a folded `PendingInvoiceList` keeps on a phone (see `FOLDED`). */
+export const FOLDED_ROWS = 3;
+
+/** On the screen only: paper is as narrow as a phone, and has no "Ver todas". */
+const FOLDED =
+	"not-print:max-md:[&>li:nth-child(3)]:border-b-0 not-print:max-md:[&>li:nth-child(n+4)]:hidden";
+
+/** The day it happened, or the one the money is expected on. */
+function dateOf({ date, isExpected }: PendingInvoiceView): string {
+	return isExpected ? `Previsto para ${formatDate(date)}` : formatDate(date);
+}
+
 /**
  * "Notas a emitir": who, what and how much is missing, with the one tap
  * "Emitida hoje" and the form for another date or amount.
@@ -123,13 +135,16 @@ export function PendingInvoiceList({
 	clinic,
 	items,
 	actions,
+	isFolded = false,
 }: {
 	clinic: string;
 	items: PendingInvoiceView[];
+	/** On a phone, only the first `FOLDED_ROWS`; other screens show them all. */
+	isFolded?: boolean;
 	actions: Pick<InvoiceDialogs, "add" | "issueToday" | "issuing">;
 }) {
 	return (
-		<ul className="divide-y rounded-lg border">
+		<ul className={`divide-y rounded-lg border ${isFolded ? FOLDED : ""}`}>
 			{items.map((item) => {
 				const { source, who, what, missingCents, amountCents } = item;
 				const missing = formatBRL(missingCents);
@@ -143,7 +158,7 @@ export function PendingInvoiceList({
 						<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
 							<Who clinic={clinic} source={source} who={who} />
 							<span className="line-clamp-3 text-sm break-words text-muted-foreground">
-								{[formatDate(item.date), what].filter(Boolean).join(" · ")}
+								{[dateOf(item), what].filter(Boolean).join(" · ")}
 							</span>
 							{missingCents < amountCents ? (
 								<span className="text-sm text-muted-foreground tabular-nums">
@@ -168,12 +183,14 @@ export function PendingInvoiceList({
 									Emitida hoje
 								</Button>
 								<Button
-									size="icon"
+									size="sm"
 									variant="ghost"
+									// Narrow, for the amount to fit beside the two at 360 px.
+									className="px-2"
 									onClick={() => actions.add(target)}
-									aria-label={`Registrar nota de ${missing} para ${who} com outra data ou valor`}
+									aria-label={`Outra data ou valor: nota de ${missing} para ${who}`}
 								>
-									<Pencil aria-hidden="true" />
+									Outra data
 								</Button>
 							</span>
 						</div>

@@ -38,6 +38,15 @@ export async function seedLongNamesWorkshop(
 		partnerId: long.partnerId,
 		hasInvoice: true,
 	});
+	// The same still to arrive, partly invoiced.
+	await createOtherRevenue(repos, context, {
+		payerId: payer.id,
+		description: LONG_NAMES.description,
+		expectedDate: "2027-04-28",
+		amountCents: WIDE_AMOUNT,
+		hasInvoice: true,
+		invoice: { issueDate: DAY, amountCents: 1_000_000 },
+	});
 	const [category] = await repos.chartOfAccounts.listCategories(context.clinic.id);
 	if (!category) throw new Error("Seed: the clinic has no expense category.");
 	await createExpense(repos, context, {

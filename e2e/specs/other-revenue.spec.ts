@@ -6,9 +6,11 @@ import {
 	openRevenueForm,
 	type RevenueFields,
 	registerRevenue,
+	SEEDED_MONTH,
 } from "../support/revenue-screen.ts";
 import {
 	expectDanger,
+	expectMonth,
 	expectRefused,
 	notices,
 	openScreen,
@@ -98,6 +100,10 @@ test("giving up the rest leaves nothing expected; undoing brings the amount back
 	await dialog.getByRole("button", { name: "Registrar recebimento" }).click();
 	await expect(dialog).toBeHidden();
 	await expect(waiting).toHaveCount(0);
+	// Up before the table is touched: sliding in, it could take the click.
+	await expect(
+		notices(page).filter({ hasText: "Recebimento registrado." }),
+	).toBeVisible();
 
 	await page.getByLabel("Filtrar por paciente ou pagador").fill(payer);
 	await page
@@ -118,6 +124,76 @@ test("giving up the rest leaves nothing expected; undoing brings the amount back
 	await expect(waiting).toContainText("R$ 480,00");
 	await expect(waiting).toContainText("Previsto para 20/03/2027");
 	await expect(page.getByText("Nenhum recebimento com esses filtros.")).toBeVisible();
+});
+
+test("the two switches of the form answer to the label and the keyboard, and count as typing @phone", async ({
+	page,
+}) => {
+	await openReceipts(page);
+	const dialog = await openRevenueForm(page);
+	const received = dialog.getByRole("switch", { name: "Já recebido" });
+	const invoice = dialog.getByRole("switch", { name: "Com nota fiscal" });
+	await expect(received).toBeChecked();
+	await expect(invoice).not.toBeChecked();
+	await dialog.getByText("Com nota fiscal", { exact: true }).click();
+	await expect(invoice).toBeChecked();
+	await expect(dialog.getByRole("region", { name: "Nota fiscal" })).toBeVisible();
+	await received.focus();
+	await page.keyboard.press("Space");
+	await expect(received).not.toBeChecked();
+	await expect(received).toBeFocused();
+	await expect(dialog.getByLabel("Previsto para")).toBeVisible();
+
+	await page.keyboard.press("Escape");
+	const question = page.getByRole("alertdialog", { name: "Descartar alterações?" });
+	await question.getByRole("button", { name: "Descartar" }).click();
+	await expect(dialog).toBeHidden();
+});
+
+test("on a phone the amount and the buttons of what is expected end at the right @phone-only", async ({
+	page,
+}, testInfo) => {
+	const payer = payerOf(testInfo);
+	await register(page, payer, { amount: "123.456,78", expected: "2027-04-10" });
+	for (const width of [390, 320]) {
+		await page.setViewportSize({ width, height: 800 });
+		const row = expectedRow(page, payer);
+		const edit = row.getByRole("button", { name: /^Editar/ });
+		const [frame, last] = [await row.boundingBox(), await edit.boundingBox()];
+		const gap =
+			(frame?.x ?? 0) + (frame?.width ?? 0) - (last?.x ?? 0) - (last?.width ?? 0);
+		// The row's own padding (16 px) and nothing more.
+		expect(Math.round(gap), `at ${width}`).toBeLessThanOrEqual(17);
+		expect(Math.round(gap), `at ${width}`).toBeGreaterThanOrEqual(0);
+	}
+});
+
+test("on a phone another month or filter leaves the page where it was, below what is expected @phone-only", async ({
+	page,
+}) => {
+	await openScreen(page, `/${SLUG}/recebimentos?month=2027-04`, "Recebimentos");
+	const next = page.getByRole("button", { name: "Próximo mês" });
+	await expect(next).not.toBeInViewport();
+	await next.click();
+	await expect(page.getByText("1 recebimento no mês.")).toBeVisible();
+	await expectMonth(page, "Ir para o mês", SEEDED_MONTH);
+	await expect(next).toBeInViewport();
+
+	await page.getByRole("button", { name: "Filtros" }).click();
+	const choices = [
+		{ field: "Filtrar por origem", label: "Outras receitas", inUrl: /source=other/ },
+		{ field: "Filtrar por forma de pagamento", label: "Pix", inUrl: /method=/ },
+	];
+	for (const { field, label, inUrl } of choices) {
+		const before = await page.evaluate(() => window.scrollY);
+		expect(before).toBeGreaterThan(0);
+		await page.getByLabel(field).selectOption({ label });
+		await expect(page).toHaveURL(inUrl);
+		await expect(page.getByText("1 recebimento no filtro.")).toBeVisible();
+		await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
+		await expect(page.getByLabel(field)).toBeInViewport();
+		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	}
 });
 
 test("a mistyped year and an amount above the expected ask before saving", async ({

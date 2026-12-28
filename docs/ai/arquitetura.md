@@ -138,6 +138,8 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 | `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
 | `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
+| `SwitchField` (`switch-field.tsx`) | sim ou não de um formulário: a chave com o rótulo ao lado ("Com nota fiscal", "Já recebido") |
+| `invoicesExitLabel` (`invoice-form.ts`) | o texto do botão das notas de uma outra receita, pela contagem e pelo que falta (`invoiced`, de `invoicedPerRevenue` em `revenue-sql.ts`) |
 | `useLeaveForm` (`form-dialog.tsx`) | dentro de um diálogo, troca por outro perguntando antes se há algo digitado |
 | `OptionSelect` | select nativo de largura total, com opção vazia opcional |
 | `StatCards` | fileira de totais em dinheiro; as colunas saem do número de cartões (três dividem a linha, no celular o terceiro ocupa a segunda inteira; um ou dois têm largura máxima); `compact` faz deles uma caixa baixa no celular; `redBelowZero` num cartão de saldo |
@@ -1016,6 +1018,12 @@ acessibilidade.
   chave (mês e filtros), menos ao voltar para a lista (`slot` separa duas listas da mesma tela). `LoadMore` fica no fim da lista: um `IntersectionObserver`
   dá o passo quando ele chega a 600 px da janela, e o botão "Mostrar mais" faz o
   mesmo para teclado, leitor de tela e navegador sem o observador.
+- **Lista recolhida no celular** ("Notas a emitir", fase 15.8,
+  `notas-fiscais/-pending-invoices.tsx`): só CSS (`not-print:max-md`; o papel, estreito como um celular, sai com as linhas) esconde da quarta linha em
+  diante, porque o servidor não sabe a largura; o `LoadMore` escondido junto não pede mais
+  linhas. Aberta ou não fica em `useEntryState`. Ao abrir, o foco vai à primeira linha que
+  apareceu; ao fechar, o botão volta à vista. Como o mês fica no meio dessa tela e
+  da de Recebimentos, trocar o mês ou um filtro nelas navega com `resetScroll: false`.
 - **Paginação no servidor (Pacientes).** Sem mês, a lista de pacientes vem em
   páginas de 50 (`searchPatients`): ordem por `search_name` e depois `id`, e a
   página seguinte é pedida com `after` = id do último paciente recebido

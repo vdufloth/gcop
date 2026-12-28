@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import { useInvoiceDialogs } from "../../../components/invoice-dialogs.tsx";
-import { InvoiceList, PendingInvoiceList } from "../../../components/invoice-list.tsx";
+import { InvoiceList } from "../../../components/invoice-list.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
 import { MonthPicker } from "../../../components/month-picker.tsx";
 import { monthFromSearch } from "../../../components/month-search.ts";
@@ -12,10 +12,10 @@ import { StatCards } from "../../../components/stat-cards.tsx";
 import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { formatMonth, monthOf } from "../../../core/domain/dates.ts";
-import { formatBRL } from "../../../core/domain/money.ts";
 import { counted } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import { getInvoices, getPendingInvoices } from "../../../server/invoices.functions.ts";
+import { PendingInvoices } from "./-pending-invoices.tsx";
 
 interface InvoicesSearch {
 	month?: string;
@@ -62,41 +62,19 @@ function Invoices() {
 				to: "/$clinic/notas-fiscais",
 				params: { clinic },
 				search: next,
+				// The month is halfway down the page, under a list that stays the same.
+				resetScroll: false,
 				...how,
 			}),
 		{ steps: ["month"] },
 	);
-	const waiting = useProgressiveRows(pending.items, "pending", "pending");
 	const rows = useProgressiveRows(issued.invoices, issued.month);
 	const { totals } = issued;
 
 	return (
 		<section className="flex flex-col gap-4">
 			<PageHeader title="Notas fiscais" />
-			<Section
-				title="Notas a emitir"
-				note={
-					pending.items.length > 0
-						? `${counted(pending.items.length, "nota", "notas")}, ${formatBRL(pending.missingCents)}, de qualquer mês.`
-						: undefined
-				}
-			>
-				{pending.items.length === 0 ? (
-					<EmptyState title="Nenhuma nota a emitir." />
-				) : (
-					<PendingInvoiceList
-						clinic={clinic}
-						items={waiting.visible}
-						actions={dialogs}
-					/>
-				)}
-				{waiting.hasMore ? (
-					<LoadMore
-						shownText={`Mostrando ${waiting.shown} de ${counted(waiting.total, "nota", "notas")}.`}
-						onLoadMore={waiting.showMore}
-					/>
-				) : null}
-			</Section>
+			<PendingInvoices clinic={clinic} pending={pending} actions={dialogs} />
 			<MonthPicker
 				month={shown.month ?? issued.month}
 				currentMonth={monthOf(today)}

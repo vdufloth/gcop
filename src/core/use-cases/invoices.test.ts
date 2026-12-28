@@ -239,6 +239,33 @@ describe("listPendingInvoices", () => {
 		// The menu's number is this list's, with the same rules.
 		expect(await countPendingInvoices(app.repos, context)).toBe(2);
 	});
+
+	it("tells a date that is only expected from the day it happened", async () => {
+		const late = await seedRevenue();
+		const ahead = await seedRevenue({ expectedDate: "2027-04-28" });
+		const arrived = await seedRevenue({
+			date: "2027-03-10",
+			expectedDate: "2027-02-20",
+		});
+		const visit = await seedAppointment(app, context, mine, { date: TODAY });
+		// Marked before its day: it only comes in when it happens, never as expected.
+		await seedAppointment(app, context, mine, { date: "2027-04-01" });
+
+		const { items } = await pending();
+
+		expect(
+			items.map(({ source, date, isExpected }) => [
+				source.of === "other" ? source.revenueId : source.appointmentId,
+				date,
+				isExpected,
+			]),
+		).toEqual([
+			[late, "2027-03-05", true],
+			[arrived, "2027-03-10", false],
+			[visit, TODAY, false],
+			[ahead, "2027-04-28", true],
+		]);
+	});
 });
 
 describe("where the invoice of an appointment stands, in every list", () => {

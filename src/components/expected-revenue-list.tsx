@@ -37,7 +37,7 @@ export function ExpectedRevenueList({
 						) : null}
 						<ExpectedWhen item={item} />
 					</div>
-					<div className="flex shrink-0 items-center gap-1">
+					<div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 						<span className="mr-1 font-medium tabular-nums">
 							{formatBRL(item.amountCents)}
 						</span>

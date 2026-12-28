@@ -465,14 +465,16 @@ abaixo de `xl`); ver "Navegação".
 ## 6. Outras receitas
 Vivem em Recebimentos. "Registrar recebimento" pergunta "Recebimento de: Atendimento /
 Outra receita"; o segundo (`components/other-revenue-fields.tsx`) pede pagador (com
-"Novo pagador…" no próprio campo), descrição, valor, "Já recebido" (ligado: dia e forma
-de pagamento; desligado: "Previsto para"), nota fiscal, parceiro, comissão e
+"Novo pagador…" no próprio campo), descrição, valor, a chave "Já recebido" (ligada: dia e forma
+de pagamento; desligada: "Previsto para"), nota fiscal, parceiro, comissão e
 observações. "Outras receitas a receber" fica no alto da tela enquanto houver alguma, de
 qualquer mês, com o total e as atrasadas primeiro: "Recebi" abre dia, valor e forma, e
-um valor menor oferece "Manter R$ … a receber"; o lápis edita ou exclui. O que já foi
+um valor menor oferece "Manter R$ … a receber"; o lápis edita ou exclui. Trocar o mês ou
+um filtro, abaixo dela, não sobe a tela. O que já foi
 recebido aparece na lista do mês, sem página própria (a linha não abre nada), e o
-editar traz "Voltar para “A receber”…", "Notas fiscais…" (a lista das notas dela) e
-"Excluir…", e diz o parceiro e a comissão que ficaram. "Com nota fiscal" abre a mesma
+editar traz "Voltar para “A receber”…", o botão das notas dela, que já diz como estão
+("Nota a emitir…", "Notas fiscais (1), falta emitir…" ou "Notas fiscais (1)…"), e
+"Excluir…" (com nota registrada, a pergunta diz quantas são e onde excluí-las), e diz o parceiro e a comissão que ficaram. "Com nota fiscal" abre a mesma
 linha do atendimento. Data a mais de 1 ano e valor acima do previsto pedem "Salvar mesmo
 assim"; trocar a origem com algo digitado pergunta antes. Os diálogos são de
 `useReceiptDialogs`, também no Início.
@@ -547,8 +549,13 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 
 ## 7c. Notas fiscais
 `/$clinic/notas-fiscais`. "Notas a emitir" (de qualquer mês, da mais antiga à mais nova,
-com a contagem e o total): quem, o quê, a data e quanto falta; "Emitida hoje" registra com
-um toque (com "Desfazer", que some se a nota for editada ou excluída) e o lápis abre data, valor, número e alíquota. Depois, o mês
+com a contagem e o total): quem, o quê, a data ("Previsto para …" no que ainda não foi
+recebido) e quanto falta; "Emitida hoje" registra com um toque (com "Desfazer", que some
+se a nota for editada ou excluída) e "Outra data" abre data, valor, número e alíquota. No
+celular (abaixo de 768 px) aparecem as 3 mais antigas e "Ver todas (N)", para o mês e os
+totais não ficarem depois da lista inteira; aberta, a lista tem "Ver menos", e o "voltar" a
+reencontra aberta e na mesma altura. No computador e no tablet a lista é a de sempre. Trocar o mês não
+sobe a tela, e a impressão sai sem o recolhimento. Depois, o mês
 (`?month=`, `MonthPicker`): Faturamento e Imposto ("vence no mês seguinte") e as notas
 emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
 (`components/invoice-dialogs.tsx`), também no atendimento e na outra receita.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	INVALID_TAX_RATE,
 	invoiceDraftConcerns,
+	invoicesExitLabel,
 	newInvoiceDraft,
 	readInvoiceDraft,
 } from "./invoice-form.ts";
@@ -71,5 +72,30 @@ describe("invoiceDraftConcerns", () => {
 		expect(invoiceDraftConcerns(newInvoiceDraft(TODAY), 50_000, TODAY)).toEqual([]);
 		const later = { ...newInvoiceDraft(TODAY, false), amountCents: 60_000 };
 		expect(invoiceDraftConcerns(later, 50_000, TODAY)).toEqual([]);
+	});
+});
+
+describe("invoicesExitLabel", () => {
+	const labelOf = (count: number, invoicedCents: number, hasInvoice = true) =>
+		invoicesExitLabel({
+			hasInvoice,
+			amountCents: 40_000,
+			invoiced: { count, amountCents: invoicedCents },
+		});
+
+	it("says that nothing was issued, or offers nothing when there is none to issue", () => {
+		expect(labelOf(0, 0)).toBe("Nota a emitir…");
+		expect(labelOf(0, 0, false)).toBeNull();
+	});
+
+	it("counts the invoices, and says when they do not cover the value", () => {
+		expect(labelOf(1, 10_000)).toBe("Notas fiscais (1), falta emitir…");
+		expect(labelOf(2, 39_999)).toBe("Notas fiscais (2), falta emitir…");
+		expect(labelOf(1, 40_000)).toBe("Notas fiscais (1)…");
+		expect(labelOf(3, 45_000)).toBe("Notas fiscais (3)…");
+	});
+
+	it("still leads to invoices of what is no longer marked", () => {
+		expect(labelOf(1, 10_000, false)).toBe("Notas fiscais (1)…");
 	});
 });

@@ -152,7 +152,7 @@ export function pendingInvoices(): PendingInvoice[] {
 		),
 		...OTHER_REVENUES.map((revenue) => ({
 			key: revenue.key,
-			date: revenue.expected ?? revenue.date ?? "",
+			date: revenue.date ?? revenue.expected ?? "",
 			amount: revenue.amount,
 			invoice: revenue.terms.invoice,
 		})),

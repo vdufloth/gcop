@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
 	type RevenueFixture,
 	seedAppointment,
+	seedInvoice,
 	seedRevenueFixture,
 } from "../../test-support/revenue-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { ClinicContext } from "./context.ts";
+import { createInvoice } from "./invoices.ts";
 import {
 	type CreateOtherRevenueInput,
 	createOtherRevenue,
@@ -229,6 +231,44 @@ describe("updateOtherRevenue", () => {
 		await setPayerActive(app.repos, context, { id: mine.payerId, active: false });
 		await edit(id, { notes: "a" });
 		expect(await stored(id)).toMatchObject({ notes: "a" });
+	});
+});
+
+describe("what was invoiced of it, in the lists", () => {
+	const issue = (revenueId: string, amountCents: number) =>
+		createInvoice(app.repos, context, {
+			source: { of: "other", revenueId },
+			issueDate: "2027-03-15",
+			amountCents,
+		});
+
+	it("adds up its own invoices, without repeating the revenue or its value", async () => {
+		const none = await create({ expectedDate: "2027-03-05" });
+		const some = await create({ expectedDate: "2027-03-06" });
+		await issue(some, 50_000);
+		await issue(some, 30_000);
+		// An appointment's invoice is nobody else's.
+		await seedInvoice(app, context, await seedAppointment(app, context, mine));
+
+		const { items, totalCents } = await expected();
+		expect(items.map(({ id, invoiced }) => [id, invoiced])).toEqual([
+			[none, { count: 0, amountCents: 0 }],
+			[some, { count: 2, amountCents: 80_000 }],
+		]);
+		expect(totalCents).toBe(400_000);
+	});
+
+	it("comes with what already arrived too, and the month's totals stay", async () => {
+		const id = await create({ date: "2027-03-09", partnerId: mine.partnerId });
+		const before = (await march()).totals;
+		await issue(id, 150_000);
+		await issue(id, 50_000);
+		const { receipts, totals } = await march();
+		expect(receipts).toHaveLength(1);
+		expect(receipts[0]?.source).toMatchObject({
+			invoiced: { count: 2, amountCents: 200_000 },
+		});
+		expect(totals).toEqual(before);
 	});
 });
 

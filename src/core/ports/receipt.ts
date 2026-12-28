@@ -1,6 +1,7 @@
 import type { ReceiptTerms } from "../domain/appointment.ts";
 import type { IsoDate } from "../domain/dates.ts";
 import type { Cents } from "../domain/money.ts";
+import type { InvoicedSoFar } from "./invoice.ts";
 
 /** A payment (or installment) of an appointment. */
 export interface NewReceipt {
@@ -52,6 +53,7 @@ export type ReceiptSource =
 			/** When it had been expected, if it was registered before it arrived. */
 			expectedDate: IsoDate | null;
 			hasInvoice: boolean;
+			invoiced: InvoicedSoFar;
 	  };
 
 /** Money that arrived, from an appointment or from a payer. Never what is still expected. */
