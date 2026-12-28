@@ -9,6 +9,7 @@ import {
 	upcomingWindow,
 } from "../domain/home.ts";
 import type { Cents } from "../domain/money.ts";
+import { patientHint } from "../domain/patient.ts";
 import type { AppointmentListItem, Repositories } from "../ports/index.ts";
 import { type AppointmentView, listOpenAppointments } from "./appointment-queries.ts";
 import type { ClinicContext } from "./context.ts";
@@ -21,7 +22,7 @@ import { getMonthlySummary } from "./summaries.ts";
 /** How many upcoming visits and how many charges the home lists. */
 export const HOME_LIST_SHOWN = 5;
 
-type UpcomingRepos = Pick<Repositories, "appointments" | "followUps">;
+type UpcomingRepos = Pick<Repositories, "appointments" | "followUps" | "patients">;
 type HomeRepos = UpcomingRepos &
 	Pick<
 		Repositories,
@@ -34,11 +35,18 @@ export interface UpcomingVisits {
 	alertDays: number;
 	/** The soonest first. */
 	visits: UpcomingVisit[];
+	/** The ones of `visits` due today that are follow-ups, for "Compareceu". */
+	dueToday: FollowUpView[];
 }
 
 /** Money to receive: the balance of an appointment, or other revenue expected. */
 export type OpenCharge = { date: IsoDate; overdue: boolean; amountCents: Cents } & (
-	| { of: "appointment"; appointment: AppointmentView }
+	| {
+			of: "appointment";
+			appointment: AppointmentView;
+			/** Guardian or birth date, to tell patients of the same name apart. */
+			patientHint: string | null;
+	  }
 	| { of: "other"; revenue: ExpectedRevenueView }
 );
 
@@ -77,7 +85,23 @@ function visitOfFollowUp(followUp: FollowUpView, dueDate: IsoDate): UpcomingVisi
 	};
 }
 
-function visitOfAppointment(appointment: AppointmentListItem): UpcomingVisit {
+type Hints = ReadonlyMap<string, string | null>;
+
+/** What tells each of these patients from a homonym, by the patient's id. */
+async function hintsOf(
+	repos: Pick<Repositories, "patients">,
+	context: ClinicContext,
+	appointments: readonly { patientId: string }[],
+): Promise<Hints> {
+	const ids = [...new Set(appointments.map(({ patientId }) => patientId))];
+	const found = await repos.patients.identitiesOf(context.clinic.id, ids);
+	return new Map(found.map((patient) => [patient.id, patientHint(patient)]));
+}
+
+function visitOfAppointment(
+	appointment: AppointmentListItem,
+	hints: Hints,
+): UpcomingVisit {
 	const { id, date, patientId, patientName, patientActive } = appointment;
 	return {
 		of: "appointment",
@@ -86,8 +110,8 @@ function visitOfAppointment(appointment: AppointmentListItem): UpcomingVisit {
 		patientId,
 		patientName,
 		patientActive,
+		patientHint: hints.get(patientId) ?? null,
 		// The list of appointments does not read the contact.
-		patientHint: null,
 		whatsAppUrl: null,
 		procedureName: appointment.procedureName,
 		partnerName: appointment.partnerName,
@@ -116,15 +140,19 @@ export async function listUpcomingVisits(
 		}),
 		repos.appointments.list(clinic.id, { ...window.appointments, order: "oldest" }),
 	]);
+	const hints = await hintsOf(repos, context, appointments);
+	const planned = followUps.map(followUpViewer(context));
 	const visits = mergeUpcoming([
-		...appointments.map(visitOfAppointment),
-		...followUps
-			.map(followUpViewer(context))
-			.flatMap((followUp) =>
-				followUp.dueDate === null ? [] : [visitOfFollowUp(followUp, followUp.dueDate)],
-			),
+		...appointments.map((appointment) => visitOfAppointment(appointment, hints)),
+		...planned.flatMap((followUp) =>
+			followUp.dueDate === null ? [] : [visitOfFollowUp(followUp, followUp.dueDate)],
+		),
 	]);
-	return { today, alertDays, visits };
+	const shown = new Set(visits.map((visit) => visit.id));
+	const dueToday = planned.filter(
+		(followUp) => followUp.dueDate === today && shown.has(followUp.id),
+	);
+	return { today, alertDays, visits, dueToday };
 }
 
 function chargeOfAppointment(appointment: AppointmentView): OpenCharge {
@@ -134,6 +162,7 @@ function chargeOfAppointment(appointment: AppointmentView): OpenCharge {
 		overdue: false,
 		amountCents: appointment.settlement.openCents,
 		appointment,
+		patientHint: null,
 	};
 }
 
@@ -144,7 +173,7 @@ function chargeOfRevenue(revenue: ExpectedRevenueView): OpenCharge {
 
 /** The totals of every charge and the first ones, in the order they are listed. */
 async function openCharges(
-	repos: Pick<Repositories, "appointments" | "otherRevenues">,
+	repos: Pick<Repositories, "appointments" | "otherRevenues" | "patients">,
 	context: ClinicContext,
 ): Promise<HomeOverview["charges"]> {
 	// The oldest appointments are enough: no later one can come before them.
@@ -155,10 +184,18 @@ async function openCharges(
 	const items = orderCharges([
 		...open.appointments.map(chargeOfAppointment),
 		...expected.items.map(chargeOfRevenue),
-	]);
+	]).slice(0, HOME_LIST_SHOWN);
+	const appointments = items.flatMap((item) =>
+		item.of === "appointment" ? [item.appointment] : [],
+	);
+	const hints = await hintsOf(repos, context, appointments);
 	return {
 		...chargeTotals(open.total, expected.items),
-		items: items.slice(0, HOME_LIST_SHOWN),
+		items: items.map((item) =>
+			item.of === "appointment"
+				? { ...item, patientHint: hints.get(item.appointment.patientId) ?? null }
+				: item,
+		),
 	};
 }
 

@@ -12,6 +12,7 @@ import { seedExpensesWorkshop } from "./workshop-expenses.ts";
 import { seedFollowUpsWorkshop } from "./workshop-follow-ups.ts";
 import { seedFrozenRatesWorkshop } from "./workshop-frozen-rates.ts";
 import { seedHomeWorkshop } from "./workshop-home.ts";
+import { seedHomonymsWorkshop } from "./workshop-homonyms.ts";
 import { seedInvoicesWorkshop } from "./workshop-invoices.ts";
 import { seedLogoWorkshop } from "./workshop-logo.ts";
 import { seedLongListsWorkshop } from "./workshop-long-lists.ts";
@@ -43,6 +44,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	homeReceipts: async () => {},
 	// Never gets an appointment or a follow-up: other revenue is all it has.
 	homeRevenue: async () => {},
+	homonyms: seedHomonymsWorkshop,
 	expenses: seedExpensesWorkshop,
 	// Both need only the common registrations.
 	session: async () => {},

@@ -18,10 +18,12 @@ describe("patientHistory", () => {
 			{ id: "e3", date: "2027-03-16" },
 		],
 		followUps: [
-			{ id: "r1", dueDate: null, status: "attended" },
-			{ id: "r2", dueDate: "2027-01-05", status: "dropped" },
-			{ id: "r3", dueDate: "2027-04-01", status: "scheduled" },
-			{ id: "r4", dueDate: "2027-06-01", status: "dropped" },
+			{ dueDate: null, closedOn: null, status: "attended" },
+			{ dueDate: "2027-01-05", closedOn: null, status: "dropped" },
+			{ dueDate: "2027-04-01", closedOn: null, status: "scheduled" },
+			{ dueDate: "2027-06-01", closedOn: null, status: "dropped" },
+			// On the day it was closed, whatever it was planned for.
+			{ dueDate: "2027-07-01", closedOn: "2027-03-13", status: "attended" },
 		],
 		today: "2027-03-15",
 	});
@@ -30,6 +32,7 @@ describe("patientHistory", () => {
 		expect(history.map((item) => [item.date, item.of])).toEqual([
 			["2027-06-01", "followUp"],
 			["2027-03-14", "appointment"],
+			["2027-03-13", "followUp"],
 			["2027-03-10", "note"],
 			["2027-03-10", "note"],
 			["2027-03-10", "form"],

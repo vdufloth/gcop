@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, like, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, like, or, type SQL } from "drizzle-orm";
 import { newId } from "../../../core/domain/id.ts";
 import type { PatientRepository, PatientSearch } from "../../../core/ports/patient.ts";
 import type { Db } from "../client.ts";
@@ -130,6 +130,19 @@ export function createPatientRepository(db: Db): PatientRepository {
 				.from(patients)
 				.where(byId(clinicId, patientId));
 			return row ?? null;
+		},
+		async identitiesOf(clinicId, patientIds) {
+			if (patientIds.length === 0) return [];
+			return db
+				.select({
+					id: patients.id,
+					guardianName: patients.guardianName,
+					birthDate: patients.birthDate,
+				})
+				.from(patients)
+				.where(
+					and(eq(patients.clinicId, clinicId), inArray(patients.id, [...patientIds])),
+				);
 		},
 		async findBySearchName(clinicId, searchName) {
 			return db

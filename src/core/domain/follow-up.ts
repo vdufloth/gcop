@@ -1,4 +1,11 @@
-import { addMonths, daysBetween, type IsoDate, lastDayOf, monthOf } from "./dates.ts";
+import {
+	addMonths,
+	daysBetween,
+	formatDate,
+	type IsoDate,
+	lastDayOf,
+	monthOf,
+} from "./dates.ts";
 
 export const FOLLOW_UP_STATUSES = [
 	"unscheduled",
@@ -35,6 +42,31 @@ export const DONE_FOLLOW_UP_STATUSES = [
 
 export function isOpen(status: FollowUpStatus): boolean {
 	return status === "unscheduled" || status === "scheduled";
+}
+
+/** A follow-up as far as its closing goes. */
+export interface FollowUpClosing {
+	status: FollowUpStatus;
+	/** The day it got its closing status; null while open, and for those closed before the app kept it. */
+	closedOn: IsoDate | null;
+}
+
+/**
+ * The day to keep once the status becomes `status`: today when that closes the
+ * follow-up or changes how it was closed, none when it is open (again). A
+ * status that stays as it was keeps what is there: an old follow-up closed on
+ * nobody knows which day does not get one for having its notes edited.
+ *
+ * Example: `closedOnAfter({ status: "scheduled", closedOn: null }, "attended",
+ * "2027-03-15")` → `"2027-03-15"`.
+ */
+export function closedOnAfter(
+	before: FollowUpClosing,
+	status: FollowUpStatus,
+	today: IsoDate,
+): IsoDate | null {
+	if (isOpen(status)) return null;
+	return status === before.status ? before.closedOn : today;
 }
 
 /** Days until the due date; negative when overdue, null when closed or undated. */
@@ -172,4 +204,24 @@ export function dueText(remaining: number): string {
 	if (remaining === 1) return "amanhã";
 	if (remaining === -1) return "atrasado há 1 dia";
 	return remaining < 0 ? `atrasado há ${-remaining} dias` : `em ${remaining} dias`;
+}
+
+/**
+ * When a follow-up is due and how far that is, or the day it was closed. One
+ * closed before the app kept that day says only what it was planned for.
+ *
+ * Example: `"Previsto para 20/03/2027 · em 5 dias"`; attended on 15/03 →
+ * `"Compareceu em 15/03/2027"`.
+ */
+export function dueLine(
+	followUp: FollowUpClosing & { dueDate: IsoDate | null; daysRemaining: number | null },
+): string {
+	const { status, closedOn, dueDate } = followUp;
+	if (!isOpen(status) && closedOn !== null) {
+		return `${FOLLOW_UP_STATUS_LABELS[status]} em ${formatDate(closedOn)}`;
+	}
+	if (dueDate === null) return "Sem data prevista";
+	const planned = `Previsto para ${formatDate(dueDate)}`;
+	if (followUp.daysRemaining === null) return planned;
+	return `${planned} · ${dueText(followUp.daysRemaining)}`;
 }

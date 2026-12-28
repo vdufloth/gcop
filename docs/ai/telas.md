@@ -211,7 +211,9 @@ link:
 | Próximos atendimentos | quem vem na antecedência de alerta da clínica | "1 é hoje" ou "até 30/03" | `/atendimentos/proximos` |
 | Cobranças em aberto | tudo que falta receber, de qualquer mês | "1 atrasada" ou "5 cobranças" | `/atendimentos/em-aberto` |
 
-Dois por linha no celular, os quatro em uma linha a partir de `md`. Abaixo, lado a lado a
+Dois por linha no celular, os quatro em uma linha a partir de `md`. O rótulo fica sempre em
+uma linha: no cartão estreito aparece só "Próximos" ou "Cobranças", com o nome inteiro para
+o leitor de tela. Abaixo, lado a lado a
 partir de `lg`, os 5 primeiros de cada lista (3 no celular):
 
 - **Próximos atendimentos**: dia, paciente, "Sábado · Retorno" com a situação, ou
@@ -221,7 +223,11 @@ partir de `lg`, os 5 primeiros de cada lista (3 no celular):
   com 0, "Mostrando só hoje") e, ao lado, "Ver todos".
 - **Cobranças em aberto**: atrasadas primeiro ("Atrasada há 12 dias"), depois por data
   ("Desde" ou "Para"). "Receber" abre o recebimento do atendimento; "Recebi", o da outra
-  receita. "Ver as N" leva a Em aberto.
+  receita (no celular o botão é só o ícone, com o nome inteiro para o leitor de tela, e
+  fica ao lado do valor). "Ver as N" leva a Em aberto.
+- **Homônimos:** quando duas linhas à vista são de pacientes diferentes com o mesmo
+  nome, cada uma ganha, embaixo dele,
+  "Resp. …" ou "Nasc. …"; sem isso, nada a mais.
 
 De `xl` para cima, o título "Início" com a data e os botões "Registrar recebimento" (abre
 Recebimentos com o diálogo aberto) e "Novo atendimento"; abaixo disso o título fica só
@@ -253,8 +259,9 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
   atendimentos já lançados com data futura, dentro da antecedência de alerta, com
   "Mostrando próximos X dias". Cada linha de retorno, ou de atendimento que também tem
   retorno no dia, traz o que diferencia homônimos e o WhatsApp do responsável; paciente
-  desativado leva "Inativo"; 50 por vez. As ações do retorno e os atrasados ficam em
-  Retornos, com link no pé. Ligada do Início.
+  desativado leva "Inativo"; 50 por vez. O retorno de hoje tem o botão "Compareceu", com a
+  oferta do próximo e "Desfazer" (só aqui, não no Início); as outras ações e os atrasados
+  ficam em Retornos, com link no pé. Ligada do Início.
 - Em aberto (`/em-aberto`): tudo que falta receber, de qualquer mês, com o mesmo total do
   Início. Primeiro as outras receitas a receber (com "Recebi" e editar), depois os
   atendimentos com saldo (em aberto e parciais), do mais antigo ao mais novo, 50 por
@@ -315,11 +322,15 @@ saldo, sem nova consulta) e excluído.
 Abas: Atrasados, Próximos, Sem data, Mais adiante e Concluídos, cada uma com a sua
 contagem; a aba fica em `?tab=` (`-tabs.ts`) e responde na hora (`useSearchFilters`).
 Atrasados vêm do mais atrasado ao mais recente; Próximos e Mais adiante, do mais
-próximo ao mais distante; Concluídos, os 100 alterados por último (os demais ficam na
-ficha do paciente). Cada item (`components/follow-up-list.tsx`) mostra o paciente (link
+próximo ao mais distante; Concluídos, do encerrado por último ao mais antigo, 50 por vez
+("Mostrar mais"), com os antigos, de antes de o app guardar o dia, no fim. "Filtrar por
+paciente" vale para todas as abas, muda as contagens e acha também os concluídos ainda não
+carregados; o nome não vai para o endereço. Se a busca falhar, a tela diz e oferece
+"Tentar de novo". Cada item (`components/follow-up-list.tsx`) mostra o paciente (link
 para a ficha; com uma segunda linha, "Resp. …" ou "Nasc. …", que distingue pacientes
 de mesmo nome, e o selo "Inativo" quando for o caso), "Previsto para dd/mm/aaaa · em N dias / atrasado há N dias / hoje /
-amanhã" (em vermelho quando atrasado; concluídos ficam só com a data), o atendimento
+amanhã" (em vermelho quando atrasado; o concluído diz "Compareceu em dd/mm/aaaa" ou
+"Desistiu em …", e o antigo sem esse dia continua com "Previsto para …"), o atendimento
 de origem (link, procedimento e observações dele), as observações do retorno
 (cortadas em três linhas, com "Ver tudo") e o selo de situação.
 
@@ -327,7 +338,8 @@ Ações de cada item (`useFollowUpDialogs`, em `components/follow-up-dialogs.tsx
 também no detalhe do atendimento e na ficha do paciente):
 
 - um toque para "Agendado" (só em "Não agendado"), "Compareceu" e "Desistiu" (botões
-  de 40 px de altura). "Agendado" em retorno sem data abre o diálogo pedindo a data.
+  de 40 px de altura; no celular, dois por linha com o WhatsApp, e editar e excluir no
+  canto de cima). "Agendado" em retorno sem data abre o diálogo pedindo a data.
   Enquanto grava, os botões daquela linha ficam desativados com "Salvando…"; as
   outras linhas continuam livres. O aviso de confirmação traz "Desfazer";
 - "Compareceu" (por um toque ou pelo diálogo de edição) oferece "Agendar o próximo

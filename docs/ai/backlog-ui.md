@@ -212,7 +212,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Os blocos de retornos do Início ficam longos no celular (até 5 atrasados e 5
       próximos, cada um com várias linhas): duas linhas por retorno, com o link para
       todos (9.2a).
-- [ ] Linha de retorno sem WhatsApp: editar e excluir ficam sozinhos em uma linha.
+- [x] Linha de retorno sem WhatsApp: editar e excluir ficam sozinhos em uma linha. (15.5)
 
 ### Resumo
 - [ ] Cartões de mês sem movimento poderiam ficar recolhidos (ou agrupados) no
@@ -241,7 +241,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ### Da conferência das fases 5–7 (rodada 7.2), deixado para a fase 9
 - [x] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
       celular: uma linha que rola, 44 px (9.2a).
-- [ ] Coluna do selo de situação apertada em 360 px nas listas de retorno.
+- [x] Coluna do selo de situação apertada em 360 px nas listas de retorno. (15.5)
 - [x] Diálogo do item de custo fixo em 360×640: "Cancelar" e "Salvar" ficam abaixo
       da dobra (o diálogo rola). Rodapé fixo no `FormDialog` (9.2a).
 - [x] Descrição (120) e categoria (60) de custo fixo são cortadas pelo campo sem
@@ -260,10 +260,10 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
       custos em uma tela só).
 - [ ] Marcar o repasse como pago (ver "repasse pago em <data>" no roadmap).
-- [ ] "Compareceu" direto nos próximos atendimentos do Início (hoje as ações ficam na
-      tela de Retornos).
-- [ ] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;
-      ver roadmap).
+- [x] "Compareceu" direto nos próximos atendimentos do Início (hoje as ações ficam na
+      tela de Retornos). (15.5: só em "Próximos atendimentos", nos retornos de hoje)
+- [x] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;
+      ver roadmap). (15.5)
 - [x] Os diálogos de aviso (`NoticeDialog`) têm dois controles chamados "Fechar" (o
       X do canto e o botão): o X fica fora do Tab e do leitor de tela (9.2b).
 - [x] O selo "Inativo" ficava dentro do `<h2>` (relatório do parceiro, cartão do
@@ -435,14 +435,14 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Início (fase 14b, dez/2026)
 
-- [ ] No celular, a cobrança com valor de milhares pode levar valor e botão para uma
-      segunda linha.
-- [ ] As linhas do Início não diferenciam homônimos (a tela "Próximos atendimentos" sim).
+- [x] No celular, a cobrança com valor de milhares pode levar valor e botão para uma
+      segunda linha. (15.5)
+- [x] As linhas do Início não diferenciam homônimos (a tela "Próximos atendimentos" sim). (15.5)
 - [x] "Notas a emitir" saiu do Início e não tem aviso no menu. (15.4)
-- [ ] "Não agendado" chama menos atenção que "Agendado", o contrário do desenho. O selo
-      (`FollowUpStatusBadge`) é o mesmo de Retornos: mudar um muda os dois.
-- [ ] "Próximos atendimentos" quebra em duas linhas no cartão a 390 e a 768 px.
-- [ ] Menta a 390 px: "Atrasada há 64 dias" quebra ao lado de valor de quatro dígitos.
+- [x] "Não agendado" chama menos atenção que "Agendado", o contrário do desenho. O selo
+      (`FollowUpStatusBadge`) é o mesmo de Retornos: mudar um muda os dois. (15.5)
+- [x] "Próximos atendimentos" quebra em duas linhas no cartão a 390 e a 768 px. (15.5)
+- [x] Menta a 390 px: "Atrasada há 64 dias" quebra ao lado de valor de quatro dígitos. (15.5)
 - [x] Listas que crescem aos poucos (`useProgressiveRows`) recomeçam em 50 linhas ao
       voltar: a rolagem para antes de onde estava. (15.3, igual a "Voltar depois da rolagem infinita")
 

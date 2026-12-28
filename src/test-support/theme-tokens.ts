@@ -205,6 +205,7 @@ export const STATUS_BADGES = [
 	"open",
 	"partial",
 	"paid",
+	"unscheduled",
 	"scheduled",
 	"overdue",
 	"inactive",

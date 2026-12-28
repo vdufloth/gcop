@@ -2,7 +2,19 @@ import { Link } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import type { IsoDate } from "../core/domain/dates.ts";
-import { dayWord, type UpcomingVisit } from "../core/domain/home.ts";
+import {
+	dayWord,
+	haveHomonym,
+	type NamedRow,
+	type UpcomingVisit,
+} from "../core/domain/home.ts";
+import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
+import { recordMark } from "../lib/keep-place.ts";
+import {
+	type FollowUpActions,
+	followUpLabel,
+	StatusButton,
+} from "./follow-up-list.tsx";
 import { shortMonth } from "./month-labels.ts";
 import { FollowUpStatusBadge, InactiveBadge } from "./status-badge.tsx";
 import { Button } from "./ui/button.tsx";
@@ -20,13 +32,26 @@ const SIDE_STACKED_NARROW =
 	"max-[22.5rem]:max-w-full max-[22.5rem]:flex-row max-[22.5rem]:items-center";
 
 /**
+ * On a phone, homonyms on the home: the name and the hint take the whole line,
+ * and the status goes beside the day, under them. Below 22.5rem there is no
+ * room beside it: the row stacks like every other (`STACKED_NARROW`).
+ */
+const APART = {
+	body: "min-[22.5rem]:max-md:grid min-[22.5rem]:max-md:grid-cols-[minmax(0,1fr)_auto] min-[22.5rem]:max-md:gap-y-0",
+	text: "min-[22.5rem]:max-md:contents",
+	line: "min-[22.5rem]:max-md:col-span-2",
+};
+
+/**
  * Who comes in the next days, one row each: the day, the patient and whether
  * it is a follow-up (with its status) or an appointment (with its procedure
  * and partner). The row leads to the patient's page or to the appointment.
  *
  * On the home the list sits inside a card (`HOME_ROWS`). `detailed` (the
  * "Próximos atendimentos" screen) frames it, shows every row and adds what
- * tells homonyms apart and the WhatsApp link. A deactivated patient is marked.
+ * tells homonyms apart and the WhatsApp link; the home tells them apart only
+ * when two of its rows are of different patients of the same name. A deactivated patient is marked.
+ * `attendance` puts "Compareceu" on the follow-ups it lists.
  *
  * Example: `<UpcomingList clinic={clinic} visits={visits} today={today} detailed />`.
  */
@@ -35,20 +60,37 @@ export function UpcomingList({
 	visits,
 	today,
 	detailed = false,
+	attendance,
 }: {
 	clinic: string;
 	visits: UpcomingVisit[];
 	today: IsoDate;
 	detailed?: boolean;
+	attendance?: {
+		followUps: FollowUpView[];
+		actions: Pick<FollowUpActions, "setStatus" | "pendingIds">;
+	};
 }) {
+	const hintLooks = homeHintLooks(
+		visits.map(({ patientId, patientName }) => ({ id: patientId, name: patientName })),
+	);
+	const isApart = (index: number) => !detailed && hintLooks[index] === "";
+	const awaited = new Map(attendance?.followUps.map((each) => [each.id, each]));
 	return (
 		<ul className={detailed ? "divide-y rounded-lg border" : HOME_ROWS}>
-			{visits.map((visit) => (
-				<li key={visit.id} className="flex">
+			{visits.map((visit, index) => (
+				<li key={visit.id} {...recordMark(visit.id)} className="flex flex-wrap">
 					<VisitLink clinic={clinic} visit={visit} wide={!detailed}>
 						<DayTile date={visit.date} isToday={visit.date === today} />
-						<span className={`${BODY} ${detailed ? STACKED : STACKED_NARROW}`}>
-							<VisitText visit={visit} today={today} detailed={detailed} />
+						<span
+							className={`${BODY} ${detailed ? STACKED : STACKED_NARROW} ${isApart(index) ? APART.body : ""}`}
+						>
+							<VisitText
+								visit={visit}
+								today={today}
+								detailed={detailed}
+								hintLook={detailed ? "" : hintLooks[index]}
+							/>
 							<span
 								className={`${SIDE} ${detailed ? SIDE_STACKED : SIDE_STACKED_NARROW}`}
 							>
@@ -58,6 +100,12 @@ export function UpcomingList({
 						</span>
 					</VisitLink>
 					{detailed ? <WhatsAppLink visit={visit} /> : null}
+					{attendance ? (
+						<AttendedButton
+							followUp={awaited.get(visit.id)}
+							actions={attendance.actions}
+						/>
+					) : null}
 				</li>
 			))}
 		</ul>
@@ -70,6 +118,27 @@ export function UpcomingList({
  */
 export const HOME_ROWS =
 	"md:divide-y md:border-t md:[&>li]:min-h-16.5 max-md:[&>li:nth-child(n+4)]:hidden";
+/** The three of `HOME_ROWS`. */
+const PHONE_ROWS = 3;
+
+/**
+ * For each row of a list of the home, the classes of the line that tells its
+ * homonyms apart, or undefined for no such line: only rows seen together
+ * count, and a phone shows fewer of them.
+ *
+ * Example: with an "Ana" first and another patient "ana" fourth →
+ * `["max-md:hidden", undefined, undefined, "max-md:hidden"]`.
+ */
+export function homeHintLooks(rows: readonly NamedRow[]): (string | undefined)[] {
+	const onPhone = haveHomonym(rows.slice(0, PHONE_ROWS));
+	return haveHomonym(rows).map((hasHomonym, index) => {
+		if (!hasHomonym) return undefined;
+		return onPhone[index] ? "" : "max-md:hidden";
+	});
+}
+
+/** The lines of a row of the home, close enough for a third one to fit its height. */
+export const HOME_LINE = "truncate leading-tight";
 
 function VisitLink({
 	clinic,
@@ -79,11 +148,11 @@ function VisitLink({
 }: {
 	clinic: string;
 	visit: UpcomingVisit;
-	/** With the sides of the home's cards, wider from `xl` on. */
+	/** On the home: the sides of its cards, and room for a third line in the row. */
 	wide: boolean;
 	children: ReactNode;
 }) {
-	const className = `${ROW} px-4 ${wide ? "xl:px-6" : ""}`;
+	const className = `${ROW} px-4 ${wide ? "md:py-1 xl:px-6" : ""}`;
 	if (visit.of === "appointment") {
 		return (
 			<Link
@@ -131,23 +200,34 @@ function VisitText({
 	visit,
 	today,
 	detailed,
+	hintLook,
 }: {
 	visit: UpcomingVisit;
 	today: IsoDate;
 	detailed: boolean;
+	/** The classes of the line with the hint; undefined leaves it out. */
+	hintLook: string | undefined;
 }) {
 	const what =
 		visit.of === "followUp" ? "Retorno" : (visit.procedureName ?? "Atendimento");
-	const hint = detailed ? visit.patientHint : null;
+	const hint = hintLook === undefined ? null : visit.patientHint;
+	const look = detailed ? "" : `${HOME_LINE} ${hintLook ?? ""}`;
+	const apart = !detailed && hintLook === "" ? APART : null;
 	return (
-		<span className="flex max-w-full min-w-0 flex-1 flex-col">
-			<span className={`font-bold ${detailed ? "break-words" : "truncate"}`}>
+		<span className={`flex max-w-full min-w-0 flex-1 flex-col ${apart?.text ?? ""}`}>
+			<span
+				className={`font-bold ${detailed ? "break-words" : HOME_LINE} ${apart?.line ?? ""}`}
+			>
 				{visit.patientName}
 			</span>
-			<span className={`text-sm text-muted-foreground ${detailed ? "" : "truncate"}`}>
+			{hint ? (
+				<span className={`text-sm text-muted-foreground ${look} ${apart?.line ?? ""}`}>
+					{hint}
+				</span>
+			) : null}
+			<span className={`text-sm text-muted-foreground ${detailed ? "" : HOME_LINE}`}>
 				{`${dayWord(visit.date, today)} · ${what}`}
 			</span>
-			{hint ? <span className="text-sm text-muted-foreground">{hint}</span> : null}
 		</span>
 	);
 }
@@ -186,5 +266,26 @@ function WhatsAppLink({ visit }: { visit: UpcomingVisit }) {
 				<MessageCircle aria-hidden="true" />
 			</a>
 		</Button>
+	);
+}
+
+/** Beside the row, or under its text on a phone, level with it. */
+function AttendedButton({
+	followUp,
+	actions,
+}: {
+	followUp: FollowUpView | undefined;
+	actions: Pick<FollowUpActions, "setStatus" | "pendingIds">;
+}) {
+	if (!followUp) return null;
+	return (
+		<span className="mr-4 flex shrink-0 items-center max-sm:mr-0 max-sm:basis-full max-sm:pb-3 max-sm:pl-19">
+			<StatusButton
+				followUp={followUp}
+				status="attended"
+				actions={actions}
+				label={`Compareceu: ${followUpLabel(followUp)}`}
+			/>
+		</span>
 	);
 }

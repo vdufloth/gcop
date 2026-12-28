@@ -48,12 +48,18 @@ export const SETTLEMENT_OPTIONS: { value: SettlementStatus; label: string }[] = 
 	Object.keys(SETTLEMENT) as SettlementStatus[]
 ).map((value) => ({ value, label: SETTLEMENT[value].label }));
 
-/** "Agendado" in its own colour; "Compareceu" in the green of done. */
+/**
+ * "Não agendado" is what asks for something to be done: the strongest of them.
+ * "Agendado" in a calm colour of its own; "Compareceu" in the green of done.
+ */
 const FOLLOW_UP_LOOK: Record<
 	FollowUpStatus,
 	{ variant: "outline" | "ghost"; colors?: string }
 > = {
-	unscheduled: { variant: "outline" },
+	unscheduled: {
+		variant: "ghost",
+		colors: "bg-status-unscheduled text-status-unscheduled-foreground",
+	},
 	scheduled: {
 		variant: "ghost",
 		colors: "bg-status-scheduled text-status-scheduled-foreground",

@@ -145,6 +145,48 @@ describe("upcoming visits", () => {
 		expect(upcoming).toEqual({ alertDays: 15, count: 4, todayCount: 1, visits });
 	});
 
+	it("tells which follow-ups are of today, the ones of its own list", async () => {
+		await plan("2027-03-15");
+		// The same patient twice today is one visit.
+		await plan("2027-03-15");
+		await plan("2027-03-16");
+		const { visits, dueToday } = await listUpcomingVisits(app.repos, context);
+		expect(visits).toHaveLength(2);
+		expect(dueToday).toHaveLength(1);
+		expect(dueToday[0]).toMatchObject({ id: visits[0]?.id, version: 1 });
+	});
+
+	it("offers today's follow-up also to who has an appointment of today", async () => {
+		await seedAppointment(app, context, mine, { date: "2027-03-15" });
+		const { id } = await plan("2027-03-15");
+		const { visits, dueToday } = await listUpcomingVisits(app.repos, context);
+		// Today's appointments are being recorded, not awaited: none takes its row.
+		expect(visits).toMatchObject([{ of: "followUp", id }]);
+		expect(dueToday).toMatchObject([{ id }]);
+	});
+
+	it("tells homonyms apart, also in appointments and in charges", async () => {
+		const twin = await createPatient(app.repos, context, {
+			name: "paciente teste",
+			birthDate: "2020-05-17",
+			allowDuplicate: true,
+		});
+		if (twin.status !== "created") throw new Error("The patient was not created");
+		await seedAppointment(app, context, mine, { date: "2027-03-20" });
+		await seedAppointment(app, context, mine, {
+			date: "2027-03-21",
+			patientId: twin.id,
+		});
+		const { upcoming, charges } = await home();
+		expect(upcoming.visits.map((visit) => visit.patientHint)).toEqual([
+			null,
+			"Nasc. 17/05/2020",
+		]);
+		expect(
+			charges.items.map((item) => item.of === "appointment" && item.patientHint),
+		).toEqual([null, "Nasc. 17/05/2020"]);
+	});
+
 	it("agrees with the 'Próximos' tab when there are only follow-ups", async () => {
 		await plan("2027-03-15");
 		await plan("2027-03-30", { status: "scheduled" });

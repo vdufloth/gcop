@@ -173,7 +173,11 @@ describe("deactivating and deleting a patient", () => {
 		});
 		const find = (id: string) => app.repos.followUps.findById(context.clinic.id, id);
 		expect(await find(kept)).toMatchObject({ status: "unscheduled", version: 1 });
-		expect(await find(closed)).toMatchObject({ status: "dropped", version: 2 });
+		expect(await find(closed)).toMatchObject({
+			status: "dropped",
+			closedOn: context.today,
+			version: 2,
+		});
 	});
 
 	it("refuses an inactive patient on a new appointment but keeps old appointments editable", async () => {
@@ -259,7 +263,12 @@ describe("the registry list's activity columns", () => {
 		await app.repos.followUps.update(
 			context.clinic.id,
 			closed.id,
-			{ dueDate: "2027-03-01", status: "attended", notes: null },
+			{
+				dueDate: "2027-03-01",
+				status: "attended",
+				closedOn: "2027-03-01",
+				notes: null,
+			},
 			1,
 		);
 		expect(await listed("Paciente Sem Data")).toMatchObject({

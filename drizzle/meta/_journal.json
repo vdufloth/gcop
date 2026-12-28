@@ -78,6 +78,13 @@
       "when": 1798406980707,
       "tag": "0010_appointments",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798490464984,
+      "tag": "0011_follow_up_closed_on",
+      "breakpoints": true
     }
   ]
 }

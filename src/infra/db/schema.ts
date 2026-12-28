@@ -705,6 +705,11 @@ export const followUps = sqliteTable(
 		status: text("status", {
 			enum: ["unscheduled", "scheduled", "attended", "dropped"],
 		}).notNull(),
+		/**
+		 * The clinic's day it got its closing status; null while open, and for the
+		 * ones closed before this column existed.
+		 */
+		closedOn: text("closed_on"),
 		notes: text("notes"),
 		version: version(),
 		...timestamps,

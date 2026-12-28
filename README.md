@@ -33,7 +33,8 @@ Disponível hoje:
   saem delas, pela data de emissão. O app registra as notas, não as emite.
 - Proteções contra engano: salvar duas vezes não duplica, duas telas editando o mesmo
   registro não se sobrescrevem, e sair de um formulário preenchido pede confirmação.
-- Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos;
+- Retornos de pacientes: atrasados, próximos, sem data, mais adiante e concluídos (com
+  o dia em que cada um foi encerrado), com filtro por nome;
   marcar como agendado, compareceu ou desistiu com um toque (com "Desfazer"),
   agendar o próximo retorno ao registrar o comparecimento, link do WhatsApp do
   responsável e o número de atrasados no menu (como o de notas a emitir).

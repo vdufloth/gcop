@@ -11,6 +11,7 @@ import {
 	type ModelFollowUp,
 	type ModelPatient,
 	PATIENTS,
+	TODAY,
 } from "../model/dataset.ts";
 import { brDate } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
@@ -51,7 +52,8 @@ function hintOf(patient: ModelPatient): string | null {
 
 function dueLineOf(followUp: ModelFollowUp): string {
 	const done = followUp.status === "attended" || followUp.status === "dropped";
-	if (done) return `Previsto para ${brDate(followUp.dueDate ?? "")}`;
+	// The seed closes them today.
+	if (done) return `${STATUS_LABELS[followUp.status]} em ${brDate(TODAY)}`;
 	const days = followUp.dueDate === null ? 0 : daysFromToday(followUp.dueDate);
 	return openDueLine(followUp.dueDate, days);
 }
@@ -182,7 +184,7 @@ test("a follow-up planned from an appointment links to it", async ({ page }) => 
 		new RegExp(`^/${SLUG}/atendimentos/[0-9a-f-]+$`),
 	);
 	await expect(row).toContainText(`· ${origin?.procedure}`);
-	// Closed follow-ups keep the date and lose the day count and the one-tap buttons.
+	// Closed follow-ups say the day they were closed and lose the day count and the one-tap buttons.
 	await expect(row).not.toContainText("atrasado");
 	await expect(row.getByRole("button", { name: "Desistiu" })).toHaveCount(0);
 });

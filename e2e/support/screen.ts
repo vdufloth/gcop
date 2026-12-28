@@ -134,6 +134,18 @@ export async function showMore(page: Page): Promise<void> {
 	await page.getByRole("button", { name: "Mostrar mais" }).dispatchEvent("click");
 }
 
+/**
+ * Scrolls to `target` and lets the browser announce it, as it has long done
+ * when a person taps: Playwright scrolls and clicks within one frame.
+ */
+export async function scrollTo(page: Page, target: Locator): Promise<void> {
+	await target.scrollIntoViewIfNeeded();
+	await page.evaluate(
+		() =>
+			new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+	);
+}
+
 /** The text as a pattern in which any white space (the app writes "R$" with a no-break space) matches. */
 export function loosely(text: string): string {
 	return escapeRegExp(text).replace(/\s+/g, "\\s+");

@@ -3,6 +3,7 @@ import {
 	chargeTotals,
 	chargeWhen,
 	dayWord,
+	haveHomonym,
 	mergeUpcoming,
 	nothingUpcoming,
 	orderCharges,
@@ -166,5 +167,21 @@ describe("the words of the upcoming list", () => {
 		expect(dayWord("2027-03-16", TODAY)).toBe("Amanhã");
 		expect(dayWord("2027-03-20", TODAY)).toBe("Sábado");
 		expect(dayWord("2027-03-30", TODAY)).toBe("Terça-feira");
+	});
+});
+
+describe("haveHomonym", () => {
+	const row = (id: string, name: string) => ({ id, name });
+
+	it("marks the rows of different people of one name, without case or accents", () => {
+		const rows = [row("1", "Ágata Teste"), row("2", "Bia"), row("3", "agata  teste")];
+		expect(haveHomonym(rows)).toEqual([true, false, true]);
+		expect(haveHomonym([])).toEqual([]);
+	});
+
+	it("leaves out the same person twice, unless somebody else has the name", () => {
+		const twice = [row("1", "Ágata"), row("1", "Ágata")];
+		expect(haveHomonym(twice)).toEqual([false, false]);
+		expect(haveHomonym([...twice, row("2", "agata")])).toEqual([true, true, true]);
 	});
 });

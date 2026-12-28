@@ -32,7 +32,8 @@ export type HistoryItem<Note, Form, Teeth, Appointment, FollowUp> = {
  * What happened with a patient, the newest first: notes, completed health
  * forms, tooth marks, appointments and follow-ups already closed. An appointment with a
  * note shows once, as the note. What is still to come is not history; a
- * follow-up closed before its date sits with what happened today.
+ * follow-up sits on the day it was closed or, when nobody kept it, on the day it
+ * was planned for (today at the latest).
  *
  * Example: `patientHistory({ notes, forms, teeth, appointments, followUps, today })`.
  */
@@ -41,7 +42,11 @@ export function patientHistory<
 	Form extends { date: IsoDate; status: string },
 	Teeth extends { date: IsoDate },
 	Appointment extends { id: string; date: IsoDate },
-	FollowUp extends { dueDate: IsoDate | null; status: string },
+	FollowUp extends {
+		dueDate: IsoDate | null;
+		closedOn: IsoDate | null;
+		status: string;
+	},
 >({
 	notes,
 	forms,
@@ -93,7 +98,7 @@ export function patientHistory<
 			.filter(({ status }) => status === "attended" || status === "dropped")
 			.map((followUp) => ({
 				of: "followUp" as const,
-				date: followUp.dueDate,
+				date: followUp.closedOn ?? followUp.dueDate,
 				kinds: ["followUp"] as const,
 				followUp,
 			})),

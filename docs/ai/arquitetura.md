@@ -97,7 +97,8 @@ que já existem:
   `domain/dates.ts` (`FIRST_YEAR`, `LAST_YEAR`, `FIRST_MONTH`, `LAST_MONTH`,
   `isKnownYear`); seletores e esquemas derivam dali.
 
-Retornos: `domain/follow-up.ts` (urgência, grupos, rótulos, datas dos atalhos),
+Retornos: `domain/follow-up.ts` (urgência, grupos, rótulos, datas dos atalhos, o dia do
+encerramento em `closedOnAfter` e a linha da data em `dueLine`),
 `domain/whatsapp.ts` (endereço `wa.me`) e `use-cases/follow-ups.ts`. Despesas (fase
 11): `domain/expense.ts`, `domain/expense-series.ts`, `domain/chart-of-accounts.ts`,
 `use-cases/expenses.ts`, `use-cases/expense-series.ts`, `use-cases/expense-categories.ts`.
@@ -157,7 +158,10 @@ Desde as fases 5 a 7:
 | Componente | Para quê |
 |---|---|
 | `useFollowUpDialogs`, `FollowUpList`, `FollowUpDialog` | listar retornos com as ações (agendado, compareceu, desistiu, editar, excluir, WhatsApp) em qualquer tela; o hook cuida de estado, recarga e toast, como o de recebimentos |
-| `FollowUpStatusBadge`, `dueLine` | selo da situação do retorno e a linha "Previsto para … · em N dias" |
+| `FollowUpStatusBadge` | selo da situação do retorno; "Não agendado" (âmbar forte) pesa mais que "Agendado" |
+| `StatusButton` (`follow-up-list.tsx`) | botão de um toque da situação ("Agendado", "Compareceu", "Desistiu"), também em "Próximos atendimentos" |
+| `useDoneFollowUps`, `loadBoard` (`retornos/-done-follow-ups.ts`) | os concluídos da tela de Retornos: busca por nome no servidor e "Mostrar mais" (ver "Concluídos dos retornos") |
+| `homeHintLooks` (`upcoming-list.tsx`) | quais linhas de uma lista do Início ganham a linha que distingue homônimos, no celular (3 linhas) e no computador (5) |
 | `OverdueFollowUpsBadge` | número de retornos atrasados no menu; recebe a contagem que veio com a casca da clínica (ver "Dados de toda tela") |
 | `useQuickStatus` (`follow-up-quick-status.ts`) | mudança de situação do retorno com um toque: uma linha por vez em espera, gravação com `version`, "Desfazer" no aviso |
 | `useSaved` (`use-saved.ts`) + `elsewhere` (`saved-elsewhere.ts`) | recarrega e avisa depois de gravar; quando o registro foi para um mês que a tela não mostra, o aviso diz o mês e oferece "Ver o mês" |
@@ -896,7 +900,8 @@ tela anterior quando ela é o destino, em vez de empilhar outra.
 
 `lib/entry-memory.ts` guarda, por entrada do histórico (as 50 últimas), o que não pode ir
 para o endereço: quantas linhas a lista mostrava, o filtro por nome, o painel "Filtros", a
-busca de pacientes e os grupos abertos do fluxo de caixa. É uma variável da página: some ao recarregar e em
+busca de pacientes, a busca e as páginas dos retornos concluídos e os grupos abertos do
+fluxo de caixa. É uma variável da página: some ao recarregar e em
 "Sair" e na tela de entrada (`forgetEntries`), e não existe no servidor. **Nome de paciente nunca vai para a URL,
 `history.state`, `sessionStorage` ou `localStorage`.** As listas nascem já com as linhas
 que tinham, para o roteador devolver a rolagem; em Pacientes, o loader pede de novo a
@@ -1015,6 +1020,17 @@ acessibilidade.
   o cursor só viaja com ela, "Mostrar mais" espera enquanto uma busca está a
   caminho, e uma página que chega depois de uma busca mais nova é descartada
   (`appendPage`).
+- **Concluídos dos retornos** (fase 15.5): `listDoneFollowUps`, 50 por vez, também por
+  chave. O cursor leva `closedOn`, `changedAt` e `id` do último recebido, e a ordem é a de
+  `CLOSED_ORDER` (com data primeiro, da mais nova à mais antiga; depois os sem data, pelo
+  alterado por último). A ordem dos nulos é pedida com `asc(isNull(...))`, porque SQLite e
+  PostgreSQL divergem no padrão. A busca por nome é um POST (`findDoneFollowUps`), 300 ms
+  depois da última tecla; as outras abas já estão inteiras na tela e são filtradas ali.
+  Enquanto a resposta não vem, a contagem da aba é "…". O loader (`loadBoard`) só repete a
+  busca ou as páginas a mais quando havia alguma; sem busca, parte da primeira página que
+  já vem no quadro. Trocar de aba usa `ignoreBlocker`, só nesta tela: os diálogos ficam
+  montados, e a guarda de formulário recusaria a troca que esperava os 300 ms. `lib/more-pages.ts` (`grownTo`) pede de
+  novo as páginas que a lista mostrava, aqui e em Pacientes.
 - **Nada cortado.** O quadro corta o que passa dele, então cada tabela só aparece
   a partir da largura em que suas colunas cabem com os dados mais largos: nomes e
   textos quebram linha, datas com complemento ficam em duas linhas (nascimento e
@@ -1182,7 +1198,8 @@ não vê: foco depois de diálogos, o link de pular, as setas da busca e a prév
   papel de parede (`--wallpaper`, SVG em data URI). `:root` é também Lavanda. Cores que
   não mudam com o tema ficam em `:root` à parte: `--destructive`, a situação do
   atendimento (`--status-open|partial|paid` e `-foreground`), o retorno agendado
-  (`--status-scheduled`, pêssego), o registro inativo (`--status-inactive`, cinza sem
+  (`--status-scheduled`, pêssego claro) e o não agendado (`--status-unscheduled`, âmbar
+  forte, para chamar mais atenção que o agendado sem o vermelho de atrasado), o registro inativo (`--status-inactive`, cinza sem
   matiz) e a urgência do retorno (`--urgency-overdue|upcoming|done`; "sem data" usa
   `--muted-foreground`). Telas usam essas classes (`bg-status-paid
   text-status-paid-foreground`, `text-urgency-overdue`), nunca paleta crua, e nenhum

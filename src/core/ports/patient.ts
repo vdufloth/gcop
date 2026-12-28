@@ -63,6 +63,9 @@ export interface PatientSearch {
 	after?: { searchName: string; id: string };
 }
 
+/** What tells a patient from another of the same name (`patientHint`). */
+export type PatientIdentity = Pick<Patient, "id" | "guardianName" | "birthDate">;
+
 /** What still points to a patient. */
 export interface PatientLinks {
 	appointments: number;
@@ -102,6 +105,11 @@ export interface PatientRepository {
 		clinicId: string,
 		patientId: string,
 	): Promise<{ searchName: string; id: string } | null>;
+	/** What tells each of these patients from another of the same name, in one query. */
+	identitiesOf(
+		clinicId: string,
+		patientIds: readonly string[],
+	): Promise<PatientIdentity[]>;
 	/** Patients whose normalized name is exactly `searchName`. */
 	findBySearchName(clinicId: string, searchName: string): Promise<Patient[]>;
 	insert(clinicId: string, patient: PatientRecord): Promise<void>;

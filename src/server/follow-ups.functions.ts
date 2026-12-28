@@ -2,8 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import {
 	type CreateFollowUpInput,
 	createFollowUp,
+	type DoneFollowUpsInput,
 	deleteFollowUp,
 	type FollowUpIdInput,
+	listDoneFollowUps,
 	listFollowUps,
 	listPatientFollowUps,
 	type PatientFollowUpsInput,
@@ -20,6 +22,17 @@ export const getFollowUps = createServerFn({ method: "GET" })
 	.validator(clinicOnly)
 	.handler(async ({ context: { clinicContext: context } }) => {
 		return listFollowUps(repositories(), context);
+	});
+
+/**
+ * A page of the closed follow-ups. POST, so the name being searched travels in
+ * the body and never in an address.
+ */
+export const findDoneFollowUps = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicRequest<DoneFollowUpsInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) => {
+		return listDoneFollowUps(repositories(), context, data.input);
 	});
 
 export const getPatientFollowUps = createServerFn({ method: "GET" })

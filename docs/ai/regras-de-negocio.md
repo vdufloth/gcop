@@ -390,6 +390,10 @@ antes da migração. `verifyExpenseMigration` (`mise run expenses:verify -- --cl
   Ordem: data, depois nome.
 - Paciente desativado com retorno ou atendimento nesse prazo continua na lista, com
   "Inativo" (`patientActive`).
+- **Homônimos no Início** (`haveHomonym`): nomes iguais sem contar acento nem maiúscula,
+  entre as linhas à vista de uma mesma lista, ganham `patientHint` (responsável, senão
+  nascimento). Só conta quando são pacientes diferentes: o mesmo em duas
+  linhas não ganha nada.
 - **Cobranças em aberto** (`chargeTotals`): saldos dos atendimentos de qualquer mês,
   inclusive futuros, mais as outras receitas a receber. Início e "Em aberto" usam esta
   mesma função.
@@ -411,8 +415,14 @@ marcada com o responsável.
 - **Próximo**: aberto e data de hoje até hoje + antecedência de alerta da clínica
   (`followUpAlertDays`, padrão 15 dias), inclusive.
 - **Mais adiante**: aberto e data depois dessa janela.
-- **Concluído**: Compareceu ou Desistiu; a data deixa de importar e não há contagem
-  de dias (`daysRemaining` é `null`).
+- **Concluído**: Compareceu ou Desistiu; a data prevista deixa de importar e não há
+  contagem de dias (`daysRemaining` é `null`).
+- **Dia do encerramento** (`closedOn`, `closedOnAfter`): o "hoje" da clínica quando a
+  situação passa a Compareceu ou Desistiu (também ao trocar uma pela outra e ao desativar o
+  paciente fechando os retornos); apagado ao reabrir ou em "Desfazer"; editar só as
+  observações não o muda. Os encerrados antes da fase 15.5 não têm esse dia, e nada o
+  inventa. Concluídos: os com dia primeiro, do mais novo ao mais antigo; depois os sem dia,
+  pelo alterado por último.
 - Dias restantes = data prevista − hoje; negativo quando atrasado (`daysRemaining`,
   texto em `dueText`).
 - As abas da tela e suas contagens saem de `listFollowUps` (`groupByUrgency` sobre os
@@ -627,8 +637,9 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
 - **Histórico do paciente** (`patientHistory`): anotações, fichas concluídas, marcações nos
   dentes (um item por dia, sem as anuladas), atendimentos
   e retornos encerrados, do mais novo ao mais antigo. Atendimento com anotação aparece uma
-  vez, com ela. Atendimento futuro não aparece; retorno encerrado antes da data prevista
-  fica junto dos de hoje; retorno sem data fica no fim. Doença contagiosa não é citada: a ficha
+  vez, com ela. Atendimento futuro não aparece; retorno encerrado
+  fica no dia em que foi encerrado; o antigo, sem esse dia, na data prevista (se ela ainda não
+  chegou, junto dos de hoje) ou no fim, sem data nenhuma. Doença contagiosa não é citada: a ficha
   entra só com o número de respostas que mudaram.
 - **Busca de paciente:** o termo é comparado com o nome do paciente e com o do
   responsável, na forma normalizada (`searchKey`: minúsculas, sem acentos), guardada

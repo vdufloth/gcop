@@ -486,6 +486,7 @@ export async function setPatientActive(
 		const closedFollowUps = await tx.followUps.closeOpenOf(clinicId, id, {
 			from: OPEN_FOLLOW_UP_STATUSES,
 			status: "dropped",
+			closedOn: context.today,
 		});
 		return { closedFollowUps };
 	});

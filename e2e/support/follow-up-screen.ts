@@ -51,10 +51,14 @@ export function tabOf(page: Page, label: FollowUpTabLabel): Locator {
 	return page.getByRole("tab", { name: new RegExp(`^${label}`) });
 }
 
-/** Shows a tab and waits until it is the selected one. */
+/**
+ * Shows a tab and waits until it is the selected one and has loaded: a dialog
+ * changed before that would hold the navigation back, at a speed no person has.
+ */
 export async function showTab(page: Page, label: FollowUpTabLabel): Promise<void> {
 	await tabOf(page, label).click();
 	await expect(tabOf(page, label)).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
 }
 
 /** The rows of the follow-up lists on screen (only the selected tab is rendered). */

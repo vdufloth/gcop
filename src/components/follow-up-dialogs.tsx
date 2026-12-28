@@ -3,6 +3,7 @@ import type { IsoDate } from "../core/domain/dates.ts";
 import {
 	DEFAULT_NEXT_VISIT_MONTHS,
 	dueDateAfter,
+	dueLine,
 	type FollowUpStatus,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
@@ -10,7 +11,7 @@ import { toast } from "../lib/toasts.ts";
 import { removeFollowUp } from "../server/follow-ups.functions.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { FollowUpDialog, type FollowUpTarget } from "./follow-up-dialog.tsx";
-import { dueLine, type FollowUpActions } from "./follow-up-list.tsx";
+import type { FollowUpActions } from "./follow-up-list.tsx";
 import { useQuickStatus } from "./follow-up-quick-status.ts";
 import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { useClinicOptions } from "./use-clinic.ts";

@@ -3,7 +3,7 @@ import { MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatDate } from "../core/domain/dates.ts";
 import {
-	dueText,
+	dueLine,
 	FOLLOW_UP_STATUS_LABELS,
 	type FollowUpStatus,
 	isOpen,
@@ -23,17 +23,6 @@ export interface FollowUpActions {
 }
 
 /**
- * When a follow-up is due and how far that is: "Previsto para 20/03/2027 · em
- * 5 dias". Closed ones keep the date without the day count.
- */
-export function dueLine(followUp: FollowUpView): string {
-	if (followUp.dueDate === null) return "Sem data prevista";
-	const planned = `Previsto para ${formatDate(followUp.dueDate)}`;
-	if (followUp.daysRemaining === null) return planned;
-	return `${planned} · ${dueText(followUp.daysRemaining)}`;
-}
-
-/**
  * The colour of the due line, by urgency (the same in every theme,
  * styles.css): overdue in red, upcoming in amber, no date in grey, done in
  * green; "later" in the text colour. The words say it too: colour is never
@@ -46,6 +35,14 @@ export const URGENCY_TEXT: Record<FollowUpView["urgency"], string> = {
 	done: "text-urgency-done",
 	later: "",
 };
+
+/** The colour of a follow-up's due line: green is for who came, not for who gave up. */
+function dueLook({
+	status,
+	urgency,
+}: Pick<FollowUpView, "status" | "urgency">): string {
+	return status === "dropped" ? "text-muted-foreground" : URGENCY_TEXT[urgency];
+}
 
 /**
  * Follow-ups with their patient, the appointment they came from, the due date
@@ -77,15 +74,21 @@ export function FollowUpList({
 					{...recordMark(followUp.id)}
 					className="flex flex-col gap-2 px-4 py-3"
 				>
-					<div className="flex items-start justify-between gap-2">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<div className="flex items-start justify-between gap-2">
+							<FollowUpTitle
+								clinic={clinic}
+								followUp={followUp}
+								hidePatient={hidePatient}
+								pending={actions?.pendingIds.has(followUp.id) ?? false}
+							/>
+							{actions ? <RecordButtons followUp={followUp} actions={actions} /> : null}
+						</div>
 						<FollowUpText
 							clinic={clinic}
 							followUp={followUp}
 							hidePatient={hidePatient}
 						/>
-						<span className="shrink-0">
-							<FollowUpStatusBadge status={followUp.status} />
-						</span>
 					</div>
 					<FollowUpButtons followUp={followUp} actions={actions} />
 				</li>
@@ -94,6 +97,78 @@ export function FollowUpList({
 	);
 }
 
+/** Whose it is and its status; the badge goes under a long name on a phone. */
+function FollowUpTitle({
+	clinic,
+	followUp,
+	hidePatient,
+	pending,
+}: {
+	clinic: string;
+	followUp: FollowUpView;
+	hidePatient: boolean;
+	pending: boolean;
+}) {
+	return (
+		<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+			{hidePatient ? null : (
+				<>
+					<Link
+						to="/$clinic/pacientes/$patientId"
+						params={{ clinic, patientId: followUp.patientId }}
+						preload={false}
+						className="min-w-0 font-medium wrap-anywhere underline-offset-4 hover:underline"
+					>
+						{followUp.patientName}
+					</Link>
+					<InactiveBadge active={followUp.patientActive} />
+				</>
+			)}
+			<FollowUpStatusBadge status={followUp.status} />
+			{pending ? (
+				<span role="status" className="text-sm text-muted-foreground">
+					Salvando…
+				</span>
+			) : null}
+		</div>
+	);
+}
+
+/** Edit and delete, in the corner of the row: away from what is used every day. */
+function RecordButtons({
+	followUp,
+	actions,
+}: {
+	followUp: FollowUpView;
+	actions: FollowUpActions;
+}) {
+	const label = followUpLabel(followUp);
+	return (
+		// Taller than the line of the name: the margins keep the row as it was.
+		<span className="-my-2 -mr-2 flex shrink-0">
+			<Button
+				variant="ghost"
+				size="icon"
+				className="size-10"
+				aria-label={`Editar ${label}`}
+				onClick={() => actions.edit(followUp)}
+			>
+				<Pencil aria-hidden="true" />
+			</Button>
+			<Button
+				variant="ghost"
+				size="icon"
+				className="size-10"
+				aria-label={`Excluir ${label}`}
+				onClick={() => actions.remove(followUp)}
+			>
+				<Trash2 aria-hidden="true" />
+			</Button>
+		</span>
+	);
+}
+
+/** The lines under the title, each with the whole width of the row. */
 function FollowUpText({
 	clinic,
 	followUp,
@@ -104,31 +179,18 @@ function FollowUpText({
 	hidePatient: boolean;
 }) {
 	return (
-		<div className="flex min-w-0 flex-col gap-0.5">
-			{hidePatient ? null : (
-				<span className="flex flex-wrap items-center gap-x-2">
-					<Link
-						to="/$clinic/pacientes/$patientId"
-						params={{ clinic, patientId: followUp.patientId }}
-						preload={false}
-						className="min-w-0 font-medium wrap-anywhere underline-offset-4 hover:underline"
-					>
-						{followUp.patientName}
-					</Link>
-					<InactiveBadge active={followUp.patientActive} />
-				</span>
-			)}
+		<>
 			{hidePatient || !followUp.patientHint ? null : (
 				<span className="text-sm break-words text-muted-foreground">
 					{followUp.patientHint}
 				</span>
 			)}
-			<span className={`text-sm break-words ${URGENCY_TEXT[followUp.urgency]}`}>
+			<span className={`text-sm break-words ${dueLook(followUp)}`}>
 				{dueLine(followUp)}
 			</span>
 			<FollowUpOriginLine clinic={clinic} followUp={followUp} />
 			{followUp.notes ? <FollowUpNotes notes={followUp.notes} /> : null}
-		</div>
+		</>
 	);
 }
 
@@ -208,6 +270,40 @@ export function followUpLabel(
 	return `retorno de ${followUp.patientName}${hint}`;
 }
 
+/** One tap to a status; it waits, without losing the focus, while the row is saving. */
+export function StatusButton({
+	followUp,
+	status,
+	actions,
+	label,
+}: {
+	followUp: FollowUpView;
+	status: FollowUpStatus;
+	actions: Pick<FollowUpActions, "setStatus" | "pendingIds">;
+	/** The accessible name, where the row does not tell whose button it is. */
+	label?: string;
+}) {
+	const pending = actions.pendingIds.has(followUp.id);
+	return (
+		<Button
+			variant="outline"
+			className="h-10 aria-disabled:opacity-50"
+			// Not `disabled`: it would drop the focus, which is on it.
+			aria-disabled={pending}
+			aria-label={label}
+			onClick={() => {
+				if (!pending) actions.setStatus(followUp, status);
+			}}
+		>
+			{FOLLOW_UP_STATUS_LABELS[status]}
+		</Button>
+	);
+}
+
+/** Two by two on a phone, where an odd one takes the whole line; in a row from `sm` on. */
+const BUTTONS =
+	"grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>:last-child:nth-child(odd)]:col-span-2";
+
 function FollowUpButtons({
 	followUp,
 	actions,
@@ -215,32 +311,20 @@ function FollowUpButtons({
 	followUp: FollowUpView;
 	actions: FollowUpActions | undefined;
 }) {
-	const label = followUpLabel(followUp);
-	if (!actions && !followUp.whatsAppUrl) return null;
-	const pending = actions?.pendingIds.has(followUp.id) ?? false;
+	const statuses = actions ? quickStatuses(followUp.status) : [];
+	if (statuses.length === 0 && !followUp.whatsAppUrl) return null;
 	return (
-		<div className="flex flex-wrap items-center gap-2" aria-busy={pending}>
+		<div className={BUTTONS} aria-busy={actions?.pendingIds.has(followUp.id) ?? false}>
 			{actions
-				? quickStatuses(followUp.status).map((status) => (
-						<Button
+				? statuses.map((status) => (
+						<StatusButton
 							key={status}
-							variant="outline"
-							className="h-10 aria-disabled:opacity-50"
-							// Not `disabled`: it would drop the focus, which is on it.
-							aria-disabled={pending}
-							onClick={() => {
-								if (!pending) actions.setStatus(followUp, status);
-							}}
-						>
-							{FOLLOW_UP_STATUS_LABELS[status]}
-						</Button>
+							followUp={followUp}
+							status={status}
+							actions={actions}
+						/>
 					))
 				: null}
-			{pending ? (
-				<span role="status" className="text-sm text-muted-foreground">
-					Salvando…
-				</span>
-			) : null}
 			{followUp.whatsAppUrl ? (
 				<Button variant="outline" className="h-10" asChild>
 					<a href={followUp.whatsAppUrl} target="_blank" rel="noopener noreferrer">
@@ -248,28 +332,6 @@ function FollowUpButtons({
 						WhatsApp
 					</a>
 				</Button>
-			) : null}
-			{actions ? (
-				<span className="ml-auto flex">
-					<Button
-						variant="ghost"
-						size="icon"
-						className="size-10"
-						aria-label={`Editar ${label}`}
-						onClick={() => actions.edit(followUp)}
-					>
-						<Pencil aria-hidden="true" />
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="size-10"
-						aria-label={`Excluir ${label}`}
-						onClick={() => actions.remove(followUp)}
-					>
-						<Trash2 aria-hidden="true" />
-					</Button>
-				</span>
 			) : null}
 		</div>
 	);

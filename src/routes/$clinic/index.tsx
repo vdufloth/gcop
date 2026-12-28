@@ -130,7 +130,7 @@ function kpisOf(
 					params={{ clinic }}
 					className={className}
 				>
-					Próximos atendimentos
+					Próximos<span className="@max-[10rem]:sr-only"> atendimentos</span>
 				</Link>
 			),
 		},
@@ -145,7 +145,7 @@ function kpisOf(
 					params={{ clinic }}
 					className={className}
 				>
-					Cobranças em aberto
+					Cobranças<span className="@max-[9.2rem]:sr-only"> em aberto</span>
 				</Link>
 			),
 		},

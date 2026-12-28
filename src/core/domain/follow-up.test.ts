@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	closedOnAfter,
 	daysRemaining,
 	dueDateAfter,
+	dueLine,
 	dueText,
 	type FollowUp,
 	followUpPanel,
@@ -138,5 +140,59 @@ describe("openUrgency", () => {
 		expect(openUrgency("2027-03-15", "2027-03-15", 15)).toBe("upcoming");
 		expect(openUrgency("2027-03-30", "2027-03-15", 15)).toBe("upcoming");
 		expect(openUrgency("2027-03-31", "2027-03-15", 15)).toBe("later");
+	});
+});
+
+describe("closedOnAfter", () => {
+	const open = { status: "scheduled", closedOn: null } as const;
+	const old = { status: "attended", closedOn: null } as const;
+	const closed = { status: "attended", closedOn: "2027-03-01" } as const;
+
+	it("is today when the follow-up is closed, either way", () => {
+		expect(closedOnAfter(open, "attended", today)).toBe(today);
+		expect(closedOnAfter(open, "dropped", today)).toBe(today);
+	});
+
+	it("is none while open and once reopened", () => {
+		expect(closedOnAfter(open, "unscheduled", today)).toBeNull();
+		expect(closedOnAfter(closed, "scheduled", today)).toBeNull();
+	});
+
+	it("stays as it was while the status does, and is not made up for an old one", () => {
+		expect(closedOnAfter(closed, "attended", today)).toBe("2027-03-01");
+		expect(closedOnAfter(old, "attended", today)).toBeNull();
+	});
+
+	it("is today when it changes how it was closed", () => {
+		expect(closedOnAfter(closed, "dropped", today)).toBe(today);
+		expect(closedOnAfter(old, "dropped", today)).toBe(today);
+	});
+});
+
+describe("dueLine", () => {
+	const line = (followUp: Partial<Parameters<typeof dueLine>[0]>) =>
+		dueLine({
+			status: "unscheduled",
+			dueDate: "2027-03-20",
+			closedOn: null,
+			daysRemaining: null,
+			...followUp,
+		});
+
+	it("says when an open one is due", () => {
+		expect(line({ daysRemaining: 5 })).toBe("Previsto para 20/03/2027 · em 5 dias");
+		expect(line({ dueDate: null })).toBe("Sem data prevista");
+	});
+
+	it("says the day a closed one was closed, in the words of its status", () => {
+		const closedOn = "2027-03-15";
+		expect(line({ status: "attended", closedOn })).toBe("Compareceu em 15/03/2027");
+		expect(line({ status: "dropped", closedOn, dueDate: null })).toBe(
+			"Desistiu em 15/03/2027",
+		);
+	});
+
+	it("does not make up a day for one closed before it was kept", () => {
+		expect(line({ status: "attended" })).toBe("Previsto para 20/03/2027");
 	});
 });

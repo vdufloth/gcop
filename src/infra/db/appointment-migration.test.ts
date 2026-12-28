@@ -76,7 +76,8 @@ describe("migration of entries to appointments", () => {
 		expect(linked.every((rows) => rows.length > 0)).toBe(true);
 		runMigrations(db);
 		expect(all(db, "appointments")).toEqual(appointments);
-		expect(LINKED.map((table) => all(db, table))).toEqual(linked);
+		// Later migrations may add columns (`follow_ups.closed_on`).
+		expect(LINKED.map((table) => all(db, table))).toMatchObject(linked);
 	});
 
 	it("keeps the keys and the checks", () => {

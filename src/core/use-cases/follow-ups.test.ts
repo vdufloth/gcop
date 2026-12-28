@@ -13,9 +13,9 @@ import {
 	type CreateFollowUpInput,
 	countOverdueFollowUps,
 	createFollowUp,
-	DONE_FOLLOW_UPS_SHOWN,
+	DONE_FOLLOW_UPS_PAGE,
 	deleteFollowUp,
-	listAppointmentFollowUps,
+	listDoneFollowUps,
 	listFollowUps,
 	listPatientFollowUps,
 	updateFollowUp,
@@ -58,6 +58,7 @@ describe("createFollowUp", () => {
 			appointmentId: null,
 			dueDate: null,
 			status: "unscheduled",
+			closedOn: null,
 			notes: "Reavaliar selante",
 			version: 1,
 		});
@@ -222,6 +223,48 @@ describe("updateFollowUp", () => {
 	});
 });
 
+describe("the day a follow-up was closed", () => {
+	const change = async (id: string, status: string, on = context, more = {}) => {
+		const version = (await stored(id))?.version;
+		const input = { id, version, dueDate: "2027-03-20", status, notes: null, ...more };
+		await updateFollowUp(app.repos, on, input);
+		return (await stored(id))?.closedOn;
+	};
+	/** The clinic's context at another instant. */
+	const at = (now: string) =>
+		resolveClinicContext(app.repos, {
+			clinicSlug: "exemplo",
+			userId: "user-1",
+			now: new Date(now),
+		});
+
+	it("is kept when the patient attended or gave up, and gone once reopened", async () => {
+		const id = await plan({ dueDate: "2027-03-20" });
+		expect(await change(id, "scheduled")).toBeNull();
+		expect(await change(id, "attended")).toBe("2027-03-15");
+		expect(await change(id, "scheduled")).toBeNull();
+		expect(await change(id, "dropped")).toBe("2027-03-15");
+	});
+
+	it("is the clinic's day, not the server's", async () => {
+		const id = await plan({ dueDate: "2027-03-20" });
+		// 23:30 of 15/03 in São Paulo.
+		expect(await change(id, "attended", await at("2027-03-16T02:30:00Z"))).toBe(
+			"2027-03-15",
+		);
+	});
+
+	it("does not move when only the notes are edited later", async () => {
+		const id = await plan({ dueDate: "2027-03-20" });
+		await change(id, "attended");
+		const later = await at("2027-04-20T15:00:00Z");
+		expect(await change(id, "attended", later, { notes: "Voltou bem." })).toBe(
+			"2027-03-15",
+		);
+		expect(await change(id, "dropped", later)).toBe("2027-04-20");
+	});
+});
+
 describe("deleteFollowUp", () => {
 	it("removes it, and frees the appointment and the patient to be deleted", async () => {
 		const patientId = await seedPatient(app, context, "Paciente Dois");
@@ -290,25 +333,16 @@ describe("listFollowUps", () => {
 		expect(board.later.map((item) => item.daysRemaining)).toEqual([16]);
 		expect(board.undated.map((item) => item.daysRemaining)).toEqual([null]);
 		// Closed ones leave the day count, even with a date in the past.
-		expect(board.done.map((item) => [item.urgency, item.daysRemaining])).toEqual([
+		expect(
+			board.done.followUps.map((item) => [item.urgency, item.daysRemaining]),
+		).toEqual([
 			["done", null],
 			["done", null],
 		]);
-		expect(board.done.map((item) => item.status).sort()).toEqual([
+		expect(board.done.followUps.map((item) => item.status).sort()).toEqual([
 			"attended",
 			"dropped",
 		]);
-	});
-
-	it("lists the latest 100 closed ones and counts them all", async () => {
-		const closed = { status: "attended", dueDate: null, notes: null, version: 1 };
-		for (let index = 0; index < DONE_FOLLOW_UPS_SHOWN + 1; index += 1) {
-			await updateFollowUp(app.repos, context, { ...closed, id: await plan() });
-		}
-		const board = await listFollowUps(app.repos, context);
-		expect(DONE_FOLLOW_UPS_SHOWN).toBe(100);
-		expect(board.done).toHaveLength(DONE_FOLLOW_UPS_SHOWN);
-		expect(board.counts.done).toBe(DONE_FOLLOW_UPS_SHOWN + 1);
 	});
 
 	it("follows the clinic's alert window", async () => {
@@ -393,10 +427,110 @@ describe("listFollowUps", () => {
 			patientId: mine.patientId,
 		});
 		expect(ofPatient.map((item) => item.id).sort()).toEqual([first, second].sort());
-		const ofAppointment = await listAppointmentFollowUps(app.repos, context, {
-			appointmentId,
+		const { followUps } = await getAppointment(app.repos, context, {
+			id: appointmentId,
 		});
-		expect(ofAppointment.map((item) => item.id)).toEqual([second]);
+		expect(followUps.map((item) => item.id)).toEqual([second]);
+	});
+});
+
+describe("listDoneFollowUps", () => {
+	/** A closed follow-up; `closedOn` null is one of before the day was kept. */
+	async function close(closedOn: string | null, patientId = mine.patientId) {
+		const id = await plan({ patientId });
+		const changes = {
+			dueDate: null,
+			status: "attended",
+			closedOn,
+			notes: null,
+		} as const;
+		await app.repos.followUps.update(context.clinic.id, id, changes, 1);
+		return id;
+	}
+
+	/** Every page, one after the other, as ids. */
+	async function pages(query = ""): Promise<string[][]> {
+		const found: string[][] = [];
+		let after: unknown;
+		do {
+			const page = await listDoneFollowUps(app.repos, context, { query, after });
+			found.push(page.followUps.map(({ id }) => id));
+			after = page.nextCursor;
+		} while (after !== null);
+		return found;
+	}
+
+	it("lists the last closed first, then the undated ones by their last change", async () => {
+		const pause = () => new Promise((resolve) => setTimeout(resolve, 2));
+		const oldest = await close(null);
+		await pause();
+		const middle = await close("2027-01-10");
+		const old = await close(null);
+		await pause();
+		const newest = await close("2027-03-01");
+		await pause();
+		const sameDay = await close("2027-03-01");
+		await plan();
+		expect(await pages()).toEqual([[sameDay, newest, middle, old, oldest]]);
+	});
+
+	it("goes on from the cursor over both kinds, without repeating nor missing", async () => {
+		const all: string[] = [];
+		for (let index = 0; index < DONE_FOLLOW_UPS_PAGE + 5; index += 1) {
+			all.push(await close(index % 2 === 0 ? "2027-03-01" : null));
+		}
+		for (let index = 0; index < DONE_FOLLOW_UPS_PAGE; index += 1) {
+			all.push(await close(null));
+		}
+		const found = await pages();
+		expect(found.map((page) => page.length)).toEqual([
+			DONE_FOLLOW_UPS_PAGE,
+			DONE_FOLLOW_UPS_PAGE,
+			5,
+		]);
+		expect(new Set(found.flat())).toEqual(new Set(all));
+		const board = await listFollowUps(app.repos, context);
+		expect(board.done.followUps.map(({ id }) => id)).toEqual(found[0]);
+		expect(board.counts.done).toBe(all.length);
+	});
+
+	it("goes on when the last one of the page was deleted meanwhile", async () => {
+		const ids: string[] = [];
+		for (let index = 0; index < DONE_FOLLOW_UPS_PAGE + 1; index += 1) {
+			ids.push(await close(`2027-02-${String((index % 28) + 1).padStart(2, "0")}`));
+		}
+		const first = await listDoneFollowUps(app.repos, context, {});
+		await deleteFollowUp(app.repos, context, { id: first.nextCursor?.id });
+		const next = await listDoneFollowUps(app.repos, context, {
+			after: first.nextCursor,
+		});
+		const seen = [...first.followUps, ...next.followUps].map(({ id }) => id);
+		expect(new Set(seen)).toEqual(new Set(ids));
+	});
+
+	it("finds a name past the first page, without case or accents, and counts it", async () => {
+		const agata = await seedPatient(app, context, "Ágata Exemplo");
+		const hers = await close(null, agata);
+		for (let index = 0; index < DONE_FOLLOW_UPS_PAGE; index += 1) {
+			await close("2027-03-01");
+		}
+		expect((await pages())[0]).not.toContain(hers);
+		const found = await listDoneFollowUps(app.repos, context, { query: " AGATA" });
+		expect(found).toMatchObject({ total: 1, nextCursor: null });
+		expect(found.followUps.map(({ id }) => id)).toEqual([hers]);
+	});
+
+	it("refuses a page that is none", async () => {
+		for (const after of ["x", { closedOn: "ontem", changedAt: 1, id: newId() }]) {
+			await expect(listDoneFollowUps(app.repos, context, { after })).rejects.toThrow();
+		}
+	});
+
+	it("never finds another clinic's", async () => {
+		await close("2027-03-01");
+		expect(
+			await listDoneFollowUps(app.repos, other, { query: "paciente" }),
+		).toMatchObject({ total: 0, followUps: [] });
 	});
 });
 
@@ -417,9 +551,6 @@ describe("tenant isolation", () => {
 		expect(Object.values(board.counts)).toEqual([0, 0, 0, 0, 0]);
 		await expect(
 			listPatientFollowUps(app.repos, other, { patientId: mine.patientId }),
-		).rejects.toMatchObject({ code: "not_found" });
-		await expect(
-			listAppointmentFollowUps(app.repos, other, { appointmentId }),
 		).rejects.toMatchObject({ code: "not_found" });
 	});
 

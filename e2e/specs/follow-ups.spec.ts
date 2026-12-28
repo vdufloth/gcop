@@ -277,8 +277,9 @@ test("“Compareceu” offers the next follow-up six months ahead, with the 3, 4
 	await expect(
 		rowsOf(page, name).getByText("Compareceu", { exact: true }),
 	).toBeVisible();
-	// Closed: the date stays, the day count goes.
-	await expect(rowsOf(page, name)).not.toContainText("atrasado");
+	// Closed: the day it was closed, instead of the one it was planned for.
+	await expect(rowsOf(page, name)).toContainText("Compareceu em 15/03/2027");
+	await expect(rowsOf(page, name)).not.toContainText("Previsto para");
 });
 
 test("“Agora não” plans nothing, and “Desfazer” reopens the follow-up", async ({
@@ -321,6 +322,7 @@ test("“Desistiu” closes without an offer, and the edit dialog reopens it", a
 
 	await showTab(page, "Concluídos");
 	await expect(row.getByText("Desistiu", { exact: true })).toBeVisible();
+	await expect(row).toContainText("Desistiu em 15/03/2027");
 	await expect(row.getByRole("button", { name: "Compareceu" })).toHaveCount(0);
 	await page.getByRole("button", { name: `Editar retorno de ${name}` }).click();
 	const dialog = followUpDialog(page, "Editar retorno");
@@ -337,6 +339,7 @@ test("“Desistiu” closes without an offer, and the edit dialog reopens it", a
 	await expect(rowsOf(page, name)).toHaveCount(0);
 	await showTab(page, "Próximos");
 	await expect(row).toContainText("Pediu para remarcar.");
+	await expect(row).toContainText("Previsto para 20/03/2027 · em 5 dias");
 	await expect(row.getByRole("button", { name: "Desistiu" })).toBeVisible();
 });
 

@@ -14,11 +14,16 @@ export interface NewFollowUp {
 
 /** A follow-up as stored. `version` starts at 1 and grows by one on every edit. */
 export interface FollowUpRecord extends NewFollowUp {
+	/** The day it was closed; null while open or when nobody kept it. */
+	closedOn: IsoDate | null;
 	version: number;
 }
 
 /** What an edit may change; a follow-up never moves to another patient or appointment. */
-export type FollowUpChanges = Pick<NewFollowUp, "dueDate" | "status" | "notes">;
+export type FollowUpChanges = Pick<
+	FollowUpRecord,
+	"dueDate" | "status" | "closedOn" | "notes"
+>;
 
 /** The appointment a follow-up came from, as far as the lists show it. */
 export interface FollowUpOrigin {
@@ -39,6 +44,14 @@ export interface FollowUpListItem extends FollowUpRecord {
 	origin: FollowUpOrigin | null;
 }
 
+/** A closed follow-up's place in the "closed" order: the next page comes after it. */
+export interface ClosedFollowUpPlace {
+	closedOn: IsoDate | null;
+	/** When it was last changed, in milliseconds. */
+	changedAt: number;
+	id: string;
+}
+
 export interface FollowUpFilter {
 	/** Only follow-ups in one of these statuses. */
 	statuses?: readonly FollowUpStatus[];
@@ -48,16 +61,26 @@ export interface FollowUpFilter {
 	dueBefore?: IsoDate;
 	/** Only follow-ups due within [from, to], both inclusive. */
 	dueWithin?: { from: IsoDate; to: IsoDate };
+	/**
+	 * Part of the patient's name, already normalized with `searchKey`; empty or
+	 * absent matches everyone.
+	 */
+	nameTerm?: string;
 }
 
 export interface FollowUpListing extends FollowUpFilter {
 	/** At most this many follow-ups. */
 	limit?: number;
-	/**
-	 * "created": newest first; "changed": the most recently edited first; "due":
-	 * earliest due date first (ties: newest first), undated ones last.
-	 */
-	order: "created" | "changed" | "due";
+	/** "created": newest first; "due": earliest due date first (ties: newest first). */
+	order: "created" | "due";
+}
+
+export interface ClosedFollowUpListing extends Pick<FollowUpFilter, "nameTerm"> {
+	/** The statuses that count as closed. */
+	statuses: readonly FollowUpStatus[];
+	limit: number;
+	/** Only follow-ups after this place (keyset pagination). */
+	after?: ClosedFollowUpPlace;
 }
 
 /** The earliest due date among a patient's open follow-ups. */
@@ -75,6 +98,14 @@ export interface FollowUpRepository {
 	insert(clinicId: string, followUp: NewFollowUp): Promise<void>;
 	findById(clinicId: string, followUpId: string): Promise<FollowUpRecord | null>;
 	list(clinicId: string, listing: FollowUpListing): Promise<FollowUpListItem[]>;
+	/**
+	 * Closed follow-ups, the last closed first; then those without the day they
+	 * were closed on, the last changed first. Each with its place in that order.
+	 */
+	listClosed(
+		clinicId: string,
+		listing: ClosedFollowUpListing,
+	): Promise<{ followUp: FollowUpListItem; place: ClosedFollowUpPlace }[]>;
 	count(clinicId: string, filter: FollowUpFilter): Promise<number>;
 	/**
 	 * For each of the patients with an open follow-up (`statuses`), the earliest
@@ -97,12 +128,16 @@ export interface FollowUpRepository {
 	): Promise<boolean>;
 	/**
 	 * Moves every follow-up of the patient that is in one of `from` to `status`,
-	 * each to its next version, and answers how many there were.
+	 * closed on `closedOn`, each to its next version, and answers how many there were.
 	 */
 	closeOpenOf(
 		clinicId: string,
 		patientId: string,
-		change: { from: readonly FollowUpStatus[]; status: FollowUpStatus },
+		change: {
+			from: readonly FollowUpStatus[];
+			status: FollowUpStatus;
+			closedOn: IsoDate;
+		},
 	): Promise<number>;
 	delete(clinicId: string, followUpId: string): Promise<void>;
 }

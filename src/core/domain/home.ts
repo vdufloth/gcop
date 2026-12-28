@@ -1,7 +1,7 @@
 import { addDays, daysBetween, formatDate, type IsoDate, weekdayOf } from "./dates.ts";
 import type { FollowUpStatus } from "./follow-up.ts";
 import type { Cents } from "./money.ts";
-import { compareNames, counted } from "./text.ts";
+import { compareNames, counted, searchKey } from "./text.ts";
 
 /*
  * What the home screen puts together from different records: who comes in the
@@ -90,6 +90,27 @@ export function mergeUpcoming(visits: readonly UpcomingVisit[]): UpcomingVisit[]
 			a.date.localeCompare(b.date) ||
 			compareNames(a.patientName, b.patientName) ||
 			a.id.localeCompare(b.id),
+	);
+}
+
+/** Whose a row of a list is. */
+export interface NamedRow {
+	id: string;
+	name: string;
+}
+
+/**
+ * Which rows of a list have the name of somebody else in it, case and accents
+ * ignored: they need something more to be told apart. The same person twice
+ * does not.
+ *
+ * Example: `haveHomonym([{ id: "1", name: "Ágata" }, { id: "2", name: "agata" },
+ * { id: "3", name: "Bia" }, { id: "3", name: "Bia" }])` → `[true, true, false, false]`.
+ */
+export function haveHomonym(rows: readonly NamedRow[]): boolean[] {
+	const keys = rows.map(({ id, name }) => ({ id, key: searchKey(name) }));
+	return keys.map((row) =>
+		keys.some((other) => other.id !== row.id && other.key === row.key),
 	);
 }
 

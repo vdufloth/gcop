@@ -28,9 +28,15 @@ import {
 	HOME_INACTIVE_PATIENT,
 	HOME_PARTNER,
 } from "../support/home-data.ts";
+import {
+	LATE_CHARGE,
+	LONG_PARTNER,
+	TWIN_CHARGE,
+	TWINS,
+} from "../support/homonym-data.ts";
 import { registerRevenue } from "../support/revenue-screen.ts";
 import { figureOf, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
-import { brandClinic, DEFAULT_THEME } from "../support/theme-clinics.ts";
+import { brandClinic, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -280,6 +286,155 @@ test("the rows of the two lists line up side by side", async ({ page }) => {
 	const upcoming = await topsOf(UPCOMING);
 	expect(upcoming.length).toBeGreaterThan(1);
 	expect((await topsOf(CHARGES)).slice(0, upcoming.length)).toEqual(upcoming);
+});
+
+test.describe("narrow rows and homonyms", () => {
+	const HOMONYMS = `/${WORKSHOPS.homonyms.slug}`;
+	const widths = [360, 375, 390];
+
+	/** Every theme on this page, one after the other, with its fonts. */
+	async function inEachTheme(page: Page, check: (theme: string) => Promise<void>) {
+		for (const { id } of THEMES) {
+			await page.evaluate((theme) => {
+				document.documentElement.dataset.theme = theme;
+			}, id);
+			await page.evaluate(() => document.fonts.ready);
+			await check(id);
+		}
+	}
+
+	/** Whether the text of an element is all in one line. */
+	const linesOf = (text: Locator) =>
+		text.evaluate((node) => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			return new Set([...range.getClientRects()].map((box) => Math.round(box.top)))
+				.size;
+		});
+
+	test("an amount of thousands, how late it is and the button fit one line, in every theme @phone-only", async ({
+		page,
+	}) => {
+		for (const width of widths) {
+			await page.setViewportSize({ width, height: 844 });
+			await openScreen(page, HOMONYMS, "Início");
+			const row = rowsOf(page, CHARGES).first();
+			await inEachTheme(page, async (theme) => {
+				const at = `${theme} at ${width}`;
+				const amount = row.getByText(brl(LATE_CHARGE.amount), { exact: true });
+				const [text, button] = [
+					await amount.boundingBox(),
+					await row.getByRole("button", { name: /^Recebi/ }).boundingBox(),
+				];
+				if (!text || !button) throw new Error("The amount and the button must show.");
+				const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+				expect(Math.abs(middle(text) - middle(button)), at).toBeLessThanOrEqual(1);
+				expect(button.height, at).toBeGreaterThanOrEqual(44);
+				expect(await linesOf(row.getByText("Atrasada há 64 dias")), at).toBe(1);
+				const name = row.getByText(PAYER, { exact: true });
+				expect((await name.boundingBox())?.width ?? 0, at).toBeGreaterThan(120);
+			});
+		}
+	});
+
+	test("two rows of the same name say whose they are, and the others say nothing more @phone", async ({
+		page,
+	}) => {
+		await openScreen(page, HOMONYMS, "Início");
+		for (const title of [UPCOMING, CHARGES]) {
+			const rows = rowsOf(page, title);
+			for (const { name, hint } of TWINS) {
+				const row = rows.filter({ has: page.getByText(name, { exact: true }) });
+				await expect(row.getByText(hint, { exact: true })).toBeVisible();
+			}
+			await expect(rows.filter({ hasText: /Resp\.|Nasc\./ })).toHaveCount(TWINS.length);
+		}
+		await expect(
+			page.getByRole("button", {
+				name: `Receber ${brl(TWIN_CHARGE)} de ${TWINS[0].name} (${TWINS[0].hint})`,
+			}),
+		).toBeVisible();
+	});
+
+	test("the hint of a homonym is whole beside its status on a phone @phone-only", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 360, height: 844 });
+		await openScreen(page, HOMONYMS, "Início");
+		const hint = rowsOf(page, UPCOMING).getByText(TWINS[0].hint, { exact: true });
+		await inEachTheme(page, async (theme) => {
+			const isCut = await hint.evaluate((node) => node.scrollWidth > node.clientWidth);
+			expect(isCut, theme).toBe(false);
+		});
+	});
+
+	test("at 320 px the rows of homonyms say the day and what for, and widen nothing @phone-only", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 640 });
+		await openScreen(page, HOMONYMS, "Início");
+		const rows = rowsOf(page, UPCOMING);
+		await expect(rows.nth(1)).toContainText(LONG_PARTNER);
+		const lines = [
+			rows.first().getByText("Amanhã · Retorno", { exact: true }),
+			rows.nth(1).getByText("Quarta-feira · Limpeza", { exact: true }),
+		];
+		await inEachTheme(page, async (theme) => {
+			for (const line of lines) {
+				const [content, box] = await line.evaluate((node) => [
+					node.scrollWidth,
+					node.clientWidth,
+				]);
+				expect(box, theme).toBeGreaterThan(0);
+				expect(content, theme).toBeLessThanOrEqual(box ?? 0);
+			}
+			// Against the width asked for: the emulated phone widens its own window.
+			const page320 = await page.evaluate(() => document.documentElement.scrollWidth);
+			expect(page320, theme).toBeLessThanOrEqual(320);
+		});
+	});
+
+	test("the rows of homonyms keep the height of the others side by side", async ({
+		page,
+	}) => {
+		await openScreen(page, HOMONYMS, "Início");
+		await inEachTheme(page, async (theme) => {
+			const heights = await rowsOf(page, CHARGES).evaluateAll((rows) =>
+				rows.map((row) => row.getBoundingClientRect().height),
+			);
+			expect(new Set(heights).size, theme).toBe(1);
+		});
+	});
+
+	test("the four labels are one line each, level in their row, and so are the figures @phone-only", async ({
+		page,
+	}) => {
+		for (const width of [360, 390, 768, 1280]) {
+			await page.setViewportSize({ width, height: 844 });
+			await openScreen(page, HOMONYMS, "Início");
+			const figures = sectionOf(page, "Indicadores");
+			await inEachTheme(page, async (theme) => {
+				const at = `${theme} at ${width}`;
+				const labels = await figures.getByRole("link").all();
+				expect(labels).toHaveLength(4);
+				const tops: number[][] = [];
+				for (const label of labels) {
+					const box = await label.boundingBox();
+					// The text line is 17.5 px: two of them would be 35.
+					expect(box?.height, at).toBeLessThan(20);
+					const figure = await label
+						.locator("xpath=../following-sibling::dd[1]")
+						.boundingBox();
+					tops.push([Math.round(box?.y ?? 0), Math.round(figure?.y ?? 0)]);
+				}
+				const perRow = width < 768 ? 2 : 4;
+				for (let at0 = 0; at0 < 4; at0 += perRow) {
+					const row = tops.slice(at0, at0 + perRow).map(String);
+					expect(new Set(row).size, `${at}: ${row.join(" / ")}`).toBe(1);
+				}
+			});
+		}
+	});
 });
 
 test("a clinic without data starts from zero and says where to begin @phone", async ({

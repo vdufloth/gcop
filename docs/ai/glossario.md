@@ -38,6 +38,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Não agendado / Agendado / Compareceu / Desistiu | `unscheduled` / `scheduled` / `attended` / `dropped` | situação (`status`); as duas primeiras são "em aberto" (`OPEN_FOLLOW_UP_STATUSES`), as outras "concluído" (`DONE_FOLLOW_UP_STATUSES`). "Agendado" exige data |
 | Data prevista | `dueDate` | opcional, menos em "Agendado" |
 | Atrasados / Próximos / Sem data / Mais adiante / Concluídos | `overdue` / `upcoming` / `undated` / `later` / `done` | urgência (`urgency()`), calculada da data, da situação e da antecedência do alerta; são as abas da tela |
+| Encerrado em | `closedOn` | o dia em que o retorno virou Compareceu ou Desistiu; vazio nos abertos e nos encerrados antes da fase 15.5 |
 | Atendimento de origem | `appointmentId` (do retorno) | o atendimento que gerou o retorno, quando há |
 | Despesa (saída) | `expense` (`expenses`) | uma saída da clínica: vencimento, valor, categoria, "pago em" |
 | Vencimento | `dueDate` | conta no Resumo pelo mês dele |

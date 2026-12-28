@@ -11,6 +11,7 @@ import {
 	FOLLOW_UP_ALERT_DAYS,
 	FOLLOW_UPS,
 	PATIENTS,
+	TODAY,
 } from "../model/dataset.ts";
 import { brDate, brl } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
@@ -516,9 +517,14 @@ test.describe("ficha", () => {
 			await expect(row).toContainText(settlementOf(appointment.key).status);
 		}
 		for (const followUp of followUps) {
-			const due = `Previsto para ${brDate(followUp.dueDate ?? "")}`;
-			const row = page.getByRole("listitem").filter({ hasText: due });
-			await expect(row).toContainText(STATUS_LABELS[followUp.status]);
+			const label = STATUS_LABELS[followUp.status];
+			// The seed closes them today.
+			const isClosed = followUp.status === "attended" || followUp.status === "dropped";
+			const day = isClosed
+				? `${label} em ${brDate(TODAY)}`
+				: `Previsto para ${brDate(followUp.dueDate ?? "")}`;
+			const row = page.getByRole("listitem").filter({ hasText: day });
+			await expect(row).toContainText(label);
 		}
 	});
 

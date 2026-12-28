@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { CLINIC, EXPENSE_CATEGORIES, EXPENSE_GROUP_ORDER } from "../model/dataset.ts";
 import {
 	LONG_APPOINTMENTS,
@@ -17,7 +17,13 @@ import {
 	PAGED_PATIENTS,
 	WIDE_PATIENT,
 } from "../support/patient-workshop-data.ts";
-import { expectMonth, openScreen, recordRows, showMore } from "../support/screen.ts";
+import {
+	expectMonth,
+	openScreen,
+	recordRows,
+	scrollTo,
+	showMore,
+} from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -294,18 +300,6 @@ test.describe("lists are found as they were left", () => {
 		await expectSamePlaceAfterBack(page, total);
 	});
 });
-
-/**
- * Scrolls to `target` and lets the browser announce it, as it has long done
- * when a person taps: Playwright scrolls and clicks within one frame.
- */
-async function scrollTo(page: Page, target: Locator): Promise<void> {
-	await target.scrollIntoViewIfNeeded();
-	await page.evaluate(
-		() =>
-			new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-	);
-}
 
 /** The name typed in a list of the month, and the rows it leaves. */
 test.describe("the search by name belongs to its month", () => {

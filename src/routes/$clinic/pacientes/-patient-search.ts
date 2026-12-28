@@ -1,4 +1,3 @@
-import { isRedirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useRememberOnLeave } from "../../../components/use-entry-memory.ts";
 import {
@@ -7,6 +6,7 @@ import {
 	rememberedAt,
 } from "../../../lib/entry-memory.ts";
 import { sameFields } from "../../../lib/filter-moves.ts";
+import { grownTo } from "../../../lib/more-pages.ts";
 import { holdBusy } from "../../../lib/screen-busy.ts";
 import {
 	failureText,
@@ -76,19 +76,14 @@ export async function firstList(
 	{ includeInactive, left }: { includeInactive: boolean; left: LeftList | undefined },
 ): Promise<FirstList> {
 	const criteria = { query: left?.query ?? "", includeInactive };
-	let listed: Listed = { ...(await find(criteria)), criteria };
-	while (listed.nextCursor !== null && listed.patients.length < (left?.count ?? 0)) {
-		const page = await find({ ...criteria, after: listed.nextCursor }).catch(
-			(error: unknown) => {
-				// The session ended: that is not a page missing.
-				if (isRedirect(error)) throw error;
-				return null;
-			},
-		);
-		// What came is shown, and "Mostrar mais" asks for the rest.
-		if (page === null) break;
-		listed = appendPage(listed, listed, page);
-	}
+	const first: Listed = { ...(await find(criteria)), criteria };
+	const listed = await grownTo(first, {
+		isEnough: (list) => list.patients.length >= (left?.count ?? 0),
+		more: async (list) => {
+			const page = await find({ ...criteria, after: list.nextCursor ?? undefined });
+			return appendPage(list, list, page);
+		},
+	});
 	return { ...listed, isRestored: left !== undefined };
 }
 

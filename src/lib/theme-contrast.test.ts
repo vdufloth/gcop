@@ -130,6 +130,20 @@ describe("status colours", () => {
 		expect(close).toEqual([]);
 	});
 
+	it("give “Não agendado” more weight than “Agendado”, without the red of late", () => {
+		const tokens = tokensOf(CLINIC_THEME_IDS[0]);
+		const white = oklabOf("oklch(1 0 0)");
+		const weightOf = (status: string) => oklabDistance(badgeOf(tokens, status), white);
+		expect(weightOf("unscheduled")).toBeGreaterThan(2 * weightOf("scheduled"));
+		for (const red of ["--status-overdue", "--urgency-overdue", "--destructive"]) {
+			const distance = oklabDistance(
+				badgeOf(tokens, "unscheduled"),
+				oklabOf(tokens.get(red) ?? ""),
+			);
+			expect(distance, red).toBeGreaterThan(0.1);
+		}
+	});
+
 	it("never borrow the theme's tint in the badge components", () => {
 		for (const file of [
 			"components/status-badge.tsx",

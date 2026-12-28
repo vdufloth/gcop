@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { IsoDate } from "../domain/dates.ts";
 import {
+	closedOnAfter,
 	DONE_FOLLOW_UP_STATUSES,
 	daysRemaining,
 	FOLLOW_UP_STATUSES,
@@ -12,8 +13,10 @@ import {
 } from "../domain/follow-up.ts";
 import { newId } from "../domain/id.ts";
 import { patientHint } from "../domain/patient.ts";
+import { searchKey } from "../domain/text.ts";
 import { whatsAppUrl } from "../domain/whatsapp.ts";
 import type {
+	ClosedFollowUpPlace,
 	FollowUpChanges,
 	FollowUpListItem,
 	NewFollowUp,
@@ -45,8 +48,8 @@ const PATIENT = {
 	inactive: "Este paciente está inativo. Reative o cadastro para agendar um retorno.",
 };
 
-/** How many closed follow-ups the screen lists (the newest ones). */
-export const DONE_FOLLOW_UPS_SHOWN = 100;
+/** How many closed follow-ups a page of them holds. */
+export const DONE_FOLLOW_UPS_PAGE = 50;
 
 /** "" and null both mean "no date yet". */
 const optionalDueDate = z
@@ -83,13 +86,32 @@ export const updateFollowUpInput = z.object({
 });
 export const followUpIdInput = z.object({ id: recordId });
 export const patientFollowUpsInput = z.object({ patientId: recordId });
-export const appointmentFollowUpsInput = z.object({ appointmentId: recordId });
+const INVALID_PAGE = "Página inválida. Busque de novo.";
+export const doneFollowUpsInput = z.object({
+	/** Part of the patient's name; empty lists everyone. */
+	query: z
+		.string({ error: "Busca inválida." })
+		.max(120, "Busca longa demais.")
+		.default(""),
+	/** `nextCursor` of the previous page; absent for the first one. */
+	after: z
+		.object(
+			{
+				closedOn: isoDate.nullable(),
+				changedAt: z.int(INVALID_PAGE).nonnegative(INVALID_PAGE),
+				id: recordId,
+			},
+			{ error: INVALID_PAGE },
+		)
+		.nullish()
+		.transform((value) => value ?? undefined),
+});
 
 export type CreateFollowUpInput = z.input<typeof createFollowUpInput>;
 export type UpdateFollowUpInput = z.input<typeof updateFollowUpInput>;
 export type FollowUpIdInput = z.input<typeof followUpIdInput>;
 export type PatientFollowUpsInput = z.input<typeof patientFollowUpsInput>;
-export type AppointmentFollowUpsInput = z.input<typeof appointmentFollowUpsInput>;
+export type DoneFollowUpsInput = z.input<typeof doneFollowUpsInput>;
 
 /** A follow-up as the screens show it, with what today makes of it. */
 export interface FollowUpView extends FollowUpListItem {
@@ -111,6 +133,17 @@ export interface FollowUpCounts {
 	done: number;
 }
 
+/** A page of the closed follow-ups. */
+export interface DoneFollowUps {
+	/** The name they were searched by, as it was sent. */
+	query: string;
+	followUps: FollowUpView[];
+	/** How many the search finds, in every page. */
+	total: number;
+	/** What to send as `after` for the next page; null on the last one. */
+	nextCursor: ClosedFollowUpPlace | null;
+}
+
 export interface FollowUpBoard {
 	today: IsoDate;
 	/** The clinic's alert window: "upcoming" is due within this many days. */
@@ -124,8 +157,8 @@ export interface FollowUpBoard {
 	undated: FollowUpView[];
 	/** Soonest first. */
 	later: FollowUpView[];
-	/** The latest `DONE_FOLLOW_UPS_SHOWN` closed ones, last changed first. */
-	done: FollowUpView[];
+	/** The first page of the closed ones. */
+	done: DoneFollowUps;
 }
 
 /**
@@ -175,15 +208,9 @@ export async function listFollowUps(
 	repos: ReadRepos,
 	context: ClinicContext,
 ): Promise<FollowUpBoard> {
-	const closed = { statuses: DONE_FOLLOW_UP_STATUSES };
-	const [groups, done, doneCount] = await Promise.all([
+	const [groups, done] = await Promise.all([
 		openGroups(repos, context),
-		repos.followUps.list(context.clinic.id, {
-			...closed,
-			order: "changed",
-			limit: DONE_FOLLOW_UPS_SHOWN,
-		}),
-		repos.followUps.count(context.clinic.id, closed),
+		listDoneFollowUps(repos, context, {}),
 	]);
 	return {
 		today: context.today,
@@ -193,10 +220,45 @@ export async function listFollowUps(
 			upcoming: groups.upcoming.length,
 			undated: groups.undated.length,
 			later: groups.later.length,
-			done: doneCount,
+			done: done.total,
 		},
 		...groups,
-		done: done.map(viewer(context)),
+		done,
+	};
+}
+
+/**
+ * The closed follow-ups of the clinic, a page of `DONE_FOLLOW_UPS_PAGE` at a
+ * time: the last closed first, then those without the day they were closed on,
+ * the last changed first. `query` keeps those whose patient's name has it, case
+ * and accents ignored. `after` is the `nextCursor` of the previous page: a place
+ * in the order, still good when the follow-up that was there changed or is gone.
+ *
+ * Example: `listDoneFollowUps(repos, context, { query: "ana", after: page.nextCursor })`.
+ */
+export async function listDoneFollowUps(
+	repos: ReadRepos,
+	context: ClinicContext,
+	rawInput: unknown,
+): Promise<DoneFollowUps> {
+	const { query, after } = doneFollowUpsInput.parse(rawInput);
+	const clinicId = context.clinic.id;
+	const filter = { statuses: DONE_FOLLOW_UP_STATUSES, nameTerm: searchKey(query) };
+	const [found, total] = await Promise.all([
+		repos.followUps.listClosed(clinicId, {
+			...filter,
+			after,
+			limit: DONE_FOLLOW_UPS_PAGE + 1,
+		}),
+		repos.followUps.count(clinicId, filter),
+	]);
+	const page = found.slice(0, DONE_FOLLOW_UPS_PAGE);
+	const hasMore = found.length > page.length;
+	return {
+		query,
+		followUps: page.map(({ followUp }) => viewer(context)(followUp)),
+		total,
+		nextCursor: hasMore ? (page.at(-1)?.place ?? null) : null,
 	};
 }
 
@@ -225,25 +287,6 @@ export async function listPatientFollowUps(
 	if (!patient) throw new DomainError("not_found", PATIENT_NOT_FOUND);
 	const found = await repos.followUps.list(context.clinic.id, {
 		patientId,
-		order: "created",
-	});
-	return found.map(viewer(context));
-}
-
-/** The follow-ups that came from one appointment, newest first. */
-export async function listAppointmentFollowUps(
-	repos: ReadRepos & Pick<Repositories, "appointments">,
-	context: ClinicContext,
-	rawInput: unknown,
-): Promise<FollowUpView[]> {
-	const { appointmentId } = appointmentFollowUpsInput.parse(rawInput);
-	const appointment = await repos.appointments.findById(
-		context.clinic.id,
-		appointmentId,
-	);
-	if (!appointment) throw new DomainError("not_found", APPOINTMENT_NOT_FOUND);
-	const found = await repos.followUps.list(context.clinic.id, {
-		appointmentId,
 		order: "created",
 	});
 	return found.map(viewer(context));
@@ -316,7 +359,8 @@ export async function createFollowUp(
 
 /**
  * Changes the due date, the status or the notes of a follow-up; the patient
- * and the origin appointment never change. `version` must be the one the caller
+ * and the origin appointment never change. Closing it keeps today as the day it
+ * was closed, and reopening forgets that day (`closedOnAfter`). `version` must be the one the caller
  * loaded.
  *
  * Example: `updateFollowUp(repos, context, { id, version: 1, dueDate:
@@ -328,13 +372,16 @@ export async function updateFollowUp(
 	rawInput: unknown,
 ): Promise<void> {
 	const { id, version, ...sent } = updateFollowUpInput.parse(rawInput);
-	const changes: FollowUpChanges = sent;
-	assertSchedulable(changes.status, changes.dueDate);
+	assertSchedulable(sent.status, sent.dueDate);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
 		const followUp = await tx.followUps.findById(clinicId, id);
 		if (!followUp) throw new DomainError("not_found", NOT_FOUND);
 		assertSameVersion(followUp.version, version);
+		const changes: FollowUpChanges = {
+			...sent,
+			closedOn: closedOnAfter(followUp, sent.status, context.today),
+		};
 		// A date that stays as it was is not checked again: it was valid when set.
 		if (changes.dueDate !== null && changes.dueDate !== followUp.dueDate) {
 			assertRecordDate(changes.dueDate, context, "dueDate");

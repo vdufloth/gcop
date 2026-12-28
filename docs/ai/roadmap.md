@@ -46,6 +46,7 @@ commit.
 | 15.2 | Exclusões, avisos e foco: cor de perigo e o que será excluído em toda confirmação, contagem antes de encerrar uma recorrência, avisos fora dos diálogos e com o mês do que foi salvo, foco sempre em lugar previsível | feito |
 | 15.3 | Voltar, endereço e listas: mês, ano, parceiro do relatório e aba do paciente voltam um passo; lista, busca e rolagem reencontradas ao voltar; aba de Configurações, forma de pagamento e "Mostrar inativos" no endereço | feito |
 | 15.4 | Navegação e celular: barra de carregando, "Filtros" recolhidos no celular, número de notas a emitir no menu, folha "Mais" e seletor de mês em telas pequenas, nada rola de lado a 320 px | feito |
+| 15.5 | Início e Retornos: dia em que o retorno foi encerrado (`closed_on`), Concluídos com "Mostrar mais" e filtro por nome em todas as abas, "Compareceu" nos retornos de hoje em Próximos atendimentos, homônimos distinguidos no Início, "Não agendado" em destaque, linhas arrumadas no celular | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -106,7 +107,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - comparação de imagem (o tema vai mudar; a configuração já está pronta);
   - relatório do parceiro com mais de uma página (numeração, cabeçalho repetido,
     quadro de totais que não fica sozinho) e o logo no papel;
-  - limites de lista: os 100 retornos concluídos, o teto de 500 em "Em aberto" e o corte
+  - limites de lista: o teto de 500 em "Em aberto" e o corte
     "5 primeiros" das listas do Início (só em teste de caso de uso);
   - `user:create` (coberto pelo job `docker` do CI);
   - só Chromium: Firefox e Safari não rodam na suíte.
@@ -167,9 +168,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     relatório avisar quando o total do mês mudar depois do pagamento (um recebimento
     editado ou lançado com data antiga). Precisa de tabela nova. Em aberto: existem
     pagamentos parciais de repasse?
-  - a aba Concluídos dos retornos mostra só os 100 alterados por último (os demais
-    ficam na ficha do paciente);
-  - a tela de Retornos não tem filtro por nome;
   - o valor de um custo fixo em um mês vale o último que gravou (não há `version` por
     mês; o item em si tem);
   - o Resumo não tem exportação nem folha de impressão (quando tiver, o logo da
@@ -193,8 +191,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   com "Mais" no topo, títulos de documento por tela, "Compartilhar" e numeração de
   páginas no relatório, limite de tamanho de requisição, endereços de clínica
   reservados. Ficou para depois:
-  - **data de conclusão do retorno** (`closedOn`): a aba Concluídos não diz quando o
-    retorno foi concluído; precisa de coluna nova;
   - `setFixedCostMonth` em mês passado grava sem confirmação (é uma escolha explícita
     daquele mês), ao contrário de editar e encerrar;
   - renomear um item de custo fixo que foi dividido ("a partir de") vale só para a
@@ -205,7 +201,5 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - quando o navegador abandona um carregamento no meio (navegar de novo antes de a
     tela anterior terminar de carregar), o console do navegador registra "Failed to
     fetch"; nada é mostrado na tela;
-  - `listAppointmentFollowUps` (caso de uso) ficou sem server function: o detalhe do
-    lançamento já traz os retornos em uma leitura só;
   - os demais refinamentos de interface apontados na conferência estão em
     `backlog-ui.md`.
