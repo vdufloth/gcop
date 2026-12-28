@@ -12,6 +12,7 @@ import {
 import { useBackToClose } from "./use-back-to-close.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 import { focusScreenTitle } from "./use-screen-focus.ts";
+import { useToastsAway } from "./use-toasts-away.ts";
 
 /** How something inside the sheet closes it. */
 export interface SheetExits {
@@ -42,9 +43,10 @@ export function BottomSheet({
 	children: (exits: SheetExits) => ReactNode;
 }) {
 	const { open, closing, onOpenChange, onClickCapture } = useBackToClose();
+	useToastsAway(open);
 	const leaving = useRef(false);
 	// Only its start: a form opened from here then knows the way back to the trigger.
-	const { onOpenAutoFocus } = useReturnFocus();
+	const { handlers, forget } = useReturnFocus();
 	const close = () => onOpenChange(false);
 	const leave = () => {
 		leaving.current = true;
@@ -63,9 +65,10 @@ export function BottomSheet({
 				{...(description ? {} : { "aria-describedby": undefined })}
 				onOpenAutoFocus={(event) => {
 					leaving.current = false;
-					onOpenAutoFocus(event);
+					handlers.onOpenAutoFocus(event);
 				}}
 				onCloseAutoFocus={(event) => {
+					forget();
 					if (!leaving.current) return;
 					event.preventDefault();
 					focusScreenTitle();

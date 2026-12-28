@@ -17,7 +17,14 @@ import {
 	saveAppointmentForm,
 } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
+import {
+	expectDanger,
+	figureOf,
+	notices,
+	openScreen,
+	sectionOf,
+	uniqueName,
+} from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -226,6 +233,127 @@ test.describe("together with the appointment", () => {
 		await page.getByRole("button", { name: "Desfazer" }).click();
 		await expect(waiting).toBeVisible();
 		await expect(issued).toHaveCount(0);
+		// "Desfazer" went away with its notice: the focus is on what came back.
+		await expect(waiting).toBeFocused();
+	});
+
+	test("once an invoice is edited or deleted, its “Desfazer” is gone, and only its", async ({
+		page,
+	}, testInfo) => {
+		const name = uniqueName(testInfo, "Paciente Aviso");
+		const patients = [`${name} Um`, `${name} Dois`];
+		for (const patient of patients) {
+			await createAppointment(page, SLUG, patient, {
+				amount: "180",
+				invoice: true,
+				issued: false,
+			});
+		}
+		const [first = "", second = ""] = patients;
+		await openInvoices(page, SLUG);
+		for (const patient of patients) {
+			await pendingRow(page, patient)
+				.getByRole("button", { name: /^Emitida hoje/ })
+				.click();
+			await expect(pendingRow(page, patient)).toHaveCount(0);
+		}
+		const issued = rowsOf(sectionOf(page, "Emitidas em março de 2027"));
+		const undoOf = (patient: string) => notices(page).filter({ hasText: patient });
+		await issued
+			.filter({ hasText: first })
+			.getByRole("button", { name: /^Excluir nota/ })
+			.click();
+		await page
+			.getByRole("dialog", { name: "Excluir nota fiscal?" })
+			.getByRole("button", { name: "Excluir", exact: true })
+			.click();
+		await expect(undoOf(second)).toBeVisible();
+		await expect(undoOf(first)).toHaveCount(0);
+
+		await issued
+			.filter({ hasText: second })
+			.getByRole("button", { name: /^Editar nota/ })
+			.click();
+		const edit = page.getByRole("dialog", { name: "Editar nota fiscal" });
+		await edit.getByLabel("Valor da nota").fill("170");
+		await edit.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(page.getByText("Nota fiscal salva.")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Desfazer" })).toHaveCount(0);
+		await expect(issued.filter({ hasText: second })).toContainText("R$ 170,00");
+	});
+
+	test("“Desfazer” does not delete an invoice edited in another tab", async ({
+		page,
+		context,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Outra Aba");
+		await createAppointment(page, SLUG, patient, {
+			amount: "180",
+			invoice: true,
+			issued: false,
+		});
+		const other = await context.newPage();
+		await openInvoices(page, SLUG);
+		await openInvoices(other, SLUG);
+		await pendingRow(page, patient)
+			.getByRole("button", { name: /^Emitida hoje/ })
+			.click();
+		const undo = page.getByRole("button", { name: "Desfazer" });
+		// The pointer on it keeps the notice up.
+		await undo.hover();
+		await other.reload();
+		const issuedIn = (tab: Page) =>
+			rowsOf(sectionOf(tab, "Emitidas em março de 2027")).filter({ hasText: patient });
+		await issuedIn(other)
+			.getByRole("button", { name: /^Editar nota/ })
+			.click();
+		const edit = other.getByRole("dialog", { name: "Editar nota fiscal" });
+		await edit.getByLabel("Valor da nota").fill("170");
+		await edit.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(edit).toBeHidden();
+		await other.close();
+
+		await undo.click();
+		await expect(page.getByText(/alterado em outra tela/)).toBeVisible();
+		await expect(issuedIn(page)).toContainText("R$ 170,00");
+	});
+
+	test("with the keyboard, “Emitida hoje” leaves the focus on the list @phone", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Teclado");
+		await createAppointment(page, SLUG, patient, {
+			amount: "180",
+			invoice: true,
+			issued: false,
+		});
+		await openInvoices(page, SLUG);
+		const waiting = pendingRow(page, patient);
+		await waiting.getByRole("button", { name: /^Emitida hoje/ }).focus();
+		await page.keyboard.press("Enter");
+		await expect(waiting).toHaveCount(0);
+		// The next row (not its button) or, with none left, the title.
+		const section = sectionOf(page, "Notas a emitir");
+		await expect(section.locator("li:focus, h2:focus")).toHaveCount(1);
+	});
+
+	test("an invoice moved to another month says which", async ({ page }, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Nota Antiga");
+		await createAppointment(page, SLUG, patient, { amount: "70", invoice: true });
+		await openInvoices(page, SLUG);
+		const issued = rowsOf(sectionOf(page, "Emitidas em março de 2027")).filter({
+			hasText: patient,
+		});
+		await issued.getByRole("button", { name: /^Editar nota/ }).click();
+		const edit = page.getByRole("dialog", { name: "Editar nota fiscal" });
+		await edit.getByLabel("Emitida em").fill("2027-02-20");
+		await edit.getByRole("button", { name: "Salvar", exact: true }).click();
+		await notices(page)
+			.filter({ hasText: "Nota fiscal salva em fevereiro de 2027." })
+			.getByRole("button", { name: "Ver o mês" })
+			.click();
+		const february = sectionOf(page, "Emitidas em fevereiro de 2027");
+		await expect(rowsOf(february).filter({ hasText: patient })).toHaveCount(1);
 	});
 });
 
@@ -262,7 +390,12 @@ test.describe("on the appointment's page", () => {
 		await page.getByRole("button", { name: "Fechar" }).click();
 		await section.getByRole("button", { name: /^Excluir nota/ }).click();
 		const question = page.getByRole("dialog", { name: "Excluir nota fiscal?" });
-		await question.getByRole("button", { name: "Excluir", exact: true }).click();
+		await expect(question).toContainText(
+			`Nota de ${patient}, R$ 450,00, emitida em 15/03/2027.`,
+		);
+		const confirm = question.getByRole("button", { name: "Excluir", exact: true });
+		await expectDanger(confirm);
+		await confirm.click();
 		await expect(section).toContainText("Nenhuma nota registrada.");
 	});
 });

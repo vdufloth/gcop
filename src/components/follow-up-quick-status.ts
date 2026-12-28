@@ -1,12 +1,13 @@
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import {
 	FOLLOW_UP_STATUS_LABELS,
 	type FollowUpStatus,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
+import { focusRecord, keepPlace } from "../lib/keep-place.ts";
 import { failureText } from "../lib/session-gate.ts";
+import { toast } from "../lib/toasts.ts";
 import { saveFollowUp } from "../server/follow-ups.functions.ts";
 import { SAVE_FAILED } from "./use-one-tap.ts";
 import { useSaved } from "./use-saved.ts";
@@ -60,6 +61,7 @@ export function useQuickStatus(clinic: string): QuickStatus {
 	async function guarded(id: string, work: () => Promise<boolean>): Promise<boolean> {
 		if (sending.current.has(id)) return false;
 		mark(id, true);
+		const release = keepPlace();
 		try {
 			return await work();
 		} catch (error) {
@@ -67,25 +69,30 @@ export function useQuickStatus(clinic: string): QuickStatus {
 			return false;
 		} finally {
 			mark(id, false);
+			release();
 		}
 	}
 
 	/** Puts back the status the follow-up had before the one-tap change. */
-	function undo(followUp: FollowUpView): Promise<boolean> {
-		return guarded(followUp.id, async () => {
+	async function undo(followUp: FollowUpView): Promise<void> {
+		await guarded(followUp.id, async () => {
 			if (!(await write(followUp, followUp.version + 1, followUp.status))) return false;
 			await saved(
 				`Desfeito: retorno de volta a “${FOLLOW_UP_STATUS_LABELS[followUp.status]}”.`,
 			);
 			return true;
 		});
+		// Undone or not: the notice that had the focus is gone.
+		focusRecord(followUp.id);
 	}
 
 	function change(followUp: FollowUpView, status: FollowUpStatus): Promise<boolean> {
 		return guarded(followUp.id, async () => {
 			if (!(await write(followUp, followUp.version, status))) return false;
-			await router.invalidate();
+			toast.dismissUndo(followUp.id);
+			await router.invalidate({ sync: true });
 			toast.success(`Retorno marcado como “${FOLLOW_UP_STATUS_LABELS[status]}”.`, {
+				undoes: followUp.id,
 				action: { label: "Desfazer", onClick: () => void undo(followUp) },
 			});
 			return true;

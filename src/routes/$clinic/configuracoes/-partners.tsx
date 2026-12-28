@@ -1,7 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -26,6 +25,7 @@ import {
 import { useOneTap } from "../../../components/use-one-tap.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
+import { toast } from "../../../lib/toasts.ts";
 import {
 	addPartner,
 	savePartner,

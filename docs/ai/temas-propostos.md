@@ -94,11 +94,6 @@ da 9.3. Para entrar: o id em `core/domain/clinic-theme.ts`, o bloco em
 precisa escurecer como as outras), as fontes (`@fontsource-variable/fredoka` e
 `dm-sans` para Pêssego) e o login dele no axe (`e2e/support/theme-clinics.ts`).
 
-## Para depois
-
-- **Céu parece genérico** (Figtree em tudo): considerar uma fonte de títulos mais
-  arredondada (como Lavanda tem Baloo 2), conferindo bytes e contraste.
-
 ## Não conferido
 
 Modo escuro (fora por enquanto).

@@ -1,7 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -20,6 +19,7 @@ import type { ExpenseGroupKind } from "../../../core/domain/chart-of-accounts.ts
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ExpenseCategory } from "../../../core/ports/chart-of-accounts.ts";
 import type { ChartGroup } from "../../../core/use-cases/expense-categories.ts";
+import { toast } from "../../../lib/toasts.ts";
 import {
 	addExpenseCategory,
 	addExpenseGroup,

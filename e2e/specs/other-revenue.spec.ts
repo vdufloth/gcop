@@ -7,7 +7,14 @@ import {
 	type RevenueFields,
 	registerRevenue,
 } from "../support/revenue-screen.ts";
-import { expectRefused, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
+import {
+	expectDanger,
+	expectRefused,
+	notices,
+	openScreen,
+	sectionOf,
+	uniqueName,
+} from "../support/screen.ts";
 import { settingsRow } from "../support/settings-screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
@@ -103,7 +110,10 @@ test("giving up the rest leaves nothing expected; undoing brings the amount back
 	await expect(edit).toContainText("Sem parceiro. Para mudar o parceiro");
 	await edit.getByRole("button", { name: "Voltar para “A receber”…" }).click();
 	const undo = page.getByRole("dialog", { name: "Voltar para “A receber”?" });
-	await undo.getByRole("button", { name: "Voltar para “A receber”" }).click();
+	const back = undo.getByRole("button", { name: "Voltar para “A receber”" });
+	// It can be done again: not in the danger colour.
+	await expectDanger(back, false);
+	await back.click();
 	await expect(undo).toBeHidden();
 	await expect(waiting).toContainText("R$ 480,00");
 	await expect(waiting).toContainText("Previsto para 20/03/2027");
@@ -163,8 +173,49 @@ test("expected money is edited and deleted", async ({ page }, testInfo) => {
 	);
 	await edit.getByRole("button", { name: "Excluir…" }).click();
 	const question = page.getByRole("dialog", { name: "Excluir valor a receber?" });
-	await question.getByRole("button", { name: "Excluir", exact: true }).click();
+	await expect(question).toContainText(
+		`R$ 620,00 de ${payer}, previsto para 10/04/2027.`,
+	);
+	const remove = question.getByRole("button", { name: "Excluir", exact: true });
+	await expectDanger(remove);
+	await remove.click();
 	await expect(waiting).toHaveCount(0);
+});
+
+test("choosing “Novo pagador…” goes to the name, opening on it does not", async ({
+	page,
+}, testInfo) => {
+	await openReceipts(page);
+	const dialog = await openRevenueForm(page);
+	const payer = dialog.getByLabel("Pagador");
+	await payer.selectOption({ index: 0 });
+	await expect(dialog.getByLabel("Nome do pagador")).toHaveCount(0);
+	await payer.selectOption({ label: "Novo pagador…" });
+	await expect(dialog.getByLabel("Nome do pagador")).toBeFocused();
+	await dialog.getByLabel("Nome do pagador").fill(payerOf(testInfo));
+});
+
+test("money received in another month says which, and expected money does not", async ({
+	page,
+}, testInfo) => {
+	const payer = payerOf(testInfo);
+	await register(page, payer, { amount: "90", expected: "2027-05-10" });
+	await expect(
+		page.getByText("Registrado em “A receber”.", { exact: true }),
+	).toBeVisible();
+	await expectedRow(page, payer)
+		.getByRole("button", { name: /^Recebi / })
+		.click();
+	const dialog = page.getByRole("dialog", { name: `Recebido de ${payer}` });
+	await dialog.getByLabel("Recebido em").fill("2027-02-26");
+	await dialog.getByRole("button", { name: "Registrar recebimento" }).click();
+	await expect(dialog).toBeHidden();
+	await notices(page)
+		.filter({ hasText: "Recebimento registrado em fevereiro de 2027." })
+		.getByRole("button", { name: "Ver o mês" })
+		.click();
+	await expect(page).toHaveURL(/month=2027-02/);
+	await expect(page.getByRole("main")).toContainText(payer);
 });
 
 test("money still expected stays out of the month's summary", async ({

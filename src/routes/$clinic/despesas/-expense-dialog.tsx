@@ -17,6 +17,7 @@ import {
 	monthOf,
 	yearOf,
 } from "../../../core/domain/dates.ts";
+import type { ExpenseDates } from "../../../core/domain/expense.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ChartGroup } from "../../../core/use-cases/expense-categories.ts";
 import type { ExpenseView } from "../../../core/use-cases/expenses.ts";
@@ -33,6 +34,7 @@ import {
 	readExpenseFields,
 	seriesDueDay,
 } from "./-expense-fields.ts";
+import { type ExpensesShown, newExpenseDates } from "./-expense-place.ts";
 
 /** A new expense (with the id it will be created with) or the one being edited. */
 export type ExpenseTarget =
@@ -42,9 +44,10 @@ interface Props {
 	clinic: string;
 	target: ExpenseTarget;
 	chart: ChartGroup[];
-	today: IsoDate;
+	shown: ExpensesShown;
 	onClose: () => void;
-	onSaved: (message: string) => Promise<void>;
+	/** With the dates of what was saved, to say where it is. */
+	onSaved: (message: string, dates: ExpenseDates[]) => Promise<void>;
 	onExit: (kind: "end" | "delete" | "unpay", expense: ExpenseView) => void;
 }
 
@@ -117,12 +120,13 @@ export function ExpenseDialog({
 	clinic,
 	target,
 	chart,
-	today,
+	shown,
 	onClose,
 	onSaved,
 	onExit,
 }: Props) {
 	const expense = "expense" in target ? target.expense : null;
+	const { today } = shown;
 	const [scope, setScope] = useState<EditScope>("this");
 
 	async function submit(form: FormData): Promise<SubmitOutcome> {
@@ -133,7 +137,12 @@ export function ExpenseDialog({
 				? await edit(clinic, target.expense, read.fields, scope)
 				: await create(clinic, target.newId, read.fields);
 		if (!result.ok) return failureOf(result, EXPENSE_FIELD_IDS);
-		await onSaved(expense ? "Despesa salva." : "Despesa cadastrada.");
+		if (expense) {
+			const { dueDate } = read.fields;
+			// "Este e os seguintes" changes the day only: it stays in its month.
+			const dates = scope === "following" ? expense : { ...expense, dueDate };
+			await onSaved("Despesa salva.", [dates]);
+		} else await onSaved("Despesa cadastrada.", newExpenseDates(read.fields, shown));
 		return "done";
 	}
 

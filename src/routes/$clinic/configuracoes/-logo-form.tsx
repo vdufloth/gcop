@@ -1,7 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { ImageUp, Trash2 } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
-import { toast } from "sonner";
 import { ClinicLogo } from "../../../components/clinic-logo.tsx";
 import { ConfirmDialog } from "../../../components/confirm-dialog.tsx";
 import type { SubmitOutcome } from "../../../components/form-dialog.tsx";
@@ -10,6 +9,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { useRefusal } from "../../../components/use-refusal.ts";
 import { prepareLogoFile } from "../../../lib/logo-file.ts";
 import { failureText } from "../../../lib/session-gate.ts";
+import { toast } from "../../../lib/toasts.ts";
 import { clinicUploadForm } from "../../../server/action.ts";
 import {
 	deleteClinicLogo,
@@ -140,6 +140,7 @@ export function LogoForm({
 				open={removing}
 				onOpenChange={setRemoving}
 				title="Remover o logo?"
+				destructive
 				description="O alto do app e o relatório do parceiro voltam a mostrar só o nome da clínica."
 				confirmLabel="Remover"
 				pendingLabel="Removendo…"

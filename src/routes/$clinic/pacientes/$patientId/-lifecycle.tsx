@@ -1,7 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
 import {
 	FormDialog,
@@ -13,6 +12,7 @@ import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { PatientDetail } from "../../../../core/use-cases/patients.ts";
 import { failureText } from "../../../../lib/session-gate.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import { removePatient, togglePatient } from "../../../../server/patients.functions.ts";
 import { toggledMessage } from "../-patient-labels.ts";
 
@@ -103,7 +103,8 @@ export function PatientLifecycle({
 				open={deleting}
 				onOpenChange={setDeleting}
 				title="Excluir paciente?"
-				description="O cadastro não tem atendimentos, retornos, fichas de saúde, anotações clínicas nem odontograma. A exclusão não pode ser desfeita."
+				destructive
+				description={`${patient.name}. O cadastro não tem atendimentos, retornos, fichas de saúde, anotações clínicas nem odontograma. A exclusão não pode ser desfeita.`}
 				confirmLabel="Excluir"
 				pendingLabel="Excluindo…"
 				onConfirm={remove}

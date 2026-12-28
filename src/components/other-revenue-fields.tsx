@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReceiptTerms } from "../core/domain/appointment.ts";
 import type { IsoDate } from "../core/domain/dates.ts";
 import { type BasisPoints, type Cents, formatPercent } from "../core/domain/money.ts";
@@ -45,8 +45,16 @@ export interface OtherRevenueOptions {
 export const INVALID_COMMISSION =
 	"Comissão inválida. Use um número de 0 a 100, como 40 ou 37,5.";
 
+/** Money that arrived, as its form was saved. */
+export interface ReceivedMoney {
+	date: string;
+	/** Only of what was registered now: the next form starts with it. */
+	paymentMethodId?: string;
+}
+
 /** The value of "Novo pagador…" in the payer field. */
 export const NEW_PAYER = "new";
+const NEW_PAYER_ID = "revenue-new-payer";
 
 function offered(items: Named[], linkedId: string | null | undefined): SelectOption[] {
 	return items
@@ -65,6 +73,14 @@ export function PayerField({
 	const known = offered(payers, payerId);
 	const first = payerId ?? (known.length === 0 ? NEW_PAYER : "");
 	const [chosen, setChosen] = useState(first);
+	/** The person chose it: opening on "Novo pagador…" leaves the focus alone. */
+	const picked = useRef(false);
+
+	useEffect(() => {
+		if (!picked.current || chosen !== NEW_PAYER) return;
+		document.getElementById(NEW_PAYER_ID)?.focus();
+	}, [chosen]);
+
 	return (
 		<>
 			<FormField label="Pagador" htmlFor="revenue-payer">
@@ -74,15 +90,18 @@ export function PayerField({
 					value={chosen}
 					emptyLabel="Escolha o pagador"
 					options={[...known, { value: NEW_PAYER, label: "Novo pagador…" }]}
-					onChange={(event) => setChosen(event.currentTarget.value)}
+					onChange={(event) => {
+						picked.current = true;
+						setChosen(event.currentTarget.value);
+					}}
 					required
 					data-missing="Escolha o pagador."
 				/>
 			</FormField>
 			{chosen === NEW_PAYER ? (
-				<FormField label="Nome do pagador" htmlFor="revenue-new-payer">
+				<FormField label="Nome do pagador" htmlFor={NEW_PAYER_ID}>
 					<LimitedInput
-						id="revenue-new-payer"
+						id={NEW_PAYER_ID}
 						name="newPayerName"
 						limit={TEXT_LIMITS.name}
 						autoComplete="off"
@@ -154,8 +173,8 @@ export function PaymentMethodField({
 
 /**
  * When it arrived and how, or when it is expected. A new one chooses between
- * the two; an existing one keeps being what it is ("Recebi" and "Desfazer"
- * change that).
+ * the two; an existing one keeps being what it is ("Recebi" and "Voltar
+ * para A receber…" change that).
  */
 export function WhenFields({
 	revenue,

@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { useSaved } from "../../../components/use-saved.ts";
+import { useOneTap } from "../../../components/use-one-tap.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { WideOrStacked } from "../../../components/wide-table.tsx";
 import { YearPicker } from "../../../components/year-picker.tsx";
@@ -136,24 +136,18 @@ function CashFlow() {
 
 /** Recurring expenses that stop before the year shown: one button generates them. */
 function ExtendSeries({ clinic, until }: { clinic: string; until: YearMonth | null }) {
-	const saved = useSaved();
+	const save = useOneTap();
 	const [busy, setBusy] = useState(false);
 	if (until === null) return null;
 
-	async function extend() {
-		if (until === null) return;
+	async function extend(until: YearMonth) {
+		if (busy) return;
 		setBusy(true);
-		try {
-			const result = await extendExpenses({
-				data: { clinicSlug: clinic, input: { until } },
-			});
-			if (!result.ok) return;
-			await saved(
-				`${counted(result.value.created, "despesa gerada", "despesas geradas")}.`,
-			);
-		} finally {
-			setBusy(false);
-		}
+		await save(
+			() => extendExpenses({ data: { clinicSlug: clinic, input: { until } } }),
+			({ created }) => `${counted(created, "despesa gerada", "despesas geradas")}.`,
+		);
+		setBusy(false);
 	}
 
 	return (
@@ -165,7 +159,14 @@ function ExtendSeries({ clinic, until }: { clinic: string; until: YearMonth | nu
 				Há despesas que se repetem todo mês ainda não geradas até {formatMonth(until)}:
 				a previsão deste ano está incompleta.
 			</p>
-			<Button size="sm" variant="outline" disabled={busy} onClick={extend}>
+			<Button
+				size="sm"
+				variant="outline"
+				// Not `disabled`: it would drop the focus, which is on it.
+				aria-disabled={busy}
+				className="aria-disabled:opacity-50"
+				onClick={() => void extend(until)}
+			>
 				{busy ? "Gerando…" : `Gerar até ${formatMonth(until)}`}
 			</Button>
 		</div>

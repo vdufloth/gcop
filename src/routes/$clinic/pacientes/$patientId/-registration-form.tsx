@@ -1,7 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { CheckedInput } from "../../../../components/checked-input.tsx";
 import { failureOf } from "../../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../../components/form-field.tsx";
@@ -21,6 +20,7 @@ import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../../components/use-dirty-guard.ts";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { useRefusal } from "../../../../components/use-refusal.ts";
+import { restartScreen } from "../../../../components/use-screen-focus.ts";
 import { formatCpf } from "../../../../core/domain/cpf.ts";
 import { EARLIEST_BIRTH_DATE } from "../../../../core/domain/dates.ts";
 import { MAX_GUARDIANS } from "../../../../core/domain/guardian.ts";
@@ -28,6 +28,7 @@ import { TEXT_LIMITS } from "../../../../core/domain/text.ts";
 import { formatZipCode } from "../../../../core/domain/zip-code.ts";
 import type { PatientDetail } from "../../../../core/use-cases/patients.ts";
 import { failureText } from "../../../../lib/session-gate.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import { savePatient } from "../../../../server/patients.functions.ts";
 import { GuardianFields } from "./-guardian-fields.tsx";
 import {
@@ -159,6 +160,11 @@ export function RegistrationForm({
 		}
 	}
 
+	async function reload() {
+		await router.invalidate({ sync: true });
+		restartScreen();
+	}
+
 	const saveLabel = duplicates.length > 0 ? "Salvar mesmo assim" : "Salvar";
 	return (
 		<form
@@ -224,7 +230,7 @@ export function RegistrationForm({
 				refusal={refusal}
 				pending={pending}
 				// The route keys this form by the patient's version: it starts over.
-				onReload={() => void router.invalidate()}
+				onReload={() => void reload()}
 				conflictNote="O que você digitou aqui será perdido."
 			/>
 			<div className="flex justify-end gap-2 border-t pt-4">

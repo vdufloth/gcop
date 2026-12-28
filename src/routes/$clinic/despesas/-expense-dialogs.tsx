@@ -1,32 +1,29 @@
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "../../../components/confirm-dialog.tsx";
-import {
-	FormDialog,
-	failureOf,
-	type SubmitOutcome,
-} from "../../../components/form-dialog.tsx";
-import { FormField } from "../../../components/form-field.tsx";
-import { clampMonth } from "../../../components/month-search.ts";
-import { MonthSelect } from "../../../components/month-select.tsx";
+import { failureOf, type SubmitOutcome } from "../../../components/form-dialog.tsx";
 import { useFormShortcut } from "../../../components/use-form-shortcut.ts";
 import { useSaved } from "../../../components/use-saved.ts";
 import {
-	addMonths,
 	formatDate,
-	formatMonth,
 	type IsoDate,
 	type YearMonth,
 } from "../../../core/domain/dates.ts";
+import type { ExpenseDates } from "../../../core/domain/expense.ts";
 import { newId } from "../../../core/domain/id.ts";
-import { counted } from "../../../core/domain/text.ts";
+import { formatBRL } from "../../../core/domain/money.ts";
 import type { ChartGroup } from "../../../core/use-cases/expense-categories.ts";
 import type { ExpenseView } from "../../../core/use-cases/expenses.ts";
-import { finishExpenseSeries } from "../../../server/expense-series.functions.ts";
 import {
 	markExpenseUnpaid,
 	removeExpense,
 } from "../../../server/expenses.functions.ts";
+import { EndSeriesDialog } from "./-end-series-dialog.tsx";
 import { ExpenseDialog } from "./-expense-dialog.tsx";
+import {
+	type ExpensePlace,
+	type ExpensesShown,
+	expensePlace,
+} from "./-expense-place.ts";
 import { PayDialog } from "./-pay-dialog.tsx";
 
 type Open =
@@ -49,6 +46,10 @@ interface Shared {
 	today: IsoDate;
 	/** The month shown: a new expense falls due on its first day, or today in it. */
 	month: YearMonth;
+	/** How the month is listed (`ExpensesShown`). */
+	basis: ExpensesShown["basis"];
+	/** Opens the screen where a saved expense is ("Ver o mês"). */
+	onSee: (place: ExpensePlace) => void;
 	/** Opens the new expense dialog when it is, or becomes, true (`?new=true`). */
 	addRequested?: boolean;
 	onClosed?: () => void;
@@ -62,7 +63,19 @@ interface Shared {
  * Example: `const dialogs = useExpenseDialogs({ clinic, chart, today, month })`.
  */
 export function useExpenseDialogs(shared: Shared): ExpenseDialogs {
-	const saved = useSaved();
+	const reload = useSaved();
+	/**
+	 * `dates`: of the expense just saved, which may have left the screen. `joint`:
+	 * what goes before its month, when the message is not about the expense.
+	 */
+	async function saved(message: string, dates: ExpenseDates[] = [], joint?: string) {
+		const place = expensePlace(dates, shared);
+		const see = () => (place ? shared.onSee(place) : undefined);
+		await reload(
+			message,
+			place ? { ...place, joint: joint ?? place.joint, open: see } : undefined,
+		);
+	}
 	const [open, setOpen] = useState<Open>(null);
 	const add = () => setOpen({ kind: "new", id: newId() });
 	useFormShortcut(shared.addRequested ?? false, add);
@@ -100,7 +113,7 @@ function OpenDialog({
 	open: Open;
 	shared: Shared;
 	onClose: () => void;
-	onSaved: (message: string) => Promise<void>;
+	onSaved: (message: string, dates?: ExpenseDates[], joint?: string) => Promise<void>;
 	onExit: (kind: "end" | "delete" | "unpay", expense: ExpenseView) => void;
 }) {
 	if (open === null) return null;
@@ -119,15 +132,18 @@ function OpenDialog({
 				{...common}
 				target={target}
 				chart={chart}
-				today={today}
+				shown={shared}
 				onExit={onExit}
 			/>
 		);
 	}
 	if (open.kind === "pay")
 		return <PayDialog {...common} expense={open.expense} today={today} />;
-	if (open.kind === "end")
-		return <EndSeriesDialog {...common} expense={open.expense} />;
+	if (open.kind === "end") {
+		const { series } = open.expense;
+		if (!series) return null;
+		return <EndSeriesDialog {...common} expense={open.expense} series={series} />;
+	}
 	if (open.kind === "unpay") return <UnpayExpense {...common} expense={open.expense} />;
 	return <DeleteExpense {...common} expense={open.expense} />;
 }
@@ -136,7 +152,7 @@ interface DialogProps {
 	clinic: string;
 	expense: ExpenseView;
 	onClose: () => void;
-	onSaved: (message: string) => Promise<void>;
+	onSaved: (message: string, dates?: ExpenseDates[], joint?: string) => Promise<void>;
 }
 
 function closing(onClose: () => void) {
@@ -150,7 +166,11 @@ function UnpayExpense({ clinic, expense, onClose, onSaved }: DialogProps) {
 		const input = { id: expense.id, version: expense.version };
 		const result = await markExpenseUnpaid({ data: { clinicSlug: clinic, input } });
 		if (!result.ok) return failureOf(result);
-		await onSaved("Pagamento desfeito.");
+		await onSaved(
+			"Pagamento desfeito.",
+			[{ ...expense, paidDate: null }],
+			"; a despesa vence em",
+		);
 		return "done";
 	}
 	return (
@@ -158,7 +178,7 @@ function UnpayExpense({ clinic, expense, onClose, onSaved }: DialogProps) {
 			open
 			onOpenChange={closing(onClose)}
 			title={`Desfazer o pagamento de “${expense.description}”?`}
-			description={`Ela volta a ficar a pagar, e o pagamento de ${expense.paidDate ? formatDate(expense.paidDate) : ""} sai do fluxo de caixa.`}
+			description={`Ela volta a ficar a pagar, e o pagamento de ${expense.paidDate ? formatDate(expense.paidDate) : ""} sai do fluxo de caixa. O valor continua ${formatBRL(expense.amountCents)}; para mudar, edite a despesa.`}
 			confirmLabel="Desfazer pagamento"
 			pendingLabel="Desfazendo…"
 			onConfirm={unpay}
@@ -176,6 +196,7 @@ function DeleteExpense({ clinic, expense, onClose, onSaved }: DialogProps) {
 		return "done";
 	}
 	const notes = [
+		`${formatBRL(expense.amountCents)}. A exclusão não pode ser desfeita.`,
 		expense.status === "paid"
 			? "Ela já está paga: o fluxo de caixa do mês do pagamento muda."
 			: null,
@@ -187,55 +208,12 @@ function DeleteExpense({ clinic, expense, onClose, onSaved }: DialogProps) {
 		<ConfirmDialog
 			open
 			onOpenChange={closing(onClose)}
+			destructive
 			title={`Excluir “${expense.description}” de ${formatDate(expense.dueDate)}?`}
-			description={notes.join(" ") || undefined}
+			description={notes.join(" ")}
 			confirmLabel="Excluir"
 			pendingLabel="Excluindo…"
 			onConfirm={remove}
 		/>
-	);
-}
-
-/** Asks from which month on a recurring expense no longer happens. */
-function EndSeriesDialog({ clinic, expense, onClose, onSaved }: DialogProps) {
-	const series = expense.series;
-	if (!series) return null;
-	const min = addMonths(series.startMonth, 1);
-	const max = series.endMonth ?? addMonths(min, 120);
-	const start = clampMonth(expense.seriesMonth ?? min, { first: min, last: max });
-
-	async function submit(form: FormData): Promise<SubmitOutcome> {
-		const fromMonth = String(form.get("fromMonth") ?? "");
-		if (fromMonth === "" || !series) return { error: "Escolha o mês." };
-		const input = { id: series.id, version: series.version, fromMonth };
-		const result = await finishExpenseSeries({ data: { clinicSlug: clinic, input } });
-		if (!result.ok) return failureOf(result);
-		const { deleted } = result.value;
-		await onSaved(
-			`Recorrência encerrada; ${counted(deleted, "despesa a pagar excluída", "despesas a pagar excluídas")}.`,
-		);
-		return "done";
-	}
-
-	return (
-		<FormDialog
-			open
-			onOpenChange={closing(onClose)}
-			title={`Encerrar “${expense.description}”`}
-			description={`A partir do mês escolhido esta despesa deixa de se repetir: as ainda não pagas daquele mês em diante são excluídas; as pagas ficam. Começou em ${formatMonth(series.startMonth)}.`}
-			submitLabel="Encerrar"
-			pendingLabel="Encerrando…"
-			onSubmit={submit}
-		>
-			<FormField label="Deixa de acontecer a partir de" htmlFor="end-from">
-				<MonthSelect
-					id="end-from"
-					label="Deixa de acontecer a partir de"
-					name="fromMonth"
-					defaultValue={start}
-					range={{ first: min, last: max }}
-				/>
-			</FormField>
-		</FormDialog>
 	);
 }

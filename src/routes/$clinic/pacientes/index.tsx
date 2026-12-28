@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import type { PatientIdentity } from "../../../components/homonym-warning.tsx";
 import { LoadMore } from "../../../components/load-more.tsx";
@@ -19,6 +18,7 @@ import {
 } from "../../../components/use-form-shortcut.ts";
 import { counted } from "../../../core/domain/text.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
+import { toast } from "../../../lib/toasts.ts";
 import { findPatients } from "../../../server/patients.functions.ts";
 import { PatientRows } from "./-patient-rows.tsx";
 import { usePatientSearch } from "./-patient-search.ts";

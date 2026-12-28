@@ -267,3 +267,46 @@ export async function expectRefused(field: Locator, message: string): Promise<vo
 	await expect(field).toHaveAttribute("aria-invalid", "true");
 	await expect(field).toHaveAccessibleDescription(new RegExp(escapeRegExp(message)));
 }
+
+/**
+ * Expects a button in the danger colour (what deletes, removes or throws away),
+ * read from the theme and never written here.
+ *
+ * Example: `await expectDanger(dialog.getByRole("button", { name: "Excluir" }))`.
+ */
+export async function expectDanger(button: Locator, isDanger = true): Promise<void> {
+	const read = () =>
+		button.evaluate((node) => {
+			const probe = document.createElement("i");
+			probe.style.backgroundColor = "var(--destructive)";
+			node.append(probe);
+			const danger = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			// The pointer or the focus may tint it: compare without the opacity.
+			const solid = (color: string) => color.replace(/\s*\/.*\)/, ")");
+			return solid(getComputedStyle(node).backgroundColor) === solid(danger);
+		});
+	await expect.poll(read).toBe(isDanger);
+}
+
+/** The app's notices ("Recebimento registrado."), wherever they are. */
+export function notices(page: Page): Locator {
+	return page.getByRole("region", { name: /^Avisos/ }).getByRole("listitem");
+}
+
+/**
+ * Expects the notice `text` to be up, and nothing of it over the bottom bar.
+ *
+ * Example: `await expectNoticeOffTheBar(page, "Recebimento registrado")`.
+ */
+export async function expectNoticeOffTheBar(page: Page, text: string): Promise<void> {
+	const notice = notices(page).filter({ hasText: text });
+	await expect(notice).toBeVisible();
+	const bar = page.getByRole("navigation", { name: "Navegação principal" });
+	await expect
+		.poll(async () => {
+			const [above, below] = [await notice.boundingBox(), await bar.boundingBox()];
+			return above && below ? above.y + above.height <= below.y : false;
+		})
+		.toBe(true);
+}

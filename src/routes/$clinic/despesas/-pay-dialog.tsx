@@ -7,6 +7,7 @@ import { FormField } from "../../../components/form-field.tsx";
 import { FormInput } from "../../../components/form-input.tsx";
 import { INVALID_AMOUNT, MoneyInput } from "../../../components/money-input.tsx";
 import { formatDate, type IsoDate } from "../../../core/domain/dates.ts";
+import type { ExpenseDates } from "../../../core/domain/expense.ts";
 import { readMoney } from "../../../core/domain/money.ts";
 import type { ExpenseView } from "../../../core/use-cases/expenses.ts";
 import { markExpensePaid } from "../../../server/expenses.functions.ts";
@@ -23,7 +24,7 @@ export function PayDialog({
 	expense: ExpenseView;
 	today: IsoDate;
 	onClose: () => void;
-	onSaved: (message: string) => Promise<void>;
+	onSaved: (message: string, dates: ExpenseDates[], joint: string) => Promise<void>;
 }) {
 	async function submit(form: FormData): Promise<SubmitOutcome> {
 		const paidDate = String(form.get("paidDate") ?? "");
@@ -37,7 +38,11 @@ export function PayDialog({
 				paidDate: "pay-date",
 				amountCents: "pay-amount",
 			});
-		await onSaved("Pagamento registrado.");
+		await onSaved(
+			"Pagamento registrado.",
+			[{ dueDate: expense.dueDate, paidDate }],
+			" em",
+		);
 		return "done";
 	}
 

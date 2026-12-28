@@ -40,7 +40,7 @@ export function InvoiceDialog({
 	target?: InvoiceTarget;
 	invoice?: InvoiceListItem;
 	onClose: () => void;
-	onSaved: (message: string) => Promise<void>;
+	onSaved: (message: string, issueDate: IsoDate) => Promise<void>;
 }) {
 	const [newInvoiceId] = useState(() => newId());
 	const [fields, setFields] = useState(() => ({
@@ -84,7 +84,7 @@ export function InvoiceDialog({
 				data: { clinicSlug: clinic, input: { ...values, id, version } },
 			});
 			if (!result.ok) return failureOf(result, INVOICE_FIELD_IDS);
-			await onSaved("Nota fiscal salva.");
+			await onSaved("Nota fiscal salva.", issueDate);
 			return "done";
 		}
 		if (!target) return "done";
@@ -95,7 +95,7 @@ export function InvoiceDialog({
 			},
 		});
 		if (!result.ok) return failureOf(result, INVOICE_FIELD_IDS);
-		await onSaved("Nota fiscal registrada.");
+		await onSaved("Nota fiscal registrada.", issueDate);
 		return "done";
 	}
 

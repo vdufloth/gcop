@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { focusRowAfter, lastRowBefore } from "../lib/keep-place.ts";
 import { Button } from "./ui/button.tsx";
 
 /** How far below the window the end of a list starts the next step: before it shows. */
@@ -29,6 +30,24 @@ export function LoadMore({
 	const end = useRef<HTMLDivElement>(null);
 	const latest = useRef({ onLoadMore, busy });
 	latest.current = { onLoadMore, busy };
+	/** The last row when more were asked for: the new ones come after it. */
+	const lastRow = useRef<HTMLElement | undefined>(undefined);
+
+	const load = useCallback(() => {
+		if (latest.current.busy) return;
+		if (end.current) lastRow.current = lastRowBefore(end.current);
+		latest.current.onLoadMore();
+	}, []);
+
+	// The last step takes the button away, maybe with the focus on it: the new
+	// rows are what comes next. Runs before the button leaves the page.
+	useLayoutEffect(() => {
+		const node = end.current;
+		return () => {
+			if (!node?.contains(document.activeElement) || !lastRow.current) return;
+			focusRowAfter(lastRow.current);
+		};
+	}, []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new `shownText` (more rows on screen) must watch again, so an end still in view loads the next step.
 	useEffect(() => {
@@ -37,7 +56,7 @@ export function LoadMore({
 		const observer = new IntersectionObserver(
 			(changes) => {
 				const near = changes.some((change) => change.isIntersecting);
-				if (near && !latest.current.busy) latest.current.onLoadMore();
+				if (near) load();
 			},
 			{ rootMargin: AHEAD },
 		);
@@ -54,10 +73,10 @@ export function LoadMore({
 			<Button
 				type="button"
 				variant="outline"
-				disabled={busy}
-				onClick={() => {
-					if (!latest.current.busy) onLoadMore();
-				}}
+				// Not `disabled`: it would drop the focus, which is on it.
+				aria-disabled={busy}
+				className="aria-disabled:opacity-50"
+				onClick={load}
 			>
 				Mostrar mais
 			</Button>

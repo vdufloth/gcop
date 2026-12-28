@@ -121,7 +121,8 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 `readPercent` (campo em %, valor em pontos-base), `InactiveBadge`, `PatientDialog`
 (cadastro rápido de paciente, com o aviso de nome repetido, `HomonymWarning`),
 `CheckedInput` (campo conferido e formatado ao sair dele: CPF, CEP, celular) e a navegação
-(`clinic-nav.tsx`). Avisos rápidos usam `toast` do `sonner`. Desde a fase 4:
+(`clinic-nav.tsx`). Avisos rápidos usam `toast` de `lib/toasts.ts`,
+nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 
 | Componente | Para quê |
 |---|---|
@@ -146,7 +147,7 @@ Componentes do app disponíveis: `PageHeader`, `EmptyState`, `FormField`, `FormD
 | `ConcernWarnings` | avisos da confirmação em dois passos |
 | `ForecastSummary` | imposto, comissão, repasse e lucro previstos |
 | `SettlementBadge` | selo Em aberto / Parcial / Pago |
-| `ConfirmDialog`, `NoticeDialog` | confirmação de exclusão; aviso de que algo não pode ser feito |
+| `ConfirmDialog`, `NoticeDialog` | confirmação, com `destructive` (cor de perigo) no que exclui, remove ou descarta e a descrição dizendo o quê; aviso de que algo não pode ser feito |
 | `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout (`notFoundComponent: ClinicNotFound`, direto) |
 
 Desde as fases 5 a 7:
@@ -157,7 +158,7 @@ Desde as fases 5 a 7:
 | `FollowUpStatusBadge`, `dueLine` | selo da situação do retorno e a linha "Previsto para … · em N dias" |
 | `OverdueFollowUpsBadge` | número de retornos atrasados no menu; recebe a contagem que veio com a casca da clínica (ver "Dados de toda tela") |
 | `useQuickStatus` (`follow-up-quick-status.ts`) | mudança de situação do retorno com um toque: uma linha por vez em espera, gravação com `version`, "Desfazer" no aviso |
-| `useSaved` (`use-saved.ts`) | "aviso + `router.invalidate()`" depois de gravar; usado pelos hooks de diálogo de recebimentos, retornos e custos fixos |
+| `useSaved` (`use-saved.ts`) + `elsewhere` (`saved-elsewhere.ts`) | recarrega e avisa depois de gravar; quando o registro foi para um mês que a tela não mostra, o aviso diz o mês e oferece "Ver o mês" |
 | `Section` (`section.tsx`) | bloco com título (`h2`/`h3`), linha de apoio e conteúdo, rotulado para leitores de tela |
 | `WideOrStacked`, `WideTableFrame`, `STICKY_FIRST` (`wide-table.tsx`) | "tabela no largo, linhas empilhadas no estreito", com um único ponto de troca (ver "Tabela larga") |
 | `StepSwitcher` (`step-switcher.tsx`) | "anterior · rótulo · próximo"; base do `MonthPicker`, do `YearPicker` e da troca de mês dos custos fixos |
@@ -863,6 +864,20 @@ teclado para acima dela, não atrás. O aviso de sucesso vem depois do
 `await router.invalidate()` (`useSaved` e os demais): quando aparece, a tela já
 mostra o dado novo.
 
+Um aviso nunca fica sobre um diálogo ou uma folha, onde cobriria os botões e não
+poderia ser tocado: `FormDialog` e `BottomSheet` chamam `useToastsAway(open)`, que tira
+os avisos da tela enquanto estão abertos. `lib/toasts.ts` guarda o que ainda serve (com
+ação, como "Desfazer", erros e tudo o que foi dito nesse meio-tempo) e mostra de novo, com
+o tempo inteiro, quando o último fecha. Aviso com ação dura 8 s (`ACTION_MS`); os demais,
+4 s. Diálogo novo feito sem o `FormDialog` deve usar o mesmo hook.
+"Desfazer" leva em `undoes` o id do registro; quem o edita ou exclui chama
+`toast.dismissUndo(id)`, e o servidor confere a `version` ao desfazer.
+
+**Mês fora da tela** (fase 15.2). Os hooks de diálogo recebem em `listed` o mês que a
+tela lista e como abrir outro; sem ele (detalhe do atendimento, Início), a tela mostra o
+registro em qualquer mês e o aviso é o simples. Nas despesas, quem decide é
+`expensePlace` (`despesas/-expense-place.ts`), que conhece a visão por vencimento e a do caixa.
+
 **Diálogos de formulário.** O `FormDialog` tem altura máxima de 90dvh: o título fica
 fixo em cima (com o X, que nunca cobre texto rolando), o corpo (descrição, campos,
 saídas) rola e o rodapé (erro, Cancelar/Salvar ou a pergunta "Descartar
@@ -1033,6 +1048,18 @@ fica com o foco. O `FormDialog` (e, com ele, `ConfirmDialog` e `NoticeDialog`) u
 hook; diálogo novo feito direto com `DialogContent` deve usá-lo também. As folhas
 "Mais" e "Registrar" e o menu da conta têm gatilho próprio e o Radix já devolve o foco;
 o `BottomSheet` só registra quem o abriu, para o formulário aberto pelo "+" voltar a ele.
+Um diálogo que toma o lugar de outro no mesmo instante (a troca para "Outra receita")
+herda de quem abriu o primeiro.
+
+**Foco sem diálogo** (`lib/keep-place.ts`, fase 15.2). Numa ação de um toque, `keepPlace()`
+guarda a linha do botão: se ela sai da lista, o foco vai para a linha que ficou no lugar
+(a linha, não um botão dela: Enter repetido não age no registro seguinte) ou, sem lista,
+para o título do bloco. `useOneTap`, `useQuickStatus` e "Emitida hoje" já o usam. Depois de
+"Desfazer", `focusRecord(id)` leva o foco ao registro que voltou (marcado com
+`recordMark(id)`), sem tirar ninguém de um campo ou diálogo. "Mostrar mais", ao sumir com o
+foco, o deixa na primeira linha nova. Botão que está com o foco nunca recebe `disabled`, que o derruba: use
+`aria-disabled` e ignore o clique. "Recarregar" num formulário de página inteira chama
+`restartScreen()`: volta ao topo, com o foco no título.
 
 **Onde o foco começa num diálogo.** O `FormDialog` não deixa o Radix focar o X:
 `focusDialogStart` (`lib/dialog-start.ts`) põe o foco no primeiro campo; numa tela de

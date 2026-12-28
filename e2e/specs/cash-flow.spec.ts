@@ -161,6 +161,23 @@ test.describe("the year's grid", () => {
 		await expect(recordRows(page)).toContainText(brl(march));
 	});
 
+	test("“Gerar até” that fails says so and keeps the focus", async ({
+		page,
+		expectProblem,
+	}) => {
+		expectProblem(/request failed: POST/);
+		await openCashFlow(page, "?year=2029");
+		await page.route("**/_serverFn/**", (route) =>
+			route.request().method() === "POST" ? route.abort("failed") : route.continue(),
+		);
+		const extend = page.getByRole("button", { name: /^Gerar até/ });
+		await extend.click();
+		await expect(
+			page.getByText("Não foi possível salvar. Tente de novo."),
+		).toBeVisible();
+		await expect(extend).toBeFocused();
+	});
+
 	test("the old Custos fixos address opens the cash flow", async ({ page }) => {
 		await page.goto(clinicPath(CLINIC.slug, "/custos-fixos?year=2026"));
 		await expect(

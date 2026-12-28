@@ -254,6 +254,9 @@ test("an edit over a copy changed in another tab is refused", async ({
 	await expect(guardianBlock(page, "Mãe").getByLabel("Nome")).toHaveValue(
 		"Mãe Da Outra Aba",
 	);
+	// Another form is on the screen: it starts from the top.
+	await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("leaving with something typed asks first", async ({ page }, testInfo) => {

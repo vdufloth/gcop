@@ -1,5 +1,6 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { afterRender } from "../lib/keep-place.ts";
 
 /**
  * Moves focus to the new screen's title after moving to another screen inside
@@ -33,4 +34,20 @@ export function focusScreenTitle(): void {
 	const title = main.querySelector<HTMLElement>("h1") ?? main;
 	if (!title.hasAttribute("tabindex")) title.setAttribute("tabindex", "-1");
 	title.focus({ preventScroll: true });
+}
+
+/**
+ * After "Recarregar" started a page form over: back to the top, with the focus
+ * on the title, as when the page opened. The button that was pressed is gone, and
+ * what was on the screen is another form.
+ *
+ * Example: `await router.invalidate({ sync: true }); restartScreen();`.
+ */
+export function restartScreen(): void {
+	afterRender(() => {
+		const active = document.activeElement;
+		if (active instanceof HTMLElement) active.blur();
+		focusScreenTitle();
+		window.scrollTo({ top: 0 });
+	});
 }

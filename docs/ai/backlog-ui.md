@@ -36,8 +36,6 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       (atrasado vermelho, próximo âmbar, sem data cinza, concluído verde), iguais em
       todos os temas (`--status-*`, `--urgency-*`) e nunca a tinta do tema (na
       revisão da 9.3, "Agendado" na tinta parecia "Pago" em Menta e "Parcial" em Céu).
-- [ ] Céu parece genérico (Figtree em tudo): considerar uma fonte de títulos mais
-      arredondada (`temas-propostos.md`, "Para depois").
 - [x] Ícone e nome do app: "GCOP" e um dente neutro (`public/icons/icon.svg`, PNG
       gerados por `mise run icons`). O logo da clínica não vira ícone: é dado da
       clínica e o manifesto é um só para todas (fase 9.1).
@@ -79,8 +77,6 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       e instruções para iOS.
 - [ ] Manifesto por clínica (nome e logo da clínica no ícone), quando houver troca
       de clínica na interface.
-- [ ] Ícone monocromático (`purpose: "monochrome"`) para os ícones temáticos do
-      Android.
 - [x] Depois de um deploy, uma página aberta pode pedir um pedaço de código que não
       existe mais: recarrega uma vez no `vite:preloadError`, sem laço
       (`lib/stale-build.ts`, 9.2a).
@@ -241,8 +237,6 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ### Logo
 - [ ] O envio é imediato ao escolher o arquivo, sem recorte nem prévia antes de
       salvar.
-- [ ] Logo muito largo e baixo fica pequeno no cabeçalho do celular (limite de
-      128 px de largura por 32 px de altura).
 
 ### Da conferência das fases 5–7 (rodada 7.2), deixado para a fase 9
 - [x] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
@@ -327,9 +321,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       navegador, não na cor do tema (`accent-color` ou o controle do app). (15.1)
 - [x] "Nova despesa" vazia: um erro por vez no rodapé, e o foco fica em "Salvar";
       levar o foco (ou a marca) ao campo inválido. (15.1)
-- [ ] "Encerrar recorrência…": dizer quantas despesas a pagar serão excluídas antes
-      de confirmar (hoje só no aviso depois) e estilo destrutivo em "Encerrar".
-- [ ] "Desfazer pagamento": o valor alterado ao pagar fica; dizer isso na confirmação.
+- [x] "Encerrar recorrência…": dizer quantas despesas a pagar serão excluídas antes
+      de confirmar (hoje só no aviso depois) e estilo destrutivo em "Encerrar". (15.2)
+- [x] "Desfazer pagamento": o valor alterado ao pagar fica; dizer isso na confirmação. (15.2)
 - [x] "Pagar" com data futura: a mensagem é a bolha do navegador (no idioma dele),
       não a do app dentro do diálogo; conferir com Recebimentos e unificar. (15.1)
 - [ ] Plano de contas em 390: nome de grupo longo joga a chave e o lápis para outra
@@ -361,7 +355,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 - [ ] Dois responsáveis com o mesmo parentesco (duas "Mãe") são aceitos sem aviso;
       avaliar um aviso que não impeça de salvar.
-- [ ] Depois de "Recarregar" num conflito, voltar ao topo e levar o foco ao título.
+- [x] Depois de "Recarregar" num conflito, voltar ao topo e levar o foco ao título. (15.2)
 - [ ] Vários "Outro responsável": numerar as legendas, dar nome próprio a cada
       "Remover" e pedir confirmação quando o bloco estiver preenchido.
 - [ ] Responsável sem nome (só profissão, por exemplo) aparece na ficha como se a
@@ -393,9 +387,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Anotações clínicas e Histórico (revisão de interface, dez/2026)
 
-- [ ] Excluir uma linha do Histórico leva o foco e a página para o título; melhor ficar
-      no cabeçalho do Histórico ou na linha seguinte.
-- [ ] Botão que confirma exclusão com cor de perigo (hoje é a cor do tema, em todo o app).
+- [x] Excluir uma linha do Histórico leva o foco e a página para o título; melhor ficar
+      no cabeçalho do Histórico ou na linha seguinte. (15.2)
+- [x] Botão que confirma exclusão com cor de perigo (hoje é a cor do tema, em todo o app). (15.2)
 - [ ] Anotações muito longas no Histórico: encurtar, com "ver mais".
 - [ ] Atendimento sem procedimento, com anotação: título "Atendimento" ao lado da etiqueta
       "Anotação" fica estranho.
@@ -414,35 +408,33 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       botão fixo, lista de condições mais compacta ou recolher "Preencher a boca toda".
 - [ ] Data diferente de hoje vai de um dente para o outro: destacar.
 - [ ] Histórico: agrupar as marcações do dia por dente.
-- [ ] Contorno de foco do dente é largo e passa por cima dos vizinhos.
 - [ ] O aviso de "salvo" ainda cobre por 2 s o que está no canto.
 
 ## Outras receitas (revisão de interface, dez/2026)
 
-- [ ] Recebimento salvo fora do mês mostrado: o aviso poderia dizer o mês.
+- [x] Recebimento salvo fora do mês mostrado: o aviso poderia dizer o mês. (15.2)
 - [x] "Outras receitas a receber" no Início sem o total: agora somam em "Cobranças em
       aberto" (14b).
 - [ ] "Com nota fiscal" e "Já recebido" são caixas de seleção; no atendimento são chaves.
 - [ ] Celular: alinhar valor, "Recebi" e lápis à direita na lista "a receber".
-- [ ] "Novo pagador…" poderia levar o foco para "Nome do pagador".
-- [ ] Trocar a origem e fechar com Esc leva o foco ao título, não a "Registrar
-      recebimento".
+- [x] "Novo pagador…" poderia levar o foco para "Nome do pagador". (15.2)
+- [x] Trocar a origem e fechar com Esc leva o foco ao título, não a "Registrar
+      recebimento". (15.2)
 
 ## Notas fiscais (revisão de interface, dez/2026)
 
-- [ ] Celular: os avisos cobrem o rodapé dos diálogos altos e "Registrar nota".
+- [x] Celular: os avisos cobrem o rodapé dos diálogos altos e "Registrar nota". (15.2)
 - [ ] Editar outra receita: dizer no botão se a nota foi emitida ("Notas fiscais (1)").
 - [ ] Atendimentos: distinguir "com NF" de "NF a emitir".
 - [ ] Celular: nota pendente visível no alto da página do atendimento.
 - [ ] "Notas a emitir": dizer "previsto para" na data de um valor a receber.
 - [ ] "Notas a emitir": o lápis registra uma nota; "Outra data" seria mais claro.
 - [ ] Celular: o mês e os totais ficam abaixo de toda a lista a emitir.
-- [ ] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde.
+- [x] Depois de "Emitida hoje" e "Desfazer" o foco do teclado se perde. (15.2)
 - [x] O erro do servidor continua na tela depois de corrigir o campo. (15.1)
 
 ## Início (fase 14b, dez/2026)
 
-- [ ] A 320 px, com valores de milhões, os quatro números ficam com 12 px para caber.
 - [ ] No celular, a cobrança com valor de milhares pode levar valor e botão para uma
       segunda linha.
 - [ ] As linhas do Início não diferenciam homônimos (a tela "Próximos atendimentos" sim).
@@ -456,16 +448,5 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Navegação (revisão de interface da 14a, dez/2026)
 
-- [ ] Barra inferior a 320 px: "Atendimentos" encosta no "+".
 - [ ] Folha "Mais" a 320×568 e no celular deitado: nada indica que há mais itens abaixo.
-- [ ] A 1280 px com o menu aberto, as flores ficam reduzidas a uns 12 px de margem.
-- [ ] Grades de doze meses de 1280 a 1343 px: o painel encosta nos lados, mas sobra uma
-      faixa em cima.
 - [ ] Seletor de mês a 320 px: o ano aparece cortado ("202"). Anterior à 14a.
-- [ ] Resumo com "Detalhes" aberto a 1280 px rola 13 px de lado quando a barra de rolagem
-      do sistema ocupa espaço. Anterior à 14a.
-- [ ] Folha da barra inferior e histórico: recarregar com a folha aberta, ou fechá-la com
-      "voltar" e usar "avançar", deixa um passo a mais na mesma tela (com um formulário
-      preenchido, o "avançar" pergunta se é para descartar). Nada se perde.
-- [ ] Dois "voltar" muito rápidos com a folha aberta: a tela certa aparece, mas o foco
-      fica em "Mais" e não no título.

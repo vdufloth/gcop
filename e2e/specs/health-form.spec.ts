@@ -132,6 +132,7 @@ test("a draft goes on from where it stopped, saved even when leaving at once @ph
 	await expect(
 		page.getByText("Nenhuma ficha de saúde para este paciente."),
 	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Fichas de saúde" })).toBeFocused();
 });
 
 test("is not completed with sections to go through or without who answered", async ({

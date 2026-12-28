@@ -14,7 +14,7 @@ import {
 	saveAppointmentForm,
 } from "../support/appointment-screens.ts";
 import { expect, test } from "../support/fixtures.ts";
-import { figureOf, uniqueName } from "../support/screen.ts";
+import { expectDanger, figureOf, notices, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -163,6 +163,7 @@ test.describe("editing", () => {
 		await refusal.getByRole("button", { name: "Recarregar" }).click();
 		await expect(amountField(page)).toHaveValue("150,00");
 		await expect(refusal).toBeHidden();
+		await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 		await page.getByLabel("Observações").fill("Escrito depois de recarregar.");
 		await saveAppointmentForm(page, patient);
 		await expect(figureOf(page, "Valor")).toHaveText("R$ 150,00");
@@ -170,6 +171,32 @@ test.describe("editing", () => {
 			"Escrito depois de recarregar.",
 		);
 	});
+});
+
+test("an appointment of another month says which, on creating and on moving it", async ({
+	page,
+}, testInfo) => {
+	const patient = uniqueName(testInfo, "Paciente Mudou");
+	await createAppointment(page, SLUG, patient, { amount: "100", date: "2027-02-10" });
+	const created = notices(page).filter({
+		hasText: "Atendimento criado em fevereiro de 2027.",
+	});
+	await expect(created).toBeVisible();
+	await openEdit(page);
+	await amountField(page).fill("110");
+	await saveAppointmentForm(page, patient);
+	// Same month as before: nothing to say about it.
+	await expect(page.getByText("Atendimento salvo.", { exact: true })).toBeVisible();
+	await openEdit(page);
+	await page.getByLabel("Data", { exact: true }).fill("2027-01-12");
+	await saveAppointmentForm(page, patient);
+	await notices(page)
+		.filter({ hasText: "Atendimento salvo em janeiro de 2027." })
+		.getByRole("button", { name: "Ver o mês" })
+		.click();
+	await expect(page).toHaveURL(/atendimentos\?month=2027-01/);
+	await page.getByLabel("Filtrar por paciente").fill(patient);
+	await expect(listRows(page)).toHaveCount(1);
 });
 
 /** How many appointments the current month lists for a patient. */
@@ -301,8 +328,12 @@ test.describe("deleting", () => {
 		await createAppointment(page, SLUG, patient, { amount: "100" });
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
 		const confirmation = page.getByRole("dialog", { name: "Excluir atendimento?" });
-		await expect(confirmation).toContainText("A exclusão não pode ser desfeita.");
-		await confirmation.getByRole("button", { name: "Excluir" }).click();
+		await expect(confirmation).toContainText(
+			/, 15\/03\/2027, R\$\s[\d.,]+\. A exclusão não pode ser desfeita\./,
+		);
+		const confirm = confirmation.getByRole("button", { name: "Excluir" });
+		await expectDanger(confirm);
+		await confirm.click();
 
 		await expect(page.getByText("Atendimento excluído.")).toBeVisible();
 		await expect(

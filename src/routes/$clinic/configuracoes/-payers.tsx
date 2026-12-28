@@ -1,7 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -24,6 +23,7 @@ import {
 } from "../../../components/ui/table.tsx";
 import { useOneTap } from "../../../components/use-one-tap.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
+import { toast } from "../../../lib/toasts.ts";
 import { addPayer, savePayer, togglePayer } from "../../../server/payers.functions.ts";
 
 interface PayerRow {

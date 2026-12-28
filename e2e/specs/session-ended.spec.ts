@@ -191,6 +191,28 @@ test("“Desfazer” goes through after signing in again", async ({ page }, test
 	).toBeVisible();
 });
 
+test("what ending a recurring expense deletes is counted after signing in again", async ({
+	page,
+}, testInfo) => {
+	const name = uniqueName(testInfo, "Despesa Sessão");
+	await openScreen(page, `/${SLUG}/despesas`, "Despesas");
+	await page.getByRole("button", { name: "Nova despesa" }).click();
+	const form = page.getByRole("dialog", { name: "Nova despesa" });
+	await form.getByLabel("Descrição", { exact: true }).fill(name);
+	await form.getByLabel("Categoria", { exact: true }).selectOption("Energia e água");
+	await form.getByLabel("Valor", { exact: true }).fill("80,00");
+	await form.getByLabel("Repete todo mês").check();
+	await form.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(form).toBeHidden();
+
+	await page.getByRole("button", { name: `Editar ${name}` }).click();
+	await endSession(page);
+	await page.getByRole("button", { name: "Encerrar recorrência…" }).click();
+	await signInAgain(page);
+	const end = page.getByRole("dialog", { name: `Encerrar “${name}”` });
+	await expect(end).toContainText("21 despesas a pagar serão excluídas.");
+});
+
 test("the logo is sent after signing in again", async ({ page }) => {
 	await openSettings(page, SLUG);
 	await endSession(page);

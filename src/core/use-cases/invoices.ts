@@ -82,13 +82,20 @@ export const updateInvoiceInput = z.object({
 	version: recordVersion,
 	...invoiceFields,
 });
-export const invoiceIdInput = z.object({ id: recordId });
+export const deleteInvoiceInput = z.object({
+	id: recordId,
+	/**
+	 * The version the caller means to delete. Sent by "Desfazer", which would
+	 * otherwise delete an invoice edited since.
+	 */
+	version: recordVersion.optional(),
+});
 export const listInvoicesInput = z.object({ month: optionalMonth }).default({});
 export const listInvoicesOfInput = invoiceSource;
 
 export type CreateInvoiceInput = z.input<typeof createInvoiceInput>;
 export type UpdateInvoiceInput = z.input<typeof updateInvoiceInput>;
-export type InvoiceIdInput = z.input<typeof invoiceIdInput>;
+export type DeleteInvoiceInput = z.input<typeof deleteInvoiceInput>;
 export type ListInvoicesInput = z.input<typeof listInvoicesInput>;
 export type ListInvoicesOfInput = z.input<typeof listInvoicesOfInput>;
 
@@ -258,11 +265,12 @@ export async function deleteInvoice(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<void> {
-	const { id } = invoiceIdInput.parse(rawInput);
+	const { id, version } = deleteInvoiceInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	await repos.transaction(async (tx) => {
 		const found = await tx.invoices.findById(clinicId, id);
 		if (!found) throw new DomainError("not_found", NOT_FOUND);
+		if (version !== undefined) assertSameVersion(found.version, version);
 		await tx.invoices.delete(clinicId, id);
 	});
 }

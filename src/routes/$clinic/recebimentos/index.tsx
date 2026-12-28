@@ -105,6 +105,19 @@ function Receipts() {
 		onClosed: () => {
 			if (newRequested) show({ new: undefined });
 		},
+		listed: {
+			month: list.month,
+			open: (month) => {
+				// Nothing may hide what was just saved.
+				setName("");
+				setMethod("");
+				void navigate({
+					to: "/$clinic/recebimentos",
+					params: { clinic },
+					search: { month },
+				});
+			},
+		},
 	});
 
 	const { source } = shown;

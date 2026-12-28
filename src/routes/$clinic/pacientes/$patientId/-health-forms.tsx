@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
@@ -16,6 +15,7 @@ import type {
 	PatientHealth,
 } from "../../../../core/use-cases/health-forms.ts";
 import { failureText } from "../../../../lib/session-gate.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import {
 	addHealthForm,
 	dropHealthForm,
@@ -38,7 +38,8 @@ export function HealthFormsPanel({
 	const { forms } = health;
 	const draft = forms.find((form) => form.status === "draft");
 	return (
-		<div className="flex flex-col gap-3">
+		// A section: the focus of a discarded draft goes to its title.
+		<section aria-label="Fichas de saúde" className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h2 className="font-medium">Fichas de saúde</h2>
 				{patient.active && !draft && forms.length > 0 ? (
@@ -64,7 +65,7 @@ export function HealthFormsPanel({
 					ela já vem com as respostas da anterior.
 				</p>
 			) : null}
-		</div>
+		</section>
 	);
 }
 
@@ -269,6 +270,7 @@ function DiscardButton({
 				open={asking}
 				onOpenChange={setAsking}
 				title="Descartar rascunho?"
+				destructive
 				description={`As respostas da ${title.toLowerCase()} serão perdidas. As fichas concluídas ficam como estão.`}
 				confirmLabel="Descartar"
 				pendingLabel="Descartando…"

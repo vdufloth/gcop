@@ -39,6 +39,7 @@ import {
 } from "../support/patient-workshop-data.ts";
 import {
 	accountMenu,
+	expectDanger,
 	expectRefused,
 	expectTableFits,
 	figureOf,
@@ -479,7 +480,10 @@ test.describe("ficha", () => {
 		await expect(page.getByText(NOT_DELETABLE)).toHaveCount(0);
 		await page.getByRole("button", { name: "Excluir", exact: true }).click();
 		const dialog = page.getByRole("dialog", { name: "Excluir paciente?" });
-		await dialog.getByRole("button", { name: "Excluir" }).click();
+		await expect(dialog).toContainText(name);
+		const confirm = dialog.getByRole("button", { name: "Excluir" });
+		await expectDanger(confirm);
+		await confirm.click();
 		await expect(page.getByText("Paciente excluído.")).toBeVisible();
 		await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
 		await page.getByRole("switch", { name: "Mostrar inativos" }).click();

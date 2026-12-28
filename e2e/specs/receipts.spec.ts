@@ -25,8 +25,10 @@ import {
 } from "../support/appointment-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
+	expectDanger,
 	expectTableFits,
 	figureOf,
+	notices,
 	showMore,
 	tableRows,
 	uniqueName,
@@ -41,6 +43,8 @@ import { WORKSHOPS } from "../support/workshops.ts";
  */
 
 const SLUG = WORKSHOPS.receipts.slug;
+const CONFLICT =
+	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
 const RATE_BPS = { A: 4000, B: 2500 };
 
 interface Figures {
@@ -97,6 +101,21 @@ async function expectTotals(
 	await expect(page.getByText(counted)).toBeVisible();
 	await expect(figureOf(page, "Recebido")).toHaveText(brl(total.amount));
 	await expect(figureOf(page, "Comissão")).toHaveText(brl(total.commission));
+}
+
+/** Registers a receipt from the month list, choosing the appointment by its patient. */
+async function registerFromList(
+	page: Page,
+	patient: string,
+	fields: { amount: string; date: string },
+): Promise<void> {
+	await page.getByRole("button", { name: "Registrar recebimento" }).click();
+	const dialog = receiptDialog(page);
+	await dialog.getByLabel("Atendimento").fill(patient);
+	await dialog.getByRole("option", { name: new RegExp(patient) }).click();
+	await fillReceipt(dialog, fields);
+	await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+	await expect(dialog).toBeHidden();
 }
 
 test.describe("month list", () => {
@@ -342,9 +361,113 @@ test.describe("registering", () => {
 		await openOwnReceipts(page, patient);
 		await expect(page.getByText("Nenhum recebimento com esses filtros.")).toBeVisible();
 	});
+
+	test("a receipt of another month says which, and “Ver o mês” opens it", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Outro Mês");
+		await createAppointment(page, SLUG, patient, { amount: "200" });
+		await openReady(page, `/${SLUG}/recebimentos`, "Recebimentos");
+		await page.getByLabel("Filtrar por paciente ou pagador").fill("Outra pessoa");
+		await registerFromList(page, patient, { amount: "80", date: "2027-02-10" });
+		const notice = notices(page).filter({
+			hasText: "Recebimento registrado em fevereiro de 2027.",
+		});
+		await notice.getByRole("button", { name: "Ver o mês" }).click();
+		await expect(page).toHaveURL(/month=2027-02/);
+		// The name typed before must not hide it.
+		await expect(receiptRows(page).filter({ hasText: patient })).toHaveCount(1);
+
+		// In the month on the screen there is nothing to say.
+		await registerFromList(page, patient, { amount: "20", date: "2027-02-11" });
+		await expect(
+			page.getByText("Recebimento registrado.", { exact: true }),
+		).toBeVisible();
+	});
+
+	test("the same request sent again answers the same receipt and writes nothing", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Repetido");
+		await createAppointment(page, SLUG, patient, { amount: "200" });
+		await page.getByRole("button", { name: "Registrar recebimento" }).click();
+		const dialog = receiptDialog(page);
+		await fillReceipt(dialog, { amount: "80" });
+		// The dialog sends the id it made when it opened; the write is this POST.
+		const sent = page.waitForRequest(
+			(request) => request.method() === "POST" && request.url().includes("/_serverFn/"),
+		);
+		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+		const create = await sent;
+		await expect(dialog).toBeHidden();
+		const again = await page.request.post(create.url(), {
+			headers: await create.allHeaders(),
+			data: create.postDataBuffer() ?? undefined,
+		});
+		expect(again.status()).toBe(200);
+
+		await page.reload();
+		await expect(page.getByRole("button", { name: /^Editar recebimento/ })).toHaveCount(
+			1,
+		);
+		await expect(figureOf(page, "Recebido")).toHaveText("R$ 80,00");
+	});
+
+	test("closing after “Outra receita” gives the focus back to the button @phone", async ({
+		page,
+	}) => {
+		await openReady(page, `/${SLUG}/recebimentos`, "Recebimentos");
+		const open = page.getByRole("button", { name: "Registrar recebimento" });
+		await open.click();
+		const dialog = receiptDialog(page);
+		await dialog.getByRole("button", { name: "Outra receita", exact: true }).click();
+		await interactive(dialog.getByLabel("Pagador"));
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(open).toBeFocused();
+		// There and back again.
+		await open.click();
+		await dialog.getByRole("button", { name: "Outra receita", exact: true }).click();
+		await interactive(dialog.getByLabel("Pagador"));
+		await dialog.getByRole("button", { name: "Atendimento", exact: true }).click();
+		await interactive(dialog.getByLabel("Atendimento"));
+		await dialog.getByRole("button", { name: "Cancelar" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(open).toBeFocused();
+	});
 });
 
 test.describe("changing", () => {
+	test("two tabs on the same receipt: the second save is refused and can reload", async ({
+		page,
+		context,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Abas");
+		await createAppointment(page, SLUG, patient, { amount: "200" });
+		await receiveOnAppointmentPage(page, { amount: "80" });
+		const edit = { name: /^Editar recebimento/ };
+		await page.getByRole("button", edit).click();
+		const dialog = receiptDialog(page, "Editar recebimento");
+
+		const otherTab = await context.newPage();
+		await otherTab.goto(page.url());
+		await otherTab.getByRole("button", edit).click();
+		const otherDialog = receiptDialog(otherTab, "Editar recebimento");
+		await fillReceipt(otherDialog, { amount: "90" });
+		await otherDialog.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(otherDialog).toBeHidden();
+		await otherTab.close();
+
+		await fillReceipt(dialog, { amount: "70" });
+		await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+		const refusal = dialog.getByRole("alert").filter({ hasText: CONFLICT });
+		await refusal.getByRole("button", { name: "Recarregar" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(figureOf(page, "Recebido")).toHaveText("R$ 90,00");
+		await page.getByRole("button", edit).click();
+		await expect(dialog.getByLabel("Valor", { exact: true })).toHaveValue("90,00");
+	});
+
 	test("an edited receipt keeps the terms it froze, whatever the appointment says now", async ({
 		page,
 	}, testInfo) => {
@@ -393,9 +516,11 @@ test.describe("changing", () => {
 			.click();
 		const confirmation = page.getByRole("dialog", { name: "Excluir recebimento?" });
 		await expect(confirmation).toContainText(
-			"R$ 120,00 em 15/03/2027. O saldo do atendimento volta a subir nesse valor.",
+			`R$ 120,00 de ${patient}, em 15/03/2027. O saldo do atendimento volta a subir nesse valor.`,
 		);
-		await confirmation.getByRole("button", { name: "Excluir" }).click();
+		const remove = confirmation.getByRole("button", { name: "Excluir" });
+		await expectDanger(remove);
+		await remove.click();
 		await expect(page.getByText("Recebimento excluído.")).toBeVisible();
 
 		await expectStatus(page, "Em aberto");
@@ -436,6 +561,19 @@ test("a long month shows its first 50 receipts and the rest on “Mostrar mais�
 	await showMore(page);
 	await expect(receiptRows(page)).toHaveCount(total);
 	await expect(page.getByRole("button", { name: "Mostrar mais" })).toHaveCount(0);
+});
+
+test("the last “Mostrar mais” goes away and the focus is on a new row @phone", async ({
+	page,
+}) => {
+	await openReady(page, `/${SLUG}/recebimentos?month=${LONG_MONTH}`, "Recebimentos");
+	const more = page.getByRole("button", { name: "Mostrar mais" });
+	await more.evaluate((button: HTMLElement) => {
+		button.focus({ preventScroll: true });
+		button.click();
+	});
+	await expect(more).toHaveCount(0);
+	await expect(receiptRows(page).nth(50)).toBeFocused();
 });
 
 test("the table holds its widest rows whole, buttons included, at 1024 and 1280 px", async ({

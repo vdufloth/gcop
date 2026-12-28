@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	concernsKey,
 	mustConfirm,
@@ -8,6 +7,7 @@ import {
 import { formatDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import { type Cents, formatBRL } from "../core/domain/money.ts";
+import { toast } from "../lib/toasts.ts";
 import { markOtherRevenueReceived } from "../server/other-revenues.functions.ts";
 import { ConcernWarnings, SAVE_ANYWAY } from "./concern-warnings.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
@@ -18,6 +18,7 @@ import {
 	type OtherRevenueOptions,
 	type OtherRevenueValues,
 	PaymentMethodField,
+	type ReceivedMoney,
 } from "./other-revenue-fields.tsx";
 
 /**
@@ -37,7 +38,7 @@ export function ReceiveRevenueDialog({
 	revenue: OtherRevenueValues;
 	payerName: string;
 	onClose: () => void;
-	onSaved: (message: string, paymentMethodId?: string) => Promise<void>;
+	onSaved: (message: string, received?: ReceivedMoney) => Promise<void>;
 }) {
 	const [restId] = useState(() => newId());
 	const [typed, setTyped] = useState<Cents | null>(revenue.amountCents);
@@ -80,7 +81,7 @@ export function ReceiveRevenueDialog({
 				date: "receive-date",
 				amountCents: "receive-amount",
 			});
-		await onSaved("Recebimento registrado.", paymentMethodId);
+		await onSaved("Recebimento registrado.", { date, paymentMethodId });
 		const { restInvoicedCents } = result.value;
 		if (restInvoicedCents > 0) {
 			toast.warning(

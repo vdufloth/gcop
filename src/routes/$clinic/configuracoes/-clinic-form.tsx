@@ -1,6 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
-import { toast } from "sonner";
 import { failureOf } from "../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
 import { FormInput } from "../../../components/form-input.tsx";
@@ -15,6 +14,7 @@ import type { ClinicTheme } from "../../../core/domain/clinic-theme.ts";
 import type { BasisPoints } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { failureText } from "../../../lib/session-gate.ts";
+import { toast } from "../../../lib/toasts.ts";
 import { saveClinicSettings } from "../../../server/settings.functions.ts";
 import { ThemePicker } from "./-theme-picker.tsx";
 

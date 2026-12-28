@@ -1,15 +1,18 @@
 import { useRouter } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
-import { toast } from "sonner";
+import { type ReactNode, useState } from "react";
 import { formatDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
 import { formatBRL } from "../core/domain/money.ts";
-import type { InvoiceListItem } from "../core/ports/index.ts";
+import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
+import { focusRecord, keepPlace } from "../lib/keep-place.ts";
 import { failureText } from "../lib/session-gate.ts";
+import { toast } from "../lib/toasts.ts";
 import { addInvoice, removeInvoice } from "../server/invoices.functions.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { InvoiceDialog, type InvoiceTarget } from "./invoice-dialog.tsx";
+import { invoicedRecordId } from "./invoice-list.tsx";
+import { elsewhere, type ListedMonth } from "./saved-elsewhere.ts";
 import { useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
@@ -18,6 +21,11 @@ import { useSaved } from "./use-saved.ts";
  * under the finger, and a double tap would issue that patient's invoice too.
  */
 const DOUBLE_TAP_MS = 1000;
+
+/** Of an invoice nobody edited since it was issued. */
+const FIRST_VERSION = 1;
+
+const UNDO_FAILED = "Não foi possível desfazer. Tente de novo.";
 
 type Open =
 	| { kind: "new"; target: InvoiceTarget }
@@ -40,44 +48,52 @@ export interface InvoiceDialogs {
  * State and wiring of the invoice dialogs (new, edit, delete) and of the one
  * tap "Emitida hoje", which can be undone from its toast.
  *
+ * `listed`: the month of invoices the screen lists, when it lists only one.
+ *
  * Example: `const invoices = useInvoiceDialogs(clinic)`, then
  * `invoices.add(target)` and `{invoices.dialogs}`.
  */
-export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
+export function useInvoiceDialogs(
+	clinic: string,
+	{ listed }: { listed?: ListedMonth } = {},
+): InvoiceDialogs {
 	const reload = useSaved();
 	const router = useRouter();
 	const { today } = useClinicOptions();
 	const [open, setOpen] = useState<Open>(null);
 	const [issuing, setIssuing] = useState(false);
-	const undoToast = useRef<string | number | undefined>(undefined);
-	/** "Desfazer" cannot be tapped behind a dialog, so its toast leaves first. */
-	const show = (next: Open) => {
-		if (undoToast.current !== undefined) toast.dismiss(undoToast.current);
-		setOpen(next);
-	};
 	const close = () => setOpen(null);
 
-	async function removeById(id: string): Promise<SubmitOutcome> {
+	/** With `version`, only if it is still that one. */
+	async function removeById(id: string, version?: number): Promise<SubmitOutcome> {
 		const result = await removeInvoice({
-			data: { clinicSlug: clinic, input: { id } },
+			data: { clinicSlug: clinic, input: { id, version } },
 		});
 		if (!result.ok) return failureOf(result);
+		toast.dismissUndo(id);
 		await reload("Nota fiscal excluída.");
 		return "done";
 	}
 
-	async function undo(id: string) {
+	async function undo(id: string, source: InvoiceSource) {
 		try {
-			const outcome = await removeById(id);
-			if (typeof outcome === "object") toast.error(outcome.error);
+			const outcome = await removeById(id, FIRST_VERSION);
+			if (typeof outcome === "object") {
+				toast.error(outcome.error ?? UNDO_FAILED);
+				// Someone else changed it: show what is there now.
+				await router.invalidate({ sync: true });
+			}
 		} catch (error) {
-			toast.error(failureText(error, "Não foi possível desfazer. Tente de novo."));
+			toast.error(failureText(error, UNDO_FAILED));
+		} finally {
+			focusRecord(invoicedRecordId(source));
 		}
 	}
 
 	async function issueToday({ source, who, missingCents }: InvoiceTarget) {
 		if (issuing) return;
 		setIssuing(true);
+		const release = keepPlace();
 		const id = newId();
 		const input = {
 			id,
@@ -91,9 +107,9 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 			await router.invalidate({ sync: true });
 			if (!result.ok) return void toast.error(result.message);
 			const said = `Nota de ${formatBRL(missingCents)} para ${who}, emitida hoje.`;
-			undoToast.current = toast.success(said, {
-				duration: 8000,
-				action: { label: "Desfazer", onClick: () => void undo(id) },
+			toast.success(said, {
+				undoes: id,
+				action: { label: "Desfazer", onClick: () => void undo(id, source) },
 			});
 		} catch (error) {
 			// The answer may have been lost after saving: the list says which it was.
@@ -102,6 +118,7 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 			toast.error(failureText(error, unsure));
 			await router.invalidate({ sync: true }).catch(() => undefined);
 		} finally {
+			release();
 			setTimeout(() => setIssuing(false), DOUBLE_TAP_MS);
 		}
 	}
@@ -116,7 +133,10 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 					target={open.kind === "new" ? open.target : undefined}
 					invoice={open.kind === "edit" ? open.invoice : undefined}
 					onClose={close}
-					onSaved={reload}
+					onSaved={(message, date) => {
+						if (open.kind === "edit") toast.dismissUndo(open.invoice.id);
+						return reload(message, elsewhere(date, listed));
+					}}
 				/>
 			) : null}
 			<ConfirmDialog
@@ -125,9 +145,10 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 					if (!next) close();
 				}}
 				title="Excluir nota fiscal?"
+				destructive
 				description={
 					deleting
-						? `${formatBRL(deleting.amountCents)}, emitida em ${formatDate(deleting.issueDate)}. Sai do faturamento e do imposto do mês. A nota emitida na prefeitura não é cancelada.`
+						? `Nota de ${deleting.who}, ${formatBRL(deleting.amountCents)}, emitida em ${formatDate(deleting.issueDate)}. Sai do faturamento e do imposto do mês. A nota emitida na prefeitura não é cancelada.`
 						: undefined
 				}
 				confirmLabel="Excluir"
@@ -138,11 +159,11 @@ export function useInvoiceDialogs(clinic: string): InvoiceDialogs {
 	);
 
 	return {
-		add: (target) => show({ kind: "new", target }),
+		add: (target) => setOpen({ kind: "new", target }),
 		issueToday,
 		issuing,
-		edit: (invoice) => show({ kind: "edit", invoice }),
-		remove: (invoice) => show({ kind: "delete", invoice }),
+		edit: (invoice) => setOpen({ kind: "edit", invoice }),
+		remove: (invoice) => setOpen({ kind: "delete", invoice }),
 		dialogs,
 	};
 }

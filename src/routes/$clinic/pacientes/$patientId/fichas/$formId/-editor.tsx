@@ -1,7 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Check, CloudAlert, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
 	FieldErrorsProvider,
 	FormField,
@@ -27,6 +26,7 @@ import {
 import type { HealthFormDetail } from "../../../../../../core/use-cases/health-forms.ts";
 import type { FieldErrors } from "../../../../../../lib/field-problems.ts";
 import { failureText } from "../../../../../../lib/session-gate.ts";
+import { toast } from "../../../../../../lib/toasts.ts";
 import { finishHealthForm } from "../../../../../../server/health-forms.functions.ts";
 import { writtenCpf } from "../../-registration-draft.ts";
 import { Conclusion, INVALID_FORM_DATE, isFormDate } from "./-conclusion.tsx";

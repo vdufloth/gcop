@@ -13,7 +13,9 @@ import {
 } from "./other-revenue-dialogs.tsx";
 import { ReceiptDialog } from "./receipt-dialog.tsx";
 import type { ReceiptRow } from "./receipt-list.tsx";
+import { receiptWho } from "./receipt-source.ts";
 import type { ReceiptTarget } from "./receipt-target.tsx";
+import { elsewhere, type ListedMonth } from "./saved-elsewhere.ts";
 import { useAppointmentChoices, useClinicOptions } from "./use-clinic.ts";
 import { useFormShortcut } from "./use-form-shortcut.ts";
 import { useSaved } from "./use-saved.ts";
@@ -87,7 +89,8 @@ export interface ReceiptDialogs {
  * that lists receipts: which one is open, reloading the screen after a change,
  * the toast, and remembering the payment method. `addRequested` opens the new
  * receipt dialog when it is, or becomes, true and `onClosed` runs whenever a
- * dialog closes (the receipts list uses both for its `?new=true` shortcut).
+ * dialog closes (the receipts list uses both for its `?new=true` shortcut). `listed`: the month the
+ * screen lists; what is saved in another one is said, with a way there.
  *
  * Example: `const receipts = useReceiptDialogs(clinic);` then `<Button
  * onClick={() => receipts.add(target)}>…</Button>` and `{receipts.dialogs}`.
@@ -97,7 +100,12 @@ export function useReceiptDialogs(
 	{
 		addRequested = false,
 		onClosed,
-	}: { addRequested?: boolean; onClosed?: () => void } = {},
+		listed,
+	}: {
+		addRequested?: boolean;
+		onClosed?: () => void;
+		listed?: ListedMonth;
+	} = {},
 ): ReceiptDialogs {
 	const reload = useSaved();
 	const options = useClinicOptions();
@@ -105,7 +113,7 @@ export function useReceiptDialogs(
 	const [open, setOpen] = useState<Open>(null);
 	useFormShortcut(addRequested, () => setOpen({ kind: "new", target: undefined }));
 
-	const revenues = useOtherRevenueDialogs(clinic, { onClosed });
+	const revenues = useOtherRevenueDialogs(clinic, { onClosed, listed });
 
 	/** Where new money comes from; choosing the other one swaps the form. */
 	function sourceChoice(chosen: ReceiptSource["of"]) {
@@ -121,17 +129,12 @@ export function useReceiptDialogs(
 		onClosed?.();
 	}
 
-	async function saved(message: string, paymentMethodId?: string) {
-		if (paymentMethodId) choices.remember({ paymentMethodId });
-		await reload(message);
-	}
-
 	async function remove(receipt: ReceiptRow): Promise<SubmitOutcome> {
 		const result = await removeReceipt({
 			data: { clinicSlug: clinic, input: { id: receipt.id } },
 		});
 		if (!result.ok) return failureOf(result);
-		await saved("Recebimento excluído.");
+		await reload("Recebimento excluído.");
 		return "done";
 	}
 
@@ -152,12 +155,13 @@ export function useReceiptDialogs(
 					receipt={editing}
 					header={editing || newTarget ? undefined : sourceChoice("appointment")}
 					onClose={close}
-					onSaved={({ paymentMethodId }) =>
-						saved(
+					onSaved={async ({ date, paymentMethodId }) => {
+						if (!editing && paymentMethodId) choices.remember({ paymentMethodId });
+						await reload(
 							editing ? "Recebimento salvo." : "Recebimento registrado.",
-							editing ? undefined : paymentMethodId,
-						)
-					}
+							elsewhere(date, listed),
+						);
+					}}
 				/>
 			) : null}
 			<ConfirmDialog
@@ -166,9 +170,10 @@ export function useReceiptDialogs(
 					if (!next) close();
 				}}
 				title="Excluir recebimento?"
+				destructive
 				description={
 					deleting
-						? `${formatBRL(deleting.amountCents)} em ${formatDate(deleting.date)}. O saldo do atendimento volta a subir nesse valor. Se há nota fiscal, ela continua registrada.`
+						? `${formatBRL(deleting.amountCents)} de ${receiptWho(deleting.source)}, em ${formatDate(deleting.date)}. O saldo do atendimento volta a subir nesse valor. Se há nota fiscal, ela continua registrada.`
 						: undefined
 				}
 				confirmLabel="Excluir"

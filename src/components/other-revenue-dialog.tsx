@@ -28,6 +28,7 @@ import {
 	type OtherRevenueOptions,
 	type OtherRevenueValues,
 	PayerField,
+	type ReceivedMoney,
 	TermsFields,
 	WhatFields,
 	WhenFields,
@@ -61,8 +62,8 @@ export function OtherRevenueDialog({
 	/** Shown above the fields (the choice of where the money comes from). */
 	header?: ReactNode;
 	onClose: () => void;
-	/** Called after the save, with the payment method of money received now. */
-	onSaved: (message: string, paymentMethodId?: string) => Promise<void>;
+	/** Called after the save, with the day and the payment method of money received. */
+	onSaved: (message: string, received?: ReceivedMoney) => Promise<void>;
 }) {
 	const [newRevenueId] = useState(() => newId());
 	const [amountCents, setAmountCents] = useState(revenue?.amountCents ?? null);
@@ -101,7 +102,8 @@ export function OtherRevenueDialog({
 			const input = { ...fields, id, version, expectedDate, terms: readT.terms };
 			const result = await saveOtherRevenue({ data: { clinicSlug: clinic, input } });
 			if (!result.ok) return failureOf(result, REVENUE_FIELD_IDS);
-			await onSaved(arrived ? "Recebimento salvo." : "Valor a receber salvo.");
+			if (arrived) await onSaved("Recebimento salvo.", { date });
+			else await onSaved("Valor a receber salvo.");
 			return "done";
 		}
 		const input = {
@@ -112,7 +114,10 @@ export function OtherRevenueDialog({
 		const result = await addOtherRevenue({ data: { clinicSlug: clinic, input } });
 		if (!result.ok) return failureOf(result, REVENUE_FIELD_IDS);
 		if (fields.date === null) await onSaved("Registrado em “A receber”.");
-		else await onSaved("Recebimento registrado.", fields.paymentMethodId);
+		else {
+			const { paymentMethodId } = fields;
+			await onSaved("Recebimento registrado.", { date, paymentMethodId });
+		}
 		return "done";
 	}
 

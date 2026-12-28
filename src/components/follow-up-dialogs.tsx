@@ -6,6 +6,7 @@ import {
 	type FollowUpStatus,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
+import { toast } from "../lib/toasts.ts";
 import { removeFollowUp } from "../server/follow-ups.functions.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { FollowUpDialog, type FollowUpTarget } from "./follow-up-dialog.tsx";
@@ -85,6 +86,7 @@ export function useFollowUpDialogs(clinic: string): FollowUpDialogs {
 			data: { clinicSlug: clinic, input: { id: followUp.id } },
 		});
 		if (!result.ok) return failureOf(result);
+		toast.dismissUndo(followUp.id);
 		await saved("Retorno excluído.");
 		return "done";
 	}
@@ -186,6 +188,7 @@ function EditFollowUp({
 			}
 			onClose={onCloseEdit}
 			onSaved={async ({ status }) => {
+				toast.dismissUndo(edit.followUp.id);
 				onEdited(edit.followUp, status);
 				await onSaved("Retorno salvo.");
 			}}
@@ -205,6 +208,7 @@ function DeleteFollowUp({
 				if (!next) onClose();
 			}}
 			title="Excluir retorno?"
+			destructive
 			description={`${followUp.patientName} · ${dueLine(followUp)}. A exclusão não pode ser desfeita.`}
 			confirmLabel="Excluir"
 			pendingLabel="Excluindo…"

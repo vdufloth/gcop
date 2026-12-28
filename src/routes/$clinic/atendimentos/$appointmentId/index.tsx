@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { overpaidNote } from "../../../../components/appointment-list.tsx";
 import { BackLink } from "../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
@@ -29,7 +28,9 @@ import { type Cents, formatBRL, formatPercent } from "../../../../core/domain/mo
 import { counted } from "../../../../core/domain/text.ts";
 import type { InvoiceListItem } from "../../../../core/ports/index.ts";
 import type { AppointmentView } from "../../../../core/use-cases/appointments.ts";
+import { recordMark } from "../../../../lib/keep-place.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import {
 	getAppointmentDetail,
 	removeAppointment,
@@ -116,34 +117,36 @@ function AppointmentDetail() {
 				taxRateBps={appointment.taxRateBps}
 				commissionRateBps={appointment.commissionRateBps}
 			/>
-			<h2 className="font-medium">Recebimentos</h2>
-			{receipts.length === 0 ? (
-				<EmptyState title="Nenhum recebimento registrado." />
-			) : (
-				<ReceiptList
-					clinic={clinic}
-					receipts={receipts}
-					onEdit={receiptDialogs.edit}
-					onDelete={receiptDialogs.remove}
-				/>
-			)}
+			<Section title="Recebimentos">
+				{receipts.length === 0 ? (
+					<EmptyState title="Nenhum recebimento registrado." />
+				) : (
+					<ReceiptList
+						clinic={clinic}
+						receipts={receipts}
+						onEdit={receiptDialogs.edit}
+						onDelete={receiptDialogs.remove}
+					/>
+				)}
+			</Section>
 			<AppointmentInvoices
 				clinic={clinic}
 				appointment={appointment}
 				invoices={invoices}
 				missingCents={missingInvoiceCents}
 			/>
-			<h2 className="font-medium">Retornos</h2>
-			{followUps.length === 0 ? (
-				<EmptyState title="Nenhum retorno a partir deste atendimento." />
-			) : (
-				<FollowUpList
-					clinic={clinic}
-					followUps={followUps}
-					actions={followUpDialogs}
-					hidePatient
-				/>
-			)}
+			<Section title="Retornos">
+				{followUps.length === 0 ? (
+					<EmptyState title="Nenhum retorno a partir deste atendimento." />
+				) : (
+					<FollowUpList
+						clinic={clinic}
+						followUps={followUps}
+						actions={followUpDialogs}
+						hidePatient
+					/>
+				)}
+			</Section>
 			{receiptDialogs.dialogs}
 			{followUpDialogs.dialogs}
 		</section>
@@ -194,7 +197,10 @@ function AppointmentInvoices({
 					{missingCents > 0 ? (
 						<Button
 							size="sm"
-							disabled={dialogs.issuing}
+							{...recordMark(appointment.id)}
+							// Not `disabled`: it would drop the focus, which is on it.
+							aria-disabled={dialogs.issuing}
+							className="aria-disabled:opacity-50"
 							onClick={() => void dialogs.issueToday(target)}
 						>
 							<Check aria-hidden="true" />
@@ -368,7 +374,8 @@ function DeleteAppointmentButton({
 					open={open}
 					onOpenChange={setOpen}
 					title="Excluir atendimento?"
-					description="A exclusão não pode ser desfeita."
+					destructive
+					description={`${appointment.patientName}, ${formatDate(appointment.date)}, ${formatBRL(appointment.amountCents)}. A exclusão não pode ser desfeita.`}
 					confirmLabel="Excluir"
 					pendingLabel="Excluindo…"
 					onConfirm={remove}

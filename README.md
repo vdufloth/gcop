@@ -93,6 +93,9 @@ Disponível hoje:
   diálogos com os botões sempre à vista, avisos embaixo, escolha de mês em português
   e contador nos campos com limite de caracteres. Enquanto a tela termina de
   carregar, os controles esperam: nada digitado se perde nem é enviado pela metade.
+- Excluir sempre diz o que será perdido, com o botão em cor de perigo; encerrar uma
+  despesa recorrente conta antes quantas saem. Um aviso nunca cobre um diálogo, e diz o
+  mês do que foi salvo fora da tela.
 - Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
   ao botão que abriu um diálogo, busca de paciente com setas, prévia do atendimento
   lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma

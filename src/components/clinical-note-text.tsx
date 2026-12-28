@@ -108,7 +108,7 @@ function Written({
 						size="sm"
 						variant="ghost"
 						aria-label={`Excluir ${name}`}
-						onClick={() => actions.remove(text, kind)}
+						onClick={() => actions.remove(text, kind, date)}
 					>
 						Excluir
 					</Button>

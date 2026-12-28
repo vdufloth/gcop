@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { formatDate } from "../core/domain/dates.ts";
 import { formatBRL } from "../core/domain/money.ts";
 import {
 	markOtherRevenueExpected,
@@ -8,9 +9,10 @@ import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { type FormExit, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { useInvoiceDialogs } from "./invoice-dialogs.tsx";
 import { OtherRevenueDialog } from "./other-revenue-dialog.tsx";
-import type { OtherRevenueValues } from "./other-revenue-fields.tsx";
+import type { OtherRevenueValues, ReceivedMoney } from "./other-revenue-fields.tsx";
 import { ReceiveRevenueDialog } from "./receive-revenue-dialog.tsx";
 import { RevenueInvoicesDialog } from "./revenue-invoices-dialog.tsx";
+import { elsewhere, type ListedMonth } from "./saved-elsewhere.ts";
 import { useAppointmentChoices, useClinicOptions } from "./use-clinic.ts";
 import { useSaved } from "./use-saved.ts";
 
@@ -47,7 +49,7 @@ export interface OtherRevenueDialogs {
  */
 export function useOtherRevenueDialogs(
 	clinic: string,
-	{ onClosed }: { onClosed?: () => void } = {},
+	{ onClosed, listed }: { onClosed?: () => void; listed?: ListedMonth } = {},
 ): OtherRevenueDialogs {
 	const reload = useSaved();
 	const choices = useAppointmentChoices();
@@ -64,9 +66,10 @@ export function useOtherRevenueDialogs(
 		onClosed?.();
 	}
 
-	async function saved(message: string, paymentMethodId?: string) {
+	async function saved(message: string, received?: ReceivedMoney) {
+		const paymentMethodId = received?.paymentMethodId;
 		if (paymentMethodId) choices.remember({ paymentMethodId });
-		await reload(message);
+		await reload(message, received && elsewhere(received.date, listed));
 	}
 
 	async function remove({
@@ -159,6 +162,12 @@ export function useOtherRevenueDialogs(
 	};
 }
 
+/** ", em 15/03/2027", or when it is expected. */
+function dateOf({ date, expectedDate }: OtherRevenueRow): string {
+	if (date !== null) return `, em ${formatDate(date)}`;
+	return expectedDate === null ? "" : `, previsto para ${formatDate(expectedDate)}`;
+}
+
 /** What the confirmation asks, for undoing or deleting. */
 function confirmationOf(open: Open) {
 	if (open?.kind === "undo") {
@@ -173,8 +182,9 @@ function confirmationOf(open: Open) {
 	return {
 		title: revenue?.date === null ? "Excluir valor a receber?" : "Excluir recebimento?",
 		description: revenue
-			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}. ${revenue.hasInvoice ? "Se já houver nota registrada, exclua a nota antes, em Editar → “Notas fiscais…”. " : ""}A exclusão não pode ser desfeita.`
+			? `${formatBRL(revenue.amountCents)} de ${revenue.payerName}${dateOf(revenue)}. ${revenue.hasInvoice ? "Se já houver nota registrada, exclua a nota antes, em Editar → “Notas fiscais…”. " : ""}A exclusão não pode ser desfeita.`
 			: undefined,
+		destructive: true,
 		confirmLabel: "Excluir",
 		pendingLabel: "Excluindo…",
 	};

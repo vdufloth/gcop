@@ -1,9 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { inTime, NO_ANSWER } from "../../../../lib/in-time.ts";
 import { failureText } from "../../../../lib/session-gate.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import type { ActionResult } from "../../../../server/action.ts";
 
 export interface ToothSaving {
@@ -40,7 +40,7 @@ export function useToothSaving(): ToothSaving {
 	/** Set synchronously: two taps in the same tick must not save twice. */
 	const running = useRef(false);
 
-	const lastToast = useRef<string | number | null>(null);
+	const lastToast = useRef<string | null>(null);
 
 	async function run<T>(change: () => Promise<ActionResult<T>>, message: string) {
 		if (running.current) return null;

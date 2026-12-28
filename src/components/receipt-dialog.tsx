@@ -84,8 +84,8 @@ interface ReceiptDialogProps {
 	/** Shown above the fields (the choice of where the money comes from). */
 	header?: ReactNode;
 	onClose: () => void;
-	/** Called after the save, with the payment method that was chosen. */
-	onSaved: (saved: { paymentMethodId: string }) => void | Promise<void>;
+	/** Called after the save, with the day and the payment method that were chosen. */
+	onSaved: (saved: { date: string; paymentMethodId: string }) => void | Promise<void>;
 }
 
 /**
@@ -169,7 +169,7 @@ export function ReceiptDialog({
 		const notes = String(form.get("notes") ?? "");
 		const result = await save(target.id, { date, amountCents, paymentMethodId, notes });
 		if (!result.ok) return failureOf(result, FIELD_IDS);
-		await onSaved({ paymentMethodId });
+		await onSaved({ date, paymentMethodId });
 		return "done";
 	}
 

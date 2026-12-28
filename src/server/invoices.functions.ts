@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import {
 	type CreateInvoiceInput,
 	createInvoice,
+	type DeleteInvoiceInput,
 	deleteInvoice,
-	type InvoiceIdInput,
 	type ListInvoicesInput,
 	type ListInvoicesOfInput,
 	listInvoices,
@@ -56,7 +56,7 @@ export const saveInvoice = createServerFn({ method: "POST" })
 
 export const removeInvoice = createServerFn({ method: "POST" })
 	.middleware([withClinic])
-	.validator(clinicRequest<InvoiceIdInput>())
+	.validator(clinicRequest<DeleteInvoiceInput>())
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => deleteInvoice(repositories(), context, data.input));
 	});

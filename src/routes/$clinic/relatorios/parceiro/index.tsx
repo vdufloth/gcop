@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Printer, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { MonthPicker } from "../../../../components/month-picker.tsx";
 import { OptionSelect } from "../../../../components/option-select.tsx";
@@ -19,6 +18,7 @@ import type { PartnerReportView } from "../../../../core/use-cases/partner-repor
 import { clinicHead } from "../../../../lib/page-title.ts";
 import { printPage } from "../../../../lib/print-page.ts";
 import { shareOrCopy } from "../../../../lib/share-text.ts";
+import { toast } from "../../../../lib/toasts.ts";
 import {
 	getPartnerStatement,
 	getPartnerTransfers,

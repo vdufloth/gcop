@@ -43,6 +43,7 @@ commit.
 | 14a | Navegação de aplicativo: menu lateral em grupos a partir de 1280 px (recolhe a ícones), barra inferior com "+" (Registrar) abaixo disso, menu da conta; `?new=true` abre o formulário em Recebimentos, Despesas e Pacientes também já estando na tela | feito |
 | 14b | Início novo (desenho G): quatro indicadores iguais, próximos atendimentos (`/atendimentos/proximos`) e cobranças em aberto, agora com as outras receitas | feito |
 | 15.1 | Sessão e formulários: entrar de novo por cima do que está sendo salvo, erros por campo em português em todo formulário, foco na recusa, menu mantido quando o servidor falha | feito |
+| 15.2 | Exclusões, avisos e foco: cor de perigo e o que será excluído em toda confirmação, contagem antes de encerrar uma recorrência, avisos fora dos diálogos e com o mês do que foi salvo, foco sempre em lugar previsível | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -74,7 +75,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - Servidor MCP para agentes de IA.
 - PostgreSQL (ver `arquitetura.md`).
 - Entrada de novas clínicas e troca de clínica na interface.
-- Papéis com permissões diferentes (recepção, parceiro com acesso ao próprio relatório).
 
 ## Pendências técnicas conhecidas
 
@@ -106,10 +106,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     quadro de totais que não fica sozinho) e o logo no papel;
   - limites de lista: 50 nomes de pacientes, 100 retornos concluídos, "Ver mais" e o
     teto de 500 em "Em aberto", o corte "5 primeiros" das listas do Início (só em teste de caso de uso);
-  - envio de logo em JPEG e WebP e a redução da imagem no navegador;
-  - teto de 30 tentativas de troca de senha por conta (o de 10 por sessão está);
-  - conflito entre abas em retorno e em recebimento (lançamento, paciente e custo fixo
-    estão); repetição do `POST` de recebimento (a do lançamento está);
   - estilo: negrito/sublinhado do valor digitado, vermelho de negativos e atrasados,
     transbordo horizontal em 360 px;
   - `user:create` (coberto pelo job `docker` do CI);
@@ -117,8 +113,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 - Nitro em *release candidate*.
 - Fora do reforço da base (fase 4.1), por decisão:
-  - **papéis:** `owner` e `admin` não têm diferença de permissão; nenhum caso de uso
-    confere o papel (qualquer membro exclui lançamento, recebimento e paciente);
   - (feito na 10a) **cabeçalhos de segurança / CSP:** enviados pelo app
     (`server/security-headers.ts`); a CSP de script é estrita (`'self'` e *nonce*
     por página, sem `'unsafe-inline'` nem `'unsafe-eval'`). Estilo continua com
@@ -126,7 +120,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     com eles e o sonner acrescenta um `<style>`). Os arquivos estáticos (`/assets`,
     `/sw.js`, ícones, manifesto) são servidos pelo Nitro antes da entrada do app e
     saem sem esses cabeçalhos; nenhum é página com dado;
-  - **log estruturado:** não há log de aplicação (nem de auditoria de alterações);
   - **backup do volume** `gcop-data`: nenhuma rotina no repositório; a implantação do
     mantenedor faz o backup diário (fase 10);
   - **dependências:** sem Dependabot/Renovate nem `pnpm audit` no CI;
@@ -143,8 +136,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     enquanto abertas. Sobra para o volume de uma clínica; some com o PostgreSQL;
   - `scripts/create-user.ts` cria a conta antes da clínica: se a segunda parte falhar,
     fica uma conta sem clínica (rodar de novo completa);
-  - a leitura de senha sem eco (`scripts/read-hidden-line.ts`) não tem teste
-    automatizado;
   - (feito) o usuário troca a própria senha em "Minha conta" (`/$clinic/conta`). O
     limite de tentativas da troca (10 por minuto por sessão, 30 por conta) também fica
     em memória; quem tiver três sessões roubadas da mesma conta consegue manter o dono
@@ -163,7 +154,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   - a ficha do paciente carrega todos os lançamentos do paciente, sem paginação;
   - a lista de lançamentos filtra a situação na aplicação (o mês inteiro é lido), e
     a busca por nome das listas mensais é feita no navegador, sobre o mês carregado;
-  - a visão "Em aberto" para em 500 lançamentos;
   - o tipo do lançamento não pode ser alterado na edição.
 - Rodada de correção da fase 4 (feita): termos congelados no recebimento, "em aberto"
   só com saldos positivos, criação idempotente, `version` em lançamentos,
@@ -184,8 +174,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     mês; o item em si tem);
   - o Resumo não tem exportação nem folha de impressão (quando tiver, o logo da
     clínica entra no topo, como no relatório do parceiro);
-  - **papéis:** continuam sem efeito; trocar o logo, excluir custo fixo e ver o
-    relatório do parceiro valem para qualquer membro;
   - o logo é conferido pelo cabeçalho do arquivo (formato e tamanho em pixels); os
     pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
     e CSP `default-src 'none'; sandbox`;

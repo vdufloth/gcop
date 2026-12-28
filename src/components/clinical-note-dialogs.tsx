@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
-import type { IsoDate } from "../core/domain/dates.ts";
+import { formatDate, type IsoDate } from "../core/domain/dates.ts";
 import { newId } from "../core/domain/id.ts";
-import { TEXT_LIMITS } from "../core/domain/text.ts";
+import { excerpt, TEXT_LIMITS } from "../core/domain/text.ts";
 import type { AddNoteInput, WrittenText } from "../core/use-cases/clinical-notes.ts";
 import type { ActionResult } from "../server/action.ts";
 import { removeNote, saveNote, writeNote } from "../server/clinical-notes.functions.ts";
@@ -25,7 +25,7 @@ type Open =
 	| { kind: "visit"; patientId: string }
 	| { kind: "complement"; noteId: string }
 	| { kind: "edit"; note: WrittenText; of: WrittenKind }
-	| { kind: "delete"; note: WrittenText; of: WrittenKind }
+	| { kind: "delete"; note: WrittenText; of: WrittenKind; date: IsoDate }
 	| null;
 
 export interface NoteDialogs {
@@ -33,7 +33,8 @@ export interface NoteDialogs {
 	addVisit: (patientId: string) => void;
 	complement: (noteId: string) => void;
 	edit: (note: WrittenText, of: WrittenKind) => void;
-	remove: (note: WrittenText, of: WrittenKind) => void;
+	/** `date`: the day it is about, as the list shows it. */
+	remove: (note: WrittenText, of: WrittenKind, date: IsoDate) => void;
 	/** Render this once in the screen. */
 	dialogs: ReactNode;
 }
@@ -62,7 +63,7 @@ export function useNoteDialogs(clinic: string): NoteDialogs {
 		addVisit: (patientId) => setOpen({ kind: "visit", patientId }),
 		complement: (noteId) => setOpen({ kind: "complement", noteId }),
 		edit: (note, of) => setOpen({ kind: "edit", note, of }),
-		remove: (note, of) => setOpen({ kind: "delete", note, of }),
+		remove: (note, of, date) => setOpen({ kind: "delete", note, of, date }),
 		dialogs: (
 			<>
 				{open?.kind === "visit" ? <VisitDialog {...props} {...open} /> : null}
@@ -230,15 +231,17 @@ function DeleteDialog({
 	clinic,
 	note,
 	of,
+	date,
 	onClose,
 	onSaved,
-}: NoteDialogProps & { note: WrittenText; of: WrittenKind }) {
+}: NoteDialogProps & { note: WrittenText; of: WrittenKind; date: IsoDate }) {
 	return (
 		<ConfirmDialog
 			open
 			onOpenChange={(next) => (next ? undefined : onClose())}
 			title={`Excluir ${WRITTEN_NAMES[of]}?`}
-			description="Só dá para excluir no dia em que foi escrita. A exclusão não pode ser desfeita."
+			destructive
+			description={`De ${formatDate(date)}: “${excerpt(note.text)}” Só dá para excluir no dia em que foi escrita. A exclusão não pode ser desfeita.`}
 			confirmLabel="Excluir"
 			pendingLabel="Excluindo…"
 			onConfirm={async () => {

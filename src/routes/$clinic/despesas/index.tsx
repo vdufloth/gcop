@@ -69,6 +69,13 @@ function Expenses() {
 		chart: list.chart,
 		today: list.today,
 		month: list.month,
+		basis: list.basis,
+		onSee: ({ month, basis }) =>
+			void navigate({
+				to: "/$clinic/despesas",
+				params: { clinic },
+				search: { month, basis: basis === "cash" ? basis : undefined },
+			}),
 		addRequested: newRequested,
 		// Drops `?new=true`, so a reload does not open the dialog again.
 		onClosed: () => {

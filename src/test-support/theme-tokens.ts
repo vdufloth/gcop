@@ -147,6 +147,11 @@ export function themeContrastPairs(theme: ClinicTheme): ContrastPair[] {
 		color("--accent"),
 		4.5,
 	);
+	// "Excluir", and under the pointer (`hover:bg-destructive/90`, on the dialog).
+	const white = parseColor("#ffffff");
+	const danger = color("--destructive");
+	add("white on destructive", white, danger, 4.5);
+	add("white on hovered destructive", white, over(danger, 0.9, color("--card")), 4.5);
 	add("input outline on card", color("--input"), color("--card"), 3);
 	add("input outline on background", color("--input"), color("--background"), 3);
 	for (const surface of ["--sidebar", "--sidebar-accent"]) {
@@ -214,7 +219,6 @@ export function sharedContrastPairs(): ContrastPair[] {
 	const add = (label: string, a: LinearRgb, b: LinearRgb) =>
 		pairs.push({ label, ratio: contrast(a, b), minimum: 4.5 });
 	add("destructive on white", color("--destructive"), white);
-	add("white on destructive", white, color("--destructive"));
 	for (const status of STATUS_BADGES) {
 		const text = color(`--status-${status}-foreground`);
 		add(`status ${status} text on its badge`, text, color(`--status-${status}`));

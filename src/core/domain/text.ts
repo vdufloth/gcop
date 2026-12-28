@@ -65,3 +65,18 @@ export function avatarInitials(name: string): string {
 export function counted(count: number, singular: string, plural: string): string {
 	return `${count} ${count === 1 ? singular : plural}`;
 }
+
+/**
+ * The start of a long text on one line, cut between words.
+ *
+ * Example: `excerpt("Restauração do 75.\nBoa colaboração.", 20)` → `"Restauração do 75.…"`.
+ */
+export function excerpt(text: string, limit = 80): string {
+	const line = text.trim().replace(/\s+/g, " ");
+	if (line.length <= limit) return line;
+	const start = line.slice(0, limit + 1);
+	const lastSpace = start.lastIndexOf(" ");
+	const cut =
+		lastSpace > 0 ? start.slice(0, lastSpace) : [...line].slice(0, limit).join("");
+	return `${cut}…`;
+}

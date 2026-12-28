@@ -286,13 +286,13 @@ export async function updateOtherRevenue(
 		if ((previous.date === null) !== (fields.date === null)) {
 			throw new DomainError(
 				"invalid",
-				"Para mudar entre recebido e a receber, use “Recebi” ou “Desfazer”.",
+				"Para mudar entre recebido e a receber, use “Recebi” ou “Voltar para ‘A receber’”.",
 			);
 		}
 		if (terms && previous.date !== null) {
 			throw new DomainError(
 				"invalid",
-				"Parceiro e comissão não mudam depois de recebido. Desfaça o recebimento antes.",
+				"Parceiro e comissão não mudam depois de recebido. Volte para “A receber” antes.",
 			);
 		}
 		await assertInvoiceMarkStays(tx, clinicId, sourceOf(id), {

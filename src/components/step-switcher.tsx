@@ -41,8 +41,9 @@ export function StepSwitcher({
 					variant="outline"
 					size="icon"
 					aria-label={`${unit} anterior`}
-					disabled={!canStepBack}
-					onClick={() => onStep(-1)}
+					aria-disabled={!canStepBack}
+					className="aria-disabled:opacity-50"
+					onClick={() => (canStepBack ? onStep(-1) : undefined)}
 				>
 					<ChevronLeft aria-hidden="true" />
 				</Button>
@@ -65,8 +66,9 @@ export function StepSwitcher({
 					variant="outline"
 					size="icon"
 					aria-label={`Próximo ${noun}`}
-					disabled={!canStepForward}
-					onClick={() => onStep(1)}
+					aria-disabled={!canStepForward}
+					className="aria-disabled:opacity-50"
+					onClick={() => (canStepForward ? onStep(1) : undefined)}
 				>
 					<ChevronRight aria-hidden="true" />
 				</Button>

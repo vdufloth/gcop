@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarInitials, compareNames, counted, searchKey } from "./text.ts";
+import { avatarInitials, compareNames, counted, excerpt, searchKey } from "./text.ts";
 
 describe("searchKey", () => {
 	it("ignores case, accents, punctuation and extra spaces", () => {
@@ -30,6 +30,20 @@ describe("counted", () => {
 		expect(counted(1, "atendimento", "atendimentos")).toBe("1 atendimento");
 		expect(counted(0, "atendimento", "atendimentos")).toBe("0 atendimentos");
 		expect(counted(2, "retorno", "retornos")).toBe("2 retornos");
+	});
+});
+
+describe("excerpt", () => {
+	it("keeps a short text, on one line", () => {
+		expect(excerpt(" Restauração do 75.\nBoa colaboração. ")).toBe(
+			"Restauração do 75. Boa colaboração.",
+		);
+	});
+
+	it("cuts a long one between words, or a word that is too long", () => {
+		expect(excerpt("um dois três", 8)).toBe("um dois…");
+		expect(excerpt("um dois três", 7)).toBe("um dois…");
+		expect(excerpt("abcdefghij", 5)).toBe("abcde…");
 	});
 });
 

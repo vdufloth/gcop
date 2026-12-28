@@ -294,7 +294,7 @@ pagar.
 - **Criar** (`createExpense`): idempotente pelo id do formulário; pode nascer paga.
 - **Pagar** (`payExpense`, com `version`): data (padrão hoje) e **valor pago**; com
   juros ou desconto, o valor da despesa passa a ser o pago. **Desfazer pagamento**
-  (`unpayExpense`) volta a "a pagar".
+  (`unpayExpense`) volta a "a pagar", com o valor que foi pago (a tela avisa).
 - **Editar** (`updateExpense`, com `version`) e **excluir** (`deleteExpense`). Excluir
   uma paga muda o caixa do mês em que foi paga (a tela avisa).
 - **Lista do mês** (`listExpenses`): despesas que vencem no mês, por vencimento, com
@@ -315,7 +315,12 @@ pagar.
   `seriesDueDay`).
 - **Encerrar** (`endExpenseSeries`, a partir de um mês posterior ao primeiro): o
   último mês passa a ser o anterior, e as **não pagas** daquele mês em diante são
-  excluídas; as pagas ficam. Recorrência já encerrada não é estendida.
+  excluídas; as pagas ficam. Recorrência já encerrada não é estendida. O que sai é
+  decidido por uma função só, `seriesEnding`, usada na contagem que a tela mostra antes
+  (`listOpenExpensesOfSeries`) e na exclusão: total, vencidas e **diferentes da
+  recorrência atual** em descrição, categoria, valor, vencimento ou observações (mudadas
+  sozinhas ou deixadas de fora de um "este e os seguintes": não dá para distinguir). A tela manda os números que mostrou (`seen`); se já não são
+  esses, nada é excluído e ela mostra os de agora.
 - **Gerar até** (`extendExpenseSeries`): gera os meses que faltam até um mês (no máximo
   o mês anterior ao da data mais distante que um registro aceita, `latestExtendMonth`:
   toda despesa gerada continua editável) das recorrências que ainda não chegaram lá; mês já gerado, ou

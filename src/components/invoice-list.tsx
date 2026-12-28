@@ -5,10 +5,16 @@ import { invoiceTaxCents } from "../core/domain/invoice.ts";
 import { formatBRL } from "../core/domain/money.ts";
 import type { InvoiceListItem, InvoiceSource } from "../core/ports/index.ts";
 import type { PendingInvoiceView } from "../core/use-cases/invoices.ts";
+import { recordMark } from "../lib/keep-place.ts";
 import type { InvoiceDialogs } from "./invoice-dialogs.tsx";
 import { Button } from "./ui/button.tsx";
 
 const ROW = "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3";
+
+/** The appointment or the other revenue an invoice is of. */
+export function invoicedRecordId(source: InvoiceSource): string {
+	return source.of === "appointment" ? source.appointmentId : source.revenueId;
+}
 
 /** Who it is for: a link to the appointment, or the payer, which has no page. */
 function Who({
@@ -130,7 +136,8 @@ export function PendingInvoiceList({
 				const target = { source, who, missingCents };
 				return (
 					<li
-						key={source.of === "appointment" ? source.appointmentId : source.revenueId}
+						key={invoicedRecordId(source)}
+						{...recordMark(invoicedRecordId(source))}
 						className={ROW}
 					>
 						<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
@@ -149,7 +156,9 @@ export function PendingInvoiceList({
 							<Button
 								size="sm"
 								variant="outline"
-								disabled={actions.issuing}
+								// Not `disabled`: it would drop the focus, which may be on it.
+								aria-disabled={actions.issuing}
+								className="aria-disabled:opacity-50"
 								onClick={() => void actions.issueToday(target)}
 								aria-label={`Emitida hoje: nota de ${missing} para ${who}`}
 							>

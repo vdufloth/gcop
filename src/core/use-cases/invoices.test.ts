@@ -192,6 +192,17 @@ describe("updateInvoice and deleteInvoice", () => {
 		await deleteInvoice(app.repos, context, { id });
 		expect((await pending()).missingCents).toBe(40_000);
 	});
+
+	it("does not undo an invoice that was edited since", async () => {
+		const appointmentId = await seedAppointment(app, context, mine);
+		const id = await seedInvoice(app, context, appointmentId);
+		await updateInvoice(app.repos, context, { id, version: 1, ...ISSUED });
+		await expect(
+			deleteInvoice(app.repos, context, { id, version: 1 }),
+		).rejects.toMatchObject({ code: "conflict" });
+		await deleteInvoice(app.repos, context, { id, version: 2 });
+		expect(await ofAppointment(appointmentId)).toEqual([]);
+	});
 });
 
 describe("listPendingInvoices", () => {

@@ -43,6 +43,14 @@ Comum a todas as telas (fase 9.2a):
   interruptores com área de toque maior que o desenho.
 - **Avisos (toasts):** embaixo, acima da barra inferior e da área segura, no celular e
   no tablet; no canto inferior direito a partir de `xl`. Nunca cobrem o cabeçalho.
+  Com um diálogo ou uma folha aberta, nenhum aparece; o que ainda serve ("Desfazer", "Ver
+  o mês", erro) volta quando ele fecha. Aviso com botão fica 8 segundos.
+- **Salvo em outro mês:** se o mês do que foi salvo não é o da tela, o aviso diz qual
+  ("Recebimento registrado em fevereiro de 2027.") e oferece "Ver o mês". Vale para
+  atendimento, recebimento, outra receita, despesa e nota.
+- **Excluir, remover, descartar, encerrar:** o botão que confirma tem a cor de perigo, e o
+  diálogo diz o que será perdido (de quem, data, valor ou o começo do texto). O que pode ser
+  refeito (Desativar, Desfazer pagamento, Voltar para "A receber", Sair) fica na cor do tema.
 - **Diálogos de formulário:** os campos rolam e os botões ficam fixos embaixo, à
   vista mesmo em 360×640; o X de fechar tem 44 px no celular.
 - **Abas** (Configurações, Retornos): uma linha só, que rola de lado no celular, com
@@ -76,9 +84,13 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 - **Foco ao trocar de tela:** no título da tela nova (também vindo das folhas "Mais" e "Registrar");
   setas de mês e filtros não mexem no foco.
 - **Foco depois de um diálogo:** fechar (Esc, Cancelar, X, depois de salvar) devolve o
-  foco ao botão que abriu; se ele sumiu (linha excluída), ao título da tela. De um
+  foco ao botão que abriu; se ele sumiu (linha excluída), ao título do bloco em que estava
+  (o "Histórico") ou da tela. De um
   diálogo dentro de outro, volta para dentro do primeiro (paciente cadastrado em
   "Novo retorno": o foco vai a "Trocar").
+- **Foco depois de um toque que tira a linha** ("Emitida hoje", "Agendado"): na linha
+  seguinte ou no título da lista; depois de "Desfazer", na linha que voltou.
+- **"Recarregar" num conflito** (páginas de edição): topo da página, foco no título.
 - **Busca de paciente e de atendimento** (`SearchPicker`): setas percorrem os
   resultados, Enter escolhe, Esc fecha a lista (e só o segundo Esc fecha o diálogo);
   escolher leva o foco a "Trocar", e "Trocar" de volta à busca.
@@ -438,9 +450,10 @@ o conta — pagas no mês e, em mês futuro, as a pagar que vencem nele —, com
   opcional: gera uma despesa por mês no mesmo dia, até dezembro do ano que vem sem
   último mês) e "Já está paga" / "A primeira já está paga" com a data. Numa despesa
   recorrente, a edição pergunta **"Só <mês>"** ou **"<mês> e os meses seguintes ainda
-  não pagos"**. Saídas: "Desfazer pagamento…" (paga), "Encerrar recorrência…"
+  não pagos"**. Saídas: "Desfazer pagamento…" (paga; avisa que o valor pago continua), "Encerrar recorrência…"
   (escolhe o mês a partir do qual deixa de acontecer; as não pagas dali em diante
-  são excluídas) e "Excluir…" (paga avisa que o caixa do mês do pagamento muda).
+  são excluídas; antes de confirmar, diz quantas são, quantas já venceram e quantas
+  estão diferentes da recorrência atual; sem conseguir contar, o botão vira "Conferir de novo") e "Excluir…" (paga avisa que o caixa do mês do pagamento muda).
 - **Pagar** (`-pay-dialog.tsx`): "Pago em" (hoje proposto, nunca futuro) e "Valor
   pago" (com juros ou desconto, vira o valor da despesa).
 
@@ -471,12 +484,12 @@ antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
   reabre nele), aviso de previsão, quatro cartões (entradas,
   saídas, saldo do mês, acumulado no ano) e as mesmas linhas com o valor do mês.
 - Quando alguma recorrência ainda não foi gerada até o fim do ano mostrado, um aviso
-  oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar).
+  oferece **"Gerar até dezembro de <ano>"** (grava só ao clicar; se falha, diz por quê).
 
 ## 7c. Notas fiscais
 `/$clinic/notas-fiscais`. "Notas a emitir" (de qualquer mês, da mais antiga à mais nova,
 com a contagem e o total): quem, o quê, a data e quanto falta; "Emitida hoje" registra com
-um toque (com "Desfazer") e o lápis abre data, valor, número e alíquota. Depois, o mês
+um toque (com "Desfazer", que some se a nota for editada ou excluída) e o lápis abre data, valor, número e alíquota. Depois, o mês
 (`?month=`, `MonthPicker`): Faturamento e Imposto ("vence no mês seguinte") e as notas
 emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
 (`components/invoice-dialogs.tsx`), também no atendimento e na outra receita.

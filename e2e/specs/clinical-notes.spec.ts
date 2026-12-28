@@ -15,7 +15,7 @@ import {
 	searchPatients,
 } from "../support/patient-screen.ts";
 import { NOTED_PATIENT } from "../support/patient-workshop-data.ts";
-import { uniqueName } from "../support/screen.ts";
+import { expectDanger, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -78,11 +78,14 @@ test("writes, corrects and deletes the note of an appointment on its day @phone"
 	await expect(rows).toContainText("Restauração do 65.");
 	expect(await axeViolations(page)).toEqual([]);
 	await rows.getByRole("button", { name: "Excluir anotação" }).click();
-	await page
-		.getByRole("dialog", { name: "Excluir anotação?" })
-		.getByRole("button", { name: "Excluir" })
-		.click();
+	const question = page.getByRole("dialog", { name: "Excluir anotação?" });
+	await expect(question).toContainText("De 12/03/2027: “Restauração do 65.”");
+	const confirm = question.getByRole("button", { name: "Excluir" });
+	await expectDanger(confirm);
+	await confirm.click();
 	await expect(rows).toContainText("Sem anotação clínica.");
+	// The button went with the note: the focus stays in the history.
+	await expect(page.getByRole("heading", { name: "Histórico" })).toBeFocused();
 });
 
 test("leaving the appointment with a note typed and not saved asks first", async ({

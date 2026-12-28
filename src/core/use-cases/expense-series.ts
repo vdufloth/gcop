@@ -10,8 +10,12 @@ import {
 } from "../domain/dates.ts";
 import {
 	dueDateIn,
+	type EndingCounts,
 	MAX_DUE_DAY,
 	MIN_DUE_DAY,
+	type OpenSeriesExpense,
+	openExpensesOf,
+	seriesEnding,
 	seriesHorizon,
 	seriesMonthsBetween,
 } from "../domain/expense-series.ts";
@@ -89,17 +93,27 @@ export const updateExpenseSeriesInput = seriesFields.extend({
 	/** "Este e os seguintes": the first month the change applies to. */
 	fromMonth: knownMonth,
 });
+const countSeen = z.int().nonnegative();
 export const endExpenseSeriesInput = z.object({
 	id: recordId,
 	version: recordVersion,
 	/** The first month without the expense. */
 	fromMonth: knownMonth,
+	/**
+	 * What the caller was told would be deleted (`seriesEnding`). When it is no
+	 * longer that, nothing is deleted.
+	 */
+	seen: z
+		.object({ count: countSeen, overdue: countSeen, different: countSeen })
+		.optional(),
 });
+export const seriesIdInput = z.object({ id: recordId });
 export const extendExpenseSeriesInput = z.object({ until: knownMonth });
 
 export type CreateExpenseSeriesInput = z.input<typeof createExpenseSeriesInput>;
 export type UpdateExpenseSeriesInput = z.input<typeof updateExpenseSeriesInput>;
 export type EndExpenseSeriesInput = z.input<typeof endExpenseSeriesInput>;
+export type SeriesIdInput = z.input<typeof seriesIdInput>;
 export type ExtendExpenseSeriesInput = z.input<typeof extendExpenseSeriesInput>;
 
 async function findSeries(
@@ -237,6 +251,37 @@ export async function updateExpenseSeries(
 }
 
 /**
+ * The unpaid expenses of a recurring one: `seriesEnding` says from them what
+ * ending it in a given month deletes.
+ */
+export async function listOpenExpensesOfSeries(
+	repos: Pick<Repositories, "expenses" | "expenseSeries">,
+	context: ClinicContext,
+	rawInput: unknown,
+): Promise<OpenSeriesExpense[]> {
+	const { id } = seriesIdInput.parse(rawInput);
+	const clinicId = context.clinic.id;
+	const series = await repos.expenseSeries.findById(clinicId, id);
+	if (!series) throw new DomainError("not_found", NOT_FOUND);
+	const expenses = await repos.expenses.listOfSeries(clinicId, id);
+	return openExpensesOf(series, expenses, context.today);
+}
+
+/** Refuses when what would be deleted is no longer what the caller was told. */
+function assertAsSeen(ending: EndingCounts, seen: EndingCounts | undefined): void {
+	if (!seen) return;
+	const same =
+		ending.count === seen.count &&
+		ending.overdue === seen.overdue &&
+		ending.different === seen.different;
+	if (same) return;
+	throw new DomainError(
+		"invalid",
+		"As despesas desta recorrência mudaram enquanto você conferia. Nada foi excluído: veja os números de agora e confirme de novo.",
+	);
+}
+
+/**
  * Ends a recurring expense: from `fromMonth` on it no longer happens. Its
  * unpaid expenses of `fromMonth` or later are deleted; paid ones stay.
  * An ended one is not extended: a later `fromMonth` is refused.
@@ -249,7 +294,7 @@ export async function endExpenseSeries(
 	context: ClinicContext,
 	rawInput: unknown,
 ): Promise<{ deleted: number }> {
-	const { id, version, fromMonth } = endExpenseSeriesInput.parse(rawInput);
+	const { id, version, fromMonth, seen } = endExpenseSeriesInput.parse(rawInput);
 	const clinicId = context.clinic.id;
 	return repos.transaction(async (tx) => {
 		const series = await findSeries(tx, clinicId, id);
@@ -267,6 +312,12 @@ export async function endExpenseSeries(
 				`Esta despesa já termina em ${formatMonth(series.endMonth)}. Para terminar antes, escolha um mês até esse.`,
 			);
 		}
+		const expenses = await tx.expenses.listOfSeries(clinicId, id);
+		const ending = seriesEnding(
+			openExpensesOf(series, expenses, context.today),
+			fromMonth,
+		);
+		assertAsSeen(ending, seen);
 		const generatedUntil = lastOf(endMonth, series.generatedUntil);
 		assertSaved(
 			await tx.expenseSeries.update(
@@ -276,14 +327,8 @@ export async function endExpenseSeries(
 				version,
 			),
 		);
-		let deleted = 0;
-		for (const expense of await tx.expenses.listOfSeries(clinicId, id)) {
-			if (expense.seriesMonth === null || expense.seriesMonth < fromMonth) continue;
-			if (expense.paidDate !== null) continue;
-			await tx.expenses.delete(clinicId, expense.id);
-			deleted += 1;
-		}
-		return { deleted };
+		for (const expenseId of ending.ids) await tx.expenses.delete(clinicId, expenseId);
+		return { deleted: ending.count };
 	});
 }
 

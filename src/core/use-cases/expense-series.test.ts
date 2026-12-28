@@ -5,14 +5,16 @@ import {
 	seedRecurringExpense,
 } from "../../test-support/expense-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
+import { seriesEnding } from "../domain/expense-series.ts";
 import type { ClinicContext } from "./context.ts";
 import {
 	createExpenseSeries,
 	endExpenseSeries,
 	extendExpenseSeries,
+	listOpenExpensesOfSeries,
 	updateExpenseSeries,
 } from "./expense-series.ts";
-import { deleteExpense, payExpense } from "./expenses.ts";
+import { deleteExpense, payExpense, updateExpense } from "./expenses.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -136,6 +138,94 @@ describe("endExpenseSeries", () => {
 		await expect(
 			endExpenseSeries(app.repos, context, { id, version: 2, fromMonth: "2027-01" }),
 		).rejects.toThrow("Esta despesa começa em janeiro de 2027");
+	});
+
+	/** What the person is told before confirming. */
+	async function endingOf(id: string, fromMonth: string) {
+		const open = await listOpenExpensesOfSeries(app.repos, context, { id });
+		return seriesEnding(open, fromMonth);
+	}
+
+	it("tells before what it deletes: how many, overdue and different", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+			endMonth: "2027-06",
+		});
+		const [january, february, may] = await Promise.all(
+			["2027-01", "2027-02", "2027-05"].map((month) =>
+				expenseOfMonth(app, context, id, month),
+			),
+		);
+		if (!january || !february || !may) throw new Error("Expected three expenses.");
+		await payExpense(app.repos, context, {
+			id: january.id,
+			version: 1,
+			paidDate: "2027-01-10",
+			amountCents: 100,
+		});
+		await updateExpense(app.repos, context, { ...may, amountCents: 150 });
+		// Saved without a change: nothing of it is lost.
+		await updateExpense(app.repos, context, { ...february });
+
+		// Today is 15/03/2027 and each is due on the 10th: February and March are late.
+		const { ids, ...counts } = await endingOf(id, "2027-02");
+		expect(counts).toEqual({ count: 5, overdue: 2, different: 1 });
+		expect(ids).not.toContain(january.id);
+		expect(await endingOf(id, "2027-06")).toMatchObject({
+			count: 1,
+			overdue: 0,
+			different: 0,
+		});
+		const input = { id, version: 1, fromMonth: "2027-02", seen: counts };
+		expect(await endExpenseSeries(app.repos, context, input)).toEqual({ deleted: 5 });
+	});
+
+	it("deletes nothing when it is no longer what the person saw", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+			endMonth: "2027-06",
+		});
+		const { ids: _ids, ...seen } = await endingOf(id, "2027-04");
+		const may = await expenseOfMonth(app, context, id, "2027-05");
+		await updateExpense(app.repos, context, { ...may, amountCents: 150 });
+		const input = { id, version: 1, fromMonth: "2027-04", seen };
+		await expect(endExpenseSeries(app.repos, context, input)).rejects.toThrow(
+			"Nada foi excluído",
+		);
+		expect(await monthsOf(id)).toHaveLength(6);
+		const series = await app.repos.expenseSeries.findById(context.clinic.id, id);
+		expect(series).toMatchObject({ version: 1, endMonth: "2027-06" });
+	});
+
+	it("counts as different the months that two changes in a row left behind", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+			endMonth: "2027-06",
+		});
+		const change = async (fromMonth: string, amountCents: number) => {
+			const series = await app.repos.expenseSeries.findById(context.clinic.id, id);
+			const input = { ...series, amountCents, fromMonth };
+			await updateExpenseSeries(app.repos, context, input);
+		};
+		await change("2027-03", 200);
+		await change("2027-05", 300);
+		// February at 100, March and April at 200; the series is at 300.
+		expect(await endingOf(id, "2027-02")).toMatchObject({ count: 5, different: 3 });
+		expect(await endingOf(id, "2027-05")).toMatchObject({ count: 2, different: 0 });
+	});
+
+	it("does not read the expenses of another clinic", async () => {
+		const id = await seedRecurringExpense(app, context, {
+			amountCents: 100,
+			startMonth: "2027-01",
+		});
+		const other = await app.seedClinic("outra", "user-2");
+		await expect(listOpenExpensesOfSeries(app.repos, other, { id })).rejects.toThrow(
+			"não encontrada",
+		);
 	});
 });
 

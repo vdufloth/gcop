@@ -9,6 +9,7 @@ import {
 	isOpen,
 } from "../core/domain/follow-up.ts";
 import type { FollowUpView } from "../core/use-cases/follow-ups.ts";
+import { recordMark } from "../lib/keep-place.ts";
 import { FollowUpStatusBadge, InactiveBadge } from "./status-badge.tsx";
 import { Button } from "./ui/button.tsx";
 
@@ -71,7 +72,11 @@ export function FollowUpList({
 	return (
 		<ul className="divide-y rounded-lg border">
 			{followUps.map((followUp) => (
-				<li key={followUp.id} className="flex flex-col gap-2 px-4 py-3">
+				<li
+					key={followUp.id}
+					{...recordMark(followUp.id)}
+					className="flex flex-col gap-2 px-4 py-3"
+				>
 					<div className="flex items-start justify-between gap-2">
 						<FollowUpText
 							clinic={clinic}
@@ -220,9 +225,12 @@ function FollowUpButtons({
 						<Button
 							key={status}
 							variant="outline"
-							className="h-10"
-							disabled={pending}
-							onClick={() => actions.setStatus(followUp, status)}
+							className="h-10 aria-disabled:opacity-50"
+							// Not `disabled`: it would drop the focus, which is on it.
+							aria-disabled={pending}
+							onClick={() => {
+								if (!pending) actions.setStatus(followUp, status);
+							}}
 						>
 							{FOLLOW_UP_STATUS_LABELS[status]}
 						</Button>

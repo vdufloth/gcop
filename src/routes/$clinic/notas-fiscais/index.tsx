@@ -44,7 +44,17 @@ function Invoices() {
 	const { clinic } = Route.useParams();
 	const { today } = useClinicOptions();
 	const navigate = useNavigate();
-	const dialogs = useInvoiceDialogs(clinic);
+	const dialogs = useInvoiceDialogs(clinic, {
+		listed: {
+			month: issued.month,
+			open: (month) =>
+				void navigate({
+					to: "/$clinic/notas-fiscais",
+					params: { clinic },
+					search: { month },
+				}),
+		},
+	});
 	const { shown, show } = useSearchFilters<InvoicesSearch>(
 		{ month: issued.month },
 		(next) =>

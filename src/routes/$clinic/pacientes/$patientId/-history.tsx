@@ -87,7 +87,8 @@ export function PatientHistory() {
 		(item) => kind === null || item.kinds.includes(kind),
 	);
 	return (
-		<div className="flex flex-col gap-4">
+		// A section: the focus of a deleted row goes to its title.
+		<section aria-label="Histórico" className="flex flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h2 className="font-medium">Histórico</h2>
 				{patient.active ? (
@@ -118,7 +119,7 @@ export function PatientHistory() {
 				</ol>
 			)}
 			{dialogs.dialogs}
-		</div>
+		</section>
 	);
 }
 

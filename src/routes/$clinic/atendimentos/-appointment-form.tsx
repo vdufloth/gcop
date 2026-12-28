@@ -1,16 +1,19 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { ConcernWarnings, SAVE_ANYWAY } from "../../../components/concern-warnings.tsx";
 import { failureOf } from "../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
 import { FormInput } from "../../../components/form-input.tsx";
 import { LimitedTextarea } from "../../../components/limited-field.tsx";
+import { elsewhere } from "../../../components/saved-elsewhere.ts";
 import { useAppointmentChoices } from "../../../components/use-clinic.ts";
 import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
 import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
 import { type Refusal, useRefusal } from "../../../components/use-refusal.ts";
+import { toastSaved } from "../../../components/use-saved.ts";
+import { restartScreen } from "../../../components/use-screen-focus.ts";
 import { concernsKey, mustConfirm } from "../../../core/domain/confirmation.ts";
+import { monthOf, type YearMonth } from "../../../core/domain/dates.ts";
 import { newId } from "../../../core/domain/id.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { AppointmentView } from "../../../core/use-cases/appointments.ts";
@@ -149,7 +152,20 @@ export function AppointmentForm({
 			to: "/$clinic/atendimentos/$appointmentId",
 			params: { clinic, appointmentId: saved.id },
 		});
-		toast.success(appointment ? "Atendimento salvo." : "Atendimento criado.");
+		// The list opens on the current month; an edit is news when it changed month.
+		const listed = {
+			month: monthOf(appointment?.date ?? options.today),
+			open: (month: YearMonth) =>
+				void navigate({
+					to: "/$clinic/atendimentos",
+					params: { clinic },
+					search: { month },
+				}),
+		};
+		toastSaved(
+			appointment ? "Atendimento salvo." : "Atendimento criado.",
+			elsewhere(input.date, listed),
+		);
 	}
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -184,7 +200,8 @@ export function AppointmentForm({
 
 	async function reload() {
 		// The route keys this form by the appointment's version: it starts over.
-		await router.invalidate();
+		await router.invalidate({ sync: true });
+		restartScreen();
 	}
 
 	return (

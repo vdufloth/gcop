@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { focusDialogStart } from "../lib/dialog-start.ts";
+import { focusNearestTitle, isFocusLost, WATCH_MS } from "../lib/keep-place.ts";
 
 /**
  * Who opened each open dialog, by its content element: a dialog opened from
@@ -40,26 +41,6 @@ function blockOf(openers: HTMLElement[]): Element | null {
 	return inPage?.closest('section, [role="region"]') ?? null;
 }
 
-/**
- * Where focus goes when the opener is gone (a row that left its list): the
- * title of the block it was in or, without one, the page's title or the main
- * area. They are made focusable by script only (`tabindex="-1"`), never
- * reachable with Tab, and the page does not scroll: it stays on what the
- * person was looking at.
- */
-function focusNearestTitle(block: Element | null): void {
-	const title = block?.isConnected
-		? block.querySelector<HTMLElement>("h1, h2, h3")
-		: null;
-	const target =
-		title ??
-		document.querySelector<HTMLElement>("main h1") ??
-		document.querySelector<HTMLElement>("main");
-	if (!target) return;
-	if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-	target.focus({ preventScroll: true });
-}
-
 /** What an opener was in, read while it is still on the page. */
 interface Around {
 	home: Element | null;
@@ -93,9 +74,6 @@ function focusNear({ home, dialog, block }: Around, openers: HTMLElement[]): voi
 	else focusNearestTitle(block);
 }
 
-/** How long a returned focus is watched for its element leaving the page. */
-const WATCH_MS = 2000;
-
 /**
  * Focuses the opener and, if the screen removes it right after (the dialog
  * closed before the list re-rendered without the deleted row), moves focus
@@ -106,11 +84,47 @@ function focusAndWatch(opener: HTMLElement, focusElsewhere: () => void): void {
 	const watcher = new MutationObserver(() => {
 		if (opener.isConnected) return;
 		watcher.disconnect();
-		const active = document.activeElement;
-		if (active === null || active === document.body) focusElsewhere();
+		if (isFocusLost()) focusElsewhere();
 	});
 	watcher.observe(document.body, { childList: true, subtree: true });
 	setTimeout(() => watcher.disconnect(), WATCH_MS);
+}
+
+/** How an open dialog was reached, and its element. */
+interface Start {
+	openers: HTMLElement[];
+	around: Around;
+	content: Element | null;
+}
+
+const NOWHERE: Around = { home: null, dialog: null, block: null };
+
+/** The dialogs that opened and did not give the focus back yet. */
+const opened = new Set<Start>();
+
+/**
+ * Who opened the dialog of `content`. One that takes the place of another in
+ * the same instant (the form swapped by "Outra receita", an exit) finds the
+ * button that was pressed gone with the first dialog, and the focus nowhere: it
+ * goes back to where the first one came from.
+ */
+function startOf(content: Element | null): Start {
+	const openers = openerChain();
+	if (openers.length > 0) return { openers, around: aroundOf(openers), content };
+	const replaced = [...opened].reverse().find((each) => !each.content?.isConnected);
+	return {
+		openers: replaced?.openers ?? [],
+		around: replaced?.around ?? NOWHERE,
+		content,
+	};
+}
+
+interface ReturnFocus {
+	handlers: {
+		onOpenAutoFocus: (event: Event) => void;
+		onCloseAutoFocus: (event: Event) => void;
+	};
+	forget: () => void;
 }
 
 /**
@@ -124,34 +138,34 @@ function focusAndWatch(opener: HTMLElement, focusElsewhere: () => void): void {
  * or the page's, without scrolling (also when the element leaves the page just
  * after: a deleted row).
  *
- * Spread the handlers on the Radix content element.
+ * Spread the handlers on the Radix content element. One whose own trigger takes
+ * the focus back (`BottomSheet`) calls `forget` as it closes instead.
  *
- * Example: `const returnFocus = useReturnFocus(); <DialogContent {...returnFocus}>`.
+ * Example: `const { handlers } = useReturnFocus(); <DialogContent {...handlers}>`.
  */
-export function useReturnFocus(): {
-	onOpenAutoFocus: (event: Event) => void;
-	onCloseAutoFocus: (event: Event) => void;
-} {
-	const openers = useRef<HTMLElement[]>([]);
-	const around = useRef<Around>({ home: null, dialog: null, block: null });
-	const content = useRef<Element | null>(null);
-	return {
+export function useReturnFocus(): ReturnFocus {
+	const start = useRef<Start>({ openers: [], around: NOWHERE, content: null });
+	const forget = () => void opened.delete(start.current);
+	const handlers: ReturnFocus["handlers"] = {
 		onOpenAutoFocus: (event) => {
-			openers.current = openerChain();
-			around.current = aroundOf(openers.current);
-			content.current = event.target instanceof Element ? event.target : null;
-			if (content.current) openersOf.set(content.current, openers.current);
+			const content = event.target instanceof Element ? event.target : null;
+			start.current = startOf(content);
+			opened.add(start.current);
+			if (content) openersOf.set(content, start.current.openers);
 		},
 		onCloseAutoFocus: (event) => {
 			event.preventDefault();
+			const { openers, around, content } = start.current;
+			forget();
 			const active = document.activeElement;
 			// Another dialog opened as this one closed (an exit): it keeps the focus.
 			const other = active instanceof Element ? active.closest(DIALOG) : null;
-			if (other && other !== content.current && other.isConnected) return;
-			const [opener] = openers.current;
-			const elsewhere = () => focusNear(around.current, openers.current);
+			if (other && other !== content && other.isConnected) return;
+			const [opener] = openers;
+			const elsewhere = () => focusNear(around, openers);
 			if (opener && canTakeFocus(opener)) focusAndWatch(opener, elsewhere);
 			else elsewhere();
 		},
 	};
+	return { handlers, forget };
 }

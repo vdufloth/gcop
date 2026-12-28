@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { FormDialog, type SubmitOutcome } from "./form-dialog.tsx";
 
 /**
- * Asks before something that cannot be undone. `onConfirm` answers like a form
+ * Asks before something that cannot be undone. `description` says what will be
+ * lost (whose it is, the date, the amount); `destructive` for what is deleted,
+ * removed or thrown away, never for what can be done again. `onConfirm` answers like a form
  * submit: "done" closes, an error stays open and is shown.
  *
  * Example: `<ConfirmDialog open={asking} onOpenChange={setAsking} title="Excluir
- * recebimento?" confirmLabel="Excluir" pendingLabel="Excluindo…" onConfirm={remove} />`.
+ * recebimento?" destructive confirmLabel="Excluir" pendingLabel="Excluindo…" onConfirm={remove} />`.
  */
 export function ConfirmDialog({
 	open,
@@ -15,6 +17,7 @@ export function ConfirmDialog({
 	description,
 	confirmLabel,
 	pendingLabel = "Aguarde…",
+	destructive = false,
 	onConfirm,
 }: {
 	open: boolean;
@@ -24,6 +27,8 @@ export function ConfirmDialog({
 	confirmLabel: string;
 	/** On the confirm button while it runs ("Excluindo…"). */
 	pendingLabel?: string;
+	/** The confirm button in the danger colour. */
+	destructive?: boolean;
 	onConfirm: () => Promise<SubmitOutcome>;
 }) {
 	return (
@@ -34,6 +39,7 @@ export function ConfirmDialog({
 			description={description}
 			submitLabel={confirmLabel}
 			pendingLabel={pendingLabel}
+			destructive={destructive}
 			failureMessage="Não foi possível concluir. Tente de novo."
 			onSubmit={onConfirm}
 		>

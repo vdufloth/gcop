@@ -19,7 +19,7 @@ import {
 	registerPatient,
 	searchPatients,
 } from "../support/patient-screen.ts";
-import { expectRefused, uniqueName } from "../support/screen.ts";
+import { expectDanger, expectRefused, notices, uniqueName } from "../support/screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -31,6 +31,8 @@ import { WORKSHOPS } from "../support/workshops.ts";
 const SLUG = WORKSHOPS.followUps.slug;
 const OVERDUE = "2027-03-10";
 const UPCOMING = "2027-03-20";
+const CONFLICT =
+	"Este registro foi alterado em outra tela. Recarregue para ver a versão atual.";
 const NEEDS_DATE = "Informe a data para marcar o retorno como agendado.";
 
 /** Registers a patient with one follow-up and opens its tab on the follow-up screen. */
@@ -108,6 +110,106 @@ test("one tap marks “Agendado” and “Desfazer” puts the status back", asy
 	).toBeVisible();
 	await expect(row.getByText("Não agendado", { exact: true })).toBeVisible();
 	await expect(row.getByRole("button", { name: "Agendado" })).toBeVisible();
+	await expect(row).toBeFocused();
+});
+
+test("once a follow-up is edited or deleted, its “Desfazer” is gone", async ({
+	page,
+}, testInfo) => {
+	const { name, row } = await ownFollowUp(page, testInfo, "Próximos", {
+		dueDate: UPCOMING,
+	});
+	const undo = page.getByRole("button", { name: "Desfazer" });
+	await row.getByRole("button", { name: "Agendado" }).click();
+	await expect(undo).toBeVisible();
+	await page.getByRole("button", { name: `Editar retorno de ${name}` }).click();
+	const dialog = followUpDialog(page, "Editar retorno");
+	await fillFollowUp(dialog, { status: "Não agendado", notes: "Remarcar." });
+	await saveFollowUp(dialog);
+	await expect(toast(page, "Retorno salvo.")).toBeVisible();
+	await expect(undo).toHaveCount(0);
+
+	await row.getByRole("button", { name: "Agendado" }).click();
+	await expect(undo).toBeVisible();
+	await page.getByRole("button", { name: `Excluir retorno de ${name}` }).click();
+	await page
+		.getByRole("dialog", { name: "Excluir retorno?" })
+		.getByRole("button", { name: "Excluir" })
+		.click();
+	await expect(toast(page, "Retorno excluído.")).toBeVisible();
+	await expect(undo).toHaveCount(0);
+});
+
+test("“Desfazer” that fails leaves the focus on the follow-up, and never takes it from a field", async ({
+	page,
+	expectProblem,
+}, testInfo) => {
+	expectProblem(/request failed: POST/);
+	const { name, row } = await ownFollowUp(page, testInfo, "Próximos", {
+		dueDate: UPCOMING,
+	});
+	const undo = page.getByRole("button", { name: "Desfazer" });
+	await row.getByRole("button", { name: "Agendado" }).click();
+	await page.route("**/_serverFn/**", (route) =>
+		route.request().method() === "POST" ? route.abort("failed") : route.continue(),
+	);
+	await undo.focus();
+	await page.keyboard.press("Enter");
+	await expect(page.getByText("Não foi possível salvar. Tente de novo.")).toBeVisible();
+	await expect(row).toBeFocused();
+	await page.unroute("**/_serverFn/**");
+
+	await page.getByRole("button", { name: `Editar retorno de ${name}` }).click();
+	const dialog = followUpDialog(page, "Editar retorno");
+	await fillFollowUp(dialog, { status: "Não agendado" });
+	await saveFollowUp(dialog);
+	await row.getByRole("button", { name: "Agendado" }).click();
+	// A slow answer: meanwhile the person goes on to a dialog.
+	await page.route("**/_serverFn/**", async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		await route.continue();
+	});
+	await undo.click();
+	await page.getByRole("button", { name: `Editar retorno de ${name}` }).click();
+	await dialog.getByLabel("Observações").fill("Digitando");
+	// Undone behind the dialog, where roles are hidden: read by text.
+	const behind = page.locator("li").filter({ hasText: name });
+	await expect(behind.getByText("Não agendado", { exact: true })).toHaveCount(1);
+	// The focus would move two frames after the list changed.
+	await page.waitForTimeout(300);
+	await expect(dialog.getByLabel("Observações")).toBeFocused();
+});
+
+test("two tabs on the same follow-up: the second save is refused and can reload", async ({
+	page,
+	context,
+}, testInfo) => {
+	const { name, row } = await ownFollowUp(page, testInfo, "Próximos", {
+		dueDate: UPCOMING,
+	});
+	const edit = { name: `Editar retorno de ${name}` };
+	await page.getByRole("button", edit).click();
+	const dialog = followUpDialog(page, "Editar retorno");
+
+	const otherTab = await context.newPage();
+	await openFollowUps(otherTab, SLUG);
+	await showTab(otherTab, "Próximos");
+	await otherTab.getByRole("button", edit).click();
+	const otherDialog = followUpDialog(otherTab, "Editar retorno");
+	await fillFollowUp(otherDialog, { notes: "Escrito na outra aba." });
+	await saveFollowUp(otherDialog);
+	await otherTab.close();
+
+	await fillFollowUp(dialog, { notes: "Escrito na aba antiga." });
+	await dialog.getByRole("button", { name: "Salvar" }).click();
+	const refusal = dialog.getByRole("alert").filter({ hasText: CONFLICT });
+	await refusal.getByRole("button", { name: "Recarregar" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(row).toContainText("Escrito na outra aba.");
+	await page.getByRole("button", edit).click();
+	await fillFollowUp(dialog, { notes: "Escrito depois de recarregar." });
+	await saveFollowUp(dialog);
+	await expect(row).toContainText("Escrito depois de recarregar.");
 });
 
 test("“Agendado” on a follow-up without date asks for the day first", async ({
@@ -187,6 +289,8 @@ test("“Agora não” plans nothing, and “Desfazer” reopens the follow-up",
 	});
 	await row.getByRole("button", { name: "Compareceu" }).click();
 	const offer = followUpDialog(page, "Agendar o próximo retorno?");
+	// Its buttons are free: the notice waits for it to close.
+	await expect(notices(page)).toHaveCount(0);
 	await offer.getByRole("button", { name: "Agora não" }).click();
 	await expect(offer).toBeHidden();
 	await expect(rowsOf(page, name)).toHaveCount(0);
@@ -260,7 +364,9 @@ test("long notes are folded, and deleting asks first", async ({ page }, testInfo
 	const remove = page.getByRole("button", { name: `Excluir retorno de ${name}` });
 	await expect(remove).toBeFocused();
 	await remove.click();
-	await dialog.getByRole("button", { name: "Excluir" }).click();
+	const confirm = dialog.getByRole("button", { name: "Excluir" });
+	await expectDanger(confirm);
+	await confirm.click();
 	await expect(toast(page, "Retorno excluído.")).toBeVisible();
 	await expect(row).toHaveCount(0);
 	// The button that opened the dialog went with the row: focus goes to the page's title.

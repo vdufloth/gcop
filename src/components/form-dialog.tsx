@@ -32,6 +32,7 @@ import {
 import { useDirtyGuard } from "./use-dirty-guard.ts";
 import { type Refusal, useRefusal } from "./use-refusal.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
+import { useToastsAway } from "./use-toasts-away.ts";
 
 /**
  * What a submit handler answers: "done" closes the dialog, "stay" keeps it
@@ -149,7 +150,8 @@ export function FormDialog({
 	children,
 }: FormDialogProps) {
 	const router = useRouter();
-	const returnFocus = useReturnFocus();
+	const { handlers: returnFocus } = useReturnFocus();
+	useToastsAway(open);
 	const [pending, setPending] = useState(false);
 	/** Set synchronously: two taps in the same tick must not submit twice. */
 	const submitting = useRef(false);
