@@ -49,7 +49,11 @@ async function openInvoices(page: Page, slug: string, month?: string) {
 /** On a phone "Notas a emitir" starts folded: opens it when there is more. */
 async function showAllPending(page: Page) {
 	const all = page.getByRole("button", { name: /^Ver todas/ });
-	if (await all.isVisible()) await all.click();
+	if (!(await all.isVisible())) return;
+	await all.click();
+	// It takes the focus to the first new row a moment later: a key pressed
+	// before that would land there.
+	await expect(rowsOf(sectionOf(page, "Notas a emitir")).nth(3)).toBeFocused();
 }
 
 /** The invoices on an appointment's page. */
