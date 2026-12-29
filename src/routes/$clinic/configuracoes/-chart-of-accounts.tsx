@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { ActiveSwitch } from "../../../components/active-switch.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -10,11 +11,9 @@ import {
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { OptionSelect } from "../../../components/option-select.tsx";
-import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Badge } from "../../../components/ui/badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
-import { useOneTap } from "../../../components/use-one-tap.ts";
+import { useToggleActive } from "../../../components/use-toggle-active.ts";
 import type { ExpenseGroupKind } from "../../../core/domain/chart-of-accounts.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import type { ExpenseCategory } from "../../../core/ports/chart-of-accounts.ts";
@@ -55,28 +54,19 @@ export function ChartOfAccountsList({
 	chart: ChartGroup[];
 }) {
 	const router = useRouter();
-	const save = useOneTap();
+	const toggleGroup = useToggleActive(clinic, toggleExpenseGroup, {
+		reactivated: "Grupo reativado.",
+		deactivated: "Grupo desativado.",
+	});
+	const toggleCategory = useToggleActive(clinic, toggleExpenseCategory, {
+		reactivated: "Categoria reativada.",
+		deactivated: "Categoria desativada.",
+	});
 	const [editing, setEditing] = useState<Editing>(null);
 
 	async function done(message: string) {
 		await router.invalidate();
 		toast.success(message);
-	}
-
-	function toggleGroup(group: ChartGroup, active: boolean) {
-		const input = { id: group.id, active };
-		return save(
-			() => toggleExpenseGroup({ data: { clinicSlug: clinic, input } }),
-			active ? "Grupo reativado." : "Grupo desativado.",
-		);
-	}
-
-	function toggleCategory(category: ExpenseCategory, active: boolean) {
-		const input = { id: category.id, active };
-		return save(
-			() => toggleExpenseCategory({ data: { clinicSlug: clinic, input } }),
-			active ? "Categoria reativada." : "Categoria desativada.",
-		);
 	}
 
 	return (
@@ -101,17 +91,19 @@ export function ChartOfAccountsList({
 						aria-labelledby={`group-${group.id}`}
 						className="rounded-lg border"
 					>
-						<header className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
-							<h3 id={`group-${group.id}`} className="font-medium wrap-anywhere">
-								{group.name}
-							</h3>
-							<Badge variant="secondary">{KIND_LABELS[group.kind]}</Badge>
-							<InactiveBadge active={group.active} />
-							<span className="ml-auto flex items-center gap-1">
-								<Switch
-									checked={group.active}
-									onCheckedChange={(active) => toggleGroup(group, active)}
-									aria-label={`${group.name}: ativo`}
+						<header className="flex items-center gap-2 border-b py-1 pr-1 pl-4 sm:pr-2">
+							{/* A long name takes its lines beside the controls, never above them. */}
+							<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1">
+								<h3 id={`group-${group.id}`} className="font-medium wrap-anywhere">
+									{group.name}
+								</h3>
+								<Badge variant="secondary">{KIND_LABELS[group.kind]}</Badge>
+							</div>
+							<span className="flex shrink-0 items-center gap-1">
+								<ActiveSwitch
+									name={group.name}
+									active={group.active}
+									onChange={(active) => toggleGroup(group.id, active)}
 								/>
 								<Button
 									variant="ghost"
@@ -125,14 +117,16 @@ export function ChartOfAccountsList({
 						</header>
 						<ul className="divide-y">
 							{group.categories.map((category) => (
-								<li key={category.id} className="flex items-center gap-2 px-4 py-1.5">
-									<span className="min-w-0 wrap-anywhere">{category.name}</span>
-									<InactiveBadge active={category.active} />
-									<span className="ml-auto flex items-center gap-1">
-										<Switch
-											checked={category.active}
-											onCheckedChange={(active) => toggleCategory(category, active)}
-											aria-label={`${category.name}: ativa`}
+								<li
+									key={category.id}
+									className="flex items-center gap-2 py-0.5 pr-1 pl-4 sm:pr-2"
+								>
+									<span className="min-w-0 flex-1 wrap-anywhere">{category.name}</span>
+									<span className="flex shrink-0 items-center gap-1">
+										<ActiveSwitch
+											name={category.name}
+											active={category.active}
+											onChange={(active) => toggleCategory(category.id, active)}
 										/>
 										<Button
 											variant="ghost"
@@ -154,7 +148,7 @@ export function ChartOfAccountsList({
 									variant="ghost"
 									size="sm"
 									// A long group name takes two lines instead of widening the page.
-									className="h-auto max-w-full shrink justify-start py-1.5 text-left whitespace-normal"
+									className="h-auto max-w-full shrink justify-start py-1.5 text-left whitespace-normal wrap-anywhere"
 									onClick={() =>
 										setEditing({ kind: "category", category: null, groupId: group.id })
 									}

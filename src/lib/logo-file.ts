@@ -60,6 +60,29 @@ async function resizedLogo(file: Blob): Promise<Blob | null> {
 	return encoded(canvas, "image/webp");
 }
 
+async function canDraw(file: Blob): Promise<boolean> {
+	const bitmap = await createImageBitmap(file).catch(() => null);
+	bitmap?.close();
+	return bitmap !== null;
+}
+
+/**
+ * The image as a `data:` address, to be shown before it is sent. Not a `blob:`
+ * one: the page's CSP does not let images come from there, and a `data:` address
+ * is plain text, gone with the screen that holds it (nothing to revoke).
+ * Browser only.
+ *
+ * Example: `<img src={await dataUrlOf(prepared.file)} />`.
+ */
+export function dataUrlOf(file: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result));
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(file);
+	});
+}
+
 /**
  * The file to upload for a picked image, or the reason it cannot be the logo.
  * Browser only.
@@ -73,7 +96,10 @@ export async function prepareLogoFile(
 	if (file.size > MAX_LOGO_SOURCE_BYTES) return { problem: LOGO_SOURCE_TOO_HEAVY };
 	const plan = planLogoUpload(new Uint8Array(await file.arrayBuffer()));
 	if ("problem" in plan) return plan;
-	if (plan.send === "as-is") return { file };
+	if (plan.send === "as-is") {
+		// The header says it is an image; the preview must have something to draw.
+		return (await canDraw(file)) ? { file } : { problem: LOGO_NOT_AN_IMAGE };
+	}
 	const resized = await resizedLogo(file);
 	if (!resized) return { problem: LOGO_NOT_AN_IMAGE };
 	return resized.size > MAX_LOGO_BYTES

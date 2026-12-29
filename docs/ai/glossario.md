@@ -80,6 +80,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Ativo / Inativo | `active` | cadastros são desativados, não excluídos |
 | Alíquota de nota fiscal | `taxRateBps` | em pontos-base |
 | Antecedência do alerta de retorno | `followUpAlertDays` | dias à frente dos retornos próximos e de "Próximos atendimentos" |
+| Sessões abertas | `openSessions`, `SessionView` | onde a conta está aberta, em "Minha conta" |
 | Usuários com acesso | `members` (`memberships`) | papéis `owner` (Responsável) e `admin` (Administrador) |
 | Nome para busca | `searchName` / `searchKey()` | minúsculas, sem acentos |
 | Faturamento | `invoicedCents` | soma das notas emitidas no mês |

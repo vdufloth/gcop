@@ -107,8 +107,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       (`useReturnFocus`, 9.2b).
 - [ ] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
       TanStack Router expuser isso.
-- [ ] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
-      nomes: extrair um `useToggleActive`.
+- [x] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
+      nomes: extrair um `useToggleActive`. (15.11)
 - [x] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
       esperar um instante (debounce) antes de navegar. (15.3)
 
@@ -235,8 +235,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       vazio opcional).
 
 ### Logo
-- [ ] O envio é imediato ao escolher o arquivo, sem recorte nem prévia antes de
-      salvar.
+- [x] O envio é imediato ao escolher o arquivo, sem recorte nem prévia antes de
+      salvar. (15.11; com prévia, recorte fica de fora)
 
 ### Da conferência das fases 5–7 (rodada 7.2), deixado para a fase 9
 - [x] Abas (Retornos e outras) com 36 px de altura e quebrando em duas linhas no
@@ -326,11 +326,11 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] "Desfazer pagamento": o valor alterado ao pagar fica; dizer isso na confirmação. (15.2)
 - [x] "Pagar" com data futura: a mensagem é a bolha do navegador (no idioma dele),
       não a do app dentro do diálogo; conferir com Recebimentos e unificar. (15.1)
-- [ ] Plano de contas em 390: nome de grupo longo joga a chave e o lápis para outra
-      linha, com uma faixa vazia.
-- [ ] Plano de contas: chaves de ativo com 32×18 em 390 (o lápis tem 44×44);
-      aumentar a área de toque e mostrar "Ativo/Inativa" ao lado.
-- [ ] Configurações em 390: com seis abas a faixa rola e corta "Formas de pagamento".
+- [x] Plano de contas em 390: nome de grupo longo joga a chave e o lápis para outra
+      linha, com uma faixa vazia. (15.11)
+- [x] Plano de contas: chaves de ativo com 32×18 em 390 (o lápis tem 44×44);
+      aumentar a área de toque e mostrar "Ativo/Inativa" ao lado. (15.11)
+- [x] Configurações em 390: com seis abas a faixa rola e corta "Formas de pagamento". (15.11)
 - [x] Ano dos seletores de mês nos diálogos vai de 2000 a 2099 (`MonthSelect` do app
       todo); centrar ou limitar perto do ano atual. (15.7)
 

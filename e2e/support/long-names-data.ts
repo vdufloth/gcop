@@ -15,6 +15,8 @@ export const LONG_NAMES = {
 	payer: `Pagador${UNBROKEN}`,
 	description: `Descricao${UNBROKEN}`,
 	notes: `Observacao${UNBROKEN}`,
+	group: `Grupo${UNBROKEN}`,
+	category: `Categoria${UNBROKEN}`,
 };
 
 /** Ordinary names beside them, whose words must stay whole. */
@@ -24,6 +26,7 @@ export const ORDINARY_NAMES = {
 	partner: "Parceira Fernanda Exemplo",
 	procedure: "Restauração complementar",
 	method: "Transferência bancária",
+	group: "Manutenção de equipamentos odontológicos e do consultório",
 };
 
 export const LONG_NAMES_MONTH = "2027-03";

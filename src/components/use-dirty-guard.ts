@@ -27,8 +27,7 @@ export function useDirtyGuard(dirty: boolean, { paused = false } = {}): () => vo
 		!isInputDiscarded() &&
 		(!latest.current.paused || isSigningIn());
 	useBlocker({
-		shouldBlockFn: () =>
-			guarding() && !window.confirm("Descartar as alterações deste formulário?"),
+		shouldBlockFn: () => guarding() && !confirmDiscard(),
 		enableBeforeUnload: guarding,
 	});
 	useUnsavedInput(dirty);
@@ -40,6 +39,17 @@ export function useDirtyGuard(dirty: boolean, { paused = false } = {}): () => vo
 	return () => {
 		released.current = true;
 	};
+}
+
+/**
+ * Asks whether what was typed may be lost; `true` when it may. `useDirtyGuard`
+ * asks it before a navigation; by itself, for a control that takes the form off
+ * the screen before it navigates (the areas of Configurações).
+ *
+ * Example: `if (editing && !confirmDiscard()) return;`.
+ */
+export function confirmDiscard(): boolean {
+	return window.confirm("Descartar as alterações deste formulário?");
 }
 
 /**

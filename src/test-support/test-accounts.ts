@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type { SessionAccount } from "../core/ports/index.ts";
 import { createAccountRegistry } from "../infra/auth/accounts.ts";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../infra/auth/auth.ts";
 import { createSessionAccount } from "../infra/auth/session-account.ts";
 import { withConnection } from "../infra/db/client.ts";
+import { session as sessionTable } from "../infra/db/schema.ts";
 import type { TestApp } from "./test-app.ts";
 
 /** Invented, for tests only. */
@@ -29,17 +31,28 @@ export interface TestAccounts {
 	/** Creates the account, as the maintenance script does; answers its user id. */
 	register(email: string, password: string): Promise<string>;
 	/** Signs in and answers the session; rejects when the password is wrong. */
-	signIn(email: string, password: string): Promise<TestSession>;
+	signIn(email: string, password: string, userAgent?: string): Promise<TestSession>;
 	signOut(session: TestSession): Promise<void>;
 	/** The user id the session belongs to, or null once it was closed. */
 	userOf(session: TestSession): Promise<string | null>;
+	/** Rewrites when a session began, was last used or expires. */
+	setTimes(
+		session: TestSession,
+		times: { createdAt?: Date; updatedAt?: Date; expiresAt?: Date },
+	): Promise<void>;
 	/** What a request with this session would get. */
 	accountFor(session: TestSession): SessionAccount;
 }
 
-async function signIn(auth: Auth, email: string, password: string): Promise<Headers> {
+async function signIn(
+	auth: Auth,
+	email: string,
+	password: string,
+	userAgent = "",
+): Promise<Headers> {
 	const { headers } = await auth.api.signInEmail({
 		body: { email, password },
+		headers: new Headers({ "user-agent": userAgent }),
 		returnHeaders: true,
 	});
 	const cookies = headers.getSetCookie().map((cookie) => cookie.split(";")[0]);
@@ -72,8 +85,8 @@ export function createTestAccounts(
 				password,
 				name: "Pessoa Teste",
 			}),
-		signIn: (email, password) =>
-			withConnection(db, () => signIn(auth, email, password)),
+		signIn: (email, password, userAgent) =>
+			withConnection(db, () => signIn(auth, email, password, userAgent)),
 		async signOut(session) {
 			await withConnection(db, () => auth.api.signOut({ headers: session }));
 		},
@@ -82,6 +95,16 @@ export function createTestAccounts(
 				auth.api.getSession({ headers: session }),
 			);
 			return found?.user.id ?? null;
+		},
+		async setTimes(session, times) {
+			const found = await withConnection(db, () =>
+				auth.api.getSession({ headers: session }),
+			);
+			if (!found) throw new Error("Expected an open session, got one already closed.");
+			await db
+				.update(sessionTable)
+				.set(times)
+				.where(eq(sessionTable.id, found.session.id));
 		},
 		accountFor: (session) =>
 			createSessionAccount({ db, auth, headers: () => session, attempts }),

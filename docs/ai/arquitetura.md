@@ -142,7 +142,7 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 | `ListFilters`, `activeOption` (`list-filters.tsx`) | os filtros de uma lista: em linha a partir de `sm`; no celular, a busca à vista e o resto sob "Filtros", com os ativos removíveis |
 | `useEntryState`, `useRememberOnLeave` (`use-entry-memory.ts`) | o que o "voltar" reencontra e não pode ir para o endereço |
 | `useClinicOptions`, `useAppointmentChoices` (`use-clinic.ts`) | parceiros, procedimentos, pagadores, formas de pagamento, hoje e alíquota, carregados pelo layout da clínica e reaproveitados por 1 minuto (`OPTIONS_STALE_MS`; o que muda neste navegador recarrega na hora); últimas escolhas do aparelho |
-| `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado |
+| `useDirtyGuard` | página de formulário: pergunta antes de sair com algo digitado. Troca de aba com `useSearchFilters` tira o formulário da tela antes de navegar: ali, pergunte antes com `confirmDiscard` e navegue com `ignoreBlocker` (Configurações) |
 | `NameFilter` + `nameMatches` | estreita por nome uma lista já carregada, sem pôr o nome na URL |
 | `InvoiceLine`, `useInvoiceDialogs`, `InvoiceList`, `PendingInvoiceList` | nota fiscal: a linha preenchida dos formulários, os diálogos e "Emitida hoje", e as duas listas |
 | `SwitchField` (`switch-field.tsx`) | sim ou não de um formulário: a chave com o rótulo ao lado ("Com nota fiscal", "Já recebido") |
@@ -201,10 +201,11 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 |---|---|
 | `MonthSelect` (`month-select.tsx`) | escolha de mês em duas listas (mês em português, ano), com faixa (`range`), vazio opcional e `name` para formulários; use no lugar de `<input type="month">` |
 | `monthsAround`, `monthChoices`, `yearChoices`, `withYear`, `withMonthNumber`, `clampMonth` (`month-search.ts`) | a conta do `MonthSelect`, por texto, sem `Date` |
-| `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular e em toda tela de toque; dê um `aria-label` |
+| `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular e em toda tela de toque; a aba escolhida fica fora do esmaecido, também quando muda pelo endereço (refaz a posição no `onRendered`, depois de a restauração de rolagem do roteador mexer na faixa); dê um `aria-label` |
 | `LimitedInput`, `LimitedTextarea` (`limited-field.tsx`), `charCount` | campo com limite de caracteres (`TEXT_LIMITS` de `core/domain/text.ts`), contador perto do limite, sem `maxLength` |
 | `useAppStarted`, `HOLD_INPUT_SCRIPT` (`lib/app-ready.ts`) | o `<body>` ocupado até o app assumir a página; teclas e envio segurados; barra de recarregar |
 | `useRefusal`, `FormRefusal`, `FieldErrorsProvider`, `FormInput` | erros de um formulário, por campo e do todo (ver "Erros de formulário") |
+| `ActiveSwitch` (`active-switch.tsx`), `useToggleActive` (`use-toggle-active.ts`) | ativar e desativar um cadastro (15.11): a chave com "Ativo/Inativo" num alvo só de 44 px (o leitor de tela ouve "<nome>: ativo" e o estado, uma vez); a gravação, com aviso e sem repetir um item ainda em gravação |
 | `useOneTap`, `failureText` | ação de um toque com aviso de falha; texto de uma falha, sabendo da sessão encerrada |
 | `reloadOnStaleBuild` (`lib/stale-build.ts`) | recarrega uma vez no `vite:preloadError` |
 | `failedScreen`, `rootTitle` (`lib/page-title.ts`) | título de tela não encontrada, sem conexão ou com erro |
@@ -626,7 +627,9 @@ outras tabelas (uma chave, sem caminho de arquivo para montar ou escapar); o bac
 banco já o inclui; e a troca para PostgreSQL leva junto (`blob` vira `bytea`). O custo
 é pequeno porque o arquivo é pequeno por regra: até 1 MB e 2000 px de lado
 (`core/domain/logo.ts`), e a tela reduz para 512 px antes de enviar
-(`lib/logo-file.ts`). As listas nunca leem os bytes: a casca da clínica lê só
+(`lib/logo-file.ts`). A prévia antes de salvar é feita no aparelho, num endereço
+`data:` (a CSP já aceita `img-src 'self' data:`; `blob:` não é preciso), que só existe no
+estado do formulário e some com ele. As listas nunca leem os bytes: a casca da clínica lê só
 o token (`clinicLogos.tokenOf`). Arquivos grandes ou numerosos (anexos de
 paciente, por exemplo) não devem seguir este caminho sem repensar.
 
@@ -729,6 +732,19 @@ ainda).
   ritmo de palpites não cresça com o número de sessões. Tentativa recusada pelo limite
   da sessão não conta para a conta. Não depende de IP. Testes de caso de uso com
   contas de verdade usam `createTestAccounts` (`src/test-support/test-accounts.ts`).
+- **Sessões abertas** (Minha conta, fase 15.11): casos de uso `listOwnSessions`,
+  `endOwnSession` e `endOtherSessions` (`use-cases/account-sessions.ts`) sobre a mesma
+  porta `SessionAccount`. A implementação lê e apaga na tabela `session`, sem
+  `auth.api.listSessions` / `revokeSession`: a primeira devolve o **token** de cada sessão e recusa
+  sessão aberta há mais de um dia, a segunda pede o token. O token nem é selecionado: ao navegador vão o id da linha
+  (não serve para entrar), as datas, o aparelho em texto (`describeDevice`,
+  `core/domain/device.ts`, nunca o `User-Agent`) e se é a atual; o IP guardado não vai. Toda consulta
+  leva o usuário da sessão atual junto com o id; id de outra pessoa ou inexistente têm a
+  mesma resposta, e a sessão atual não se encerra por aqui. Vale na requisição seguinte
+  do outro aparelho: não há cache de sessão em cookie (`cookieCache`); se um dia for
+  ligado, encerrar passa a demorar o tempo dele. O último uso (`updatedAt`) é gravado
+  no máximo uma vez por dia. Leitura fora do `runAction` usa `orSignIn`
+  (`server/action.ts`): sessão que sumiu no meio vira o caminho do login.
 - O better-auth consulta o banco por conta própria; por isso `getSession` e o handler
   de `/api/auth/*` passam por `withConnection` (ver "Transações").
 
@@ -798,7 +814,7 @@ isolamento.
   arquivo, com os mesmos cadastros de partida) e cria registros com nome único
   (`uniqueName`), para os arquivos rodarem em paralelo e o mesmo teste passar repetido
   no mesmo banco (`--repeat-each`). O que é um só por clínica (o logo, o tema) usa um
-  pequeno grupo de clínicas, uma por repetição (`logoClinicOf`, `themeClinicOf`). As
+  pequeno grupo de clínicas, uma por repetição (no logo, também por projeto: celular e desktop rodam juntos; `logoClinicOf`, `themeClinicOf`). As
   clínicas "oficina-marca-*" (`support/theme-clinics.ts`, uma por tema, algumas com
   logo) são só leitura, para o login e o axe de cada tema.
 - **Valores esperados independentes:** os specs não importam `src/core`. Os números

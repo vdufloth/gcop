@@ -1,5 +1,9 @@
 import { createAppointment } from "../../../src/core/use-cases/appointments.ts";
 import type { ClinicContext } from "../../../src/core/use-cases/context.ts";
+import {
+	createExpenseCategory,
+	createExpenseGroup,
+} from "../../../src/core/use-cases/expense-categories.ts";
 import { createExpense } from "../../../src/core/use-cases/expenses.ts";
 import { createFollowUp } from "../../../src/core/use-cases/follow-ups.ts";
 import { createOtherRevenue } from "../../../src/core/use-cases/other-revenues.ts";
@@ -47,6 +51,16 @@ export async function seedLongNamesWorkshop(
 		hasInvoice: true,
 		invoice: { issueDate: DAY, amountCents: 1_000_000 },
 	});
+	for (const name of [LONG_NAMES.group, ORDINARY_NAMES.group]) {
+		await createExpenseGroup(repos, context, { name, kind: "cash_only" });
+	}
+	const groups = await repos.chartOfAccounts.listGroups(context.clinic.id);
+	const longGroup = groups.find(({ name }) => name === LONG_NAMES.group);
+	if (!longGroup) throw new Error("Seed: the long expense group was not created.");
+	await createExpenseCategory(repos, context, {
+		name: LONG_NAMES.category,
+		groupId: longGroup.id,
+	});
 	const [category] = await repos.chartOfAccounts.listCategories(context.clinic.id);
 	if (!category) throw new Error("Seed: the clinic has no expense category.");
 	await createExpense(repos, context, {
@@ -62,7 +76,7 @@ export async function seedLongNamesWorkshop(
 async function seedVisit(
 	repos: SeedKit["repos"],
 	context: ClinicContext,
-	names: typeof ORDINARY_NAMES & { notes?: string },
+	names: Omit<typeof ORDINARY_NAMES, "group"> & { notes?: string },
 	amountCents: number,
 ): Promise<{ methodId: string; partnerId: string }> {
 	const patientId = await seedPatient(repos, context, {

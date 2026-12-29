@@ -10,6 +10,7 @@ import { clinicPath, openScreen } from "./screen.ts";
 export type SettingsTab =
 	| "Clínica"
 	| "Parceiros"
+	| "Pagadores"
 	| "Procedimentos"
 	| "Formas de pagamento"
 	| "Plano de contas"
@@ -22,12 +23,26 @@ export async function openSettings(
 	tab: SettingsTab = "Clínica",
 ): Promise<void> {
 	await openScreen(page, clinicPath(slug, "/configuracoes"), "Configurações");
-	if (tab === "Clínica") return;
-	await page.getByRole("tab", { name: tab, exact: true }).click();
-	await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute(
-		"aria-selected",
-		"true",
-	);
+	if (tab !== "Clínica") await pickArea(page, tab);
+}
+
+/** The list that stands for the tabs where they do not fit (below 1024 px). */
+export function areaList(page: Page): Locator {
+	return page.getByRole("combobox", { name: "Área", exact: true });
+}
+
+/** Goes to an area of Configurações: by its tab or, on a phone, in the list. */
+export async function pickArea(page: Page, name: string): Promise<void> {
+	const list = areaList(page);
+	if (await list.isVisible()) {
+		await list.selectOption({ label: name });
+		await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
+		return;
+	}
+	await page.getByRole("tab", { name, exact: true }).click();
+	await expect(
+		page.getByRole("tab", { name, exact: true, selected: true }),
+	).toBeVisible();
 }
 
 /** The table row of a registration, by its exact name. */

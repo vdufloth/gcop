@@ -12,7 +12,7 @@ Disponível hoje:
 
 - Login por e-mail e senha (sem cadastro público; usuários são criados por comando).
 - Minha conta: cada pessoa troca a própria senha (a troca encerra as outras sessões
-  da conta).
+  da conta), vê onde a conta está aberta e encerra uma sessão ou todas as outras.
 - Uma área por clínica, em `/<clinica>/`, com controle de acesso por usuário, conferido
   em toda chamada ao servidor e reforçado por chaves no banco.
 - Tela inicial com quatro indicadores (lucro líquido e atendimentos do mês, próximos
@@ -65,7 +65,7 @@ Disponível hoje:
 - Pagamento do repasse: data e valor pago por parceiro e mês, vencimento no dia escolhido
   em Configurações, aviso do que está vencido e da diferença quando o total do mês muda
   depois do pagamento.
-- Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho,
+- Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), com prévia antes de salvar; aparece no cabeçalho,
   na tela de entrada e no topo do relatório do parceiro e do Resumo impressos. É público (a tela
   de entrada o mostra antes do login), num endereço impossível de adivinhar que muda
   a cada envio.

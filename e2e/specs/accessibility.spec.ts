@@ -4,6 +4,7 @@ import { axeViolations } from "../support/axe.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { accountMenu, askToSignOut, recordRows } from "../support/screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
+import { pickArea } from "../support/settings-screen.ts";
 import { BRAND_CLINICS, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 
 /*
@@ -114,15 +115,11 @@ test.describe("axe", () => {
 	test("every settings tab @phone", async ({ page }) => {
 		await page.goto(`${HOME}/configuracoes`);
 		await screenReady(page);
-		const tabs = page.getByRole("tablist").getByRole("tab");
-		const names = await tabs.allTextContents();
+		// The list and the tabs say the same; only one of them is on the screen.
+		const names = await page.locator("#settings-area option").allTextContents();
 		expect(names.length).toBeGreaterThan(1);
 		for (const name of names) {
-			await page.getByRole("tab", { name }).click();
-			await expect(page.getByRole("tab", { name })).toHaveAttribute(
-				"aria-selected",
-				"true",
-			);
+			await pickArea(page, name);
 			expect(await axeViolations(page), name).toEqual([]);
 		}
 	});
@@ -130,7 +127,7 @@ test.describe("axe", () => {
 	test("an inactive tab under the finger keeps a readable colour @phone-only", async ({
 		page,
 	}) => {
-		await page.goto(`${HOME}/configuracoes`);
+		await page.goto(`${HOME}/retornos`);
 		await screenReady(page);
 		const tab = page.getByRole("tab", { selected: false }).first();
 		await tab.hover();

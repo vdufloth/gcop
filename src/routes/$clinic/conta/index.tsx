@@ -3,11 +3,19 @@ import { InstallAppSection } from "../../../components/install-app.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { Section } from "../../../components/section.tsx";
 import { clinicHead } from "../../../lib/page-title.ts";
-import { getMyAccount } from "../../../server/account.functions.ts";
+import { getMyAccount, listMySessions } from "../../../server/account.functions.ts";
 import { PasswordForm } from "./-password-form.tsx";
+import { OpenSessions } from "./-sessions.tsx";
 
 export const Route = createFileRoute("/$clinic/conta/")({
-	loader: ({ params }) => getMyAccount({ data: { clinicSlug: params.clinic } }),
+	loader: async ({ params }) => {
+		const data = { clinicSlug: params.clinic };
+		const [account, sessions] = await Promise.all([
+			getMyAccount({ data }),
+			listMySessions({ data }),
+		]);
+		return { account, sessions };
+	},
 	head: ({ match }) => clinicHead("Minha conta", match),
 	component: MyAccount,
 });
@@ -15,11 +23,11 @@ export const Route = createFileRoute("/$clinic/conta/")({
 const ROLE_LABEL = { owner: "Responsável", admin: "Administrador" } as const;
 
 /**
- * The signed-in user's own account: who they are here and their password; on
- * a device that can install the app, the invitation to do it.
+ * The signed-in user's own account: who they are here, their password and
+ * where the account is open; on a device that can install the app, the invitation to do it.
  */
 function MyAccount() {
-	const account = Route.useLoaderData();
+	const { account, sessions } = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 
 	return (
@@ -41,6 +49,7 @@ function MyAccount() {
 			>
 				<PasswordForm clinic={clinic} email={account.email} />
 			</Section>
+			<OpenSessions clinic={clinic} sessions={sessions} />
 			<InstallAppSection />
 		</section>
 	);

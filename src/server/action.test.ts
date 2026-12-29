@@ -9,6 +9,7 @@ import {
 	clinicUpload,
 	clinicUploadForm,
 	orNotFound,
+	orSignIn,
 	runAction,
 	uploadedBytes,
 } from "./action.ts";
@@ -161,5 +162,17 @@ describe("orNotFound", () => {
 			throw new DomainError("invalid", "Valor inválido.");
 		});
 		expect(refused).toBeInstanceOf(DomainError);
+	});
+});
+
+describe("orSignIn", () => {
+	it("sends a read whose session ended to the login and lets the rest through", async () => {
+		expect(await orSignIn(async () => 7)).toBe(7);
+		const ended = await orSignIn(async () => {
+			throw new SessionEndedError();
+		}).catch((error: unknown) => error);
+		expect(isRedirect(ended)).toBe(true);
+		const other = new Error("disk full");
+		await expect(orSignIn(() => Promise.reject(other))).rejects.toBe(other);
 	});
 });

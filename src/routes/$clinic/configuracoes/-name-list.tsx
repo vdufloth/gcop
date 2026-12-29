@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { ActiveSwitch } from "../../../components/active-switch.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -10,9 +11,7 @@ import {
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { MoneyInput } from "../../../components/money-input.tsx";
-import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
 	TableBody,
@@ -22,7 +21,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
-import { useOneTap } from "../../../components/use-one-tap.ts";
+import {
+	type ToggleActive,
+	type ToggleSaid,
+	useToggleActive,
+} from "../../../components/use-toggle-active.ts";
 import { type Cents, formatBRL, readMoney } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { toast } from "../../../lib/toasts.ts";
@@ -66,20 +69,17 @@ export function NameList({
 		/** The verb of the row's button ("Editar"). */
 		editVerb: string;
 		empty: string;
-		/** The toasts of the switch ("Procedimento reativado."). */
-		reactivated: string;
-		deactivated: string;
-	};
+	} & ToggleSaid;
 	actions: {
 		add: Action<Fields>;
 		save: Action<Fields & { id: string }>;
-		toggle: Action<{ id: string; active: boolean }>;
+		toggle: ToggleActive;
 	};
 	/** The items have an optional usual price. */
 	withPrice?: boolean;
 }) {
 	const router = useRouter();
-	const save = useOneTap();
+	const toggle = useToggleActive(clinic, actions.toggle, labels);
 	/** `"new"`, the item being edited, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<Item | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -99,14 +99,6 @@ export function NameList({
 		await router.invalidate();
 		toast.success("Salvo.");
 		return "done";
-	}
-
-	function toggle(item: Item, active: boolean) {
-		const input = { id: item.id, active };
-		return save(
-			() => actions.toggle({ data: { clinicSlug: clinic, input } }),
-			active ? labels.reactivated : labels.deactivated,
-		);
 	}
 
 	return (
@@ -131,8 +123,8 @@ export function NameList({
 									Preço padrão
 								</TableHead>
 							) : null}
-							<TableHead scope="col" className="w-0 text-right">
-								Ativo
+							<TableHead scope="col" className="w-0">
+								<span className="sr-only">Situação</span>
 							</TableHead>
 							<TableHead scope="col" className="w-0">
 								<span className="sr-only">Ações</span>
@@ -144,8 +136,7 @@ export function NameList({
 							<TableRow key={item.id}>
 								{/* A long name wraps (anywhere) instead of widening the table. */}
 								<TableCell className="whitespace-normal">
-									<span className="mr-2 wrap-anywhere">{item.name}</span>
-									<InactiveBadge active={item.active} />
+									<span className="wrap-anywhere">{item.name}</span>
 									{withPrice && item.defaultAmountCents ? (
 										<span className="block text-sm text-muted-foreground tabular-nums sm:hidden">
 											{formatBRL(item.defaultAmountCents)}
@@ -158,10 +149,10 @@ export function NameList({
 									</TableCell>
 								) : null}
 								<TableCell className="text-right">
-									<Switch
-										checked={item.active}
-										onCheckedChange={(active) => toggle(item, active)}
-										aria-label={`${item.name}: ativo`}
+									<ActiveSwitch
+										name={item.name}
+										active={item.active}
+										onChange={(active) => toggle(item.id, active)}
 									/>
 								</TableCell>
 								<TableCell>

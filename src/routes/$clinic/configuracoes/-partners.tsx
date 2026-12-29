@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { ActiveSwitch } from "../../../components/active-switch.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -10,9 +11,7 @@ import {
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
-import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
 	TableBody,
@@ -22,7 +21,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
-import { useOneTap } from "../../../components/use-one-tap.ts";
+import { useToggleActive } from "../../../components/use-toggle-active.ts";
 import { formatPercent } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { toast } from "../../../lib/toasts.ts";
@@ -49,7 +48,10 @@ export function PartnersList({
 	partners: PartnerRow[];
 }) {
 	const router = useRouter();
-	const save = useOneTap();
+	const toggle = useToggleActive(clinic, togglePartner, {
+		reactivated: "Parceiro reativado.",
+		deactivated: "Parceiro desativado.",
+	});
 	/** `"new"`, the partner being edited, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<PartnerRow | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -75,14 +77,6 @@ export function PartnersList({
 		return "done";
 	}
 
-	function toggle(partner: PartnerRow, active: boolean) {
-		const input = { id: partner.id, active };
-		return save(
-			() => togglePartner({ data: { clinicSlug: clinic, input } }),
-			active ? "Parceiro reativado." : "Parceiro desativado.",
-		);
-	}
-
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -105,8 +99,8 @@ export function PartnersList({
 							<TableHead scope="col" className="text-right">
 								Comissão
 							</TableHead>
-							<TableHead scope="col" className="w-0 text-right">
-								Ativo
+							<TableHead scope="col" className="w-0">
+								<span className="sr-only">Situação</span>
 							</TableHead>
 							<TableHead scope="col" className="w-0">
 								<span className="sr-only">Ações</span>
@@ -118,17 +112,16 @@ export function PartnersList({
 							<TableRow key={partner.id}>
 								{/* A long name wraps (anywhere) instead of widening the table. */}
 								<TableCell className="whitespace-normal">
-									<span className="mr-2 wrap-anywhere">{partner.name}</span>
-									<InactiveBadge active={partner.active} />
+									<span className="wrap-anywhere">{partner.name}</span>
 								</TableCell>
 								<TableCell className="text-right tabular-nums">
 									{formatPercent(partner.commissionRateBps)}
 								</TableCell>
 								<TableCell className="text-right">
-									<Switch
-										checked={partner.active}
-										onCheckedChange={(active) => toggle(partner, active)}
-										aria-label={`${partner.name}: ativo`}
+									<ActiveSwitch
+										name={partner.name}
+										active={partner.active}
+										onChange={(active) => toggle(partner.id, active)}
 									/>
 								</TableCell>
 								<TableCell>

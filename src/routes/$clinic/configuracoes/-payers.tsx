@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
+import { ActiveSwitch } from "../../../components/active-switch.tsx";
 import { EmptyState } from "../../../components/empty-state.tsx";
 import {
 	FormDialog,
@@ -9,9 +10,7 @@ import {
 } from "../../../components/form-dialog.tsx";
 import { FormField } from "../../../components/form-field.tsx";
 import { LimitedInput, LimitedTextarea } from "../../../components/limited-field.tsx";
-import { InactiveBadge } from "../../../components/status-badge.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
 import {
 	Table,
 	TableBody,
@@ -21,7 +20,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "../../../components/ui/table.tsx";
-import { useOneTap } from "../../../components/use-one-tap.ts";
+import { useToggleActive } from "../../../components/use-toggle-active.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { toast } from "../../../lib/toasts.ts";
 import { addPayer, savePayer, togglePayer } from "../../../server/payers.functions.ts";
@@ -36,7 +35,10 @@ interface PayerRow {
 /** Who pays the clinic without being a patient (a city hall, a company). */
 export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRow[] }) {
 	const router = useRouter();
-	const save = useOneTap();
+	const toggle = useToggleActive(clinic, togglePayer, {
+		reactivated: "Pagador reativado.",
+		deactivated: "Pagador desativado.",
+	});
 	/** `"new"`, the payer being edited, or null when the dialog is closed. */
 	const [editing, setEditing] = useState<PayerRow | "new" | null>(null);
 	const current = editing === "new" ? null : editing;
@@ -56,14 +58,6 @@ export function PayersList({ clinic, payers }: { clinic: string; payers: PayerRo
 		await router.invalidate();
 		toast.success(current ? "Pagador salvo." : "Pagador cadastrado.");
 		return "done";
-	}
-
-	function toggle(payer: PayerRow, active: boolean) {
-		const input = { id: payer.id, active };
-		return save(
-			() => togglePayer({ data: { clinicSlug: clinic, input } }),
-			active ? "Pagador reativado." : "Pagador desativado.",
-		);
 	}
 
 	return (
@@ -126,7 +120,7 @@ function PayersTable({
 }: {
 	payers: PayerRow[];
 	onEdit: (payer: PayerRow) => void;
-	onToggle: (payer: PayerRow, active: boolean) => void;
+	onToggle: (id: string, active: boolean) => void;
 }) {
 	return (
 		<Table>
@@ -134,8 +128,8 @@ function PayersTable({
 			<TableHeader>
 				<TableRow>
 					<TableHead scope="col">Nome</TableHead>
-					<TableHead scope="col" className="w-0 text-right">
-						Ativo
+					<TableHead scope="col" className="w-0">
+						<span className="sr-only">Situação</span>
 					</TableHead>
 					<TableHead scope="col" className="w-0">
 						<span className="sr-only">Ações</span>
@@ -147,8 +141,7 @@ function PayersTable({
 					<TableRow key={payer.id}>
 						{/* Long text wraps (anywhere) instead of widening the table. */}
 						<TableCell className="whitespace-normal">
-							<span className="mr-2 wrap-anywhere">{payer.name}</span>
-							<InactiveBadge active={payer.active} />
+							<span className="wrap-anywhere">{payer.name}</span>
 							{payer.notes ? (
 								<span className="block text-sm wrap-anywhere text-muted-foreground">
 									{payer.notes}
@@ -156,10 +149,10 @@ function PayersTable({
 							) : null}
 						</TableCell>
 						<TableCell className="text-right">
-							<Switch
-								checked={payer.active}
-								onCheckedChange={(active) => onToggle(payer, active)}
-								aria-label={`${payer.name}: ativo`}
+							<ActiveSwitch
+								name={payer.name}
+								active={payer.active}
+								onChange={(active) => onToggle(payer.id, active)}
 							/>
 						</TableCell>
 						<TableCell>

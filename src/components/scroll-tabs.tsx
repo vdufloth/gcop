@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { TabsContent, TabsList } from "./ui/tabs.tsx";
@@ -19,9 +20,27 @@ function overflowOf(row: HTMLElement): Overflow {
 }
 
 /**
+ * Scrolls the row, and only the row, until `tab` is whole in sight and clear of
+ * the fades. At an end of the row there is no fade, and the browser stops there.
+ */
+function bringClear(row: HTMLElement, tab: HTMLElement, behavior: ScrollBehavior) {
+	const view = row.getBoundingClientRect();
+	const box = tab.getBoundingClientRect();
+	const before = box.left - (view.left + FADE_PX);
+	const after = box.right - (view.right - FADE_PX);
+	if (before < 0) row.scrollBy({ left: before, behavior });
+	else if (after > 0) row.scrollBy({ left: Math.min(after, before), behavior });
+}
+
+function chosenTab(row: HTMLElement): HTMLElement | null {
+	return row.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+}
+
+/**
  * The row of tabs, in one line that scrolls sideways when it does not fit (a
  * phone at 360 px), with a fade and an arrow on the side that has more tabs:
- * the arrow scrolls that way. The chosen tab is brought into view. On a phone
+ * the arrow scrolls that way. The chosen tab is brought into view, clear of the
+ * fades, however it was chosen (a tap, the keyboard, the address, "back"). On a phone
  * and on any touch screen the tabs are 44 px tall, to be tapped; wide screens
  * with a mouse keep shadcn's 36 px.
  *
@@ -32,6 +51,7 @@ export function ScrollTabsList({
 	children,
 	...props
 }: ComponentProps<typeof TabsList>) {
+	const router = useRouter();
 	const row = useRef<HTMLDivElement>(null);
 	const [overflow, setOverflow] = useState<Overflow>(NONE);
 
@@ -42,9 +62,20 @@ export function ScrollTabsList({
 	useEffect(() => {
 		const element = row.current;
 		if (!element) return;
-		measure();
-		const observer = new ResizeObserver(measure);
+		const showChosen = (behavior: ScrollBehavior) => {
+			const chosen = chosenTab(element);
+			if (chosen) bringClear(element, chosen, behavior);
+			measure();
+		};
+		// Answers at once too: the chosen tab may start out of sight (an address
+		// with `?tab=`). Later, a phone turned on its side.
+		const observer = new ResizeObserver(() => showChosen("instant"));
 		observer.observe(element);
+		const choices = new MutationObserver(() => showChosen("smooth"));
+		choices.observe(element, { attributeFilter: ["data-state"], subtree: true });
+		// The router's scroll restoration also puts this row back where it was, which
+		// may not show the tab now chosen. It listens first, so this comes after it.
+		const stopFollowing = router.subscribe("onRendered", () => showChosen("instant"));
 		// Radix focuses a tab by script when it is pressed, which the browser
 		// takes for keyboard focus and rings; the row remembers how it was last
 		// used, and the ring shows for the keyboard only (styles.css).
@@ -56,16 +87,14 @@ export function ScrollTabsList({
 		};
 		element.addEventListener("pointerdown", byPointer);
 		element.addEventListener("keydown", byKey);
-		// The chosen tab, when it starts out of sight (an address with `?tab=`).
-		element
-			.querySelector<HTMLElement>('[data-state="active"]')
-			?.scrollIntoView({ block: "nearest", inline: "nearest" });
 		return () => {
 			observer.disconnect();
+			choices.disconnect();
+			stopFollowing();
 			element.removeEventListener("pointerdown", byPointer);
 			element.removeEventListener("keydown", byKey);
 		};
-	}, [measure]);
+	}, [measure, router]);
 
 	/** Brings the next tab hidden on that side fully into view, clear of the fade. */
 	function reveal(direction: -1 | 1) {
@@ -81,17 +110,16 @@ export function ScrollTabsList({
 				? tabs.find((tab) => tab.getBoundingClientRect().right > end)
 				: [...tabs].reverse().find((tab) => tab.getBoundingClientRect().left < start);
 		if (!hidden) return;
-		const box = hidden.getBoundingClientRect();
-		const left = direction === 1 ? box.right - end + 1 : box.left - start - 1;
-		element.scrollBy({ left, behavior: "smooth" });
+		bringClear(element, hidden, "smooth");
 	}
 
 	return (
 		<div className="relative">
 			<div
 				ref={row}
-				className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-				// A tab reached with the keyboard scrolls into view by itself (focus).
+				className="scroll-px-10 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				// A tab reached with the keyboard scrolls into view by itself (focus), as
+				// far from the edges as the fade is wide (`scroll-px-10`).
 				onScroll={measure}
 			>
 				<TabsList

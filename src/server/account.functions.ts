@@ -3,8 +3,14 @@ import {
 	type ChangeOwnPasswordInput,
 	changeOwnPassword,
 } from "../core/use-cases/account-password.ts";
+import {
+	type EndSessionInput,
+	endOtherSessions,
+	endOwnSession,
+	listOwnSessions,
+} from "../core/use-cases/account-sessions.ts";
 import { getOwnAccount } from "../core/use-cases/clinic-settings.ts";
-import { clinicOnly, clinicRequest, runAction } from "./action.ts";
+import { clinicOnly, clinicRequest, orSignIn, runAction } from "./action.ts";
 import { withClinic } from "./clinic-middleware.ts";
 import { repositories, sessionAccount } from "./session.ts";
 
@@ -27,3 +33,30 @@ export const changeMyPassword = createServerFn({ method: "POST" })
 	.handler(async ({ data, context: { clinicContext: context } }) => {
 		return runAction(() => changeOwnPassword(sessionAccount(), context, data.input));
 	});
+
+/**
+ * The open sessions of the signed-in user, on every device. What goes to the
+ * browser never includes a session's token.
+ */
+export const listMySessions = createServerFn({ method: "GET" })
+	.middleware([withClinic])
+	.validator(clinicOnly)
+	.handler(async ({ context: { clinicContext: context } }) =>
+		orSignIn(() => listOwnSessions(sessionAccount(), context)),
+	);
+
+/** Ends another session of the signed-in user. */
+export const endMySession = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicRequest<EndSessionInput>())
+	.handler(async ({ data, context: { clinicContext: context } }) =>
+		runAction(() => endOwnSession(sessionAccount(), context, data.input)),
+	);
+
+/** Ends every session of the signed-in user but this one. */
+export const endMyOtherSessions = createServerFn({ method: "POST" })
+	.middleware([withClinic])
+	.validator(clinicOnly)
+	.handler(async ({ context: { clinicContext: context } }) =>
+		runAction(() => endOtherSessions(sessionAccount(), context)),
+	);

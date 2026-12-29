@@ -8,19 +8,30 @@ import { WORKSHOPS, type Workshop } from "./workshops.ts";
  */
 
 /**
- * A clinic has one logo, and repetitions of the spec file may run at the same
- * time (`--repeat-each`), so each repetition gets a clinic of its own from
- * this small pool; the seed creates them all with the main user as member.
+ * A clinic has one logo, and the phone and desktop runs of the spec file, like
+ * its repetitions (`--repeat-each`), may go on at the same time: each gets a
+ * clinic of its own from these small pools; the seed creates them all with the
+ * main user as member.
  */
-export const LOGO_CLINICS: Workshop[] = [
-	WORKSHOPS.logo,
-	{ slug: "oficina-logo-2", name: "Oficina Logo 2" },
-	{ slug: "oficina-logo-3", name: "Oficina Logo 3" },
-];
+const POOLS: Record<"desktop" | "phone", Workshop[]> = {
+	desktop: [
+		WORKSHOPS.logo,
+		{ slug: "oficina-logo-2", name: "Oficina Logo 2" },
+		{ slug: "oficina-logo-3", name: "Oficina Logo 3" },
+	],
+	phone: [
+		{ slug: "oficina-logo-4", name: "Oficina Logo 4" },
+		{ slug: "oficina-logo-5", name: "Oficina Logo 5" },
+		{ slug: "oficina-logo-6", name: "Oficina Logo 6" },
+	],
+};
 
-/** The clinic of this repetition of the spec. */
+export const LOGO_CLINICS: Workshop[] = [...POOLS.desktop, ...POOLS.phone];
+
+/** The clinic of this project and repetition of the spec. */
 export function logoClinicOf(testInfo: TestInfo): Workshop {
-	return LOGO_CLINICS[testInfo.repeatEachIndex % LOGO_CLINICS.length];
+	const pool = testInfo.project.name === "phone" ? POOLS.phone : POOLS.desktop;
+	return pool[testInfo.repeatEachIndex % pool.length];
 }
 
 function uint32(value: number): Buffer {

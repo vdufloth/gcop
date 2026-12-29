@@ -32,6 +32,19 @@ export interface PasswordChange {
 export type PasswordChangeOutcome =
 	"changed" | "wrong_current_password" | "too_many_attempts" | "signed_out";
 
+/** An open session of an account. Never its token, which is what signs in. */
+export interface OpenSession {
+	/** Names the session in the app; useless to sign in with. */
+	id: string;
+	/** What the browser said of itself when it signed in, as sent. */
+	userAgent: string | null;
+	startedAt: Date;
+	/** Noted at most once a day: the last use may be up to a day later. */
+	lastUsedAt: Date;
+	/** The session of the request being served. */
+	isCurrent: boolean;
+}
+
 /**
  * The account behind the session of the request being served. Only a
  * signed-in request has one; maintenance scripts do not.
@@ -43,4 +56,18 @@ export interface SessionAccount {
 	 * one making the request stays signed in. Attempts are limited.
 	 */
 	changePassword(change: PasswordChange): Promise<PasswordChangeOutcome>;
+	/** The sessions of the signed-in user that still work, in no order. */
+	openSessions(userId: string): Promise<OpenSession[] | "signed_out">;
+	/**
+	 * Ends one session of the signed-in user, at once. An id that is not of an
+	 * open session of theirs (already ended, or another person's) changes
+	 * nothing and answers the same "ended". The session making the request is
+	 * never ended here ("current"): that is signing out.
+	 */
+	endSession(session: {
+		userId: string;
+		sessionId: string;
+	}): Promise<"ended" | "current" | "signed_out">;
+	/** Ends every session of the user but the one making the request; how many. */
+	endOtherSessions(userId: string): Promise<number | "signed_out">;
 }

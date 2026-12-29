@@ -52,6 +52,7 @@ commit.
 | 15.8 | Notas fiscais e outras receitas: chaves no formulário de outra receita, botão que diz quantas notas há e se falta emitir, "Previsto para" e "Outra data" em Notas a emitir, lista recolhida nas 3 primeiras no celular com "Ver todas" | feito |
 | 15.9 | Repasse ao parceiro e impressão: pagamento do repasse por parceiro e mês, com vencimento configurável e aviso de diferença (`0013_transfer_payments`; os repasses já vencidos são marcados como pagos uma vez, ao subir), fluxo de caixa pela data do pagamento, relatório em PDF com colunas fixas e totais na tabela, "Todos os parceiros" e Resumo (ano e mês) em papel | feito |
 | 15.10 | Paciente: cadastro (blocos numerados, "Remover" com pergunta, lista do que falta corrigir, "Cancelar" que não deixa o formulário no "voltar"), alertas longos cortados em duas linhas com "ver ficha", ficha de saúde (RG e CPF na tela, hora da conclusão, seções que faltam como botões, "Antes"/"Agora"), histórico por dente e anotações com "Ver mais", odontograma (sinal de canal tratado ou planejado, X da extração no painel, "Registrar marcação" fixo no celular, data diferente de hoje em destaque). Sem migration. A tabela de erupção espera a conferência da dentista | feito |
+| 15.11 | Configurações, conta e marca: lista "Área" no lugar das abas abaixo de 1024 px, chave "Ativo/Inativo" com alvo de 44 px nos cinco cadastros, plano de contas com nome comprido no celular, prévia do logo antes de salvar, sessões abertas em Minha conta com "Encerrar" e "Encerrar as outras". Sem migration | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -134,7 +135,7 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
     limite de tentativas da troca (10 por minuto por sessão, 30 por conta) também fica
     em memória; quem tiver três sessões roubadas da mesma conta consegue manter o dono
     fora do formulário de troca (e, com qualquer uma delas, já lê a clínica: encerrar
-    sessões é o remédio, e ainda não há tela que liste as sessões abertas);
+    as outras sessões em "Minha conta" é o remédio);
   - a troca de senha roda inteira dentro da transação exclusiva, incluindo o hash
     (scrypt): as outras requisições esperam esse tempo. Sobra para uma clínica; some
     com o PostgreSQL.

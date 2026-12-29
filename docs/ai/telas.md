@@ -53,8 +53,10 @@ Comum a todas as telas (fase 9.2a):
   refeito (Desativar, Desfazer pagamento, Voltar para "A receber", Sair) fica na cor do tema.
 - **Diálogos de formulário:** os campos rolam e os botões ficam fixos embaixo, à
   vista mesmo em 360×640; o X de fechar tem 44 px no celular.
-- **Abas** (Configurações, Retornos): uma linha só, que rola de lado no celular, com
-  esmaecido e seta no lado que ainda tem abas.
+- **Abas** (paciente, Retornos): uma linha só, que rola de lado no celular, com
+  esmaecido e seta no lado que ainda tem abas; a aba escolhida (por toque, teclado ou
+  endereço) fica sempre fora do esmaecido. Em Configurações, abaixo de 1024 px, as abas
+  dão lugar à lista "Área".
 - **Escolha de mês:** duas listas, mês em português e ano (2000 a 2099), em vez do
   campo de mês do navegador (`MonthSelect`); nos seletores de mês das listas, com as
   setas de mês anterior e próximo ao lado. Nos diálogos de despesa a lista de anos é curta
@@ -690,15 +692,21 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno, que
 vale também para os atendimentos de "Próximos atendimentos", dia do vencimento do repasse, tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos (nome e preço padrão, opcional), Formas de pagamento, Plano de contas e Usuários (lista
 somente leitura: nome, e-mail e papel, no celular com o e-mail embaixo do nome; com o link para "Minha conta"). Itens não são excluídos: são desativados com a
-chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo". A
+chave "Ativo", somem das listas de escolha e continuam aqui com a chave desligada. Ao lado da chave (embaixo dela, no celular) está
+escrito "Ativo" ou "Inativo", e tocar no texto também a troca (alvo de 44 px). A
 ordem é a do nome, aqui, nos formulários e nos filtros. A troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento
-reativado."…), como a do paciente. A aba fica em `?tab=` (a primeira, sem parâmetro).
+reativado."…), como a do paciente. A aba fica em `?tab=` (a primeira, sem parâmetro). Abaixo de 1024 px, onde as sete
+abas não cabem, uma lista de escolha "Área" as substitui, com os mesmos endereços; trocar
+de área não cria passo no "voltar".
+
+**Clínica com algo digitado:** trocar de área, seguir para outra tela, voltar ou recarregar
+pergunta "Descartar as alterações deste formulário?"; ao cancelar, o formulário fica como estava.
 
 **Plano de contas** (`-chart-of-accounts.tsx`): um bloco por grupo, com o tipo
 ("Entra no resultado" ou "Só no caixa"), a chave "Ativo", o lápis (nome e tipo) e as
-categorias (chave "ativa", lápis com nome e grupo: a categoria pode trocar de grupo),
+categorias (chave "Ativo", lápis com nome e grupo: a categoria pode trocar de grupo),
 mais "Nova categoria em <grupo>" e "Novo grupo". Toda clínica começa com o plano
-padrão.
+padrão. Nome de grupo comprido quebra em linhas, com a chave e o lápis sempre à direita.
 
 **Tema** (`-theme-picker.tsx`, no formulário da aba Clínica): Lavanda (padrão), Rosa
 Algodão, Menta e Céu, um cartão por tema desenhado nas cores e letras dele, com a
@@ -710,11 +718,13 @@ navegador e os títulos do PDF do relatório do parceiro. O app instalado contin
 **Logo da clínica** (`-logo-form.tsx`, na aba Clínica): é público (aparece também na
 tela de entrada, para quem tiver o endereço da clínica); mostra o logo atual ou "Nenhum
 logo cadastrado."; "Escolher imagem" / "Trocar imagem" abre o seletor de arquivo e
-envia na hora; "Remover" pede confirmação. Aceita PNG, JPEG e WebP, reconhecidos pelo
+mostra a prévia, a imagem como ficará no alto do app (no celular, o cabeçalho; no
+computador, o menu lateral), com "Salvar logo" e "Cancelar". Nada é enviado antes de "Salvar logo";
+sair ou trocar de área com a prévia aberta a descarta, sem perguntar. Não há recorte. "Remover" pede confirmação. Aceita PNG, JPEG e WebP, reconhecidos pelo
 conteúdo do arquivo (nome e extensão não contam; SVG é recusado). No navegador
 (`lib/logo-file.ts`): imagem com mais de 512 px de lado ou mais de 1 MB é redesenhada
 com 512 px no lado maior e enviada como WebP; a que já é pequena vai como está;
-arquivo acima de 15 MB ou que não é imagem é recusado sem enviar. O servidor confere
+arquivo acima de 15 MB, que não é imagem ou que o navegador não consegue desenhar é recusado sem enviar. O servidor confere
 tudo de novo (até 1 MB e 2000 px de lado) e responde a mensagem em português.
 
 ## 11. Minha conta
@@ -740,7 +750,15 @@ certa.
 - Sessão encerrada em outro aparelho: ao enviar, abre "Sua sessão terminou".
 - A senha vai no corpo de um `POST`, nunca no endereço, e não é registrada em log.
 
-**Instalar app** (`components/install-app.tsx`), abaixo da senha e também na folha
+**Sessões abertas** (`-sessions.tsx`), abaixo da senha: onde a conta está aberta, com o
+aparelho e o navegador ("Chrome no Windows"; "Aparelho não identificado" quando não se
+sabe), "Entrada: <data>, <hora>" e o último uso (só a data: é gravado no máximo uma vez por
+dia). A deste aparelho vem primeiro, com o selo "Este aparelho" e sem botão: para ela, "Sair". As
+demais têm "Encerrar", e há "Encerrar as outras"; os dois pedem confirmação. O aparelho
+encerrado pede para entrar na próxima ação ("Sua sessão terminou") ou ao abrir uma tela.
+O endereço de rede não é mostrado.
+
+**Instalar app** (`components/install-app.tsx`), abaixo das sessões e também na folha
 "Mais" do celular: no Chrome/Android, o botão "Instalar app" abre o pedido de
 instalação do navegador (uma vez; some depois da resposta); no iPhone e no iPad, o
 texto "Toque em Compartilhar e depois em Adicionar à Tela de Início." (vale para

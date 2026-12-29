@@ -1,7 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { FormField } from "../../../components/form-field.tsx";
+import { OptionSelect } from "../../../components/option-select.tsx";
 import { PageHeader } from "../../../components/page-header.tsx";
 import { ScrollTabsList, TabPanel } from "../../../components/scroll-tabs.tsx";
 import { Tabs, TabsTrigger } from "../../../components/ui/tabs.tsx";
+import { confirmDiscard } from "../../../components/use-dirty-guard.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { clinicHead } from "../../../lib/page-title.ts";
 import {
@@ -21,26 +25,27 @@ import { NameList } from "./-name-list.tsx";
 import { PartnersList } from "./-partners.tsx";
 import { PayersList } from "./-payers.tsx";
 
-/** The tabs of the screen; `?tab=` opens one of them. */
-const TABS = [
-	"clinic",
-	"partners",
-	"payers",
-	"procedures",
-	"payment-methods",
-	"chart",
-	"members",
+/** The areas of the screen; `?tab=` opens one of them. */
+const AREAS = [
+	{ value: "clinic", label: "Clínica" },
+	{ value: "partners", label: "Parceiros" },
+	{ value: "payers", label: "Pagadores" },
+	{ value: "procedures", label: "Procedimentos" },
+	{ value: "payment-methods", label: "Formas de pagamento" },
+	{ value: "chart", label: "Plano de contas" },
+	{ value: "members", label: "Usuários" },
 ] as const;
+const FIRST_AREA = AREAS[0].value;
 
 interface SettingsSearch {
 	/** Absent for the first one. */
-	tab?: (typeof TABS)[number];
+	tab?: (typeof AREAS)[number]["value"];
 }
 
 /** The tab named in the address; undefined for the first one or for anything else. */
 function tabFromSearch(value: unknown): SettingsSearch["tab"] {
-	const tab = TABS.find((each) => each === value);
-	return tab === TABS[0] ? undefined : tab;
+	const tab = AREAS.find((each) => each.value === value)?.value;
+	return tab === FIRST_AREA ? undefined : tab;
 }
 
 export const Route = createFileRoute("/$clinic/configuracoes/")({
@@ -56,6 +61,7 @@ function Settings() {
 	const settings = Route.useLoaderData();
 	const { clinic } = Route.useParams();
 	const navigate = useNavigate();
+	const [editing, setEditing] = useState(false);
 	const { shown, show } = useSearchFilters<SettingsSearch>(
 		Route.useSearch(),
 		(next, how) =>
@@ -64,27 +70,53 @@ function Settings() {
 				params: { clinic },
 				search: next,
 				...how,
+				// `showArea` has asked, and an open dialog covers the areas.
+				ignoreBlocker: true,
 			}),
 	);
+	const area = shown.tab ?? FIRST_AREA;
+
+	/** The area changes at once, before the address: what was typed is asked about here. */
+	function showArea(next: string) {
+		if (editing && !confirmDiscard()) return;
+		show({ tab: tabFromSearch(next) });
+	}
 
 	return (
 		<section>
 			<PageHeader title="Configurações" />
 			<Tabs
-				value={shown.tab ?? TABS[0]}
-				onValueChange={(tab) => show({ tab: tabFromSearch(tab) })}
+				value={area}
+				onValueChange={showArea}
+				// A refused tab still gets the focus, which must not ask again.
+				activationMode={editing ? "manual" : "automatic"}
 			>
-				<ScrollTabsList aria-label="Áreas das configurações">
-					<TabsTrigger value="clinic">Clínica</TabsTrigger>
-					<TabsTrigger value="partners">Parceiros</TabsTrigger>
-					<TabsTrigger value="payers">Pagadores</TabsTrigger>
-					<TabsTrigger value="procedures">Procedimentos</TabsTrigger>
-					<TabsTrigger value="payment-methods">Formas de pagamento</TabsTrigger>
-					<TabsTrigger value="chart">Plano de contas</TabsTrigger>
-					<TabsTrigger value="members">Usuários</TabsTrigger>
-				</ScrollTabsList>
+				{/* Seven tabs do not fit a phone or an upright tablet: there, a list to choose from. */}
+				<div className="lg:hidden">
+					<FormField label="Área" htmlFor="settings-area">
+						<OptionSelect
+							id="settings-area"
+							value={area}
+							onChange={(event) => showArea(event.target.value)}
+							options={[...AREAS]}
+						/>
+					</FormField>
+				</div>
+				<div className="hidden lg:block">
+					<ScrollTabsList aria-label="Áreas das configurações">
+						{AREAS.map(({ value, label }) => (
+							<TabsTrigger key={value} value={value}>
+								{label}
+							</TabsTrigger>
+						))}
+					</ScrollTabsList>
+				</div>
 				<TabPanel value="clinic" className="mt-4 flex flex-col gap-8">
-					<ClinicForm clinic={clinic} settings={settings.clinic} />
+					<ClinicForm
+						clinic={clinic}
+						settings={settings.clinic}
+						onEditing={setEditing}
+					/>
 					<LogoForm
 						clinic={clinic}
 						clinicName={settings.clinic.name}

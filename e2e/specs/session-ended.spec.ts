@@ -215,12 +215,19 @@ test("what ending a recurring expense deletes is counted after signing in again"
 
 test("the logo is sent after signing in again", async ({ page }) => {
 	await openSettings(page, SLUG);
-	await endSession(page);
 	await page.getByLabel("Arquivo do logo").setInputFiles({
 		name: "logo.png",
 		mimeType: "image/png",
 		buffer: pngFile(300, 120),
 	});
+	const save = page.getByRole("button", { name: "Salvar logo" });
+	await expect(save).toBeVisible();
+	await endSession(page);
+	await save.click();
+	// Giving up keeps the picked image, with the way to try again.
+	await keepEditing(page);
+	await expect(page.getByRole("figure", { name: /^Prévia/ })).toBeVisible();
+	await save.click();
 	await signInAgain(page);
 	await expect(page.getByText("Logo salvo.")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Trocar imagem" })).toBeVisible();
@@ -402,4 +409,26 @@ test("after signing in, the address comes back whole: category, basis, view and 
 			expect(back.searchParams.get(key), key).toBe(value);
 		}
 	}
+});
+
+test("the clinic's settings are saved after signing in again, with nothing asked", async ({
+	page,
+}) => {
+	const asked: string[] = [];
+	page.on("dialog", async (question) => {
+		asked.push(question.message());
+		await question.dismiss();
+	});
+	await openSettings(page, SLUG);
+	// The same number, typed again: other tests share the clinic.
+	const days = page.getByLabel("Antecedência do alerta de retorno (dias)");
+	const kept = await days.inputValue();
+	await days.fill("");
+	await days.fill(kept);
+	await endSession(page);
+	await page.getByRole("button", { name: "Salvar", exact: true }).click();
+	await signInAgain(page);
+	await expect(page.getByText("Configurações salvas.")).toBeVisible();
+	await expect(days).toHaveValue(kept);
+	expect(asked).toEqual([]);
 });

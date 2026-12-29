@@ -26,6 +26,8 @@ export const ACCOUNT_USERS = {
  */
 const PARALLEL_REPETITIONS = 3;
 const PROJECTS = ["desktop", "phone"];
+/** The tests that list sessions (specs/account-sessions.spec.ts). */
+const SESSION_TESTS = ["um", "outras", "alheia"] as const;
 
 /**
  * The users whose password really changes: one per project and repetition.
@@ -40,12 +42,32 @@ export function changingUser(project: string, repetition: number): SuiteUser {
 	};
 }
 
+/**
+ * The users whose sessions are listed and ended: one per project, repetition
+ * and test, for the list of one must not show the browsers of another.
+ *
+ * Example: `sessionsUser("phone", 1, "um")` → sessoes-um-phone-1@example.com.
+ */
+export function sessionsUser(
+	project: string,
+	repetition: number,
+	test: (typeof SESSION_TESTS)[number],
+): SuiteUser {
+	const copy = repetition % PARALLEL_REPETITIONS;
+	return {
+		email: `sessoes-${test}-${project}-${copy}@example.com`,
+		name: `Pessoa Sessões ${test} ${project} ${copy}`,
+	};
+}
+
 /** Every account user, for the seed. */
 export function accountUsers(): SuiteUser[] {
-	const changing = PROJECTS.flatMap((project) =>
-		Array.from({ length: PARALLEL_REPETITIONS }, (_, copy) =>
+	const copies = Array.from({ length: PARALLEL_REPETITIONS }, (_, copy) => copy);
+	const own = PROJECTS.flatMap((project) =>
+		copies.flatMap((copy) => [
 			changingUser(project, copy),
-		),
+			...SESSION_TESTS.map((test) => sessionsUser(project, copy, test)),
+		]),
 	);
-	return [...Object.values(ACCOUNT_USERS), ...changing];
+	return [...Object.values(ACCOUNT_USERS), ...own];
 }

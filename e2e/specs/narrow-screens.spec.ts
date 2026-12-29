@@ -7,6 +7,7 @@ import {
 } from "../support/appointment-workshop-data.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { recordRows } from "../support/screen.ts";
+import { areaList, optionTexts, pickArea } from "../support/settings-screen.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -37,9 +38,9 @@ async function everyScreen(page: Page): Promise<string[]> {
 	);
 	await page.goto(`${HOME}/configuracoes`);
 	const tabs = [`${HOME}/configuracoes`];
-	for (const tab of (await page.getByRole("tab").all()).slice(1)) {
+	for (const area of (await optionTexts(areaList(page))).slice(1)) {
 		const before = page.url();
-		await tab.click();
+		await pickArea(page, area);
 		await expect(page).not.toHaveURL(before);
 		const { pathname, search } = new URL(page.url());
 		tabs.push(pathname + search);
@@ -188,6 +189,166 @@ test("the 'Mais' sheet scrolls under its title at 320 × 568 and has two columns
 	);
 	expect(first?.y).toBe(second?.y);
 	expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + 200);
+});
+
+/** The visible edges of the row that scrolls, and which tab is chosen in it. */
+async function tabsRow(tabs: Locator) {
+	const edges = await tabs.evaluate((list) => {
+		const row = list.parentElement as HTMLElement;
+		const box = row.getBoundingClientRect();
+		return {
+			left: box.left,
+			right: box.right,
+			middle: box.top + box.height / 2,
+			atStart: row.scrollLeft <= 1,
+			atEnd: row.scrollLeft >= row.scrollWidth - row.clientWidth - 1,
+		};
+	});
+	const chosen = await tabs.getByRole("tab", { selected: true }).boundingBox();
+	if (!chosen) throw new Error("A tab must be chosen and laid out.");
+	return { ...edges, chosen };
+}
+
+/** The chosen tab is whole in sight and not under the fade (40 px) of an edge. */
+async function expectChosenClear(tabs: Locator, about: string): Promise<void> {
+	await expect
+		.poll(
+			async () => {
+				const { left, right, atStart, atEnd, chosen } = await tabsRow(tabs);
+				const start = atStart ? left : left + 38;
+				const end = atEnd ? right : right - 38;
+				return chosen.x >= start && chosen.x + chosen.width <= end;
+			},
+			{ message: about },
+		)
+		.toBe(true);
+}
+
+/** Clear of the fades and still so half a second later: nothing moved the row after. */
+async function expectChosenStays(tabs: Locator, about: string): Promise<void> {
+	await expectChosenClear(tabs, about);
+	await tabs.page().waitForTimeout(500);
+	await expectChosenClear(tabs, `${about}, later`);
+}
+
+for (const { name, path, tabs: param } of [
+	{ name: "the patient", path: "patient", tabs: "Áreas do paciente" },
+	{ name: "the follow-ups", path: "/retornos", tabs: "Retornos por situação" },
+]) {
+	test(`the chosen tab of ${name} is never under the fade, however it was chosen @phone-only`, async ({
+		page,
+	}) => {
+		let address = `${HOME}${path}`;
+		if (path === "patient") {
+			await page.goto(`${HOME}/pacientes`);
+			const main = page.getByRole("main");
+			address = await hrefOf(main.getByRole("link", { name: "Ágata Exemplo" }));
+		}
+		for (const width of [320, 360, 390]) {
+			await page.setViewportSize({ width, height: 700 });
+			await page.goto(address);
+			const tabs = page.getByRole("tablist", { name: param });
+			const all = await tabs.getByRole("tab").all();
+			expect((await all[0].boundingBox())?.height).toBeGreaterThanOrEqual(44);
+			for (const tab of all) {
+				await tab.click();
+				await expect(tab).toHaveAttribute("aria-selected", "true");
+				await expectChosenClear(tabs, `tapped at ${width}`);
+			}
+			// By the keyboard, back to the first; then by the address.
+			for (const tab of [...all].reverse().slice(1)) {
+				await page.keyboard.press("ArrowLeft");
+				await expect(tab).toBeFocused();
+				await expectChosenClear(tabs, `arrow key at ${width}`);
+			}
+			// The address follows the last key; only then is `tab=` the click's.
+			await expect(page).not.toHaveURL(/tab=/);
+			await all[3].click();
+			await expect(page).toHaveURL(/tab=/);
+			await page.reload();
+			await expect(all[3]).toHaveAttribute("aria-selected", "true");
+			await expectChosenClear(tabs, `address at ${width}`);
+		}
+	});
+}
+
+test("the chosen tab stays in sight after “back” and after the End key @phone-only", async ({
+	page,
+}) => {
+	await page.goto(`${HOME}/pacientes`);
+	const patient = await hrefOf(
+		page.getByRole("main").getByRole("link", { name: "Ágata Exemplo" }),
+	);
+	for (const [address, name] of [
+		[patient, "Áreas do paciente"],
+		[`${HOME}/retornos`, "Retornos por situação"],
+	]) {
+		for (const width of [360, 390]) {
+			await page.setViewportSize({ width, height: 700 });
+			await page.goto(address);
+			const tabs = page.getByRole("tablist", { name });
+			const first = tabs.getByRole("tab").first();
+			const last = tabs.getByRole("tab").last();
+			const choose = async (
+				tab: Locator,
+				about: string,
+				act: () => Promise<unknown>,
+			) => {
+				await act();
+				await expect(tab).toHaveAttribute("aria-selected", "true");
+				// The screen has loaded: the router has put its scroll positions back.
+				await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
+				await expectChosenStays(tabs, `${about}, ${name} at ${width}`);
+			};
+			await choose(last, "last", () => last.click());
+			await choose(first, "first", () => first.click());
+			await choose(last, "last again", () => last.click());
+			if (address === patient) {
+				// There each tab is a step of "back".
+				await choose(first, "back", () => page.goBack());
+				await choose(last, "back twice", () => page.goBack());
+			} else {
+				// Here the tab is part of the screen: leave it and come back.
+				await page.getByRole("link", { name: "Início" }).first().click();
+				await expect(tabs).toHaveCount(0);
+				await choose(last, "back", () => page.goBack());
+			}
+			await choose(first, "first by hand", () => first.click());
+			await choose(last, "End", () => page.keyboard.press("End"));
+			await choose(first, "Home", () => page.keyboard.press("Home"));
+			await choose(last, "End again", () => page.keyboard.press("End"));
+		}
+	}
+});
+
+test("at 360 px the arrow brings the hidden tabs fully in sight; the fade lets taps through @phone-only", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 640 });
+	await page.goto(`${HOME}/retornos`);
+	const tabs = page.getByRole("tablist", { name: "Retornos por situação" });
+	const last = tabs.getByRole("tab").last();
+	await expect(last).not.toBeInViewport({ ratio: 1 });
+	const edge = await tabsRow(tabs);
+
+	const fullyShown = async () => {
+		const box = await last.boundingBox();
+		return box !== null && box.x >= edge.left && box.x + box.width <= edge.right;
+	};
+	let taps = 0;
+	while (!(await fullyShown()) && taps < 6) {
+		await page.mouse.click(edge.right - 6, edge.middle);
+		taps += 1;
+		// The row scrolls smoothly; let it settle before measuring.
+		await page.waitForTimeout(500);
+	}
+	expect(await fullyShown()).toBe(true);
+	// The arrows only scroll: the first tab is still the chosen one.
+	const first = tabs.getByRole("tab").first();
+	await expect(first).toHaveAttribute("aria-selected", "true");
+	// Under the fade of the other side, away from its arrow: the tap reaches the tab.
+	await page.mouse.click(edge.left + 32, edge.middle);
+	await expect(first).toHaveAttribute("aria-selected", "false");
 });
 
 /** Expects a control whole inside the screen's margins (16 px). */

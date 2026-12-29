@@ -708,6 +708,12 @@ html[data-cover] body::before {
     position: absolute;
     inset: -13px -6px;
   }
+
+  /* Its label is the 44 px target (`ActiveSwitch`): the switch, taller by itself,
+     would reach over the row below and turn that one off. */
+  .tap-height [data-slot='switch']::after {
+    content: none;
+  }
 }
 
 /*

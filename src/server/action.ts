@@ -43,15 +43,28 @@ function inputFailure({ issues }: ZodError): ActionResult<never> {
 	};
 }
 
+/**
+ * Runs what depends on the session itself, which may end between the clinic
+ * middleware and here. Same answer as the middleware gives a request with no
+ * session: its browser side then loads the login page.
+ *
+ * Example: `orSignIn(() => listOwnSessions(sessionAccount(), context))`.
+ */
+export async function orSignIn<T>(work: () => Promise<T>): Promise<T> {
+	try {
+		return await work();
+	} catch (error) {
+		if (error instanceof SessionEndedError) throw redirect({ to: "/login" });
+		throw error;
+	}
+}
+
 export async function runAction<T>(action: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
-		return { ok: true, value: await action() };
+		return { ok: true, value: await orSignIn(action) };
 	} catch (error) {
 		if (error instanceof DomainError) return domainFailure(error);
 		if (error instanceof ZodError) return inputFailure(error);
-		// Same answer as the clinic middleware gives a request with no session:
-		// its browser side then loads the login page.
-		if (error instanceof SessionEndedError) throw redirect({ to: "/login" });
 		throw error;
 	}
 }

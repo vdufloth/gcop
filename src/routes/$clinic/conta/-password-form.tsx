@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { failureOf } from "../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
@@ -25,6 +26,7 @@ const FIELD_IDS = {
  * under the field it is about. The fields are emptied once the password changed.
  */
 export function PasswordForm({ clinic, email }: { clinic: string; email: string }) {
+	const router = useRouter();
 	const formRef = useRef<HTMLFormElement>(null);
 	const refusal = useRefusal(formRef, { focusMessage: true });
 	const [dirty, setDirty] = useState(false);
@@ -51,6 +53,8 @@ export function PasswordForm({ clinic, email }: { clinic: string; email: string 
 		refusal.clear();
 		setDirty(false);
 		setChanged(true);
+		// The other sessions ended with the old password: the list under it says so.
+		await router.invalidate();
 	}
 
 	async function onSubmit(event: FormEvent<HTMLFormElement>) {

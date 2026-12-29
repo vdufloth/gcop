@@ -115,7 +115,7 @@ test("no name of a hundred letters makes a screen or a table wider, nor breaks i
 		`${LONG}/fluxo-de-caixa`,
 		report,
 		ofPartner,
-		...["partners", "payers", "procedures", "payment-methods"].map(
+		...["partners", "payers", "procedures", "payment-methods", "chart"].map(
 			(tab) => `${LONG}/configuracoes?tab=${tab}`,
 		),
 	];

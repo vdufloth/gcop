@@ -1,6 +1,7 @@
 import { type ClientRequest, request as httpRequest } from "node:http";
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "../support/fixtures.ts";
+import { layoutProblems } from "../support/layout.ts";
 import {
 	logoClinicOf,
 	ONE_MEGABYTE,
@@ -66,10 +67,15 @@ function isServerFunctionPost(request: Request): boolean {
 	return request.method() === "POST" && request.url().includes("/_serverFn/");
 }
 
-/** Picks a file in the logo form; the form sends it at once. */
+/** Picks a file in the logo form, which shows it (or refuses it) and sends nothing. */
 async function pick(page: Page, file: PickedFile): Promise<void> {
 	await page.getByLabel("Arquivo do logo").setInputFiles(file);
 }
+
+const saveButton = (page: Page) => page.getByRole("button", { name: "Salvar logo" });
+
+/** The picked image as the top of the app will show it. */
+const previewOf = (page: Page) => page.getByRole("figure", { name: /^Prévia/ });
 
 /** Uploads a file and waits for the header to show the new image; answers the request sent. */
 async function upload(
@@ -80,6 +86,7 @@ async function upload(
 	const before = await currentLogoAddress(page, clinic);
 	const sent = page.waitForRequest(isServerFunctionPost);
 	await pick(page, file);
+	await saveButton(page).click();
 	await expect(page.getByText("Logo salvo.").first()).toBeVisible();
 	await expect(headerLogo(page, clinic)).not.toHaveAttribute("src", before ?? "");
 	return sent;
@@ -176,29 +183,19 @@ function rawPost(
 }
 
 /**
- * POSTs up to `size` bytes without declaring a length (chunked), one chunk at
- * a time with a pause between them, and stops once the answer arrives. Writing
- * everything at once left unread bytes on the server when it closed after
- * refusing; the kernel then reset the connection, sometimes before the client
- * had read the 413.
+ * POSTs without declaring a length (chunked): exactly what the server accepts,
+ * then one byte more, and nothing else, not even the end of the body. The byte
+ * that passes the limit is the last on the wire, so when the server closes after refusing
+ * there is nothing of ours unread, which would reset the connection, sometimes
+ * before the client had read the 413.
  */
-function postInChunks(path: string, size: number): Promise<RawAnswer> {
-	const chunk = Buffer.alloc(16 * 1024, 0x61);
-	let answered = false;
+function postPastLimit(path: string): Promise<RawAnswer> {
+	let request: ClientRequest | undefined;
 	const answer = rawPost(path, {}, (sending) => {
-		const writeNext = (sent: number) => {
-			if (answered || sending.destroyed) return;
-			if (sent >= size) {
-				sending.end();
-				return;
-			}
-			sending.write(chunk, () => setTimeout(() => writeNext(sent + chunk.length), 2));
-		};
-		writeNext(0);
+		request = sending;
+		sending.write(Buffer.alloc(MAX_REQUEST_BYTES, 0x61), () => sending.write("a"));
 	});
-	return answer.finally(() => {
-		answered = true;
-	});
+	return answer.finally(() => request?.destroy());
 }
 
 /**
@@ -230,6 +227,108 @@ test.describe("clinic logo", () => {
 		expect(name.x).toBeGreaterThan(logo.x + logo.width);
 		expect(name.y).toBeLessThan(logo.y + logo.height);
 	});
+
+	test("a picked image is only a preview until it is saved, and can be given up @phone", async ({
+		page,
+	}, testInfo) => {
+		const clinic = logoClinicOf(testInfo);
+		await openSettings(page, clinic.slug);
+		await upload(page, clinic, SMALL_PNG);
+		// Without the notice, which the mouse resting on it would keep over the buttons.
+		await page.reload();
+		await expect(page.locator("body:not([aria-busy])")).toHaveCount(1);
+		const kept = await logoAddress(page, clinic);
+		const sent: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().startsWith("http")) sent.push(request.url());
+		});
+
+		// Large: shrunk here, still without the server.
+		await pick(page, { ...SMALL_PNG, buffer: pngFile(1600, 400, 0x40) });
+		await expect(saveButton(page)).toBeFocused();
+		await expect(saveButton(page)).toHaveAccessibleDescription(/ainda não foi salvo/);
+		const image = previewOf(page).getByRole("img", { name: clinic.name });
+		await expect(image).toHaveAttribute("src", /^data:image\//);
+		// Drawn (the CSP let it) and as the header draws a logo: 32 px at most.
+		const drawn = await image.evaluate((node: HTMLImageElement) => [
+			node.naturalWidth,
+			node.naturalHeight,
+			node.getBoundingClientRect().height,
+		]);
+		expect(drawn.slice(0, 2)).toEqual([512, 128]);
+		expect(drawn[2]).toBeLessThanOrEqual(32);
+		await expect(previewOf(page)).toContainText(clinic.name);
+		expect(await logoAddress(page, clinic)).toBe(kept);
+		expect(await layoutProblems(page)).toEqual([]);
+
+		await page.getByRole("button", { name: "Cancelar" }).click();
+		await expect(previewOf(page)).toHaveCount(0);
+		await expect(page.locator('img[src^="data:"]')).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Trocar imagem" })).toBeFocused();
+		expect(sent).toEqual([]);
+		await page.reload();
+		expect(await logoAddress(page, clinic)).toBe(kept);
+	});
+
+	test("saving closes the preview with the focus on the way to choose another @phone", async ({
+		page,
+	}, testInfo) => {
+		const clinic = logoClinicOf(testInfo);
+		await openSettings(page, clinic.slug);
+		await pick(page, SMALL_PNG);
+		await expect(saveButton(page)).toBeFocused();
+		// The worst case, always: a frame that comes before React draws the new
+		// buttons. Only a frame asked for inside another waits for the real one.
+		await page.evaluate(() => {
+			const real = window.requestAnimationFrame.bind(window);
+			let inside = false;
+			window.requestAnimationFrame = (callback) => {
+				if (inside) return real(callback);
+				inside = true;
+				try {
+					callback(performance.now());
+				} finally {
+					inside = false;
+				}
+				return 0;
+			};
+		});
+		await page.keyboard.press("Enter");
+		await expect(previewOf(page)).toHaveCount(0);
+		await expect(page.getByRole("button", { name: "Trocar imagem" })).toBeFocused();
+	});
+
+	for (const [shape, width, height] of [
+		["3:1", 480, 160],
+		["very wide", 500, 25],
+	] as const) {
+		test(`the preview of a ${shape} image is as large as the logo it becomes @phone`, async ({
+			page,
+			isPhone,
+		}, testInfo) => {
+			const clinic = logoClinicOf(testInfo);
+			const box = async (image: Locator) => {
+				await expect(image).toBeVisible();
+				const { width, height } = (await image.boundingBox()) ?? {
+					width: 0,
+					height: 0,
+				};
+				return [width, height].map((side) => Math.round(side * 10) / 10);
+			};
+			for (const screen of isPhone ? [320, 360, 390] : [1280]) {
+				await page.setViewportSize({ width: screen, height: 800 });
+				await openSettings(page, clinic.slug);
+				const grey = 0x50 + (screen % 32);
+				await pick(page, { ...SMALL_PNG, buffer: pngFile(width, height, grey) });
+				const preview = await box(previewOf(page).getByRole("img"));
+				const before = await currentLogoAddress(page, clinic);
+				await saveButton(page).click();
+				await expect(previewOf(page)).toHaveCount(0);
+				await expect(headerLogo(page, clinic)).not.toHaveAttribute("src", before ?? "");
+				expect(preview, `at ${screen}`).toEqual(await box(headerLogo(page, clinic)));
+			}
+		});
+	}
 
 	test("a PNG is stored as sent and shown in the settings and the header", async ({
 		page,
@@ -304,6 +403,15 @@ test.describe("clinic logo", () => {
 			[{ name: "logo.png", mimeType: "image/png", buffer: TEXT_FILE }, NOT_AN_IMAGE],
 			[{ name: "logo.svg", mimeType: "image/svg+xml", buffer: SVG_FILE }, NOT_AN_IMAGE],
 			[{ name: "logo.png", mimeType: "image/png", buffer: SVG_FILE }, NOT_AN_IMAGE],
+			// The header of a PNG and nothing after it: there is nothing to draw.
+			[
+				{
+					name: "cortado.png",
+					mimeType: "image/png",
+					buffer: SMALL_PNG.buffer.subarray(0, 40),
+				},
+				NOT_AN_IMAGE,
+			],
 			[
 				{
 					name: "enorme.png",
@@ -316,6 +424,7 @@ test.describe("clinic logo", () => {
 		for (const [file, message] of refused) {
 			await pick(page, file);
 			await expect(page.getByRole("alert")).toHaveText(message);
+			await expect(previewOf(page)).toHaveCount(0);
 			// A good file clears the message, so the next refusal is a new one.
 			await upload(page, clinic, { ...SMALL_PNG, buffer: pngFile(300, 120, posted) });
 		}
@@ -433,7 +542,7 @@ test.describe("request size limit", () => {
 	});
 
 	test("a body streamed in chunks is cut with 413 once it passes the limit", async () => {
-		const answer = await postInChunks("/api/health", 2 * MAX_REQUEST_BYTES);
+		const answer = await postPastLimit("/api/health");
 		expect(answer).toEqual({ status: 413, text: TOO_LARGE_REQUEST });
 	});
 

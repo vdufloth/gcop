@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { failureOf } from "../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../components/form-field.tsx";
 import { FormInput } from "../../../components/form-input.tsx";
@@ -7,7 +7,7 @@ import { FormRefusal } from "../../../components/form-refusal.tsx";
 import { LimitedInput } from "../../../components/limited-field.tsx";
 import { PercentInput, readPercent } from "../../../components/percent-input.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { useUnsavedInput } from "../../../components/use-dirty-guard.ts";
+import { useDirtyGuard } from "../../../components/use-dirty-guard.ts";
 import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
 import { useRefusal } from "../../../components/use-refusal.ts";
 import type { ClinicTheme } from "../../../core/domain/clinic-theme.ts";
@@ -22,8 +22,11 @@ import { ThemePicker } from "./-theme-picker.tsx";
 export function ClinicForm({
 	clinic,
 	settings,
+	onEditing,
 }: {
 	clinic: string;
+	/** Told when the form starts and stops holding something typed and not saved. */
+	onEditing: (editing: boolean) => void;
 	settings: {
 		name: string;
 		taxRateBps: number;
@@ -47,7 +50,11 @@ export function ClinicForm({
 
 	/** Set synchronously: two taps in the same tick must not save twice. */
 	const submitting = useRef(false);
-	useUnsavedInput(dirty);
+	useDirtyGuard(dirty);
+	useEffect(() => {
+		onEditing(dirty);
+		return () => onEditing(false);
+	}, [dirty, onEditing]);
 
 	async function save(form: FormData, taxRateBps: BasisPoints) {
 		const result = await saveClinicSettings({
