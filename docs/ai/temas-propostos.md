@@ -2,8 +2,8 @@
 
 Propostas simuladas em 2026-12-20 por CSS injetado sobre o app em execução. Escolhido
 o padrão (**Lavanda**) no mesmo dia, a fase 9.3 entregou quatro temas: ver "O que foi
-entregue" no fim. Ver também o item "Tema por clínica" em `backlog-ui.md` e "Tema por
-clínica" em `arquitetura.md`.
+entregue" no fim. Ver também "Tema por clínica" em
+`interface.md`.
 
 As imagens das simulações ficam fora do repositório (usam dados reais).
 

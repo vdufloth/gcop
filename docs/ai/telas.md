@@ -3,7 +3,7 @@
 Rota raiz de tudo que é da clínica: `/$clinic/...` (o slug da clínica). Fora disso só
 existem `/` (redireciona), `/login` e `/api/...` (autenticação, saúde e a imagem do
 logo, `/api/logos/$token`, pública). Interface em pt-BR, pensada primeiro para celular,
-no tema da clínica (`arquitetura.md`, "Tema por clínica").
+no tema da clínica (`interface.md`, "Tema por clínica").
 
 | # | Tela | Rota | Aba de origem | Estado |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ Comum a todas as telas (fase 9.2a):
 
 - **Antes de o app assumir a página**, os controles não respondem ao toque e o
   `<body>` fica `aria-busy` (ver "Antes de o app assumir a página" em
-  `arquitetura.md`).
+  `interface.md`).
 - **Celular e tela de toque:** campos com texto de 16 px (o iOS não dá zoom) e
   controles com pelo menos 44 px de altura (botões de ícone também de largura);
   interruptores com área de toque maior que o desenho.
@@ -67,7 +67,7 @@ Comum a todas as telas (fase 9.2a):
 - **Texto longo sem espaços** quebra em vez de empurrar a tela de lado.
 
 Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
-`arquitetura.md`):
+`interface.md`):
 
 - **Entrar volta à página pedida:** um endereço da clínica aberto sem sessão leva a
   `/login?redirect=<caminho>`; depois de entrar, abre aquela página (com `?month=`,

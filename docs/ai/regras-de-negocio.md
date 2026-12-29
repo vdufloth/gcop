@@ -742,8 +742,8 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   cortado ou com zero pixels é recusado. Os pixels não são decodificados.
 - Cada envio recebe uma `version` nova (um id, nunca reaproveitado, nem depois de
   remover): é a chave de cache do endereço da imagem.
-- Só membros da clínica veem a imagem (ver "Rotas HTTP de clínica" em
-  `arquitetura.md`).
+- A imagem é pública para quem tem o endereço com o token atual: o login a mostra antes de
+  entrar. Trocar ou remover o logo apaga o token anterior (ver `seguranca.md`).
 - A tela reduz a imagem antes de enviar (`planLogoUpload`, `fitWithin`): lado maior em
   512 px. É economia, não regra: o servidor aplica os limites acima a qualquer envio.
 

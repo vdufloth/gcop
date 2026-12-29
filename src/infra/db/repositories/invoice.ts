@@ -31,7 +31,8 @@ import {
 import {
 	appointmentJoins,
 	appointmentNameColumns,
-	invoicedSum,
+	invoicedPerAppointment,
+	invoicedPerRevenue,
 } from "./revenue-sql.ts";
 
 const columns = {
@@ -83,27 +84,11 @@ const payerJoin = and(
 	eq(payers.clinicId, receipts.clinicId),
 );
 
-/** What was invoiced per appointment, or per other revenue, as a subquery to join. */
-function invoicedPer(
-	db: Db,
-	clinicId: string,
-	column: typeof invoices.appointmentId | typeof invoices.receiptId,
-) {
-	return db
-		.select({ sourceId: column, totalCents: invoicedSum.as("invoiced_cents") })
-		.from(invoices)
-		.where(and(eq(invoices.clinicId, clinicId), isNotNull(column)))
-		.groupBy(column)
-		.as("invoiced");
-}
-
-type Invoiced = ReturnType<typeof invoicedPer>;
-
 /** Appointments that happened, marked as having an invoice, and not covered yet. */
 function appointmentIsPending(
 	clinicId: string,
 	onOrBefore: string,
-	invoiced: Invoiced,
+	invoiced: ReturnType<typeof invoicedPerAppointment>,
 ): SQL | undefined {
 	return and(
 		eq(appointments.clinicId, clinicId),
@@ -114,7 +99,10 @@ function appointmentIsPending(
 }
 
 /** Other revenue (the receipts with a payer), received or not, not covered yet. */
-function revenueIsPending(clinicId: string, invoiced: Invoiced): SQL | undefined {
+function revenueIsPending(
+	clinicId: string,
+	invoiced: ReturnType<typeof invoicedPerRevenue>,
+): SQL | undefined {
 	return and(
 		eq(receipts.clinicId, clinicId),
 		isNotNull(receipts.payerId),
@@ -128,7 +116,7 @@ async function pendingAppointments(
 	clinicId: string,
 	onOrBefore: string,
 ): Promise<PendingInvoice[]> {
-	const invoiced = invoicedPer(db, clinicId, invoices.appointmentId);
+	const invoiced = invoicedPerAppointment(db, clinicId);
 	const rows = await db
 		.select({
 			id: appointments.id,
@@ -140,7 +128,7 @@ async function pendingAppointments(
 		.from(appointments)
 		.innerJoin(patients, appointmentJoins.patient)
 		.leftJoin(procedures, appointmentJoins.procedure)
-		.leftJoin(invoiced, eq(invoiced.sourceId, appointments.id))
+		.leftJoin(invoiced, eq(invoiced.appointmentId, appointments.id))
 		.where(appointmentIsPending(clinicId, onOrBefore, invoiced));
 	return rows.map((row) => ({
 		source: { of: "appointment", appointmentId: row.id },
@@ -154,7 +142,7 @@ async function pendingAppointments(
 }
 
 async function pendingRevenues(db: Db, clinicId: string): Promise<PendingInvoice[]> {
-	const invoiced = invoicedPer(db, clinicId, invoices.receiptId);
+	const invoiced = invoicedPerRevenue(db, clinicId);
 	const rows = await db
 		.select({
 			id: receipts.id,
@@ -167,7 +155,7 @@ async function pendingRevenues(db: Db, clinicId: string): Promise<PendingInvoice
 		})
 		.from(receipts)
 		.innerJoin(payers, payerJoin)
-		.leftJoin(invoiced, eq(invoiced.sourceId, receipts.id))
+		.leftJoin(invoiced, eq(invoiced.revenueId, receipts.id))
 		.where(revenueIsPending(clinicId, invoiced));
 	return rows.map((row) => ({
 		source: { of: "other", revenueId: row.id },
@@ -186,18 +174,18 @@ async function countPending(
 	clinicId: string,
 	onOrBefore: string,
 ): Promise<number> {
-	const ofAppointments = invoicedPer(db, clinicId, invoices.appointmentId);
-	const ofRevenues = invoicedPer(db, clinicId, invoices.receiptId);
+	const ofAppointments = invoicedPerAppointment(db, clinicId);
+	const ofRevenues = invoicedPerRevenue(db, clinicId);
 	const [[pendingOnes], [pendingOthers]] = await Promise.all([
 		db
 			.select({ total: count() })
 			.from(appointments)
-			.leftJoin(ofAppointments, eq(ofAppointments.sourceId, appointments.id))
+			.leftJoin(ofAppointments, eq(ofAppointments.appointmentId, appointments.id))
 			.where(appointmentIsPending(clinicId, onOrBefore, ofAppointments)),
 		db
 			.select({ total: count() })
 			.from(receipts)
-			.leftJoin(ofRevenues, eq(ofRevenues.sourceId, receipts.id))
+			.leftJoin(ofRevenues, eq(ofRevenues.revenueId, receipts.id))
 			.where(revenueIsPending(clinicId, ofRevenues)),
 	]);
 	return Number(pendingOnes?.total ?? 0) + Number(pendingOthers?.total ?? 0);

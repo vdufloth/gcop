@@ -191,7 +191,7 @@ com um banco temporário criado na hora, dados fictícios e a data fixa em 15/03
 Ela nunca usa o banco do `.env`: o caminho do banco é da própria suíte, e o servidor
 de teste recusa subir com qualquer outro. O relatório fica em `e2e/playwright-report/`
 (`pnpm exec playwright show-report e2e/playwright-report`). Detalhes em
-`docs/ai/arquitetura.md`, "Testes de navegador".
+`docs/ai/testes-e-ci.md`, "Testes de navegador".
 
 ### Banco de demonstração
 

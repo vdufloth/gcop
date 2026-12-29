@@ -20,7 +20,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     # The router comes alone, to be read: "back" leans on details inside it
-    # (docs/ai/arquitetura.md). A package goes to the first group it fits.
+    # (docs/ai/interface.md). A package goes to the first group it fits.
     groups:
       tanstack:
         patterns: ["@tanstack/*"]

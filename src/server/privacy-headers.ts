@@ -1,6 +1,6 @@
 /*
  * Headers that keep a clinic's data off the device (CLAUDE.md, "Privacidade";
- * arquitetura.md, "Web-app instalável"). Applied to every answer by the server
+ * docs/ai/seguranca.md, "Web-app instalável"). Applied to every answer by the server
  * entry, `src/server.ts`:
  *
  * - pages (HTML), server functions and `/api/*` go with `Cache-Control:

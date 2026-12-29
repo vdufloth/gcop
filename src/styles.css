@@ -10,7 +10,7 @@
  * only Latin and Latin Extended are declared. A browser downloads a face only
  * when text on screen uses it, so a clinic's pages fetch only its theme's
  * families (the settings' theme previews fetch the others). The service
- * worker precaches all ten files, ~280 KB (docs/ai/arquitetura.md).
+ * worker precaches all ten files, ~280 KB (docs/ai/interface.md).
  */
 @font-face {
   font-family: 'Baloo 2 Variable';
@@ -181,7 +181,7 @@
  * docs/ai/temas-propostos.md, with the primary darker than proposed so white
  * text on it and it on white pass 4.5:1, the ring equal to the primary (3:1
  * against white, the tints and the flowers) and `--input` dark enough for a
- * field's outline (3:1). No dark mode for now (docs/ai/backlog-ui.md).
+ * field's outline (3:1). No dark mode for now (docs/ai/interface.md).
  */
 /* Lavanda: hue 300. */
 :root,

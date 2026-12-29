@@ -66,7 +66,7 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   - fora isso, o aparelho guarda só escolhas sem dado de paciente
     (`lib/device-choices.ts`). Sem conexão, nada é guardado para enviar depois.
 
-## Arquitetura (detalhes em `docs/ai/arquitetura.md`)
+## Arquitetura (detalhes em `docs/ai/arquitetura.md`, `interface.md` e `seguranca.md`)
 
 - `src/core/` são as regras, sem framework e sem banco. Regra de negócio nova entra em
   `core/domain` (função pura + teste) ou `core/use-cases`, nunca em componente, rota ou
@@ -163,7 +163,7 @@ chame o `node` direto (`"$(mise which node)" scripts/...`) com as variáveis exp
   ficam em `src/components/`; reutilize antes de criar outro.
 - Versões: sempre a mais recente estável; Node e pnpm em `mise.toml`.
 
-## Testes de navegador (`e2e/`, detalhes em `docs/ai/arquitetura.md`)
+## Testes de navegador (`e2e/`, detalhes em `docs/ai/testes-e-ci.md`)
 
 - **Tela nova ou regra alterada vem com spec em `e2e/specs/`** (um arquivo por área).
   Mudou um número? Ele muda em `e2e/model/` (dataset ou calculadora), não no spec.
@@ -220,10 +220,13 @@ Regras para os agentes desse processo:
 |---|---|
 | `regras-de-negocio.md` | todas as regras de cálculo, com a função correspondente |
 | `telas.md` | telas, rotas e o que cada uma faz |
-| `arquitetura.md` | camadas, fluxo, multi-clínica, banco, portabilidade |
+| `arquitetura.md` | camadas, onde cada coisa entra, fluxo, transações, multi-clínica, banco, portabilidade; índice dos três seguintes |
+| `interface.md` | componentes prontos, padrões de tela, "voltar", diálogos, formulários, listas, impressão, acessibilidade, tema |
+| `seguranca.md` | login e sessão, rotas sem sessão, limites, web-app e service worker, cabeçalhos e CSP |
+| `testes-e-ci.md` | testes de navegador, versões, Dependabot e CI |
 | `roadmap.md` | fases, estado e pendências |
 | `glossario.md` | termos em português ↔ nomes no código |
-| `backlog-ui.md` | refinamentos de interface, mobile e PWA (fase final) |
+| `backlog-ui.md` | o que está aberto na interface e o que foi decidido não fazer |
 
 Ao concluir uma fase: atualize `roadmap.md`, `telas.md` (coluna Estado) e o
 `README.md` (funcionalidades).

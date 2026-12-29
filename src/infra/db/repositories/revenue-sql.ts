@@ -79,8 +79,9 @@ export function receivedPerAppointment(
 }
 
 /** What the invoices add up to: the same sum the received totals use. */
-export const invoicedSum =
-	sql<number>`coalesce(sum(${invoices.amountCents}), 0)`.mapWith(Number);
+const invoicedSum = sql<number>`coalesce(sum(${invoices.amountCents}), 0)`.mapWith(
+	Number,
+);
 
 /**
  * Total invoiced per appointment of one clinic, to left-join on `appointmentId` like
