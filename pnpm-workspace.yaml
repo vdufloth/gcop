@@ -4,3 +4,8 @@ allowBuilds:
   better-sqlite3: true
 packages:
   - .
+# drizzle-kit still declares @esbuild-kit/esm-loader, which brings an esbuild
+# with a known flaw (GHSA-67mh-4wv8-2f99). Remove when `pnpm why
+# @esbuild-kit/core-utils` finds nothing (expected in drizzle-kit 1.0).
+overrides:
+  "@esbuild-kit/core-utils>esbuild": "^0.25.12"
