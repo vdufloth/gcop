@@ -468,6 +468,8 @@ A tela não existe mais (fase 11): `/custos-fixos` só redireciona ao Fluxo de c
       formulário continuava no histórico). (15.13)
 - [x] Resumo do mês: prejuízo no cartão do alto em vermelho, e a nota dele cita imposto e
       comissões. (15.13)
+- [x] "Voltar" com um diálogo aberto saía da tela (em Despesas, "Nova despesa"; em
+      Recebimentos, pelo "+"): fecha só o diálogo, um de cada vez. (15.12)
 
 ## Esperando fora do código
 

@@ -1,5 +1,6 @@
 import { isRedirect } from "@tanstack/react-router";
 import { loginPath } from "../core/domain/return-path.ts";
+import { leavePage } from "./back-entry.ts";
 
 /*
  * A session that ended while a screen was in use. The request that found out
@@ -144,7 +145,8 @@ export function currentLoginPath(): string {
 
 /** Loads the login page: nothing this page held in memory survives. */
 export function leaveForLogin(how: "assign" | "replace"): void {
-	window.location[how](currentLoginPath());
+	const login = currentLoginPath();
+	leavePage(() => window.location[how](login));
 }
 
 /**

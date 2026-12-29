@@ -89,6 +89,14 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
   rolagem, filtro por nome, busca e painel "Filtros" (que só ficam na memória da página);
   cada mês tem o seu filtro por nome. Salvar um atendimento ou o cadastro do paciente, ou concluir uma ficha de saúde, tira
   o formulário do caminho: o "voltar" não o reabre.
+- **"Voltar" com um diálogo aberto** (fase 15.12): fecha o diálogo e a tela fica como
+  estava, com o foco no botão que o abriu. Com algo digitado pergunta antes, uma vez
+  ("Descartar as alterações deste formulário?"); dizendo não, nada se perde. Um diálogo
+  sobre outro fecha primeiro. Enquanto salva, o "voltar" não faz nada: a resposta aparece
+  no próprio diálogo. "Avançar" não o reabre. O menu da conta também fecha no "voltar".
+- **Paciente ou atendimento excluído** (fase 15.12): aberto a partir da lista, a exclusão
+  volta a ela como estava; aberto de outro lugar, a lista toma o lugar dele. O "voltar" não
+  cai em "não encontrado".
 - **O link "← Atendimentos"** (e os outros acima do título) volta à lista de onde a pessoa
   veio, como foi deixada; vindo de outro lugar, em aba nova ou depois de recarregar, é um
   link comum. O que diz um ano ou uma aba só volta se for aquele.

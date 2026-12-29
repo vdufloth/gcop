@@ -6,7 +6,11 @@ import {
 import { createIsomorphicFn, getGlobalStartContext } from "@tanstack/react-start";
 import { AppError } from "./components/app-error.tsx";
 import { watchTrail } from "./lib/app-trail.ts";
-import { watchBackEntries } from "./lib/back-entry.ts";
+import {
+	keepBackEntries,
+	releaseBackEntries,
+	watchBackEntries,
+} from "./lib/back-entry.ts";
 import { ignoreRefusedMoves, tellRefusedMoves } from "./lib/refused-moves.ts";
 import { routeTree } from "./routeTree.gen";
 
@@ -42,7 +46,7 @@ const pageNonce = createIsomorphicFn()
 function browserHistory(): RouterHistory {
 	const history = tellRefusedMoves(ignoreRefusedMoves(createBrowserHistory()));
 	watchTrail(history);
-	return history;
+	return keepBackEntries(history);
 }
 
 export function getRouter() {
@@ -58,6 +62,7 @@ export function getRouter() {
 		defaultErrorComponent: AppError,
 		ssr: { nonce: pageNonce() },
 	});
+	if (typeof window !== "undefined") router.subscribe("onResolved", releaseBackEntries);
 
 	return router;
 }

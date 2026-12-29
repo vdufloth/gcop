@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
@@ -8,6 +8,7 @@ import {
 	type SubmitOutcome,
 } from "../../../../components/form-dialog.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
+import { useLeaveSaved } from "../../../../components/use-leave-form.ts";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { counted } from "../../../../core/domain/text.ts";
 import type { PatientDetail } from "../../../../core/use-cases/patients.ts";
@@ -29,7 +30,7 @@ export function PatientLifecycle({
 	patient: PatientDetail;
 }) {
 	const router = useRouter();
-	const navigate = useNavigate();
+	const leaveDeleted = useLeaveSaved();
 	const [deleting, setDeleting] = useState(false);
 	const [deactivating, setDeactivating] = useState(false);
 	/** Set synchronously: two taps must not send two requests. */
@@ -70,7 +71,7 @@ export function PatientLifecycle({
 			data: { clinicSlug: clinic, input: { id: patient.id } },
 		});
 		if (!result.ok) return failureOf(result);
-		await navigate({ to: "/$clinic/pacientes", params: { clinic } });
+		await leaveDeleted({ to: "/$clinic/pacientes", params: { clinic } });
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();
 		toast.success("Paciente excluído.");

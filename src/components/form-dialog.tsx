@@ -29,7 +29,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "./ui/dialog.tsx";
-import { useDirtyGuard } from "./use-dirty-guard.ts";
+import { useBackToClose } from "./use-back-to-close.ts";
+import { confirmDiscard, useDirtyGuard } from "./use-dirty-guard.ts";
 import { type Refusal, useRefusal } from "./use-refusal.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 import { useToastsAway } from "./use-toasts-away.ts";
@@ -112,6 +113,11 @@ interface FormDialogProps {
 	destructive?: boolean;
 	/** Attributes of the dialog's element (`COVER_DIALOG`, lib/page-cover.ts). */
 	contentProps?: Record<`data-${string}`, string>;
+	/**
+	 * What the browser's "back" does instead of closing like Escape: answers
+	 * whether the dialog goes away. Not called while the handler runs.
+	 */
+	onBack?: () => boolean;
 	onSubmit: (form: FormData) => Promise<SubmitOutcome>;
 	/** The fields. They are unmounted when the dialog closes. */
 	children: ReactNode;
@@ -121,8 +127,10 @@ interface FormDialogProps {
  * A dialog holding one form, with pending state and error message handled.
  * Once something was typed, a tap outside, Escape or the close button asks
  * "Descartar alterações?" instead of throwing the form away, and so does the
- * browser when the page is left (back button, closing the tab); "Cancelar" is an
- * explicit choice and closes at once. A second submit while the first is
+ * browser when the page is left (closing the tab); "Cancelar" is an explicit
+ * choice and closes at once. The browser's "back" closes the dialog and stays on
+ * the page, with the browser's own question first when something was typed; while
+ * saving it does nothing, as the X. A second submit while the first is
  * running is ignored.
  *
  * Fields with a problem get their message under them, all at once, and the
@@ -146,6 +154,7 @@ export function FormDialog({
 	disposable = false,
 	destructive = false,
 	contentProps,
+	onBack,
 	onSubmit,
 	children,
 }: FormDialogProps) {
@@ -196,6 +205,24 @@ export function FormDialog({
 		if (dirty) return setAskingDiscard(true);
 		close();
 	}
+
+	/** The browser's "back"; answers whether the dialog closed. */
+	function goBack(): boolean {
+		if (submitting.current) return false;
+		if (onBack) return onBack();
+		if (askingDiscard) {
+			// Already asked: "back" leaves the question, not the form.
+			keepEditing();
+			return false;
+		}
+		if (dirty && !confirmDiscard()) return false;
+		close();
+		return true;
+	}
+	useBackToClose(open, goBack, () => {
+		// The browser already asked. One with a "back" of its own is not of the page.
+		if (!submitting.current && !onBack) close();
+	});
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();

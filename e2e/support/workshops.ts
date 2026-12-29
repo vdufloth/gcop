@@ -35,6 +35,7 @@ export const WORKSHOPS = {
 	longNames: { slug: "oficina-nomes", name: "Oficina Nomes" },
 	transfers: { slug: "oficina-repasses", name: "Oficina Repasses" },
 	prices: { slug: "oficina-precos", name: "Oficina Preços" },
+	backDialogs: { slug: "oficina-voltar", name: "Oficina Voltar" },
 } satisfies Record<string, Workshop>;
 
 export type WorkshopKey = keyof typeof WORKSHOPS;

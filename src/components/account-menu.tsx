@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { avatarInitials } from "../core/domain/text.ts";
 import { Avatar, AvatarFallback } from "./ui/avatar.tsx";
 import {
@@ -11,6 +11,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "./ui/dropdown-menu.tsx";
+import { useBackCloses } from "./use-back-to-close.ts";
 import { focusScreenTitle } from "./use-screen-focus.ts";
 
 /** The user's initials on the theme's colour. */
@@ -46,7 +47,8 @@ export interface AccountMenuProps {
 
 /**
  * The signed-in user's menu: "Minha conta" and "Sair", the only one of each
- * layout. `children` is the button that opens it.
+ * layout. `children` is the button that opens it. The browser's "back" closes it
+ * and stays on the page.
  *
  * Example: `<AccountMenu {...account} side="top"><button …>…</button></AccountMenu>`.
  */
@@ -59,10 +61,14 @@ export function AccountMenu({
 }: AccountMenuProps & { side: "top" | "bottom"; children: ReactNode }) {
 	const chosen = useRef<"account" | "sign-out" | null>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
+	const [open, setOpen] = useState(false);
+	useBackCloses(open, () => setOpen(false));
 	return (
 		<DropdownMenu
-			onOpenChange={(open) => {
-				if (open) chosen.current = null;
+			open={open}
+			onOpenChange={(next) => {
+				if (next) chosen.current = null;
+				setOpen(next);
 			}}
 		>
 			<DropdownMenuTrigger asChild ref={trigger}>

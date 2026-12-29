@@ -56,6 +56,7 @@ function Expenses() {
 	const { clinic } = Route.useParams();
 	const search = Route.useSearch();
 	const navigate = useNavigate();
+	const newRequested = useNewRequested();
 	const { shown, show } = useSearchFilters<ExpensesSearch>(
 		{ ...search, month: list.month },
 		(next, how) =>
@@ -63,11 +64,12 @@ function Expenses() {
 				to: "/$clinic/despesas",
 				params: { clinic },
 				search: next,
+				// Closing the form asked for in the address leaves the list where it was.
+				resetScroll: !newRequested,
 				...how,
 			}),
 		{ steps: ["month"] },
 	);
-	const newRequested = useNewRequested();
 	const dialogs = useExpenseDialogs({
 		clinic,
 		chart: list.chart,

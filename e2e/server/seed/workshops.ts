@@ -60,6 +60,8 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	transfers: seedTransfersWorkshop,
 	// The prices are typed in the tests, on procedures of their own.
 	prices: async () => {},
+	// Two records typed and saved in the tests.
+	backDialogs: async () => {},
 };
 
 /**

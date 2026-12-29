@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowDown, CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { overpaidNote } from "../../../../components/appointment-list.tsx";
@@ -23,6 +23,7 @@ import { StatCards } from "../../../../components/stat-cards.tsx";
 import { SettlementBadge } from "../../../../components/status-badge.tsx";
 import { Badge } from "../../../../components/ui/badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
+import { useLeaveSaved } from "../../../../components/use-leave-form.ts";
 import { formatDate, monthOf } from "../../../../core/domain/dates.ts";
 import { invoiceTotals } from "../../../../core/domain/invoice.ts";
 import { type Cents, formatBRL, formatPercent } from "../../../../core/domain/money.ts";
@@ -377,7 +378,7 @@ function DeleteAppointmentButton({
 	appointment: AppointmentView;
 	blockers: DeleteBlockers;
 }) {
-	const navigate = useNavigate();
+	const leaveDeleted = useLeaveSaved();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
 	const blocked = deleteBlockedBecause(blockers);
@@ -387,13 +388,15 @@ function DeleteAppointmentButton({
 			data: { clinicSlug: clinic, input: { id: appointment.id } },
 		});
 		if (!result.ok) return failureOf(result);
-		await navigate({
-			to: "/$clinic/atendimentos",
-			params: { clinic },
-			search: listSearchOf(appointment),
+		await leaveDeleted(
+			{
+				to: "/$clinic/atendimentos",
+				params: { clinic },
+				search: listSearchOf(appointment),
+			},
 			// A note typed and not saved went with the appointment: nothing left to ask.
-			ignoreBlocker: true,
-		});
+			{ ignoreBlocker: true },
+		);
 		// After leaving: reloading this page first would answer "not found".
 		await router.invalidate();
 		toast.success("Atendimento excluído.");

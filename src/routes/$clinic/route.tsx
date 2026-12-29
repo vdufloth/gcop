@@ -28,6 +28,7 @@ import { useScreenFocus } from "../../components/use-screen-focus.ts";
 import { useSidebarOpen } from "../../components/use-sidebar-open.ts";
 import { loginPath } from "../../core/domain/return-path.ts";
 import { authClient } from "../../lib/auth-client.ts";
+import { leavePage } from "../../lib/back-entry.ts";
 import { forgetEntries } from "../../lib/entry-memory.ts";
 import { isOutdated, keepForLater, keptWhileUnreachable } from "../../lib/offline.ts";
 import { setPageAccount } from "../../lib/page-account.ts";
@@ -129,7 +130,8 @@ function ClinicLayout() {
 	async function signOut(): Promise<"stay"> {
 		await authClient.signOut();
 		forgetEntries();
-		window.location.assign("/login");
+		// Over the page's own entry: the question leaves no step of its own behind.
+		leavePage(() => window.location.assign("/login"));
 		// The dialog stays (on "Saindo…") until the login page replaces this one.
 		return "stay";
 	}

@@ -12,6 +12,7 @@ import { signInWith } from "../lib/sign-in.ts";
 import { discardUnsavedInput, hasUnsavedInput } from "../lib/unsaved-input.ts";
 import { CredentialFields } from "./credential-fields.tsx";
 import { FormDialog, type SubmitOutcome } from "./form-dialog.tsx";
+import { confirmDiscard } from "./use-dirty-guard.ts";
 
 /**
  * Asks to sign in again over the screen when the session ended in the middle
@@ -65,6 +66,14 @@ export function SignInAgain({ account }: { account: { id: string; email: string 
 		declineSignIn();
 	}
 
+	/** The browser's "back" asks in one go; refused, it still asks who is there. */
+	function goBack(): boolean {
+		if (hasUnsavedInput() && !confirmDiscard()) return false;
+		leave("assign");
+		declineSignIn();
+		return true;
+	}
+
 	function keepEditing() {
 		setAskingDiscard(false);
 		declineSignIn();
@@ -83,6 +92,7 @@ export function SignInAgain({ account }: { account: { id: string; email: string 
 				submitLabel="Entrar"
 				pendingLabel="Entrando…"
 				disposable
+				onBack={goBack}
 				contentProps={OVER_COVER}
 				onSubmit={signIn}
 			>

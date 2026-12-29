@@ -57,15 +57,22 @@ export const Route = createFileRoute("/$clinic/pacientes/")({
 function Patients() {
 	const { clinic } = Route.useParams();
 	const navigate = useNavigate();
+	const newRequested = useNewRequested();
 	const { shown, show } = useSearchFilters<PatientsSearch>(
 		Route.useSearch(),
 		(next, how) =>
-			navigate({ to: "/$clinic/pacientes", params: { clinic }, search: next, ...how }),
+			navigate({
+				to: "/$clinic/pacientes",
+				params: { clinic },
+				search: next,
+				// Closing the form asked for in the address leaves the list where it was.
+				resetScroll: !newRequested,
+				...how,
+			}),
 	);
 	// The choice, not the address, which follows it: on and off in a moment is off.
 	const list = usePatientSearch(clinic, Route.useLoaderData(), shown.inactive === true);
 	const { today } = useClinicOptions();
-	const newRequested = useNewRequested();
 	const [creating, setCreating] = useState(false);
 	useFormShortcut(newRequested, () => setCreating(true));
 	const searching = list.criteria.query !== "";

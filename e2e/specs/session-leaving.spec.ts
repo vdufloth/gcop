@@ -103,6 +103,29 @@ test("“back” refused keeps a dialog, and the sign-in asked over it", async (
 	await expect(page.getByText("Paciente cadastrado.")).toBeVisible();
 });
 
+test("“back” over the sign-in never shows the page; accepted, it goes to the login @phone", async ({
+	page,
+}, testInfo) => {
+	await openPatients(page, SLUG);
+	const name = uniqueName(testInfo, "Paciente Volta");
+	const dialog = await startPatient(page, { name });
+	await endSession(page);
+	await dialog.getByRole("button", { name: "Cadastrar" }).click();
+	await expect(signInDialog(page)).toBeVisible();
+	expect(await refuseToGoBack(page)).toBe(LOSE_FORM);
+	await expect(signInDialog(page)).toBeVisible();
+	for (const hidden of [page.locator("main h1"), page.locator("#patient-name")]) {
+		await expect(hidden).toBeHidden();
+	}
+
+	const asked = page.waitForEvent("dialog").then((question) => question.accept());
+	await page.evaluate(() => window.history.back());
+	await asked;
+	await page.waitForURL(/\/login\?/);
+	await expect(page.getByLabel("Senha")).toBeVisible();
+	expect(decodeURIComponent(page.url())).not.toContain(name);
+});
+
 test("the page is hidden while it asks who is there @phone", async ({
 	page,
 }, testInfo) => {

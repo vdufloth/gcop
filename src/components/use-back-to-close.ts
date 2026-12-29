@@ -1,64 +1,47 @@
-import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { addBackEntry, dropBackEntry, leaveBackEntry } from "../lib/back-entry.ts";
-import { isPlainClick } from "../lib/plain-click.ts";
+import { useRouterState } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { openOverPage } from "../lib/back-entry.ts";
 
 /**
- * The open state of a sheet that the browser's "back" closes, with the page
- * staying as it is. While open, the sheet has a history entry of its own
- * (`lib/back-entry.ts`), and every way of closing it (Escape, a tap outside,
- * the X) goes back over that entry. A link pressed inside waits for the entry
- * to be gone and is pressed again, so its screen comes right after the page
- * in the history.
+ * While `open`, the browser's "back" goes to what is open instead of to the
+ * page behind it: `onBack` closes it and answers true, or false to stay as it
+ * is. Closed in any other way, no step is left in the history
+ * (`lib/back-stack.ts`). Of several things open, "back" goes to the last one.
+ * `onLeft`: still open after the person went several steps away, to another page.
  *
- * Example: `const { open, onOpenChange, onClickCapture } = useBackToClose();`
- * with the last one on an element around the sheet's links.
+ * Example: `useBackToClose(open, () => { close(); return true; })`.
  */
-export function useBackToClose(): {
-	open: boolean;
-	/** Asked to close: on its way out, even while still drawn. */
-	closing: boolean;
-	onOpenChange: (open: boolean) => void;
-	onClickCapture: (event: MouseEvent) => void;
-} {
-	const [open, setOpen] = useState(false);
-	const [closing, setClosing] = useState(false);
-	const pressed = useRef<HTMLAnchorElement | null>(null);
-
-	useEffect(() => {
-		if (open) return dropBackEntry;
+export function useBackToClose(
+	open: boolean,
+	onBack: () => boolean,
+	onLeft?: () => void,
+): void {
+	const latest = useRef({ onBack, onLeft });
+	latest.current = { onBack, onLeft };
+	// Before the paint: what goes away with its screen is gone by the time the
+	// router says that the new one is there.
+	useLayoutEffect(() => {
+		if (!open) return;
+		return openOverPage({
+			onBack: () => latest.current.onBack(),
+			onLeft: () => latest.current.onLeft?.(),
+		});
 	}, [open]);
+}
 
-	function onGone(): void {
-		const link = pressed.current;
-		pressed.current = null;
-		// The link closes the sheet itself, as a plain press would.
-		if (link) link.click();
-		else setOpen(false);
-	}
-
-	/** Starts going back over the sheet's entry; false when there is none. */
-	function leaveEntry(): boolean {
-		const isLeaving = leaveBackEntry();
-		if (isLeaving) setClosing(true);
-		return isLeaving;
-	}
-
-	return {
-		open,
-		closing: closing || !open,
-		onOpenChange: (next) => {
-			if (next) {
-				addBackEntry(onGone);
-				setClosing(false);
-				setOpen(true);
-			} else if (!leaveEntry()) setOpen(false);
-		},
-		onClickCapture: (event) => {
-			const link = event.target instanceof Element ? event.target.closest("a") : null;
-			if (!link || !isPlainClick(event) || !leaveEntry()) return;
-			event.preventDefault();
-			event.stopPropagation();
-			pressed.current = link;
-		},
-	};
+/**
+ * `useBackToClose` for what only has to close, with nothing to ask, and is part
+ * of the layout (the sheets, the account menu): it also closes as soon as
+ * another entry of the history is shown, which it would otherwise stay over.
+ *
+ * Example: `useBackCloses(open, () => setOpen(false))`.
+ */
+export function useBackCloses(open: boolean, close: () => void): void {
+	useBackToClose(open, () => {
+		close();
+		return true;
+	});
+	const entry = useRouterState({ select: ({ location }) => location.state.__TSR_key });
+	// biome-ignore lint/correctness/useExhaustiveDependencies: when another entry is shown
+	useEffect(close, [entry]);
 }

@@ -227,7 +227,7 @@ Desde a fase 14a (navegação):
 | `OverdueFollowUpsBadge`, `PendingInvoicesCount` | os números do menu: retornos atrasados (vermelho) e notas a emitir (cinza), da casca da clínica |
 | `ClinicMain` (`clinic-main.tsx`) | o `<main>` da clínica, `aria-busy` enquanto uma tela carrega |
 | `BottomSheet` (`bottom-sheet.tsx`) | folha aberta por um botão da barra inferior, com X em português, área segura e foco de volta ao botão (ou à tela nova, com `leave`); o "voltar" a fecha |
-| `useBackToClose` (`use-back-to-close.ts`), `lib/back-entry.ts` | o "voltar" do navegador fecha o que está aberto sobre a tela, sem sair dela (ver "Voltar com uma folha aberta") |
+| `useBackToClose` (`use-back-to-close.ts`), `lib/back-entry.ts`, `lib/back-stack.ts` | o "voltar" do navegador fecha o que está aberto sobre a tela, um de cada vez, sem sair dela (ver "Voltar com uma folha ou um diálogo aberto") |
 | `RegisterSheet` (`register-sheet.tsx`) | o "+" e a folha "Registrar" |
 | `AccountMenu`, `UserAvatar` (`account-menu.tsx`), `avatarInitials` (`core/domain/text.ts`) | menu da conta com "Minha conta" e "Sair" |
 | `ClinicBrand` (`clinic-brand.tsx`) | logo e nome da clínica no cabeçalho e no menu lateral |
@@ -300,14 +300,51 @@ Padrões de tela que as próximas fases devem repetir:
   `xl`, sem menu lateral, Ctrl+B não faz nada. Como o componente gerado grava o cookie a
   cada troca, logo depois de chamar `onOpenChange`, nesses casos o hook põe de volta o
   valor que estava lá.
-- **Voltar com uma folha aberta:** ao abrir, o `BottomSheet` põe no histórico uma entrada
-  sua, com o mesmo endereço (`lib/back-entry.ts`); todo jeito de fechar volta por ela, e
-  um destino escolhido na folha só é seguido depois que ela saiu, então não sobra passo.
-  O roteador não fica sabendo: a entrada usa o `pushState` do navegador (o que o
-  roteador põe no lugar recarregaria a tela e perguntaria pelo formulário não salvo), e
-  o `popstate` dela é parado antes do ouvinte dele. Por isso `watchBackEntries` é
-  chamado em `getRouter` **antes** de criar o roteador: em `window`, os ouvintes rodam na
-  ordem em que foram postos.
+- **Voltar com uma folha ou um diálogo aberto** (folhas na 14a, diálogos na 15.12): cada
+  coisa aberta sobre a tela tem no histórico uma entrada sua, com o mesmo endereço; o
+  "voltar" fecha a de cima e a tela nem fica sabendo. O `FormDialog` chama
+  `useBackToClose(open, onBack)`; `onBack` fecha e responde `true`, ou `false` para ficar.
+  O `BottomSheet` e o `AccountMenu`, que só fecham, usam `useBackCloses(open, close)`. Diálogo, menu ou lista
+  flutuante novos devem chamar um dos dois.
+  - **A regra** está em `lib/back-stack.ts` (sem navegador, com teste): a pilha do que
+    está aberto e uma função, `settle`, que deixa o histórico com uma entrada por item,
+    seja qual for a mudança. Fechado de outro jeito, volta por cima da entrada; um
+    diálogo que toma o lugar de outro no mesmo instante usa a mesma; um "voltar"
+    recusado **avança** até a entrada, que ainda existe, em vez de criar outra (o Chrome
+    pula, no "voltar", a página que cria entradas sem ser tocada); "avançar" até a
+    entrada de algo já fechado volta sozinho.
+  - **O roteador não fica sabendo** (`lib/back-entry.ts`): a entrada usa o `pushState` do
+    navegador (o que o roteador põe no lugar recarregaria a tela e perguntaria pelo
+    formulário não salvo), e o `popstate` dela é parado antes do ouvinte dele. Por isso
+    `watchBackEntries` é chamado em `getRouter` **antes** de criar o histórico: em
+    `window`, os ouvintes rodam na ordem em que foram postos. A entrada repete o
+    `__TSR_index` da página; em `history.state` há a mais só a profundidade (1, 2…),
+    nunca dado do formulário.
+  - **Navegar espera a pilha sair:** `push`, `replace`, `go` e `back` do histórico do
+    roteador (`keepBackEntries`) só rodam depois de o navegador voltar à entrada da
+    página, então não sobra passo no meio. Ir embora por `window.location` com algo
+    aberto passa por `leavePage` (a ida ao login e o "Sair"). O que continua aberto depois
+    de um link ou de uma recusa ganha a entrada de novo (`releaseBackEntries`, no
+    `onResolved`).
+  - **Limite de 2 s** (`LOST_MS`): se o navegador não avisar que voltou nesse tempo, a
+    navegação segue assim mesmo, para o app nunca ficar preso. Se a volta chegar depois
+    disso, ela desfaz essa navegação: a pessoa cai na tela de antes e precisa tocar de novo.
+  - **Sair vários passos de uma vez** (segurar o "voltar" e escolher uma tela): é do
+    roteador, com a pergunta do `useDirtyGuard`. Nada ganha entrada na tela de destino:
+    criar uma apagaria o "avançar", e o Chrome pularia essa tela, ainda sem nenhum toque,
+    no "voltar" seguinte. O que é do leiaute (folhas, menu da conta) fecha
+    (`useBackCloses`), e um diálogo que sobrou numa tela que continua a mesma (outro
+    mês) também (`onLeft`).
+  - **`?new=true` aberto direto pelo endereço, sem nenhum toque na página:** o "voltar" do
+    Chrome sai da tela em vez de fechar o formulário. É regra dele: pula as entradas criadas
+    por uma página em que ninguém tocou. Depois do primeiro toque ou tecla, fecha só o
+    formulário.
+  - **Recarregar** com algo aberto cai na entrada da pilha: ao subir, o app volta à da
+    página.
+  - **No `FormDialog`:** com algo digitado, a pergunta do navegador
+    ("Descartar as alterações deste formulário?"); com "Descartar alterações?" já na
+    tela, o "voltar" sai da pergunta e fica no formulário; durante um salvamento não faz
+    nada, como o X.
 - **Formulário pelo endereço (`?new=true`):** a rota valida com `newFromSearch`, lê o
   pedido com `useNewRequested` e abre com `useFormShortcut` (`use-form-shortcut.ts`),
   ao chegar e já estando na tela; ao fechar, a tela tira o parâmetro com `replace`.
@@ -524,6 +561,9 @@ clínica, fora de qualquer `<form>`; usa a chamada e as mensagens de `/login`
 - **"Voltar" recusado:** ao responder "Cancelar" à pergunta do navegador, o histórico
   avisava o roteador mesmo sem ter saído, e o GET sem sessão levava ao login.
   `ignoreRefusedMoves` (`lib/refused-moves.ts`, em `router.tsx`) descarta esse aviso.
+- **"Voltar" com "Sua sessão terminou" na tela** (`onBack` do `FormDialog`): com algo
+  digitado, a pergunta do navegador; recusada, o diálogo continua e a página segue
+  encoberta; aceita (ou sem nada digitado), vai ao login, como em "Desistir".
 - Nada digitado é guardado no aparelho.
 
 Todo `catch` de uma chamada usa `failureText(error, "Não foi possível…")`: é ele que
@@ -861,7 +901,7 @@ dois; com `@phone-only`, só no celular.
 
 **WebKit** (o motor do Safari). Os testes marcados `@webkit` rodam também nele, em
 1280 px e, os que têm `@phone`, em 390: entrar e sair, os campos prontos quando a página deixa de estar ocupada, o atendimento e o
-recebimento com data e valor, o relatório do parceiro no papel e a sessão que termina no meio de um formulário. A configuração é à parte
+recebimento com data e valor, o relatório do parceiro no papel, a sessão que termina no meio de um formulário e o "voltar" com um diálogo aberto. A configuração é à parte
 (`e2e/playwright.webkit.config.ts`, `mise run e2e:webkit`), para o `mise run e2e` nunca
 exigir o WebKit, que pede bibliotecas do sistema (`pnpm exec playwright install --with-deps
 webkit`). No CI é o job `e2e-webkit`: uma falha aparece em vermelho, com o relatório, mas não
@@ -966,7 +1006,7 @@ estão em `lib/filter-moves.ts`, sem React:
   nunca se resolve nesse caso, e a tela ficaria ocupada.
 
 `lib/app-trail.ts` acompanha os endereços por que a aba passou (só na memória): o
-`BackLink`, o `CancelLink` e o `useLeaveSaved` (sair de um formulário salvo) o consultam para voltar à
+`BackLink`, o `CancelLink` e o `useLeaveSaved` (sair de um formulário salvo ou de um registro excluído) o consultam para voltar à
 tela anterior quando ela é o destino, em vez de empilhar outra.
 
 `lib/entry-memory.ts` guarda, por entrada do histórico (as 50 últimas), o que não pode ir
@@ -997,6 +1037,7 @@ saídas) rola e o rodapé (erro, Cancelar/Salvar ou a pergunta "Descartar
 alterações?") fica fixo embaixo. O `LimitedTextarea` cresce com o texto até
 `max-h-48` e então rola por dentro. Assim que começa a fechar, o conteúdo fica
 `inert` (a `BottomSheet` também): toques e teclas durante a animação não chegam a ele.
+O "voltar" o fecha (ver "Voltar com uma folha ou um diálogo aberto").
 
 **Erros de formulário** (fase 15.1). Todo formulário tem `noValidate` e usa
 `useRefusal` (o `FormDialog` já faz isso):

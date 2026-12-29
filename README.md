@@ -41,7 +41,8 @@ Disponível hoje:
   agendar o próximo retorno ao registrar o comparecimento, link do WhatsApp do
   responsável e o número de atrasados no menu (como o de notas a emitir).
 - O "voltar" do navegador desfaz a troca de mês e reencontra a lista onde ela estava,
-  com a busca e a rolagem; no celular os filtros ficam recolhidos num botão.
+  com a busca e a rolagem; com um diálogo aberto, fecha só o diálogo (perguntando, se
+  houver algo digitado). No celular os filtros ficam recolhidos num botão.
 - Despesas: cada saída com vencimento, valor, categoria e data do pagamento; as que se
   repetem geram uma despesa por mês, e mudar uma vale só para aquele mês ou para ele e
   os seguintes ainda não pagos. Pagar com outro valor (juros, desconto), desfazer o

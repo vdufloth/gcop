@@ -110,6 +110,7 @@ export function RegisterSheet({ clinic }: { clinic: string }) {
 								search={(current) => ({ ...(here ? current : {}), new: true })}
 								// Already there: "voltar" should not pass by the same screen twice.
 								replace={here}
+								resetScroll={!here}
 								className={ENTRY_LINK}
 								// No new screen to go to: the form gives the focus back to "+".
 								onClick={here ? close : leave}

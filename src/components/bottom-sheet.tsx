@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
 	Sheet,
 	SheetClose,
@@ -9,7 +9,7 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "./ui/sheet.tsx";
-import { useBackToClose } from "./use-back-to-close.ts";
+import { useBackCloses } from "./use-back-to-close.ts";
 import { useMoreBelow } from "./use-more-below.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
 import { focusScreenTitle } from "./use-screen-focus.ts";
@@ -26,7 +26,7 @@ export interface SheetExits {
 /**
  * A sheet that comes up from the bottom bar, opened by its own trigger, with
  * the close button named in Portuguese (the generated one says "Close"). The
- * browser's "back" closes it and stays on the page (`useBackToClose`).
+ * browser's "back" closes it and stays on the page (`useBackCloses`).
  *
  * Example: `<BottomSheet title="Mais" trigger={<SheetTrigger>Mais</SheetTrigger>}>
  * {({ leave }) => <Link to="…" onClick={leave}>…</Link>}</BottomSheet>`.
@@ -43,26 +43,26 @@ export function BottomSheet({
 	trigger: ReactNode;
 	children: (exits: SheetExits) => ReactNode;
 }) {
-	const { open, closing, onOpenChange, onClickCapture } = useBackToClose();
+	const [open, setOpen] = useState(false);
 	useToastsAway(open);
 	const leaving = useRef(false);
 	// Only its start: a form opened from here then knows the way back to the trigger.
 	const { handlers, forget } = useReturnFocus();
-	const close = () => onOpenChange(false);
+	const close = () => setOpen(false);
+	useBackCloses(open, close);
 	const leave = () => {
 		leaving.current = true;
 		close();
 	};
 	return (
-		<Sheet open={open} onOpenChange={onOpenChange}>
+		<Sheet open={open} onOpenChange={setOpen}>
 			{trigger}
 			<SheetContent
 				side="bottom"
 				className="max-h-[85dvh] gap-0 overflow-hidden rounded-t-3xl pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 				showCloseButton={false}
 				// A second tap while it goes away would press what is under the finger.
-				inert={closing}
-				onClickCapture={onClickCapture}
+				inert={!open}
 				{...(description ? {} : { "aria-describedby": undefined })}
 				onOpenAutoFocus={(event) => {
 					leaving.current = false;
