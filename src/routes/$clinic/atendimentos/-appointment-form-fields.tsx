@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { CancelLink } from "../../../components/cancel-link.tsx";
 import {
 	ForecastBill,
 	ForecastSummary,
@@ -368,20 +368,19 @@ export function FormFooter({
 		<>
 			<FormRefusal refusal={refusal} pending={pending} onReload={onReload} />
 			<div className="flex justify-end gap-2 lg:[&>*]:flex-1">
-				<Button variant="outline" disabled={pending} asChild>
-					{appointment ? (
-						<Link
-							to="/$clinic/atendimentos/$appointmentId"
-							params={{ clinic, appointmentId: appointment.id }}
-						>
-							Cancelar
-						</Link>
-					) : (
-						<Link to="/$clinic/atendimentos" params={{ clinic }}>
-							Cancelar
-						</Link>
-					)}
-				</Button>
+				{appointment ? (
+					<CancelLink
+						to="/$clinic/atendimentos/$appointmentId"
+						params={{ clinic, appointmentId: appointment.id }}
+						disabled={pending}
+					/>
+				) : (
+					<CancelLink
+						to="/$clinic/atendimentos"
+						params={{ clinic }}
+						disabled={pending}
+					/>
+				)}
 				{/* Not `disabled`: the focus would go to the page while it saves. */}
 				<Button
 					type="submit"

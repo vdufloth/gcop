@@ -36,13 +36,18 @@ export interface HealthForm {
 	respondent: Respondent;
 	/** The completed form this one started from. */
 	previousFormId: string | null;
+	/** The instant it was completed; null while a draft. */
+	completedAt: Date | null;
 	/** When the signed paper was filed. */
 	archivedOn: IsoDate | null;
 	version: number;
 }
 
 export interface NewHealthForm
-	extends Omit<HealthForm, "status" | "identity" | "archivedOn" | "version"> {
+	extends Omit<
+		HealthForm,
+		"status" | "identity" | "completedAt" | "archivedOn" | "version"
+	> {
 	createdBy: string;
 }
 

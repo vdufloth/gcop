@@ -39,6 +39,22 @@ async function openEdit(page: Page): Promise<void> {
 }
 
 test.describe("editing", () => {
+	test("“back” after “Cancelar” does not open the form again", async ({
+		page,
+	}, testInfo) => {
+		const patient = uniqueName(testInfo, "Paciente Desiste");
+		await createAppointment(page, SLUG, patient, { amount: "100" });
+		await page.goto(`/${SLUG}/atendimentos`);
+		await page.getByRole("link", { name: patient }).first().click();
+		await openEdit(page);
+		await page.getByRole("link", { name: "Cancelar" }).click();
+		await expect(page.getByRole("link", { name: "Editar" })).toBeVisible();
+		await page.goBack();
+		await expect(
+			page.getByRole("heading", { name: "Atendimentos", level: 1 }),
+		).toBeVisible();
+	});
+
 	test("another partner brings her rate to the forecast; the receipt keeps its own terms", async ({
 		page,
 	}, testInfo) => {

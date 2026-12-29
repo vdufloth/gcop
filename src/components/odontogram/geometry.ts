@@ -401,6 +401,8 @@ export interface ToothDrawing {
 	/** Shares its place with another tooth: the letter is small, beside the number. */
 	isPaired: boolean;
 	isBehind: boolean;
+	/** Where the sign of a root canal goes, clear of a number that is on the crown. */
+	canal: { center: Point; radius: number };
 }
 
 /** A tooth on the chart, mirrored to its side and arch. */
@@ -444,6 +446,9 @@ export function toothDrawing(spot: Spot): ToothDrawing {
 				: place(0, -1 - 13 / half),
 		isPaired: pair !== null,
 		isBehind,
+		canal: isOnCrown
+			? { center: place(0.85, 0), radius: 3.4 }
+			: { center: place(0, 0), radius: isBehind ? 4 : 5 },
 	};
 }
 

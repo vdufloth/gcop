@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { createAppointment } from "../support/appointment-screens.ts";
 import { axeViolations } from "../support/axe.ts";
 import { expect, test } from "../support/fixtures.ts";
@@ -25,12 +25,26 @@ const panel = (page: Page, number: number) =>
 const choice = (page: Page, legend: string, name: string) =>
 	page.getByRole("group", { name: legend }).getByRole("button", { name, exact: true });
 
+async function boxOf(target: Locator) {
+	const box = await target.boundingBox();
+	if (!box) throw new Error("not on the screen");
+	return box;
+}
+
 async function openOdontogram(page: Page, testInfo: TestInfo, birthDate?: string) {
 	await registerPatient(page, WORKSHOP, { name: ownName(testInfo), birthDate });
 	await openPatientTab(page, "Odontograma");
 }
 
 async function fill(page: Page, name: string): Promise<void> {
+	// Once filled, a phone folds the shortcuts away.
+	const fold = page.getByRole("button", { name: "Preencher a boca toda" });
+	if (
+		(await fold.isVisible()) &&
+		(await fold.getAttribute("aria-expanded")) === "false"
+	) {
+		await fold.click();
+	}
 	await page.getByRole("button", { name, exact: true }).click();
 	await expect(page.getByText("Boca preenchida.").first()).toBeVisible();
 }
@@ -137,7 +151,7 @@ test("marks surfaces, voids a mistake and shows on the history", async ({
 
 	await openPatientTab(page, "Histórico");
 	const history = page.getByRole("list", { name: "Histórico" });
-	await expect(history).toContainText("Dente 75: Cárie (oclusal, mesial), encontrado");
+	await expect(history).toContainText("Dente 75: cárie, oclusal e mesial (encontrado)");
 	await expect(history).not.toContainText("Coroa");
 	const filters = page.getByRole("group", { name: "Mostrar no histórico" });
 	await filters.getByRole("button", { name: "Dentes" }).click();
@@ -257,4 +271,232 @@ test("the story of a lost deciduous tooth is one tap away", async ({
 	await page.getByRole("button", { name: "Ver a evolução do 75" }).click();
 	await expect(panel(page, 75)).toContainText("Ausente ou esfoliado");
 	await expect(page.locator(":focus")).toHaveText("Dente 75");
+});
+
+test("a canal is told treated or planned by the legend, and the history has a line per tooth", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Toda permanente");
+	const register = async (condition: string, kind: string) => {
+		await choice(page, "Condição", condition).click();
+		await choice(page, "Tipo", kind).click();
+		await page.getByRole("button", { name: "Registrar marcação" }).click();
+	};
+	await tooth(page, 36).click();
+	await register("Tratamento de canal (TC)", "Feito");
+	await expect(tooth(page, 36)).toHaveAccessibleName("Dente 36, tratamento de canal");
+	await register("Coroa (CO)", "Feito");
+	// The crown comes last and covers the tooth: the canal is still told.
+	await expect(tooth(page, 36)).toHaveAccessibleName(
+		"Dente 36, coroa, tratamento de canal",
+	);
+	const arches = page.getByRole("region", { name: "Arcadas" });
+	await expect(arches.getByRole("listitem")).toHaveText([
+		"Canal tratado",
+		"Canal planejado",
+	]);
+	await openPatientTab(page, "Histórico");
+	await expect(page.getByRole("list", { name: "Histórico" })).toContainText(
+		"Dente 36: tratamento de canal (feito); coroa (feito)",
+	);
+});
+
+test("a date that is not today is said, and goes back to today in one tap", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Só de leite");
+	const other = page.getByText("Data diferente de hoje:");
+	await expect(other).toHaveCount(0);
+	const day = page.getByLabel("Data", { exact: true });
+	await day.fill("2027-03-10");
+	await expect(other).toContainText("10/03/2027");
+	// It goes on to the next tooth, where it would be forgotten.
+	await tooth(page, 75).click();
+	await expect(other).toBeVisible();
+	// A tooth still to come has no field for the date, and says it all the same.
+	await choice(page, "Nesta posição, hoje", "Só o 35 (permanente)").click();
+	await tooth(page, 36).click();
+	await expect(other).toBeVisible();
+	await page.getByRole("button", { name: "Usar hoje" }).click();
+	await expect(other).toHaveCount(0);
+	await tooth(page, 74).click();
+	await expect(day).toHaveValue("2027-03-15");
+});
+
+test("on a phone “Registrar marcação” stays in sight, over no field nor the menu @phone-only", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Só de leite");
+	const shortcut = page.getByRole("button", { name: "Só de leite", exact: true });
+	await expect(shortcut).toBeHidden();
+	const register = page.getByRole("button", { name: "Registrar marcação" });
+	const menu = page.locator(".app-bottom-bar");
+	const isClearOfMenu = async () => {
+		const [button, bar] = [await boxOf(register), await boxOf(menu)];
+		return button.y + button.height <= bar.y;
+	};
+	await page
+		.getByRole("group", { name: "Condição" })
+		.evaluate((group) => group.scrollIntoView({ block: "center" }));
+	await expect(register).toBeInViewport({ ratio: 1 });
+	expect(await isClearOfMenu()).toBe(true);
+	// The date, focused, stops above the bar.
+	const day = page.getByLabel("Data", { exact: true });
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await day.focus();
+	await expect(day).toBeInViewport({ ratio: 1 });
+	await expect
+		.poll(async () => {
+			const [date, button] = [await boxOf(day), await boxOf(register)];
+			return button.y - (date.y + date.height);
+		})
+		.toBeGreaterThanOrEqual(0);
+	// Cut by the keyboard, there is no room for a fixed bar.
+	await page.setViewportSize({ width: 390, height: 420 });
+	await expect(page.locator(".mark-bar")).toHaveCSS("position", "static");
+});
+
+test("on a phone the bar says everything it records, whole at 320 px @phone-only", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Toda permanente");
+	await page.setViewportSize({ width: 320, height: 568 });
+	await tooth(page, 14).click();
+	const register = page.getByRole("button", { name: "Registrar marcação" });
+	const says = async (text: string) => {
+		await expect(register).toHaveAccessibleDescription(text);
+		const summary = page.locator(".mark-bar p");
+		await expect(summary).toBeInViewport({ ratio: 1 });
+		const isCut = await summary.evaluate(
+			(box) => box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight,
+		);
+		expect(isCut).toBe(false);
+	};
+	await page
+		.getByRole("group", { name: "Condição" })
+		.evaluate((group) => group.scrollIntoView({ block: "center" }));
+	// With surfaces and a single kind, which has no choice on the screen.
+	await says("Dente 14 · Cárie, oclusal · Encontrado");
+	await choice(page, "Condição", "Restauração (R)").click();
+	await choice(page, "Onde", "Mesial").click();
+	const kinds = page.getByRole("group", { name: "Tipo" });
+	await kinds.getByRole("button", { name: "Planejado" }).focus();
+	const [last, bar] = [await boxOf(kinds), await boxOf(page.locator(".mark-bar"))];
+	expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
+	await choice(page, "Tipo", "Planejado").click();
+	await says("Dente 14 · Restauração, oclusal e mesial · Planejado");
+	for (const face of ["Distal", "Vestibular", "Palatina"]) {
+		await choice(page, "Onde", face).click();
+	}
+	await says("Dente 14 · Restauração, todas as faces · Planejado");
+	for (const face of ["Oclusal", "Mesial", "Distal", "Vestibular", "Palatina"]) {
+		await choice(page, "Onde", face).click();
+	}
+	await says("Dente 14 · Restauração, nenhuma face · Planejado");
+	// The whole tooth: no surfaces. The kind chosen goes on.
+	await choice(page, "Condição", "Coroa (CO)").click();
+	await says("Dente 14 · Coroa · Planejado");
+	await choice(page, "Condição", "Extração indicada (EI)").click();
+	await says("Dente 14 · Extração indicada · Planejado");
+	await page.getByLabel("Data", { exact: true }).fill("2027-03-10");
+	await says("Dente 14 · Extração indicada · Planejado · 10/03/2027");
+	await register.click();
+	await expect(tooth(page, 14)).toHaveAccessibleName("Dente 14, extração indicada");
+});
+
+for (const size of [
+	{ width: 390, height: 800 },
+	{ width: 320, height: 568 },
+]) {
+	test(`the notice of a mark leaves the button free at ${size.width} px @phone-only`, async ({
+		page,
+	}, testInfo) => {
+		await openOdontogram(page, testInfo);
+		await fill(page, "Toda permanente");
+		await page.setViewportSize(size);
+		await tooth(page, 14).click();
+		await choice(page, "Condição", "Restauração (R)").click();
+		for (const face of ["Mesial", "Distal", "Vestibular"]) {
+			await choice(page, "Onde", face).click();
+		}
+		const register = page.getByRole("button", { name: "Registrar marcação" });
+		const notice = page.locator("[data-sonner-toast]");
+		await expect(notice).toHaveCount(0);
+		await register.click();
+		await expect(notice).toBeVisible();
+		// At the end of the page the bar is at its highest.
+		await page.evaluate(() =>
+			window.scrollTo(0, document.documentElement.scrollHeight),
+		);
+		await expect
+			.poll(async () => {
+				const [said, bar] = [
+					await boxOf(notice),
+					await boxOf(page.locator(".mark-bar")),
+				];
+				return bar.y - (said.y + said.height);
+			})
+			.toBeGreaterThanOrEqual(0);
+	});
+}
+
+test("another tooth chosen while a mark is saved keeps the focus", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Toda permanente");
+	await tooth(page, 14).click();
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route("**/_serverFn/**", async (route) => {
+		if (route.request().method() === "POST") await held;
+		await route.continue();
+	});
+	await page.getByRole("button", { name: "Registrar marcação" }).click();
+	await expect(page.getByRole("button", { name: "Registrando…" })).toBeVisible();
+	await tooth(page, 16).click();
+	await tooth(page, 16).focus();
+	release();
+	await expect(tooth(page, 14)).toHaveAccessibleName("Dente 14, cárie");
+	await expect(page.getByText("Marcação registrada.")).toBeVisible();
+	// The focus is settled two frames after the notice.
+	await page.evaluate(
+		() =>
+			new Promise((done) =>
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => requestAnimationFrame(done)),
+				),
+			),
+	);
+	await expect(tooth(page, 16)).toBeFocused();
+});
+
+test("a tooth that is gone has no sign on its panel, as on the chart", async ({
+	page,
+}, testInfo) => {
+	await openOdontogram(page, testInfo);
+	await fill(page, "Toda permanente");
+	await tooth(page, 46).click();
+	const register = page.getByRole("button", { name: "Registrar marcação" });
+	const crosses = panel(page, 46).locator(
+		'figure path[stroke="var(--mark-extraction)"]',
+	);
+	const canal = panel(page, 46).locator('figure circle[fill="var(--mark-root-canal)"]');
+	await choice(page, "Condição", "Tratamento de canal (TC)").click();
+	await register.click();
+	await expect(canal).toHaveCount(1);
+	await choice(page, "Condição", "Extração indicada (EI)").click();
+	await register.click();
+	await expect(crosses).toHaveCount(2);
+	await choice(page, "Condição", "Ausente ou esfoliado (A)").click();
+	await register.click();
+	await expect(tooth(page, 46)).toHaveAccessibleName(/^Dente 46, ausente/);
+	await expect(crosses).toHaveCount(0);
+	await expect(canal).toHaveCount(0);
 });

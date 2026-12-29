@@ -13,6 +13,7 @@ import {
 	SURFACES,
 	type Tooth,
 } from "../../core/domain/odontogram/teeth.ts";
+import { CanalLegend, CanalMark } from "./canal-mark.tsx";
 import { CHART, spotsOf, type ToothDrawing, toothDrawing } from "./geometry.ts";
 import { MARK_COLORS, toothLabel } from "./marks.ts";
 
@@ -92,6 +93,7 @@ export function MouthChart({
 				<span>Lado direito do paciente</span>
 				<span>Lado esquerdo</span>
 			</div>
+			<CanalLegend />
 			<p className="text-sm text-muted-foreground">
 				A letra ao lado do dente resume a última marcação. Dente tracejado: ainda não
 				nasceu ou não está na boca. Face tracejada: planejado.
@@ -194,6 +196,9 @@ function ToothButton({
 			>
 				{tooth}
 			</text>
+			{state.rootCanal && state.presence === "present" ? (
+				<CanalMark {...drawing.canal} planned={state.rootCanal.planned} />
+			) : null}
 			{state.last ? (
 				<text
 					x={tag[0]}

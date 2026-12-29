@@ -200,7 +200,7 @@ describe("healthAlerts", () => {
 			"Anestesia: Desmaio",
 			"Problemas cardíacos",
 			"Asma",
-			"Doença Teste",
+			"Doença: Doença Teste",
 			"Necessidade especial: Auditiva",
 		]);
 	});
@@ -234,6 +234,16 @@ describe("healthAlerts", () => {
 				anesthesia_issue: "Nenhum problema",
 			}),
 		).toEqual(["Alergia: Látex"]);
+	});
+
+	it("says a disease typed under “Outra” once, when it is one of the options too", () => {
+		expect(
+			healthAlerts(v1, {
+				conditions: ["asthma", "other_condition"],
+				conditions_other: "Asma",
+			}),
+		).toEqual(["Asma"]);
+		expect(healthAlerts(v1, { conditions: ["other_condition"] })).toEqual(["Outra"]);
 	});
 
 	it("keeps a contagious disease off the screen's alerts", () => {

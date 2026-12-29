@@ -3,6 +3,7 @@ import {
 	addDays,
 	addMonths,
 	addYears,
+	clockIn,
 	daysBetween,
 	formatDate,
 	formatLongDate,
@@ -44,6 +45,15 @@ describe("dates", () => {
 		const now = new Date("2027-05-10T01:00:00Z");
 		expect(todayIn("America/Sao_Paulo", now)).toBe("2027-05-09");
 		expect(todayIn("Asia/Tokyo", now)).toBe("2027-05-10");
+	});
+
+	it("tells the time of an instant in the clinic's time zone, midnight included", () => {
+		const instant = new Date("2027-03-15T17:05:00Z");
+		expect(clockIn("America/Sao_Paulo", instant)).toBe("14:05");
+		expect(clockIn("America/Manaus", instant)).toBe("13:05");
+		expect(clockIn("America/Sao_Paulo", new Date("2027-03-16T03:00:00Z"))).toBe(
+			"00:00",
+		);
 	});
 });
 

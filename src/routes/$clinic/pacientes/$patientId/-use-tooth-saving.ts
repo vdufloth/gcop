@@ -24,7 +24,10 @@ export const TOOTH_TITLE = "tooth-title";
 
 function keepFocus(): void {
 	const active = document.activeElement;
-	if (active !== null && active !== document.body) return;
+	// A button folded away (`display: none`) keeps the focus for a while. A tooth
+	// is an element of the drawing, not an HTML one.
+	const isShown = active !== null && active.getClientRects().length > 0;
+	if (isShown && active !== document.body) return;
 	const title =
 		document.getElementById(TOOTH_TITLE) ?? document.getElementById(ODONTOGRAM_TITLE);
 	title?.focus({ preventScroll: true });

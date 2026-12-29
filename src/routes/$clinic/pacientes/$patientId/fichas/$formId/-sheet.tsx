@@ -54,6 +54,7 @@ export function HealthFormSheet({ form }: { form: HealthFormDetail }) {
 				// biome-ignore lint/suspicious/noArrayIndexKey: a read-only list in a fixed order
 				<GuardianBlock key={index} guardian={guardian} />
 			))}
+			<RespondentBlock form={form} />
 			{sections.map((section) => (
 				<Block key={section.id} title={section.title}>
 					{section.questions
@@ -187,6 +188,24 @@ function GuardianBlock({ guardian }: { guardian: GuardianDetails }) {
 			<Field label="Local de trabalho" value={guardian.workplace} />
 			<Field label="E-mail" value={guardian.email} />
 		</Block>
+	);
+}
+
+/** Screen only: on paper who answered is beside the signature. */
+function RespondentBlock({ form }: { form: HealthFormDetail }) {
+	const { name, relationship, rg, cpf } = form.respondent;
+	return (
+		<div className="print:hidden">
+			<Block title="Respondida por">
+				<Field label="Nome" value={name} />
+				<Field
+					label="Parentesco"
+					value={relationship && GUARDIAN_LABELS[relationship]}
+				/>
+				<Field label="RG" value={rg} />
+				<Field label="CPF" value={cpf && formatCpf(cpf)} />
+			</Block>
+		</div>
 	);
 }
 

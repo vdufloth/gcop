@@ -1,11 +1,8 @@
-import { formatCpf, normalizeCpf } from "../../../../core/domain/cpf.ts";
-import { isEmailAddress } from "../../../../core/domain/email.ts";
-import type {
-	GuardianDetails,
-	GuardianRelationship,
+import {
+	GUARDIAN_LABELS,
+	type GuardianDetails,
+	type GuardianRelationship,
 } from "../../../../core/domain/guardian.ts";
-import { formatPhone, normalizePhone } from "../../../../core/domain/phone.ts";
-import { formatZipCode, normalizeZipCode } from "../../../../core/domain/zip-code.ts";
 import type { PatientSex } from "../../../../core/ports/index.ts";
 import type { UpdatePatientInput } from "../../../../core/use-cases/patients.ts";
 
@@ -58,20 +55,49 @@ export function contactBlock(blocks: readonly GuardianBlock[]): string {
 	return contact?.key ?? "";
 }
 
+/**
+ * What each block is called, by its key: "Mãe", "Pai" and "Outro responsável",
+ * numbered when there is more than one.
+ */
+export function blockTitles(blocks: readonly GuardianBlock[]): Record<string, string> {
+	const others = blocks.filter((block) => !block.fixed);
+	return Object.fromEntries(
+		blocks.map((block) => {
+			if (block.fixed) return [block.key, GUARDIAN_LABELS[block.relationship]];
+			const number = others.length > 1 ? ` ${others.indexOf(block) + 1}` : "";
+			return [block.key, `Outro responsável${number}`];
+		}),
+	);
+}
+
 /** The `id` of a field of a guardian's block. */
 export function guardianFieldId(key: string, field: string): string {
 	return `guardian-${key}-${field}`;
 }
 
-const GUARDIAN_FIELDS = [
-	"relationship",
-	"name",
-	"profession",
-	"workplace",
-	"cpf",
-	"phone",
-	"email",
-];
+const GUARDIAN_FIELDS = {
+	relationship: "Parentesco",
+	name: "Nome",
+	profession: "Profissão",
+	workplace: "Local de trabalho",
+	cpf: "CPF",
+	phone: "Celular",
+	email: "E-mail",
+};
+
+/** Where each thing of the patient is typed, and what it is called. */
+const PATIENT_FIELDS = {
+	name: { id: "patient-name", label: "Nome" },
+	sex: { id: "patient-sex", label: "Sexo" },
+	birthDate: { id: "patient-birth-date", label: "Data de nascimento" },
+	cpf: { id: "patient-cpf", label: "CPF" },
+	zipCode: { id: "patient-zip-code", label: "CEP" },
+	address: { id: "patient-address", label: "Endereço" },
+	addressNumber: { id: "patient-address-number", label: "Número" },
+	district: { id: "patient-district", label: "Bairro" },
+	city: { id: "patient-city", label: "Cidade" },
+};
+const NOTES = { id: "patient-notes", label: "Observações" };
 
 /**
  * Where each thing of the input is typed, by its path in it, for what the
@@ -81,24 +107,44 @@ const GUARDIAN_FIELDS = [
  */
 export function fieldIds(blocks: readonly GuardianBlock[]): Record<string, string> {
 	const guardians = blocks.flatMap(({ key }, index) =>
-		GUARDIAN_FIELDS.map((field) => [
+		Object.keys(GUARDIAN_FIELDS).map((field) => [
 			`guardians.${index}.${field}`,
 			guardianFieldId(key, field),
 		]),
 	);
+	const patient = Object.entries({ ...PATIENT_FIELDS, notes: NOTES });
 	return {
-		name: "patient-name",
-		sex: "patient-sex",
-		birthDate: "patient-birth-date",
-		cpf: "patient-cpf",
-		zipCode: "patient-zip-code",
-		address: "patient-address",
-		addressNumber: "patient-address-number",
-		district: "patient-district",
-		city: "patient-city",
-		notes: "patient-notes",
+		...Object.fromEntries(patient.map(([field, { id }]) => [field, id])),
 		...Object.fromEntries(guardians),
 	};
+}
+
+/**
+ * What to call each field when it is not in sight, by its `id`: whose it is and
+ * its label, in the order of the screen.
+ *
+ * Example: `fieldNames(blocks)["guardian-mother-cpf"]` → `"Mãe, CPF"`.
+ */
+export function fieldNames(blocks: readonly GuardianBlock[]): Record<string, string> {
+	const titles = blockTitles(blocks);
+	return Object.fromEntries([
+		...Object.values(PATIENT_FIELDS).map(({ id, label }) => [id, `Paciente, ${label}`]),
+		...blocks.flatMap(({ key }) =>
+			Object.entries(GUARDIAN_FIELDS).map(([field, label]) => [
+				guardianFieldId(key, field),
+				`${titles[key]}, ${label}`,
+			]),
+		),
+		[NOTES.id, NOTES.label],
+	]);
+}
+
+/** Whether a guardian's block has something typed; the relationship alone is nothing. */
+export function isBlockWritten(form: FormData, key: string): boolean {
+	return Object.keys(GUARDIAN_FIELDS).some(
+		(field) =>
+			field !== "relationship" && String(form.get(`${key}.${field}`) ?? "").trim(),
+	);
 }
 
 /** The form as the use case takes it (which trims, checks and drops blanks). */
@@ -150,16 +196,3 @@ export function isContactBlank(guardians: UpdatePatientInput["guardians"]): bool
 		!guardians.every(isBlank)
 	);
 }
-
-/** For `CheckedInput`: a value as it is written, or null when it is wrong. */
-const written =
-	(normalize: (text: string) => string | null, format: (digits: string) => string) =>
-	(text: string): string | null => {
-		const digits = normalize(text);
-		return digits === null ? null : format(digits);
-	};
-
-export const writtenCpf = written(normalizeCpf, formatCpf);
-export const writtenPhone = written(normalizePhone, formatPhone);
-export const writtenZipCode = written(normalizeZipCode, formatZipCode);
-export const writtenEmail = (text: string) => (isEmailAddress(text) ? text : null);

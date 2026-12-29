@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useRef } from "react";
 import { BackLink } from "../../../../../../components/back-link.tsx";
 import { ClinicNotFound } from "../../../../../../components/clinic-not-found.tsx";
 import { PageHeader } from "../../../../../../components/page-header.tsx";
@@ -44,6 +45,8 @@ function FillHealthForm() {
 	const form = Route.useLoaderData();
 	const { clinic, patientId } = Route.useParams();
 	const { identity, previous, date } = form;
+	/** In memory only: "Recarregar" makes the editor again, on the same step. */
+	const place = useRef<{ formId: string; step: string } | null>(null);
 	const about = [
 		identity.name,
 		ageText(identity.birthDate, date),
@@ -68,6 +71,10 @@ function FillHealthForm() {
 				key={`${form.id}:${form.version}`}
 				clinic={clinic}
 				form={form}
+				startAt={place.current?.formId === form.id ? place.current.step : undefined}
+				onStep={(step) => {
+					place.current = { formId: form.id, step };
+				}}
 			/>
 		</section>
 	);

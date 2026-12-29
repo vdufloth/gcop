@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import { CheckedInput } from "../../../../components/checked-input.tsx";
 import { FormField } from "../../../../components/form-field.tsx";
 import { LimitedInput } from "../../../../components/limited-field.tsx";
@@ -11,13 +12,8 @@ import {
 } from "../../../../core/domain/guardian.ts";
 import { formatPhone } from "../../../../core/domain/phone.ts";
 import { TEXT_LIMITS } from "../../../../core/domain/text.ts";
-import {
-	type GuardianBlock,
-	guardianFieldId,
-	writtenCpf,
-	writtenEmail,
-	writtenPhone,
-} from "./-registration-draft.ts";
+import { writtenCpf, writtenEmail, writtenPhone } from "../../../../lib/written.ts";
+import { type GuardianBlock, guardianFieldId } from "./-registration-draft.ts";
 
 const RELATIONSHIP_OPTIONS = GUARDIAN_RELATIONSHIPS.map((value) => ({
 	value,
@@ -30,16 +26,20 @@ const RELATIONSHIP_OPTIONS = GUARDIAN_RELATIONSHIPS.map((value) => ({
  */
 export function GuardianFields({
 	block,
+	title,
 	contact,
 	onContact,
 	onRemove,
 }: {
 	block: GuardianBlock;
+	/** "Mãe", "Outro responsável 2" (`blockTitles`). */
+	title: string;
 	contact: boolean;
 	onContact: () => void;
 	onRemove: () => void;
 }) {
 	const { key, relationship, fixed, added, guardian } = block;
+	const [hasPhone, setHasPhone] = useState(Boolean(guardian?.phone));
 	const id = (field: string) => guardianFieldId(key, field);
 	const text = (field: "name" | "profession" | "workplace", label: string) => (
 		<FormField label={label} htmlFor={id(field)}>
@@ -54,27 +54,17 @@ export function GuardianFields({
 	);
 	return (
 		<fieldset className="flex min-w-0 flex-col gap-4 rounded-lg border p-4">
-			<legend className="px-1 font-medium">
-				{fixed ? GUARDIAN_LABELS[relationship] : "Outro responsável"}
-			</legend>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<label className="flex min-h-11 items-center gap-3 text-sm">
-					<input
-						type="radio"
-						name="contact"
-						checked={contact}
-						onChange={onContact}
-						className="size-5 shrink-0 accent-primary"
-					/>
-					Contato da clínica (recebe o WhatsApp)
-				</label>
-				{fixed ? null : (
-					<Button type="button" size="sm" variant="outline" onClick={onRemove}>
-						<Trash2 aria-hidden="true" />
-						Remover
-					</Button>
-				)}
-			</div>
+			<legend className="px-1 font-heading font-medium">{title}</legend>
+			<label className="flex min-h-11 items-center gap-3 self-start text-sm">
+				<input
+					type="radio"
+					name="contact"
+					checked={contact}
+					onChange={onContact}
+					className="size-5 shrink-0 accent-primary"
+				/>
+				Contato da clínica (recebe o WhatsApp)
+			</label>
 			<div className="grid gap-4 sm:grid-cols-2">
 				{fixed ? null : (
 					<FormField
@@ -109,7 +99,15 @@ export function GuardianFields({
 						autoComplete="off"
 					/>
 				</FormField>
-				<FormField label="Celular" htmlFor={id("phone")}>
+				<FormField
+					label="Celular"
+					htmlFor={id("phone")}
+					hint={
+						contact && !hasPhone
+							? "Sem celular não há como enviar WhatsApp."
+							: undefined
+					}
+				>
 					<CheckedInput
 						id={id("phone")}
 						name={`${key}.phone`}
@@ -119,6 +117,7 @@ export function GuardianFields({
 						check={writtenPhone}
 						message="Informe o DDD e o número."
 						autoComplete="off"
+						onChange={(event) => setHasPhone(event.target.value.trim() !== "")}
 					/>
 				</FormField>
 				<FormField label="E-mail" htmlFor={id("email")}>
@@ -134,6 +133,19 @@ export function GuardianFields({
 						autoComplete="off"
 					/>
 				</FormField>
+				{fixed ? null : (
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						aria-label={`Remover ${title.toLowerCase()}`}
+						onClick={onRemove}
+						className="self-end justify-self-end"
+					>
+						<Trash2 aria-hidden="true" />
+						Remover
+					</Button>
+				)}
 			</div>
 		</fieldset>
 	);

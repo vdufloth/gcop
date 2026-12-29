@@ -678,9 +678,14 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   - Concluir exige todas as seções conferidas e quem respondeu, com o parentesco. Perguntas
     podem ficar sem resposta. Concluída, a ficha trava com uma cópia do cadastro daquele
     momento (`identity`); só a data de arquivamento do papel ainda muda. Nunca é excluída.
+  - A tela da ficha diz a hora da conclusão (`completion`, do instante já gravado em
+    `completed_at`, no fuso da clínica); a lista e o Histórico, só quando outra ficha concluída tem a
+    mesma data. Se o dia da conclusão não é o da ficha, ele também é dito.
   - **Alertas** (`healthAlerts`): da ficha concluída de data mais recente. Alergia a remédio,
     outras alergias (menos rinite), hemorragia, problema com anestesia, doenças e
-    necessidades especiais. Pergunta de alerta sem resposta é dita ("Não respondido:
+    necessidades especiais. O que foi escrito em "Outra" doença sai como "Doença: …".
+    Nenhum alerta é escondido: na tela um longo é cortado em duas linhas, com "…" e "ver ficha"; na
+    ficha e no papel sai inteiro. Pergunta de alerta sem resposta é dita ("Não respondido:
     alergia a remédio", `unansweredAlerts`): "sem alertas" só quando todas foram
     respondidas. Doença contagiosa fica só na ficha, fora também da lista do que mudou: os alertas ficam à vista
     de outras pessoas, e os cuidados são os mesmos para todos.
@@ -720,7 +725,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
     qualquer aba ou aparelho. A mesma marcação duas vezes no mesmo dia é recusada.
   - Paciente inativo: só leitura.
 - **Histórico do paciente** (`patientHistory`): anotações, fichas concluídas, marcações nos
-  dentes (um item por dia, sem as anuladas), atendimentos
+  dentes (um item por dia, sem as anuladas, com uma linha por dente: `dayLines`), atendimentos
   e retornos encerrados, do mais novo ao mais antigo. Atendimento com anotação aparece uma
   vez, com ela. Atendimento futuro não aparece; retorno encerrado
   fica no dia em que foi encerrado; o antigo, sem esse dia, na data prevista (se ela ainda não

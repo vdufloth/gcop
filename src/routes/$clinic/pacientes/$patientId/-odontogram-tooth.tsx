@@ -20,6 +20,7 @@ import {
 	markText,
 	type PlacePresence,
 	presenceOf,
+	surfacesText,
 	TOOTH_CONDITIONS,
 	type ToothCondition,
 	toothState,
@@ -142,7 +143,7 @@ export function ToothPanel(props: ToothPanelProps) {
 				/>
 			) : null}
 			{active && state.presence === "unerupted" ? (
-				<NeverCame {...props} date={date} />
+				<NeverCame {...props} date={date} onDate={setDate} />
 			) : null}
 			<ToothLog {...props} />
 		</section>
@@ -271,7 +272,12 @@ function useRegister(saving: ToothSaving) {
 }
 
 /** A tooth that has not erupted: nothing to mark, but it may never come. */
-function NeverCame({ tooth, date, saving }: ToothPanelProps & { date: IsoDate }) {
+function NeverCame({
+	tooth,
+	date,
+	onDate,
+	saving,
+}: ToothPanelProps & { date: IsoDate; onDate: (date: IsoDate) => void }) {
 	const register = useRegister(saving);
 	const mark = {
 		date,
@@ -285,6 +291,13 @@ function NeverCame({ tooth, date, saving }: ToothPanelProps & { date: IsoDate })
 				Ainda não nasceu. Quando nascer, marque em “Nesta posição, hoje”. Se não se
 				formou ou já foi perdido, marque como ausente.
 			</Hint>
+			<OtherDay
+				date={date}
+				onToday={(today) => {
+					onDate(today);
+					document.getElementById(TOOTH_TITLE)?.focus({ preventScroll: true });
+				}}
+			/>
 			<Button
 				size="sm"
 				variant="outline"
@@ -374,14 +387,13 @@ function NewMark({
 						/>
 					</FormField>
 				</FieldErrorsProvider>
-				<Button
-					aria-disabled={saving.pending}
-					onClick={() => {
-						if (!saving.pending && !refusal.refuseInvalid()) register(mark);
+				<OtherDay
+					date={date}
+					onToday={(now) => {
+						onDate(now);
+						document.getElementById("mark-date")?.focus({ preventScroll: true });
 					}}
-				>
-					{saving.pending ? "Registrando…" : "Registrar marcação"}
-				</Button>
+				/>
 			</fieldset>
 			{isDeciduous(tooth) && condition === "missing" ? (
 				<Hint>
@@ -389,7 +401,87 @@ function NewMark({
 					hoje”.
 				</Hint>
 			) : null}
+			{/* `mark-bar`: always in sight above the menu of a phone (styles.css). */}
+			<div className="mark-bar flex flex-wrap items-center gap-x-3 gap-y-2">
+				<MarkSummary {...mark} today={today} />
+				<Button
+					aria-describedby={MARK_SUMMARY}
+					className="max-md:grow"
+					aria-disabled={saving.pending}
+					onClick={() => {
+						if (!saving.pending && !refusal.refuseInvalid()) register(mark);
+					}}
+				>
+					{saving.pending ? "Registrando…" : "Registrar marcação"}
+				</Button>
+			</div>
 		</>
+	);
+}
+
+const MARK_SUMMARY = "mark-summary";
+
+/**
+ * Phone: everything the button beside it records, since the choices may be out
+ * of sight. Nothing of it is ever cut.
+ *
+ * Example: "Dente 14 · Cárie, oclusal" and, below, "Encontrado · 10/03/2027".
+ */
+function MarkSummary({
+	tooth,
+	condition,
+	surfaces,
+	kind,
+	date,
+	today,
+}: NewMarkInput & { today: IsoDate }) {
+	const { label, whole } = CONDITIONS[condition];
+	const isAll = surfaces.length === SURFACES.length;
+	const where = isAll ? "todas as faces" : surfacesText(tooth, surfaces);
+	return (
+		<p
+			id={MARK_SUMMARY}
+			className="min-w-0 grow-[999] basis-40 text-sm wrap-anywhere md:hidden print:hidden"
+		>
+			<strong className="font-semibold">Dente {tooth}</strong> · {label}
+			{whole ? null : `, ${where || "nenhuma face"}`}{" "}
+			<span className="block">
+				<span className="sr-only">· </span>
+				<strong className="font-semibold">{MARK_KIND_LABELS[kind]}</strong>
+				{date === today || date === "" ? null : (
+					<span className="font-medium text-status-partial-foreground">
+						{" · "}
+						{formatDate(date)}
+					</span>
+				)}
+			</span>
+		</p>
+	);
+}
+
+/** The date goes on from one tooth to the next: one that is not today is said. */
+function OtherDay({
+	date,
+	onToday,
+}: {
+	date: IsoDate;
+	onToday: (today: IsoDate) => void;
+}) {
+	const { today } = useClinicOptions();
+	if (date === "" || date === today) return null;
+	return (
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-status-partial px-3 py-1 text-sm text-status-partial-foreground">
+			<p>
+				Data diferente de hoje: <strong>{formatDate(date)}</strong>
+			</p>
+			<button
+				type="button"
+				onClick={() => onToday(today)}
+				className="tap-height font-semibold underline underline-offset-4"
+			>
+				Usar hoje
+			</button>
+		</div>
 	);
 }
 

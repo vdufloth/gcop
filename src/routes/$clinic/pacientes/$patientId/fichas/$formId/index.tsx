@@ -8,7 +8,11 @@ import { formatDate } from "../../../../../../core/domain/dates.ts";
 import { clinicHead } from "../../../../../../lib/page-title.ts";
 import { printPage } from "../../../../../../lib/print-page.ts";
 import { getHealthFormRecord } from "../../../../../../server/health-forms.functions.ts";
-import { archivedText, respondentText } from "../../-health-form-labels.ts";
+import {
+	archivedText,
+	completionText,
+	respondentText,
+} from "../../-health-form-labels.ts";
 import { ArchiveButton } from "../../-health-forms.tsx";
 import { HealthFormPrintStyle } from "./-print-style.tsx";
 import { HealthFormSheet } from "./-sheet.tsx";
@@ -37,6 +41,12 @@ export const Route = createFileRoute("/$clinic/pacientes/$patientId/fichas/$form
 function HealthFormPage() {
 	const form = Route.useLoaderData();
 	const { clinic, patientId } = Route.useParams();
+	const about = [
+		form.identity.name,
+		form.completion ? `Concluída ${completionText(form.completion, form.date)}` : null,
+		`Respondida por ${respondentText(form.respondent)}`,
+		archivedText(form.archivedOn),
+	];
 	return (
 		<section>
 			<HealthFormPrintStyle name={form.identity.name} date={form.date} />
@@ -51,7 +61,7 @@ function HealthFormPage() {
 				</BackLink>
 				<PageHeader
 					title={`Ficha de ${formatDate(form.date)}`}
-					description={`${form.identity.name} · Respondida por ${respondentText(form.respondent)} · ${archivedText(form.archivedOn)}`}
+					description={about.filter(Boolean).join(" · ")}
 				/>
 				<div className="mb-4 flex flex-wrap gap-2">
 					<Button size="sm" onClick={printPage}>

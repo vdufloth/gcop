@@ -90,6 +90,21 @@ export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
 	return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
+/**
+ * The time of the day of an instant in the clinic's time zone, for display.
+ *
+ * Example: `clockIn("America/Sao_Paulo", new Date("2027-03-15T17:05:00Z"))` → `"14:05"`.
+ */
+export function clockIn(timeZone: string, instant: Date): string {
+	return new Intl.DateTimeFormat("pt-BR", {
+		timeZone,
+		numberingSystem: "latn",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	}).format(instant);
+}
+
 /** "2027-03-10" → "10/03/2027", for display. */
 export function formatDate(date: IsoDate): string {
 	const [year, month, day] = date.split("-");

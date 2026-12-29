@@ -13,7 +13,8 @@ import { Input } from "./ui/input.tsx";
  *
  * The message sits over the gap below the field and never moves the page: it
  * shows up as the person presses the next thing, and a "Salvar" that moved
- * between press and release would lose the click. Keep it to one short line.
+ * between press and release would lose the click. Keep it to one short line; a
+ * hint of the field gives it the place meanwhile (`FormField`).
  *
  * Example: `<CheckedInput id="patient-zip" name="zipCode" check={writtenZipCode}
  * message="CEP inválido: são 8 números." />`.
@@ -71,6 +72,7 @@ export function CheckedInput({
 			{invalid ? (
 				<p
 					id={messageId}
+					data-check-message=""
 					role="status"
 					className="absolute top-full left-0 text-xs whitespace-nowrap text-destructive"
 				>

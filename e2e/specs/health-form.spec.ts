@@ -6,6 +6,7 @@ import {
 	completeForm,
 	expectDraftSaved,
 	expectSection,
+	FORM_SECTIONS,
 	question,
 	reviewFrom,
 	reviewSection,
@@ -62,6 +63,13 @@ test("fills in, completes and files a form; its alerts show on the patient @phon
 		figureOf(page, "É alérgico ou já teve reação anormal com algum remédio?"),
 	).toHaveText("Sim · Amoxicilina");
 	await expect(figureOf(page, "Usa fio dental?")).toHaveText("Não respondido");
+	// Who answered, with the documents; the paper has them beside the signature.
+	const respondent = page
+		.getByRole("heading", { name: "Respondida por" })
+		.locator("xpath=..");
+	await expect(respondent).toContainText("12.345.678-9");
+	await expect(respondent).toContainText("529.982.247-25");
+	await expect(page.getByText(/Concluída às 12:\d\d/)).toBeVisible();
 
 	expect(await axeViolations(page)).toEqual([]);
 
@@ -142,7 +150,8 @@ test("is not completed with sections to go through or without who answered", asy
 	await startForm(page);
 	const steps = page.getByRole("navigation", { name: "Seções da ficha" });
 	await steps.getByRole("button", { name: "Responsável e conclusão" }).click();
-	await expect(page.getByText(/^Falta conferir: Consulta, Saúde geral/)).toBeVisible();
+	const left = page.getByRole("group", { name: /^Falta conferir/ });
+	await expect(left.getByRole("button")).toHaveText([...FORM_SECTIONS]);
 	const conclude = page.getByRole("button", { name: "Concluir ficha" });
 	await conclude.click();
 	await expectRefused(page.getByLabel("Preenchida por"), "Informe quem respondeu.");
@@ -156,7 +165,12 @@ test("is not completed with sections to go through or without who answered", asy
 	await expect(page.getByLabel("CPF")).toBeFocused();
 	await page.getByLabel("CPF").fill("");
 	await conclude.click();
-	await expect(page.getByRole("alert")).toContainText("Falta conferir: Consulta");
+	await expect(page.getByRole("alert")).toContainText(
+		"Confira as seções que faltam, listadas acima.",
+	);
+	// Each one of them is the way to it.
+	await left.getByRole("button", { name: "Saúde bucal" }).click();
+	await expectSection(page, "Saúde bucal");
 });
 
 test("a wrong CPF left on another section still stops the form from being completed", async ({
@@ -253,10 +267,63 @@ test("an update brings the answers, marks what changed and lists it", async ({
 	await page.getByRole("link", { name: "Fichas de saúde" }).click();
 	const newest = page.getByRole("listitem").filter({ hasText: "Ficha de 15/03/2027" });
 	await expect(newest).toContainText("O que mudou desde 10/01/2027");
-	await expect(newest).toContainText("De “Não respondido” para “Diabetes”");
+	await expect(newest.getByRole("definition")).toHaveText([
+		"Não respondido",
+		"Diabetes",
+	]);
+	// Two of the same day are told apart only when they are.
+	await expect(newest).not.toContainText("Concluída às");
 	await expect(
 		page.getByRole("region", { name: "Alertas de saúde" }).getByRole("listitem"),
 	).toHaveText(["Diabetes"]);
+});
+
+test("a long alert is cut with the way to the form, and never on paper @phone", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	await reviewSection(page, "Saúde geral");
+	await answer(page, CONDITIONS, "Asma");
+	await answer(page, CONDITIONS, "Outra");
+	await question(page, CONDITIONS).getByLabel("Outra(s)").fill(LONG_ANSWER);
+	await reviewFrom(page, "Saúde geral");
+	await completeForm(page);
+	// The form itself, and its paper, have the whole of it.
+	await expect(page.getByText(`Doença: ${LONG_ANSWER}`)).toBeVisible();
+	await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	const alerts = page.getByRole("region", { name: "Alertas de saúde" });
+	await expect(alerts.getByRole("listitem")).toHaveCount(2);
+	await expect(alerts.getByText("Asma", { exact: true })).toBeVisible();
+	const long = alerts.getByText(`Doença: ${LONG_ANSWER}`);
+	const heightOf = async () => (await long.boundingBox())?.height ?? 0;
+	expect(await heightOf()).toBeLessThan(45);
+	expect(await axeViolations(page)).toEqual([]);
+	await page.emulateMedia({ media: "print" });
+	expect(await heightOf()).toBeGreaterThan(60);
+	await expect(alerts.getByRole("link")).toHaveCount(0);
+	await page.emulateMedia({ media: "screen" });
+	// Only the one that is cut leads to the form.
+	await expect(alerts.getByRole("link")).toHaveCount(1);
+	await alerts.getByRole("link", { name: /^ver ficha/ }).click();
+	await expect(page.getByRole("heading", { name: /^Ficha de \d/ })).toBeVisible();
+});
+
+test("two forms of a same day are told apart by the time", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	for (const button of ["Preencher ficha", "Atualizar ficha"]) {
+		await startForm(page, button);
+		const next = page.getByRole("button", { name: "Conferida, próxima seção" });
+		await expect(next).toBeVisible();
+		await reviewFrom(page, "Consulta");
+		await completeForm(page);
+		await page.getByRole("link", { name: "Fichas de saúde" }).click();
+	}
+	await expect(page.getByText(/^Concluída às 12:\d\d$/)).toHaveCount(2);
+	await page.getByRole("tab", { name: "Histórico" }).click();
+	await expect(page.getByText(/^Concluída às 12:\d\d\. Respondida por/)).toHaveCount(2);
 });
 
 test("a draft changed in another tab is not overwritten", async ({
@@ -265,8 +332,19 @@ test("a draft changed in another tab is not overwritten", async ({
 }, testInfo) => {
 	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
 	await startForm(page);
+	// Gone back to: the first section to go through is another one.
+	await reviewSection(page, "Saúde geral");
+	await reviewSection(page, "Pré e pós-natal");
+	await expectDraftSaved(page);
+	const goBack = (tab: typeof page) =>
+		tab
+			.getByRole("navigation", { name: "Seções da ficha" })
+			.getByRole("button", { name: "Consulta" })
+			.click();
+	await goBack(page);
 	const otherTab = await context.newPage();
 	await otherTab.goto(page.url());
+	await goBack(otherTab);
 	await otherTab.getByLabel("Motivo da consulta").fill("Da outra aba");
 	await expectDraftSaved(otherTab);
 	await page.getByLabel("Motivo da consulta").fill("Da aba antiga");
@@ -274,8 +352,30 @@ test("a draft changed in another tab is not overwritten", async ({
 	await expect(alert).toContainText("Este registro foi alterado em outra tela.");
 	page.once("dialog", (dialog) => dialog.accept());
 	await alert.getByRole("button", { name: "Recarregar" }).click();
+	// On the section it was, with what the other tab saved.
 	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Da outra aba");
+	await expectSection(page, "Consulta");
 	await expectDraftSaved(page);
+});
+
+test("“Recarregar” stays on the section even when nobody changed sections", async ({
+	page,
+	context,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await startForm(page);
+	const otherTab = await context.newPage();
+	await otherTab.goto(page.url());
+	// Gone through elsewhere: by itself the form would open on the next one.
+	await otherTab.getByLabel("Motivo da consulta").fill("Da outra aba");
+	await reviewSection(otherTab, "Saúde geral");
+	await expectDraftSaved(otherTab);
+	await page.getByLabel("Motivo da consulta").fill("Da aba antiga");
+	page.once("dialog", (dialog) => dialog.accept());
+	const alert = page.getByRole("alert");
+	await alert.getByRole("button", { name: "Recarregar" }).click();
+	await expect(page.getByLabel("Motivo da consulta")).toHaveValue("Da outra aba");
+	await expectSection(page, "Consulta");
 });
 
 test("a date being typed does not stop the answers from being saved", async ({

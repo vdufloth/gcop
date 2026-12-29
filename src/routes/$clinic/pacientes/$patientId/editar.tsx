@@ -32,7 +32,7 @@ function EditRegistration() {
 	return (
 		<section>
 			<BackLink to="/$clinic/pacientes/$patientId" params={{ clinic, patientId }}>
-				Paciente
+				{patient.name}
 			</BackLink>
 			<PageHeader title="Editar cadastro" description="Só o nome é obrigatório." />
 			{/* Another patient, or a newer version of this one, starts a fresh form. */}

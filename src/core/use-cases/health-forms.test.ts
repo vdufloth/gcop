@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import type { Answers } from "../domain/health-form/answers.ts";
 import { CURRENT_QUESTIONNAIRE } from "../domain/health-form/questionnaire.ts";
@@ -265,6 +265,45 @@ describe("a new form after a completed one", () => {
 			formDate: "2027-03-15",
 			alerts: [],
 		});
+	});
+});
+
+describe("when it was completed", () => {
+	afterEach(() => void vi.useRealTimers());
+	const at = (instant: string) =>
+		vi.useFakeTimers({ now: new Date(instant), toFake: ["Date"] });
+
+	it("is told only of the completed forms of a same date, in the clinic's time", async () => {
+		at("2027-03-15T12:05:00Z");
+		await completed({ conditions: ["asthma"] });
+		expect((await health()).forms[0]?.completion).toBeNull();
+		// A draft of the same date is told by its own badge.
+		at("2027-03-15T12:10:00Z");
+		const id = await start();
+		expect((await health()).forms.map((form) => form.completion)).toEqual([null, null]);
+		at("2027-03-16T01:30:00Z");
+		await save(id);
+		await complete(id);
+		await completed({}, "2027-03-10");
+		const byId = new Map((await health()).forms.map((form) => [form.id, form]));
+		expect(byId.get(id)?.completion).toEqual({ date: "2027-03-15", time: "22:30" });
+		expect([...byId.values()].map((form) => form.completion?.time)).toEqual([
+			"22:30",
+			"09:05",
+			undefined,
+		]);
+	});
+
+	it("is on the form itself, and is not there on a draft", async () => {
+		const draft = await start();
+		expect((await read(draft)).completion).toBeNull();
+		at("2027-03-15T12:05:00Z");
+		await save(draft);
+		await complete(draft);
+		const form = await read(draft);
+		expect(form.completion).toEqual({ date: "2027-03-15", time: "09:05" });
+		expect(form).not.toHaveProperty("completedAt");
+		expect((await health()).warnings?.formId).toBe(draft);
 	});
 });
 

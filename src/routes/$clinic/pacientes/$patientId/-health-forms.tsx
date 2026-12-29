@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
 import { failureOf, type SubmitOutcome } from "../../../../components/form-dialog.tsx";
+import { MoreText } from "../../../../components/more-text.tsx";
 import { Badge } from "../../../../components/ui/badge.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
@@ -21,7 +22,7 @@ import {
 	dropHealthForm,
 	markHealthFormArchived,
 } from "../../../../server/health-forms.functions.ts";
-import { archivedText, respondentText } from "./-health-form-labels.ts";
+import { archivedText, completionText, respondentText } from "./-health-form-labels.ts";
 
 interface PatientOfForms {
 	clinic: string;
@@ -135,6 +136,7 @@ function HealthFormItem({
 }: PatientOfForms & { form: HealthFormSummary }) {
 	const address = { clinic, patientId, formId: form.id };
 	const title = `Ficha de ${formatDate(form.date)}`;
+	const { completion } = form;
 	const isDraft = form.status === "draft";
 	return (
 		<li className="flex flex-col gap-3 rounded-lg border p-4">
@@ -144,6 +146,11 @@ function HealthFormItem({
 						<h3 className="font-medium">{title}</h3>
 						<FormBadges form={form} />
 					</div>
+					{completion ? (
+						<p className="mt-1 text-sm">
+							Concluída {completionText(completion, form.date)}
+						</p>
+					) : null}
 					<p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
 						{isDraft ? draftText(form) : completedText(form)}
 					</p>
@@ -226,10 +233,24 @@ function Changes({ previous }: { previous: HealthFormSummary["previous"] }) {
 	return (
 		<div className="rounded-md bg-muted px-4 py-3 text-sm">
 			<h4 className="font-medium">O que mudou desde {since}</h4>
-			<ul className="mt-1 list-disc pl-5">
-				{changes.map((change) => (
-					<li key={change.questionId} className="wrap-anywhere">
-						{change.label} De “{change.from}” para “{change.to}”
+			<ul className="mt-1 flex list-disc flex-col gap-2 pl-5">
+				{changes.map(({ questionId, label, from, to }) => (
+					<li key={questionId} className="wrap-anywhere">
+						{label}
+						<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+							<dt className="text-muted-foreground">Antes</dt>
+							<dd>
+								<MoreText lines={3} about={`antes, ${label}`}>
+									{from}
+								</MoreText>
+							</dd>
+							<dt className="text-muted-foreground">Agora</dt>
+							<dd>
+								<MoreText lines={3} about={`agora, ${label}`}>
+									{to}
+								</MoreText>
+							</dd>
+						</dl>
 					</li>
 				))}
 				{hasPrivateChange ? (

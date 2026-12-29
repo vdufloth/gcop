@@ -93,7 +93,7 @@ function PatientPage() {
 					</Link>
 				</Button>
 			</PageHeader>
-			<HealthAlerts warnings={health.warnings} />
+			<HealthAlerts warnings={health.warnings} clinic={clinic} patientId={patient.id} />
 			<Tabs
 				value={shown.tab ?? PATIENT_TABS[0].value}
 				onValueChange={(tab) => show({ tab: patientTabFromSearch({ tab }) })}

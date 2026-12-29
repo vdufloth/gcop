@@ -18,6 +18,9 @@ const DIALOG = '[role="dialog"], [role="alertdialog"]';
  */
 export const FOCUS_HOME = { "data-focus-home": "" };
 
+/** On the thing of a `FOCUS_HOME` block that takes the focus before the others. */
+export const FOCUS_FIRST = { "data-focus-first": "" };
+
 const FOCUSABLE = "button, input, select, textarea, a[href]";
 
 /** The element focused now and, when it sits in a dialog, that dialog's openers. */
@@ -63,9 +66,10 @@ function aroundOf(openers: HTMLElement[]): Around {
  * that one, a title.
  */
 function focusNear({ home, dialog, block }: Around, openers: HTMLElement[]): void {
-	const stand = home?.isConnected
-		? [...home.querySelectorAll<HTMLElement>(FOCUSABLE)].find(canTakeFocus)
-		: undefined;
+	const inside = (selector: string) =>
+		home?.isConnected ? [...home.querySelectorAll<HTMLElement>(selector)] : [];
+	const first = `[${Object.keys(FOCUS_FIRST)[0]}]`;
+	const stand = [...inside(first), ...inside(FOCUSABLE)].find(canTakeFocus);
 	const outer = openers.find(canTakeFocus);
 	if (stand) stand.focus();
 	else if (dialog instanceof HTMLElement && canTakeFocus(dialog)) {

@@ -1,4 +1,5 @@
 import { CheckedInput } from "../../../../../../components/checked-input.tsx";
+import { ChoiceChips } from "../../../../../../components/choice-chips.tsx";
 import { FormField } from "../../../../../../components/form-field.tsx";
 import { FormInput } from "../../../../../../components/form-input.tsx";
 import { LimitedInput } from "../../../../../../components/limited-field.tsx";
@@ -13,7 +14,7 @@ import {
 	GUARDIAN_RELATIONSHIPS,
 } from "../../../../../../core/domain/guardian.ts";
 import { counted, TEXT_LIMITS } from "../../../../../../core/domain/text.ts";
-import { writtenCpf } from "../../-registration-draft.ts";
+import { writtenCpf } from "../../../../../../lib/written.ts";
 import type { DraftFields } from "./-draft-saver.ts";
 
 const RELATIONSHIP_OPTIONS = GUARDIAN_RELATIONSHIPS.filter(
@@ -36,15 +37,18 @@ export function Conclusion({
 	respondent,
 	toReview,
 	unansweredCount,
+	onSection,
 	onDate,
 	onRespondent,
 }: {
 	date: IsoDate;
 	today: IsoDate;
 	respondent: RespondentFields;
-	/** Titles of the sections not gone through yet. */
-	toReview: string[];
+	/** The sections not gone through yet. */
+	toReview: { id: string; title: string }[];
 	unansweredCount: number;
+	/** Goes to one of them. */
+	onSection: (id: string) => void;
 	onDate: (date: string) => void;
 	onRespondent: (changes: Partial<RespondentFields>) => void;
 }) {
@@ -112,12 +116,17 @@ export function Conclusion({
 					/>
 				</FormField>
 			</div>
-			<div className="flex flex-col gap-1 rounded-lg bg-muted p-4">
+			<div className="flex flex-col gap-2 rounded-lg bg-muted p-4">
 				<h3 className="font-medium">Antes de concluir</h3>
+				{toReview.length > 0 ? (
+					<ChoiceChips
+						legend="Falta conferir (toque para ir até a seção):"
+						choices={toReview.map(({ id, title }) => ({ value: id, label: title }))}
+						onPick={onSection}
+					/>
+				) : null}
 				<p>
-					{toReview.length === 0
-						? "Todas as seções foram conferidas."
-						: `Falta conferir: ${toReview.join(", ")}.`}{" "}
+					{toReview.length === 0 ? "Todas as seções foram conferidas. " : null}
 					{unansweredCount === 0
 						? "Nenhuma pergunta ficou sem resposta."
 						: `${counted(unansweredCount, "pergunta ficou", "perguntas ficaram")} sem resposta e ${unansweredCount === 1 ? "sairá" : "sairão"} como “Não respondido”.`}

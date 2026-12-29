@@ -23,8 +23,8 @@ export function ChoiceChips<Value extends string | number | boolean | null>({
 	disabled = false,
 }: {
 	legend: string;
-	/** Keeps the legend for screen readers only. */
-	hideLegend?: boolean;
+	/** Keeps the legend for screen readers only; "phone": where something else says it. */
+	hideLegend?: boolean | "phone";
 	choices: readonly Choice<Value>[];
 	/** Absent when each button does something instead of choosing. */
 	isOn?: (value: Value) => boolean;
@@ -34,7 +34,13 @@ export function ChoiceChips<Value extends string | number | boolean | null>({
 }) {
 	return (
 		<fieldset className="min-w-0" aria-disabled={disabled}>
-			<legend className={hideLegend ? "sr-only" : "mb-2 text-sm font-medium"}>
+			<legend
+				className={
+					hideLegend === true
+						? "sr-only"
+						: `mb-2 text-sm font-medium ${hideLegend === "phone" ? "max-md:sr-only" : ""}`
+				}
+			>
 				{legend}
 			</legend>
 			<div className="flex flex-wrap gap-2">
@@ -46,7 +52,7 @@ export function ChoiceChips<Value extends string | number | boolean | null>({
 						aria-disabled={disabled}
 						onClick={() => (disabled ? undefined : onPick(value))}
 						className={cn(
-							"inline-flex min-h-11 items-center gap-2 rounded-full border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:min-h-9",
+							"inline-flex min-h-11 items-center gap-2 rounded-full border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground lg:pointer-fine:min-h-9",
 							color && "px-3",
 						)}
 					>

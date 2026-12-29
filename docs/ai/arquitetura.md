@@ -163,6 +163,10 @@ nunca o `sonner` direto (ver "Avisos"). Desde a fase 4:
 | `ForecastSummary` | imposto, comissão, repasse e lucro previstos |
 | `SettlementBadge` | selo Em aberto / Parcial / Pago |
 | `ConfirmDialog`, `NoticeDialog` | confirmação, com `destructive` (cor de perigo) no que exclui, remove ou descarta e a descrição dizendo o quê; aviso de que algo não pode ser feito |
+| `CancelLink` (`cancel-link.tsx`) | "Cancelar" de formulário com página própria: volta à tela anterior quando ela é o destino, ou a põe no lugar do formulário; o "voltar" não o reabre. A mesma regra do `BackLink`, em `use-back-to.ts` |
+| `HealthAlerts` (`health-alerts.tsx`) | faixa de alertas do paciente; nunca esconde um, corta os longos com "ver ficha" |
+| `MoreText` (`more-text.tsx`), `useIsCut` (`use-is-cut.ts`) | texto longo em 3 ou 8 linhas com "Ver mais" só quando não coube; inteiro no papel |
+| `lib/written.ts` | CPF, celular, CEP e e-mail como se escrevem, para o `check` do `CheckedInput` |
 | `BackLink`, `ClinicNotFound` | link de voltar e "não encontrado" dentro do layout (`notFoundComponent: ClinicNotFound`, direto) |
 
 Desde as fases 5 a 7:
@@ -197,7 +201,7 @@ Desde a fase 9.2a (ver "Comportamento comum das telas"):
 |---|---|
 | `MonthSelect` (`month-select.tsx`) | escolha de mês em duas listas (mês em português, ano), com faixa (`range`), vazio opcional e `name` para formulários; use no lugar de `<input type="month">` |
 | `monthsAround`, `monthChoices`, `yearChoices`, `withYear`, `withMonthNumber`, `clampMonth` (`month-search.ts`) | a conta do `MonthSelect`, por texto, sem `Date` |
-| `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular; dê um `aria-label` |
+| `ScrollTabsList` (`scroll-tabs.tsx`) | linha de abas que rola de lado com esmaecido e seta; 44 px no celular e em toda tela de toque; dê um `aria-label` |
 | `LimitedInput`, `LimitedTextarea` (`limited-field.tsx`), `charCount` | campo com limite de caracteres (`TEXT_LIMITS` de `core/domain/text.ts`), contador perto do limite, sem `maxLength` |
 | `useAppStarted`, `HOLD_INPUT_SCRIPT` (`lib/app-ready.ts`) | o `<body>` ocupado até o app assumir a página; teclas e envio segurados; barra de recarregar |
 | `useRefusal`, `FormRefusal`, `FieldErrorsProvider`, `FormInput` | erros de um formulário, por campo e do todo (ver "Erros de formulário") |
@@ -882,14 +886,19 @@ medidos para mouse (36 px, texto de 14 px). Uma folha sem camada, pelos `data-sl
 dá: texto de 16 px em campos e selects (abaixo disso o iOS dá zoom ao focar), 44 px
 de altura mínima em campos, selects e botões (e de largura nos botões de ícone), e
 uma área de toque invisível maior nos interruptores (`::after`). Só mínimos: uma
-tela ainda pode aumentar um controle. No computador com mouse nada muda. O X do
+tela ainda pode aumentar um controle. O que não é do shadcn e se toca leva `tap-height`
+(44 px de altura); o `BackLink` tem a sua classe, que cresce sobre o espaço vazio em volta. O que
+encolhe em tela larga encolhe só com mouse (`lg:pointer-fine:`, `sm:pointer-fine:`). No computador com mouse nada muda. O X do
 `FormDialog` (nosso, não do shadcn) tem 44 px abaixo de `sm`.
 
 **Avisos (toasts).** Um `Toaster` no layout da clínica, embaixo à direita, com o
 deslocamento em `--toast-bottom` (`styles.css`): acima da barra inferior e da área
 segura abaixo de `xl`, 1,5 rem a partir de `xl`. A mesma distância é o
 `scroll-padding-bottom` da página enquanto há barra inferior: o que recebe o foco pelo
-teclado para acima dela, não atrás. O aviso de sucesso vem depois do
+teclado para acima dela, não atrás. Uma barra a mais presa embaixo (`.mark-bar`, o "Registrar
+marcação" do odontograma no celular, com o resumo da marcação) aumenta a mesma variável, contando a
+barra mais alta no fim da página, para o aviso nunca cair sobre o botão, e só prende com 30 rem de
+altura ou mais, para não tomar o lugar dos campos com o teclado aberto. O aviso de sucesso vem depois do
 `await router.invalidate()` (`useSaved` e os demais): quando aparece, a tela já
 mostra o dado novo.
 
@@ -916,7 +925,7 @@ estão em `lib/filter-moves.ts`, sem React:
   nunca se resolve nesse caso, e a tela ficaria ocupada.
 
 `lib/app-trail.ts` acompanha os endereços por que a aba passou (só na memória): o
-`BackLink` e o `useLeaveSaved` (sair de um formulário salvo) o consultam para voltar à
+`BackLink`, o `CancelLink` e o `useLeaveSaved` (sair de um formulário salvo) o consultam para voltar à
 tela anterior quando ela é o destino, em vez de empilhar outra.
 
 `lib/entry-memory.ts` guarda, por entrada do histórico (as 50 últimas), o que não pode ir

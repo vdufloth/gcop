@@ -1,4 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { ChoiceChips } from "../../../../components/choice-chips.tsx";
 import { MouthChart } from "../../../../components/odontogram/mouth-chart.tsx";
@@ -124,6 +125,9 @@ function shownTooth(picked: Tooth | null, order: readonly Tooth[]): Tooth {
 	);
 }
 
+const FILLINGS = "odontogram-fillings";
+const FILL_ALL = "Preencher a boca toda";
+
 /** Shortcuts to tell the whole mouth at once; each tooth is adjusted afterwards. */
 function WholeMouth({
 	blank,
@@ -158,8 +162,13 @@ function WholeMouth({
 		);
 		if (!saved) return;
 		attempt.current = null;
+		setIsOpen(false);
 		onFilled();
 	}
+
+	/** Phone: once the mouth is filled, the shortcuts make room for the chart. */
+	const [isOpen, setIsOpen] = useState(false);
+	const isFolded = !blank && !isOpen;
 
 	const cannotUndo = saving.pending || undoable === null;
 	async function undo() {
@@ -174,16 +183,35 @@ function WholeMouth({
 
 	return (
 		<Band>
-			<ChoiceChips
-				legend={blank ? "Comece pelo que há na boca hoje" : "Preencher a boca toda"}
-				choices={fillings(patient.birthDate, today)}
-				onPick={fill}
-				disabled={saving.pending}
-			/>
-			<p className="text-sm text-muted-foreground">
-				É um ponto de partida: depois, ajuste os dentes que forem diferentes. O que você
-				já marcou dente por dente fica.
-			</p>
+			{blank ? null : (
+				<Button
+					size="sm"
+					variant="outline"
+					className="md:hidden"
+					aria-expanded={isOpen}
+					aria-controls={FILLINGS}
+					onClick={() => setIsOpen(!isOpen)}
+				>
+					{FILL_ALL}
+					<ChevronDown aria-hidden="true" className={isOpen ? "rotate-180" : ""} />
+				</Button>
+			)}
+			<div
+				id={FILLINGS}
+				className={`flex flex-col items-start gap-3 ${isFolded ? "max-md:hidden" : ""}`}
+			>
+				<ChoiceChips
+					legend={blank ? "Comece pelo que há na boca hoje" : FILL_ALL}
+					hideLegend={blank ? false : "phone"}
+					choices={fillings(patient.birthDate, today)}
+					onPick={fill}
+					disabled={saving.pending}
+				/>
+				<p className="text-sm text-muted-foreground">
+					É um ponto de partida: depois, ajuste os dentes que forem diferentes. O que
+					você já marcou dente por dente fica.
+				</p>
+			</div>
 			{hasUndo ? (
 				<Button
 					size="sm"
@@ -201,7 +229,7 @@ function WholeMouth({
 
 function Band({ children }: { children: ReactNode }) {
 	return (
-		<div className="flex flex-col items-start gap-3 rounded-lg bg-muted px-4 py-3">
+		<div className="flex flex-col items-start gap-3 rounded-lg bg-muted px-4 py-3 max-md:flex-row max-md:flex-wrap">
 			{children}
 		</div>
 	);

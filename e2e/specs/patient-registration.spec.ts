@@ -179,7 +179,7 @@ test("a registration takes up to six guardians", async ({ page }, testInfo) => {
 	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
 	await openRegistration(page);
 	const add = page.getByRole("button", { name: "Adicionar outro responsável" });
-	const others = guardianBlock(page, "Outro responsável");
+	const others = page.getByRole("group", { name: /^Outro responsável/ });
 	for (let count = 1; count <= 4; count += 1) {
 		await add.click();
 		await expect(others).toHaveCount(count);
@@ -187,7 +187,10 @@ test("a registration takes up to six guardians", async ({ page }, testInfo) => {
 	await expect(add).toHaveCount(0);
 	await expect(page.getByText("São no máximo 6 responsáveis.")).toBeVisible();
 	await expect(others.last().getByLabel("Parentesco")).toBeFocused();
-	await others.last().getByRole("button", { name: "Remover" }).click();
+	// Told apart by number; with nothing typed, one goes without a question.
+	await expect(guardianBlock(page, "Outro responsável 2")).toBeVisible();
+	await page.getByRole("button", { name: "Remover outro responsável 4" }).click();
+	await expect(others).toHaveCount(3);
 	await expect(add).toBeFocused();
 });
 
@@ -202,6 +205,13 @@ test("removing an added guardian keeps it out of the registration", async ({
 	await fillFields(added, { Nome: "Pessoa Errada" });
 	await added.getByRole("radio", { name: CONTACT }).check();
 	await added.getByRole("button", { name: "Remover" }).click();
+	const question = page.getByRole("dialog");
+	await expect(question).toContainText("Remover outro responsável?");
+	await expect(question).toContainText("Pessoa Errada");
+	await question.getByRole("button", { name: "Cancelar" }).click();
+	await expect(added.getByLabel("Nome")).toHaveValue("Pessoa Errada");
+	await added.getByRole("button", { name: "Remover" }).click();
+	await question.getByRole("button", { name: "Remover" }).click();
 	await expect(added).toHaveCount(0);
 	await expect(
 		page.getByRole("button", { name: "Adicionar outro responsável" }),
@@ -271,6 +281,70 @@ test("leaving with something typed asks first", async ({ page }, testInfo) => {
 	await page.getByRole("link", { name: "Cancelar" }).click();
 	await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 	await expect(figureOf(page, "Endereço")).toHaveCount(0);
+	// "Cancelar" went back: the form is not what "back" opens.
+	await page.goBack();
+	await expect(page.getByRole("heading", { name: "Pacientes" })).toBeVisible();
+});
+
+test("“Cancelar” on a form opened by its address leaves it behind too", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await registerPatient(page, WORKSHOP, { name });
+	const patient = page.url();
+	await page.goto(`/${WORKSHOP}/retornos`);
+	await page.goto(`${patient.split("?")[0]}/editar`);
+	await expect(page.getByRole("heading", { name: "Editar cadastro" })).toBeVisible();
+	await page.getByRole("link", { name: "Cancelar" }).click();
+	await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole("heading", { name: "Retornos", level: 1 })).toBeVisible();
+});
+
+test("everything refused is listed by “Salvar”, saying whose it is @phone", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await openRegistration(page);
+	const birth = page.getByLabel("Data de nascimento");
+	await birth.fill("2030-01-01");
+	await guardianBlock(page, "Mãe").getByLabel("CPF").fill("111");
+	await guardianBlock(page, "Pai").getByLabel("Celular").fill("987");
+	await page.getByRole("button", { name: "Salvar" }).click();
+	await expectRefused(birth, "Use uma data até 15/03/2027.");
+	const left = page.getByRole("region", { name: "Falta corrigir" });
+	await expect(left.getByRole("listitem")).toHaveText([
+		"Paciente, Data de nascimentoUse uma data até 15/03/2027.",
+		"Mãe, CPFCPF inválido.",
+		"Pai, CelularInforme o DDD e o número.",
+	]);
+	await left.getByRole("button", { name: "Mãe, CPF" }).click();
+	const cpf = guardianBlock(page, "Mãe").getByLabel("CPF");
+	await expect(cpf).toBeFocused();
+	await cpf.fill("");
+	await expect(left.getByRole("listitem")).toHaveCount(2);
+	await birth.fill("");
+	await guardianBlock(page, "Pai").getByLabel("Celular").fill("");
+	await expect(left).toHaveCount(0);
+});
+
+test("the contact without a phone number is told of the WhatsApp", async ({
+	page,
+}, testInfo) => {
+	await registerPatient(page, WORKSHOP, { name: ownName(testInfo) });
+	await openRegistration(page);
+	const hint = "Sem celular não há como enviar WhatsApp.";
+	const mother = guardianBlock(page, "Mãe");
+	const father = guardianBlock(page, "Pai");
+	await expect(mother.getByText(hint)).toBeVisible();
+	await expect(father.getByText(hint)).toHaveCount(0);
+	await father.getByRole("radio", { name: CONTACT }).check();
+	await expect(mother.getByText(hint)).toHaveCount(0);
+	await father.getByLabel("Celular").fill("11987654321");
+	await expect(page.getByText(hint)).toHaveCount(0);
+	// A guardian with only a phone number says that the name is missing.
+	await saveRegistration(page);
+	await expect(figureOf(page, "Pai")).toContainText("Sem nome");
 });
 
 test("the registration of no patient answers “Página não encontrada”", async ({

@@ -26,6 +26,7 @@ function formOf(row: Row): HealthForm {
 			cpf: row.respondentCpf,
 		},
 		previousFormId: row.previousFormId,
+		completedAt: row.completedAt,
 		archivedOn: row.archivedOn,
 		version: row.version,
 	};

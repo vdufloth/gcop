@@ -22,7 +22,8 @@ function overflowOf(row: HTMLElement): Overflow {
  * The row of tabs, in one line that scrolls sideways when it does not fit (a
  * phone at 360 px), with a fade and an arrow on the side that has more tabs:
  * the arrow scrolls that way. The chosen tab is brought into view. On a phone
- * the tabs are 44 px tall, to be tapped; wide screens keep shadcn's 36 px.
+ * and on any touch screen the tabs are 44 px tall, to be tapped; wide screens
+ * with a mouse keep shadcn's 36 px.
  *
  * Example: `<Tabs value={tab}><ScrollTabsList aria-label="Situação">…</ScrollTabsList></Tabs>`.
  */
@@ -94,7 +95,7 @@ export function ScrollTabsList({
 				onScroll={measure}
 			>
 				<TabsList
-					className={`h-auto! min-w-full justify-start p-1 sm:h-9! sm:min-w-0 sm:p-[3px] [&>[role=tab]]:min-h-11 [&>[role=tab]]:flex-none [&>[role=tab]]:px-3 sm:[&>[role=tab]]:min-h-0 ${className}`}
+					className={`h-auto! min-w-full justify-start p-1 sm:min-w-0 sm:pointer-fine:h-9! sm:pointer-fine:p-[3px] [&>[role=tab]]:min-h-11 [&>[role=tab]]:flex-none [&>[role=tab]]:px-3 sm:pointer-fine:[&>[role=tab]]:min-h-0 ${className}`}
 					{...props}
 				>
 					{children}

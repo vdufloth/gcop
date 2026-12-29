@@ -18,11 +18,15 @@ function bornOn(birthDate: IsoDate | null, today: IsoDate): string | null {
 }
 
 /** "Rua Exemplo, 100, Bairro Teste, Cidade Teste, CEP 01310-100", with what there is. */
-function addressText(patient: PatientDetail): string | null {
+function addressOf(patient: PatientDetail): ReactNode {
 	const { address, addressNumber, district, city, zipCode } = patient;
-	const zip = zipCode ? `CEP ${formatZipCode(zipCode)}` : null;
+	const place = [address, addressNumber, district, city].filter(Boolean).join(", ");
+	if (!zipCode) return place || null;
 	return (
-		[address, addressNumber, district, city, zip].filter(Boolean).join(", ") || null
+		<>
+			{place ? `${place}, ` : null}
+			<span className="whitespace-nowrap">CEP {formatZipCode(zipCode)}</span>
+		</>
 	);
 }
 
@@ -39,7 +43,7 @@ export function PatientRegistrationView({
 	today: IsoDate;
 }) {
 	const { guardians } = patient;
-	const address = addressText(patient);
+	const address = addressOf(patient);
 	return (
 		<dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
 			<Item label="Data de nascimento">{bornOn(patient.birthDate, today)}</Item>
@@ -68,7 +72,7 @@ function guardianTitle(guardian: GuardianDetails, severalGuardians: boolean): st
 
 function GuardianSummary({ guardian }: { guardian: GuardianDetails }) {
 	const { name, phone, email, cpf, profession, workplace } = guardian;
-	const main = [name, phone ? formatPhone(phone) : null].filter(Boolean);
+	const main = [name ?? "Sem nome", phone ? formatPhone(phone) : null].filter(Boolean);
 	const more = [
 		email,
 		cpf ? `CPF ${formatCpf(cpf)}` : null,

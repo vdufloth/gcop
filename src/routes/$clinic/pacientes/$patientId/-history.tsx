@@ -14,12 +14,8 @@ import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { formatDate, type IsoDate } from "../../../../core/domain/dates.ts";
 import { FOLLOW_UP_STATUS_LABELS } from "../../../../core/domain/follow-up.ts";
 import {
-	CONDITIONS,
 	dailyMarks,
-	isPresence,
-	MARK_KIND_LABELS,
-	markText,
-	type ToothCondition,
+	dayLines,
 	type ToothMark,
 } from "../../../../core/domain/odontogram/marks.ts";
 import {
@@ -32,7 +28,7 @@ import type { AppointmentView } from "../../../../core/use-cases/appointments.ts
 import type { ClinicalNoteView } from "../../../../core/use-cases/clinical-notes.ts";
 import type { FollowUpView } from "../../../../core/use-cases/follow-ups.ts";
 import type { HealthFormSummary } from "../../../../core/use-cases/health-forms.ts";
-import { respondentText } from "./-health-form-labels.ts";
+import { completionText, respondentText } from "./-health-form-labels.ts";
 
 const route = getRouteApi("/$clinic/pacientes/$patientId/");
 
@@ -44,6 +40,8 @@ const FILTERS: { value: HistoryKind | null; label: string }[] = [
 	{ value: "appointment", label: "Atendimentos" },
 	{ value: "followUp", label: "Retornos" },
 ];
+
+const NO_PROCEDURE = "Atendimento sem procedimento";
 
 type PatientData = ReturnType<typeof route.useLoaderData>;
 
@@ -152,14 +150,14 @@ function HistoryRow({
 				title={
 					note.appointment ? (
 						<AppointmentLink clinic={clinic} appointmentId={note.appointment.id}>
-							{note.appointment.procedureName ?? "Atendimento"}
+							{note.appointment.procedureName ?? NO_PROCEDURE}
 						</AppointmentLink>
 					) : (
 						"Sem atendimento registrado"
 					)
 				}
 			>
-				<ClinicalNoteText note={note} actions={notes} />
+				<ClinicalNoteText note={note} actions={notes} isShort />
 			</Row>
 		);
 	}
@@ -202,7 +200,7 @@ function HistoryRow({
 				}
 			>
 				<ul className="flex flex-col gap-0.5">
-					{toothLines(item.teeth.marks).map((line) => (
+					{dayLines(item.teeth.marks).map((line) => (
 						<li key={line} className="wrap-anywhere">
 							{line}
 						</li>
@@ -220,7 +218,7 @@ function HistoryRow({
 				}
 				title={
 					<AppointmentLink clinic={clinic} appointmentId={item.appointment.id}>
-						{item.appointment.procedureName ?? "Atendimento"}
+						{item.appointment.procedureName ?? NO_PROCEDURE}
 					</AppointmentLink>
 				}
 			>
@@ -248,32 +246,10 @@ function HistoryRow({
 	);
 }
 
-/**
- * What was marked in a day: one line for each mark, and the teeth that came or
- * went together, which may be the whole mouth.
- */
-function toothLines(marks: readonly ToothMark[]): string[] {
-	const others = marks
-		.filter((mark) => !isPresence(mark.condition))
-		.map((mark) => {
-			const kind = MARK_KIND_LABELS[mark.kind].toLowerCase();
-			return `Dente ${mark.tooth}: ${markText(mark)}, ${kind}`;
-		});
-	const together = (condition: ToothCondition, label: string) => {
-		const teeth = marks.filter((mark) => mark.condition === condition);
-		const numbers = [...new Set(teeth.map((mark) => mark.tooth))].sort((a, b) => a - b);
-		return numbers.length > 0 ? [`${label}: ${numbers.join(", ")}`] : [];
-	};
-	return [
-		...new Set(others),
-		...together("erupted", CONDITIONS.erupted.label),
-		...together("missing", CONDITIONS.missing.label),
-	];
-}
-
 /** "Respondida por Mãe Teste (mãe). 3 respostas mudaram desde 10/03/2026." */
-function formText({ respondent, previous }: HealthFormSummary): string {
-	const answered = `Respondida por ${respondentText(respondent)}.`;
+function formText({ respondent, previous, completion, date }: HealthFormSummary) {
+	const when = completion ? `Concluída ${completionText(completion, date)}. ` : "";
+	const answered = `${when}Respondida por ${respondentText(respondent)}.`;
 	if (!previous) return answered;
 	const count = previous.changes.length + (previous.hasPrivateChange ? 1 : 0);
 	const changed =

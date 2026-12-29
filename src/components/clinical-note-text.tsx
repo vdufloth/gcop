@@ -8,6 +8,7 @@ import {
 	WRITTEN_NAMES,
 	type WrittenKind,
 } from "./clinical-note-dialogs.tsx";
+import { MoreText } from "./more-text.tsx";
 import { Button } from "./ui/button.tsx";
 
 /** "Escrita em 15/03/2027 por Pessoa Teste"; the name goes when the account does. */
@@ -24,14 +25,18 @@ function signature(verb: string, text: WrittenText): string {
  * complements. On the day it was written it can be edited or deleted; from
  * the next day on it only takes complements.
  *
+ * `isShort`: among others, a long text is held to its first lines, with "Ver mais".
+ *
  * Example: `<ClinicalNoteText note={note} actions={useNoteDialogs(clinic)} />`.
  */
 export function ClinicalNoteText({
 	note,
 	actions,
+	isShort = false,
 }: {
 	note: ClinicalNoteView;
 	actions: NoteDialogs;
+	isShort?: boolean;
 }) {
 	return (
 		<div className="flex flex-col gap-3">
@@ -41,6 +46,7 @@ export function ClinicalNoteText({
 				kind="note"
 				date={note.date}
 				actions={actions}
+				isShort={isShort}
 			/>
 			{note.complements.length > 0 ? (
 				<ul className="flex flex-col gap-3">
@@ -52,6 +58,7 @@ export function ClinicalNoteText({
 								kind="complement"
 								date={complement.writtenOn}
 								actions={actions}
+								isShort={isShort}
 							/>
 						</li>
 					))}
@@ -79,6 +86,7 @@ function Written({
 	kind,
 	date,
 	actions,
+	isShort,
 }: {
 	text: WrittenText;
 	verb: string;
@@ -86,11 +94,18 @@ function Written({
 	/** Tells the buttons of one note from those of another, for screen readers. */
 	date: IsoDate;
 	actions: NoteDialogs;
+	isShort: boolean;
 }) {
 	const name = `${WRITTEN_NAMES[kind]} de ${formatDate(date)}`;
 	return (
 		<div className="flex min-w-0 flex-col gap-1">
-			<p className="whitespace-pre-wrap wrap-anywhere">{text.text}</p>
+			{isShort ? (
+				<MoreText lines={8} about={name} className="whitespace-pre-wrap">
+					{text.text}
+				</MoreText>
+			) : (
+				<p className="whitespace-pre-wrap wrap-anywhere">{text.text}</p>
+			)}
 			<p className="text-sm wrap-anywhere text-muted-foreground">
 				{signature(verb, text)}
 			</p>

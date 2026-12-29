@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { EARLIEST_BIRTH_DATE } from "../core/domain/dates.ts";
 import { TEXT_LIMITS } from "../core/domain/text.ts";
+import { writtenPhone } from "../lib/written.ts";
 import { addPatient } from "../server/patients.functions.ts";
+import { CheckedInput } from "./checked-input.tsx";
 import { FormDialog, failureOf, type SubmitOutcome } from "./form-dialog.tsx";
 import { FormField } from "./form-field.tsx";
 import { FormInput } from "./form-input.tsx";
@@ -117,11 +119,13 @@ export function PatientDialog({
 				htmlFor="patient-guardian-phone"
 				hint="Com DDD. Ex.: (11) 98765-4321"
 			>
-				<FormInput
+				<CheckedInput
 					id="patient-guardian-phone"
 					name="guardianPhone"
 					type="tel"
 					inputMode="tel"
+					check={writtenPhone}
+					message="Informe o DDD e o número."
 					autoComplete="off"
 				/>
 			</FormField>

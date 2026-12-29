@@ -125,7 +125,7 @@ test("the history joins notes, forms and appointments, and filters them @phone",
 	await expect(titles).toHaveText([
 		"Ficha de saúde concluída",
 		"Sem atendimento registrado",
-		"Atendimento",
+		"Atendimento sem procedimento",
 	]);
 	const filters = page.getByRole("group", { name: "Mostrar no histórico" });
 	await filters.getByRole("button", { name: "Anotações" }).click();
@@ -223,4 +223,29 @@ test("an appointment still to come has no field for the note", async ({
 	await createAppointment(page, WORKSHOP, ownName(testInfo), fields);
 	await expect(noteOf(page)).toContainText("ainda não aconteceu");
 	await expect(noteOf(page).getByLabel(FIELD)).toHaveCount(0);
+});
+
+test("a long note is short on the history and whole on its appointment @phone", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await newAppointment(page, name);
+	const text = Array.from({ length: 60 }, (_, line) => `Linha ${line + 1}.`).join("\n");
+	await writeOnAppointment(page, text);
+	await expect(noteOf(page).getByRole("button", { name: /^Ver mais/ })).toHaveCount(0);
+	await page.getByRole("link", { name }).click();
+	await openPatientTab(page, "Histórico");
+	const note = history(page).getByText("Linha 60.");
+	const heightOf = async () => (await note.boundingBox())?.height ?? 0;
+	const short = await heightOf();
+	const more = history(page).getByRole("button", { name: /^Ver mais: anotação/ });
+	await more.focus();
+	await page.keyboard.press("Enter");
+	expect(await heightOf()).toBeGreaterThan(short * 2);
+	await expect(history(page).getByRole("button", { name: /^Ver menos/ })).toBeFocused();
+	await page.keyboard.press("Enter");
+	expect(await heightOf()).toBe(short);
+	// The same button, still there and in sight, though the page got much shorter.
+	await expect(more).toBeFocused();
+	await expect(more).toBeInViewport({ ratio: 1 });
 });

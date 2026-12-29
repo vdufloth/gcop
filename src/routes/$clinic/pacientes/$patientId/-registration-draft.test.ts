@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GuardianDetails } from "../../../../core/domain/guardian.ts";
 import {
+	blockTitles,
 	contactBlock,
 	fieldIds,
+	fieldNames,
 	guardianBlocks,
+	isBlockWritten,
 	isContactBlank,
 	registrationOf,
-	writtenCpf,
-	writtenEmail,
-	writtenPhone,
-	writtenZipCode,
 } from "./-registration-draft.ts";
 
 function guardian(details: Partial<GuardianDetails>): GuardianDetails {
@@ -93,19 +92,6 @@ describe("registrationOf", () => {
 	});
 });
 
-describe("what a field is written as", () => {
-	it("formats what is right and answers null for what is not", () => {
-		expect(writtenCpf("52998224725")).toBe("529.982.247-25");
-		expect(writtenCpf("52998224724")).toBeNull();
-		expect(writtenPhone("11987654321")).toBe("(11) 98765-4321");
-		expect(writtenPhone("987")).toBeNull();
-		expect(writtenZipCode("01310100")).toBe("01310-100");
-		expect(writtenZipCode("0131")).toBeNull();
-		expect(writtenEmail("mae@example.com")).toBe("mae@example.com");
-		expect(writtenEmail("mae@")).toBeNull();
-	});
-});
-
 describe("isContactBlank", () => {
 	const filled = guardian({ relationship: "mother" });
 	const blank = guardian({ relationship: "father", name: "  " });
@@ -128,5 +114,41 @@ describe("fieldIds", () => {
 		expect(ids["guardians.1.cpf"]).toBe("guardian-mother-cpf");
 		expect(ids["guardians.3.cpf"]).toBeUndefined();
 		expect(ids.birthDate).toBe("patient-birth-date");
+	});
+});
+
+describe("what the blocks and their fields are called", () => {
+	const aunt = guardian({ relationship: "aunt", name: "Tia Teste" });
+
+	it("numbers the other guardians only when there is more than one", () => {
+		expect(blockTitles(guardianBlocks([aunt]))).toEqual({
+			mother: "Mãe",
+			father: "Pai",
+			registered0: "Outro responsável",
+		});
+		// In the order of the screen: the one without a relationship comes first.
+		expect(blockTitles(guardianBlocks([aunt, guardian({})]))).toEqual({
+			registered1: "Outro responsável 1",
+			mother: "Mãe",
+			father: "Pai",
+			registered0: "Outro responsável 2",
+		});
+	});
+
+	it("says whose each field is, and names every field the server may refuse", () => {
+		const blocks = guardianBlocks([aunt]);
+		const names = fieldNames(blocks);
+		expect(names["guardian-registered0-phone"]).toBe("Outro responsável, Celular");
+		expect(names["patient-birth-date"]).toBe("Paciente, Data de nascimento");
+		expect(Object.keys(names).sort()).toEqual(Object.values(fieldIds(blocks)).sort());
+	});
+
+	it("tells a block with something typed from one with only the relationship", () => {
+		const form = new FormData();
+		form.set("added1.relationship", "aunt");
+		form.set("added1.name", "  ");
+		expect(isBlockWritten(form, "added1")).toBe(false);
+		form.set("added1.email", "tia@");
+		expect(isBlockWritten(form, "added1")).toBe(true);
 	});
 });

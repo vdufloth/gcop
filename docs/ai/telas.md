@@ -303,7 +303,7 @@ aparecem aqui: ficam no número do menu. Notas a emitir ficam em Notas fiscais.
   retornos, um aviso diz de saída que não pode e por quê: "Ele tem 2 recebimentos e
   1 retorno. Exclua-os antes…") e
   "Agendar retorno" (abre o diálogo de retorno com o paciente e o atendimento de
-  origem). Os alertas de saúde do paciente e a seção "Anotação
+  origem); no celular, numa linha só, os três últimos viram ícones com nome para leitor de tela. Os alertas de saúde do paciente e a seção "Anotação
   clínica" (`-clinical-note.tsx`) vêm antes dos valores: campo na própria tela enquanto
   não há anotação; depois, o texto com "Editar"/"Excluir" (no dia) ou "Complementar".
   "Marcar dentes" abre o odontograma do paciente com a data do atendimento.
@@ -418,11 +418,18 @@ abaixo de `xl`); ver "Navegação".
   CEP, celular e e-mail são conferidos ao sair do campo (`CheckedInput`) e de novo ao
   salvar; a mensagem aparece sem mover a página, para o toque em "Salvar" não se perder.
   Se o salvamento é recusado, o foco vai ao campo marcado ou, sem nenhum, à mensagem.
+  Perto de "Salvar", "Falta corrigir" lista cada campo recusado com o dono ("Mãe, CPF"), e
+  o toque leva ao campo (`-refused-fields.tsx`, nomes de `fieldNames`). Com mais de um
+  "Outro responsável", os blocos são numerados; "Remover" fica no fim do bloco e pergunta
+  antes se há algo escrito nele. O contato sem celular é avisado de que não há como enviar
+  WhatsApp.
   Escolher como contato um responsável em branco, havendo outro preenchido, é recusado
-  (`isContactBlank`). Sair com algo digitado pergunta antes.
+  (`isContactBlank`). Sair com algo digitado pergunta antes. O link de voltar traz o nome do
+  paciente.
 - Página do paciente (`/$clinic/pacientes/$patientId`): botão "Editar cadastro", a faixa
   de alertas de saúde (`components/health-alerts.tsx`, da última ficha concluída; sem
-  ficha concluída, não aparece) e cinco abas (`?tab=ficha`, `?tab=odontograma`, `?tab=historico`,
+  ficha concluída, não aparece; todo alerta está sempre à vista, e um longo é cortado em duas
+  linhas com "ver ficha") e cinco abas (`?tab=ficha`, `?tab=odontograma`, `?tab=historico`,
   `?tab=financeiro`):
   - **Resumo:** o cadastro (nascimento com a idade, responsável e observações sempre; os
     demais campos só quando preenchidos), a situação da ficha de saúde com o próximo
@@ -434,11 +441,17 @@ abaixo de `xl`); ver "Navegação".
   - **Odontograma** (`-odontogram.tsx`, desenho em `components/odontogram/`): as duas
     arcadas com os dentes, visões "Boca hoje", "Decíduos" e "Permanentes", atalhos para a
     boca toda e o painel do dente (o que há na posição, vistas de frente e de cima, nova
-    marcação e evolução). "Desfazer" vale para o último preenchimento da boca, no mesmo
+    marcação e evolução). O tratamento de canal tem um sinal no meio da coroa, por cima do
+    que mais houver: ponto cheio (tratado) ou anel vazio (planejado), com legenda. No
+    celular, "Registrar marcação" fica preso acima da barra inferior e diz tudo o que será
+    gravado (dente, condição, faces, tipo e a data que não é hoje), sem cortar nada, e
+    "Preencher a boca toda" fica recolhido depois da primeira vez. Data diferente de hoje é
+    destacada, com "Usar hoje". "Desfazer" vale para o último preenchimento da boca, no mesmo
     dia e enquanto nada mudou depois; "Ver a evolução do N" abre o dente que já saiu da
     boca. `?dia=` é a data inicial das marcações, vinda do atendimento;
   - **Histórico** (`-history.tsx`): linha do tempo com anotações, fichas, atendimentos e
-    retornos encerrados, filtro por tipo e "Nova anotação" (visita sem atendimento);
+    retornos encerrados, filtro por tipo e "Nova anotação" (visita sem atendimento). Dentes:
+    uma linha por dente. Anotação com mais de 8 linhas tem "Ver mais" (no atendimento, inteira);
   - **Financeiro:** todos os atendimentos e todos os retornos.
   "Desativar"/"Reativar"
   (sem retornos em aberto, desativa na hora; com retornos em aberto, pede
@@ -456,9 +469,11 @@ abaixo de `xl`); ver "Navegação".
   reconhece a própria gravação em vez de acusar conflito; mudança feita em outra tela
   pede "Recarregar", com aviso do que se perde. Data ou CPF pela metade não impede de
   salvar o resto. "Conferida, próxima seção" marca a seção; a
-  última etapa pede quem respondeu, documentos e a data da ficha, e conclui.
+  última etapa pede quem respondeu, documentos e a data da ficha, traz as seções que faltam
+  conferir como botões que levam a elas, e conclui. "Recarregar" volta à seção em que se
+  estava (guardada só na memória da página).
 - Ver e imprimir a ficha (`/fichas/$formId`, `-sheet.tsx` e `-print-style.tsx`): só
-  leitura; "Imprimir / salvar PDF" manda ao papel a própria tela, com logo, nome e cor
+  leitura, com a hora da conclusão e nome, parentesco, RG e CPF de quem respondeu; "Imprimir / salvar PDF" manda ao papel a própria tela, com logo, nome e cor
   da clínica, alertas no topo e o espaço da assinatura no fim. O título (nome do PDF)
   não diz de quem é a ficha.
 

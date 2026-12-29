@@ -8,6 +8,7 @@ import {
 	surfaceName,
 	type Tooth,
 } from "../../core/domain/odontogram/teeth.ts";
+import { CanalMark } from "./canal-mark.tsx";
 import {
 	crownPaths,
 	crownSize,
@@ -115,8 +116,26 @@ function FrontView({ tooth, state }: { tooth: Tooth; state: ToothState }) {
 					strokeWidth="1.5"
 					strokeLinecap="round"
 				/>
+				{there && state.extraction ? <ExtractionCross path={FRONT_CROSS} /> : null}
 			</g>
 		</svg>
+	);
+}
+
+/** Over the crown of every form (`FRONT_VIEWS`). */
+const FRONT_CROSS = "M 32 98 L 88 150 M 88 98 L 32 150";
+
+/** "Extração indicada": the same X as on the chart; a tap goes through it. */
+function ExtractionCross({ path }: { path: string }) {
+	return (
+		<path
+			d={path}
+			fill="none"
+			stroke="var(--mark-extraction)"
+			strokeWidth="6"
+			strokeLinecap="round"
+			pointerEvents="none"
+		/>
 	);
 }
 
@@ -143,6 +162,7 @@ function TopView({
 	];
 	const crown = crownPaths(tooth, place, (Math.min(width, depth) * scale) / 2);
 	const there = state.presence === "present";
+	const { extraction, rootCanal } = state;
 	return (
 		<svg
 			aria-hidden="true"
@@ -174,6 +194,10 @@ function TopView({
 				strokeLinejoin="round"
 				pointerEvents="none"
 			/>
+			{there && extraction ? <ExtractionCross path={crown.cross} /> : null}
+			{there && rootCanal ? (
+				<CanalMark center={CENTER} radius={8} planned={rootCanal.planned} />
+			) : null}
 			<SurfaceNames
 				tooth={tooth}
 				halfWidth={(width * scale) / 2}

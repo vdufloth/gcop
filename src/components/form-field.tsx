@@ -120,14 +120,18 @@ export function FormField({
 		[htmlFor, errorId, hintId],
 	);
 	return (
-		<div className="flex flex-col gap-2">
+		<div className="group/field flex flex-col gap-2">
 			<Label htmlFor={htmlFor}>{label}</Label>
 			<Field value={field}>{children}</Field>
 			{error && !errorInside ? (
 				<ErrorText id={errorId} live={!refused} text={error} />
 			) : null}
 			{hint ? (
-				<p id={hintId} className="text-xs text-muted-foreground">
+				<p
+					id={hintId}
+					// `CheckedInput` writes its message over the gap: it stands in for the hint.
+					className="text-xs text-muted-foreground group-has-[[data-check-message]]/field:invisible"
+				>
 					{hint}
 				</p>
 			) : null}

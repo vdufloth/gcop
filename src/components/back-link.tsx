@@ -1,8 +1,7 @@
-import { Link, type LinkProps, useRouter } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
-import { stepsBackTo } from "../lib/app-trail.ts";
-import { isPlainClick } from "../lib/plain-click.ts";
+import type { ReactNode } from "react";
+import { useBackTo } from "./use-back-to.ts";
 
 /**
  * "Back to the list" link shown above the title of a detail or form page.
@@ -21,24 +20,15 @@ export function BackLink({
 	accepts?: (search: URLSearchParams) => boolean;
 	children: ReactNode;
 }) {
-	const router = useRouter();
-
-	function goBack(event: MouseEvent) {
-		if (!isPlainClick(event)) return;
-		const steps = stepsBackTo(router.buildLocation(link).pathname, accepts);
-		if (steps === 0) return;
-		event.preventDefault();
-		router.history.go(-steps);
-	}
-
 	return (
 		<Link
 			{...link}
-			onClick={goBack}
-			className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+			onClick={useBackTo(link, accepts)}
+			// `back-link`: a finger's height on touch screens (styles.css).
+			className="back-link mb-3 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
 		>
-			<ArrowLeft aria-hidden="true" className="size-4" />
-			{children}
+			<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+			<span className="min-w-0 wrap-anywhere">{children}</span>
 		</Link>
 	);
 }

@@ -182,6 +182,49 @@ export function markText({ tooth, condition, surfaces }: ToothMark): string {
 	return `${label} (${names.join(", ")})`;
 }
 
+/** Example: `surfacesText(75, ["biting", "mesial"])` → `"oclusal e mesial"`; none → `""`. */
+export function surfacesText(tooth: Tooth, surfaces: readonly Surface[]): string {
+	const names = surfaces.map((surface) => surfaceName(tooth, surface).toLowerCase());
+	const last = names.pop() ?? "";
+	return names.length > 0 ? `${names.join(", ")} e ${last}` : last;
+}
+
+/** Example: `"restauração, oclusal e mesial (feito)"`. */
+function markSummary({ tooth, condition, surfaces, kind }: ToothMark): string {
+	const where = surfaces.length > 0 ? `, ${surfacesText(tooth, surfaces)}` : "";
+	const { label } = CONDITIONS[condition];
+	return `${label.toLowerCase()}${where} (${MARK_KIND_LABELS[kind].toLowerCase()})`;
+}
+
+/**
+ * What was marked in a day, to be read: one line for each tooth, by number, with
+ * its marks in the order they came, and then the teeth that came or went
+ * together, which may be the whole mouth.
+ *
+ * Example: `["Dente 36: tratamento de canal (feito); coroa (feito)", "Na boca: 11, 21"]`.
+ */
+export function dayLines(marks: Marks): string[] {
+	const byTooth = new Map<Tooth, Set<string>>();
+	for (const mark of marks) {
+		if (isPresence(mark.condition)) continue;
+		const ofTooth = byTooth.get(mark.tooth) ?? new Set();
+		byTooth.set(mark.tooth, ofTooth.add(markSummary(mark)));
+	}
+	const together = (condition: ToothCondition) => {
+		const teeth = marks.filter((mark) => mark.condition === condition);
+		const numbers = [...new Set(teeth.map(({ tooth }) => tooth))].sort((a, b) => a - b);
+		if (numbers.length === 0) return [];
+		return [`${CONDITIONS[condition].label}: ${numbers.join(", ")}`];
+	};
+	return [
+		...[...byTooth]
+			.sort(([a], [b]) => a - b)
+			.map(([tooth, texts]) => `Dente ${tooth}: ${[...texts].join("; ")}`),
+		...together("erupted"),
+		...together("missing"),
+	];
+}
+
 /** What counts, by the day it was marked: what the patient's history shows. */
 export function dailyMarks<T extends ToothMark>(
 	marks: readonly T[],

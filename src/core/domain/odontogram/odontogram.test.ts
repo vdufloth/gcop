@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { usualAgeText, usualPresence } from "./eruption.ts";
 import {
 	dailyMarks,
+	dayLines,
 	isBlank,
 	isInMouth,
 	markText,
@@ -46,6 +47,28 @@ describe("teeth", () => {
 		expect(surfaceName(11, "biting")).toBe("Incisal");
 		expect(surfaceName(16, "lingual")).toBe("Palatina");
 		expect(surfaceName(36, "lingual")).toBe("Lingual");
+	});
+});
+
+describe("the marks of a day", () => {
+	it("are one line for each tooth, in the order they came, and the teeth that came", () => {
+		expect(
+			dayLines([
+				mark(75, { condition: "caries", surfaces: ["biting", "mesial", "distal"] }),
+				mark(36, { condition: "root_canal", kind: "done" }),
+				mark(21),
+				mark(11),
+				mark(36, { condition: "crown", kind: "planned" }),
+				mark(36, { condition: "root_canal", kind: "done" }),
+				mark(75, { condition: "sealant", kind: "done", surfaces: ["buccal"] }),
+				missing(51),
+			]),
+		).toEqual([
+			"Dente 36: tratamento de canal (feito); coroa (planejado)",
+			"Dente 75: cárie, oclusal, mesial e distal (encontrado); selante, vestibular (feito)",
+			"Na boca: 11, 21",
+			"Ausente ou esfoliado: 51",
+		]);
 	});
 });
 

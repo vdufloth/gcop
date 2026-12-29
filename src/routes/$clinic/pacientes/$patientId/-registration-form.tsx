@@ -1,7 +1,9 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { CancelLink } from "../../../../components/cancel-link.tsx";
 import { CheckedInput } from "../../../../components/checked-input.tsx";
+import { ConfirmDialog } from "../../../../components/confirm-dialog.tsx";
 import { failureOf } from "../../../../components/form-dialog.tsx";
 import { FieldErrorsProvider, FormField } from "../../../../components/form-field.tsx";
 import { FormInput } from "../../../../components/form-input.tsx";
@@ -21,6 +23,7 @@ import { useDirtyGuard } from "../../../../components/use-dirty-guard.ts";
 import { useLeaveSaved } from "../../../../components/use-leave-form.ts";
 import { SAVE_FAILED } from "../../../../components/use-one-tap.ts";
 import { useRefusal } from "../../../../components/use-refusal.ts";
+import { FOCUS_FIRST, FOCUS_HOME } from "../../../../components/use-return-focus.ts";
 import { restartScreen } from "../../../../components/use-screen-focus.ts";
 import { formatCpf } from "../../../../core/domain/cpf.ts";
 import { EARLIEST_BIRTH_DATE } from "../../../../core/domain/dates.ts";
@@ -30,18 +33,21 @@ import { formatZipCode } from "../../../../core/domain/zip-code.ts";
 import type { PatientDetail } from "../../../../core/use-cases/patients.ts";
 import { failureText } from "../../../../lib/session-gate.ts";
 import { toast } from "../../../../lib/toasts.ts";
+import { writtenCpf, writtenZipCode } from "../../../../lib/written.ts";
 import { savePatient } from "../../../../server/patients.functions.ts";
 import { GuardianFields } from "./-guardian-fields.tsx";
+import { RefusedFields } from "./-refused-fields.tsx";
 import {
+	blockTitles,
 	contactBlock,
 	fieldIds,
+	fieldNames,
 	type GuardianBlock,
 	guardianBlocks,
+	isBlockWritten,
 	isContactBlank,
 	registrationOf,
 	SEX_LABELS,
-	writtenCpf,
-	writtenZipCode,
 } from "./-registration-draft.ts";
 
 const SEX_OPTIONS = Object.entries(SEX_LABELS).map(([value, label]) => ({
@@ -69,6 +75,10 @@ export function RegistrationForm({
 	const [blocks, setBlocks] = useState(() => guardianBlocks(patient.guardians));
 	const [contactKey, setContactKey] = useState(() => contactBlock(blocks));
 	const [duplicates, setDuplicates] = useState<PatientIdentity[]>([]);
+	/** The block whose removal is asked about; it stays while the question goes away. */
+	const [removing, setRemoving] = useState({ key: "", title: "", name: "" });
+	const [asking, setAsking] = useState(false);
+	const titles = blockTitles(blocks);
 	const [dirty, setDirty] = useState(false);
 	const [pending, setPending] = useState(false);
 	/** Set synchronously: two taps in the same tick must not save twice. */
@@ -106,6 +116,17 @@ export function RegistrationForm({
 			contactPicked.current = false;
 		}
 		setDirty(true);
+	}
+
+	/** Removes a blank block at once; one with something typed asks first. */
+	function askToRemove(key: string) {
+		const form = formRef.current ? new FormData(formRef.current) : new FormData();
+		if (isBlockWritten(form, key)) {
+			const name = String(form.get(`${key}.name`) ?? "").trim();
+			setRemoving({ key, title: (titles[key] ?? "").toLowerCase(), name });
+			return setAsking(true);
+		}
+		removeGuardian(key);
 		// The button pressed is gone with its block; "Adicionar" may be back only now.
 		requestAnimationFrame(() => addButton.current?.focus());
 	}
@@ -167,11 +188,13 @@ export function RegistrationForm({
 	}
 
 	const saveLabel = duplicates.length > 0 ? "Salvar mesmo assim" : "Salvar";
-	return (
+	const form = (
 		<form
 			ref={formRef}
 			method="post"
 			noValidate
+			// Once a block was removed, the focus goes to "Adicionar".
+			{...FOCUS_HOME}
 			className="flex flex-col gap-6"
 			onSubmit={onSubmit}
 			onChange={(event) => {
@@ -185,18 +208,20 @@ export function RegistrationForm({
 					<GuardianFields
 						key={block.key}
 						block={block}
+						title={titles[block.key] ?? ""}
 						contact={block.key === contactKey}
 						onContact={() => {
 							contactPicked.current = true;
 							setContactKey(block.key);
 						}}
-						onRemove={() => removeGuardian(block.key)}
+						onRemove={() => askToRemove(block.key)}
 					/>
 				))}
 				{blocks.length < MAX_GUARDIANS ? (
 					<div className="flex flex-wrap items-center gap-3">
 						<Button
 							ref={addButton}
+							{...FOCUS_FIRST}
 							type="button"
 							variant="outline"
 							size="sm"
@@ -227,6 +252,7 @@ export function RegistrationForm({
 					<HomonymWarning clinic={clinic} homonyms={duplicates} saveLabel="Salvar" />
 				</div>
 			) : null}
+			<RefusedFields errors={refusal.fieldErrors.errors} names={fieldNames(blocks)} />
 			<FormRefusal
 				refusal={refusal}
 				pending={pending}
@@ -235,9 +261,7 @@ export function RegistrationForm({
 				conflictNote="O que você digitou aqui será perdido."
 			/>
 			<div className="flex justify-end gap-2 border-t pt-4">
-				<Button variant="outline" disabled={pending} asChild>
-					<Link {...page}>Cancelar</Link>
-				</Button>
+				<CancelLink {...page} disabled={pending} />
 				{/* Not `disabled`: the focus would go to the page while it saves. */}
 				<Button
 					type="submit"
@@ -248,6 +272,24 @@ export function RegistrationForm({
 				</Button>
 			</div>
 		</form>
+	);
+	return (
+		<>
+			{form}
+			{/* Beside the form, not in it: what it submits would submit the form too. */}
+			<ConfirmDialog
+				open={asking}
+				onOpenChange={setAsking}
+				title={`Remover ${removing.title}?`}
+				destructive
+				description={`${removing.name ? `${removing.name}: o` : "O"} que está escrito neste bloco será descartado. O cadastro só muda quando você salvar.`}
+				confirmLabel="Remover"
+				onConfirm={async () => {
+					removeGuardian(removing.key);
+					return "done";
+				}}
+			/>
+		</>
 	);
 }
 
@@ -272,8 +314,8 @@ function PersonalFields({
 		</FormField>
 	);
 	return (
-		<div className="grid gap-4 sm:grid-cols-6">
-			<div className="sm:col-span-4">
+		<div className="grid grid-cols-6 gap-4">
+			<div className="col-span-6 sm:col-span-4">
 				<FormField label="Nome" htmlFor="patient-name">
 					<LimitedInput
 						id="patient-name"
@@ -288,7 +330,7 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-2">
+			<div className="col-span-6 sm:col-span-2">
 				<FormField label="Sexo" htmlFor="patient-sex">
 					<OptionSelect
 						id="patient-sex"
@@ -299,7 +341,7 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-2">
+			<div className="col-span-6 sm:col-span-2">
 				<FormField label="Data de nascimento" htmlFor="patient-birth-date">
 					<FormInput
 						id="patient-birth-date"
@@ -311,7 +353,7 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-2">
+			<div className="col-span-6 sm:col-span-2">
 				<FormField label="CPF" htmlFor="patient-cpf">
 					<CheckedInput
 						id="patient-cpf"
@@ -324,7 +366,7 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-2">
+			<div className="col-span-6 sm:col-span-2">
 				<FormField label="CEP" htmlFor="patient-zip-code">
 					<CheckedInput
 						id="patient-zip-code"
@@ -337,8 +379,8 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-4">{text("address", "Endereço")}</div>
-			<div className="sm:col-span-2">
+			<div className="col-span-6 sm:col-span-4">{text("address", "Endereço")}</div>
+			<div className="col-span-2">
 				<FormField label="Número" htmlFor="patient-address-number">
 					<LimitedInput
 						id="patient-address-number"
@@ -349,8 +391,8 @@ function PersonalFields({
 					/>
 				</FormField>
 			</div>
-			<div className="sm:col-span-3">{text("district", "Bairro")}</div>
-			<div className="sm:col-span-3">{text("city", "Cidade")}</div>
+			<div className="col-span-4 sm:col-span-3">{text("district", "Bairro")}</div>
+			<div className="col-span-6 sm:col-span-3">{text("city", "Cidade")}</div>
 		</div>
 	);
 }

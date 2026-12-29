@@ -1,5 +1,5 @@
 import { LimitedTextarea } from "../../../../../../components/limited-field.tsx";
-import { Badge } from "../../../../../../components/ui/badge.tsx";
+import { MoreText } from "../../../../../../components/more-text.tsx";
 import { Label } from "../../../../../../components/ui/label.tsx";
 import {
 	type AnswerChange,
@@ -61,7 +61,9 @@ function QuestionField({
 	change: AnswerChange | undefined;
 	onAnswer: OnAnswer;
 }) {
-	const changed = change ? <ChangedBadge from={change.from} /> : null;
+	const changed = change ? (
+		<ChangedNote from={change.from} label={question.label} />
+	) : null;
 	if (question.kind === "text") {
 		return (
 			<div className="flex flex-col gap-2 py-5">
@@ -134,13 +136,13 @@ function AnswerText({
 	);
 }
 
-function ChangedBadge({ from }: { from: string }) {
+/** What the answer was on the form before. */
+function ChangedNote({ from, label }: { from: string; label: string }) {
 	return (
-		<Badge
-			variant="ghost"
-			className="h-auto max-w-full rounded-md bg-status-partial whitespace-normal wrap-anywhere text-status-partial-foreground"
-		>
-			Mudou · antes: {from}
-		</Badge>
+		<div className="w-fit max-w-full rounded-md bg-status-partial px-2 py-0.5 text-xs font-medium text-status-partial-foreground">
+			<MoreText lines={3} about={`resposta de antes, ${label}`}>
+				{`Mudou · antes: ${from}`}
+			</MoreText>
+		</div>
 	);
 }

@@ -52,8 +52,8 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
       no meio da barra inferior (14a).
 - [ ] Tabelas largas (resumo anual, custos fixos) no celular: cartões por mês ou
       rolagem horizontal com primeira coluna fixa.
-- [ ] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
-      e de telefone.
+- [x] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
+      e de telefone. (15.10)
 - [x] Estados vazios, carregando e erro em todas as telas. (15.4)
 
 ## Mobile
@@ -356,58 +356,60 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [ ] Dois responsáveis com o mesmo parentesco (duas "Mãe") são aceitos sem aviso;
       avaliar um aviso que não impeça de salvar.
 - [x] Depois de "Recarregar" num conflito, voltar ao topo e levar o foco ao título. (15.2)
-- [ ] Vários "Outro responsável": numerar as legendas, dar nome próprio a cada
-      "Remover" e pedir confirmação quando o bloco estiver preenchido.
-- [ ] Responsável sem nome (só profissão, por exemplo) aparece na ficha como se a
-      profissão fosse o nome; mostrar "Sem nome" ou pedir o nome.
-- [ ] Contato sem celular: avisar no campo que não há como enviar WhatsApp.
-- [ ] Mensagem de recusa: lista em vez de um parágrafo e dizer de qual responsável é
-      o erro. Data de nascimento no futuro: marcar o campo.
-- [ ] Endereço na ficha: o CEP pode quebrar no meio da linha.
-- [ ] Em 390: "Remover" sozinho numa linha, Número e Bairro em linhas separadas, e
+- [x] Vários "Outro responsável": numerar as legendas, dar nome próprio a cada
+      "Remover" e pedir confirmação quando o bloco estiver preenchido. (15.10)
+- [x] Responsável sem nome (só profissão, por exemplo) aparece na ficha como se a
+      profissão fosse o nome; mostrar "Sem nome" ou pedir o nome. (15.10)
+- [x] Contato sem celular: avisar no campo que não há como enviar WhatsApp. (15.10)
+- [x] Mensagem de recusa: lista em vez de um parágrafo e dizer de qual responsável é
+      o erro. Data de nascimento no futuro: marcar o campo. (15.10)
+- [x] Endereço na ficha: o CEP pode quebrar no meio da linha. (15.10)
+- [x] Em 390: "Remover" sozinho numa linha, Número e Bairro em linhas separadas, e
       campos parcialmente atrás da barra de baixo ao navegar com Tab
-      (`scroll-padding-bottom`).
-- [ ] Legendas dos responsáveis na fonte dos títulos; mostrar de quem é o cadastro no
-      link de voltar, que no celular tem só 20 px de altura (`BackLink`, app todo).
+      (`scroll-padding-bottom`). (15.10)
+- [x] Legendas dos responsáveis na fonte dos títulos; mostrar de quem é o cadastro no
+      link de voltar, que no celular tem só 20 px de altura (`BackLink`, app todo). (15.10)
 - [x] Lista de pacientes: nome de responsável muito longo e sem espaços empurra a
       coluna do telefone para fora do quadro. (15.6; a mesma regra em todas as tabelas)
 
 ## Ficha de saúde (revisão de interface, dez/2026)
 
-- [ ] Faixa de alertas com textos longos ocupa muito no celular: encurtar, com "ver
-      ficha". Doença escrita em "Outra" aparece sem rótulo.
-- [ ] Ficha concluída na tela: mostrar RG e CPF de quem respondeu (hoje só no papel).
-- [ ] Última etapa: nomes das seções que faltam conferir como links; não repetir a lista
-      na mensagem de recusa.
-- [ ] Depois de "Recarregar", voltar à seção em que se estava, não à primeira por
-      conferir.
-- [ ] Fichas da mesma data: mostrar a hora da conclusão para distinguir.
-- [ ] "O que mudou" e "Mudou · antes" com respostas longas: encurtar ou empilhar.
-- [ ] Tablet: lista de seções (40 px), abas e botões pequenos abaixo de 44 px.
+- [x] Faixa de alertas com textos longos ocupa muito no celular: encurtar, com "ver
+      ficha". Doença escrita em "Outra" aparece sem rótulo. (15.10)
+- [x] Ficha concluída na tela: mostrar RG e CPF de quem respondeu (hoje só no papel). (15.10)
+- [x] Última etapa: nomes das seções que faltam conferir como links; não repetir a lista
+      na mensagem de recusa. (15.10)
+- [x] Depois de "Recarregar", voltar à seção em que se estava, não à primeira por
+      conferir. (15.10)
+- [x] Fichas da mesma data: mostrar a hora da conclusão para distinguir. (15.10)
+- [x] "O que mudou" e "Mudou · antes" com respostas longas: encurtar ou empilhar. (15.10)
+- [x] Tablet: lista de seções (40 px), abas e botões pequenos abaixo de 44 px. (15.10)
 
 ## Anotações clínicas e Histórico (revisão de interface, dez/2026)
 
 - [x] Excluir uma linha do Histórico leva o foco e a página para o título; melhor ficar
       no cabeçalho do Histórico ou na linha seguinte. (15.2)
 - [x] Botão que confirma exclusão com cor de perigo (hoje é a cor do tema, em todo o app). (15.2)
-- [ ] Anotações muito longas no Histórico: encurtar, com "ver mais".
-- [ ] Atendimento sem procedimento, com anotação: título "Atendimento" ao lado da etiqueta
-      "Anotação" fica estranho.
-- [ ] Celular com alertas: o campo da anotação começa abaixo da faixa e de duas linhas de
-      botões.
+- [x] Anotações muito longas no Histórico: encurtar, com "ver mais". (15.10)
+- [x] Atendimento sem procedimento, com anotação: título "Atendimento" ao lado da etiqueta
+      "Anotação" fica estranho. (15.10)
+- [x] Celular com alertas: o campo da anotação começa abaixo da faixa e de duas linhas de
+      botões. (15.10)
 - [x] "Editar atendimento" recusado (troca de paciente): o foco cai na página, não na
       mensagem. (15.1)
 - [x] Mensagem de recusa some ao tentar de novo nos diálogos e o rodapé muda de altura. (15.1)
 
 ## Odontograma (revisão de interface, dez/2026)
 
-- [ ] Desenho da boca: letra igual para canal planejado e feito; só a última marcação tem
-      letra (canal sob coroa não aparece no desenho, só no nome do dente e no painel).
-- [ ] "Extração indicada": repetir o X nas vistas do painel do dente.
-- [ ] Celular: da boca até "Registrar marcação" são cerca de 1.000 px de rolagem. Avaliar
-      botão fixo, lista de condições mais compacta ou recolher "Preencher a boca toda".
-- [ ] Data diferente de hoje vai de um dente para o outro: destacar.
-- [ ] Histórico: agrupar as marcações do dia por dente.
+- [x] Desenho da boca: letra igual para canal planejado e feito; só a última marcação tem
+      letra (canal sob coroa não aparece no desenho, só no nome do dente e no painel). (15.10)
+- [x] "Extração indicada": repetir o X nas vistas do painel do dente. (15.10)
+- [x] Celular: da boca até "Registrar marcação" são cerca de 1.000 px de rolagem. Avaliar
+      botão fixo, lista de condições mais compacta ou recolher "Preencher a boca toda". (15.10)
+- [x] Data diferente de hoje vai de um dente para o outro: destacar. (15.10)
+- [x] Histórico: agrupar as marcações do dia por dente. (15.10)
+- [ ] Tabela de erupção (`core/domain/odontogram/eruption.ts`), que só alimenta o atalho
+      "Comum com X anos": esperando a dentista conferir dente por dente. Não mudar antes.
 - [ ] O aviso de "salvo" ainda cobre por 2 s o que está no canto.
 
 ## Outras receitas (revisão de interface, dez/2026)

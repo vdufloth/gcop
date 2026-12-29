@@ -27,8 +27,8 @@ import type { HealthFormDetail } from "../../../../../../core/use-cases/health-f
 import type { FieldErrors } from "../../../../../../lib/field-problems.ts";
 import { failureText } from "../../../../../../lib/session-gate.ts";
 import { toast } from "../../../../../../lib/toasts.ts";
+import { writtenCpf } from "../../../../../../lib/written.ts";
 import { finishHealthForm } from "../../../../../../server/health-forms.functions.ts";
-import { writtenCpf } from "../../-registration-draft.ts";
 import { Conclusion, INVALID_FORM_DATE, isFormDate } from "./-conclusion.tsx";
 import type { DraftFields, SaveState } from "./-draft-saver.ts";
 import { SectionQuestions } from "./-questions.tsx";
@@ -45,6 +45,9 @@ function focusSectionTitle() {
 
 /** The step after the last section. */
 const CONCLUSION = { id: "conclusion", title: "Responsável e conclusão" };
+
+/** Which ones is right above, with the way to each. */
+const SECTIONS_LEFT = "Confira as seções que faltam, listadas acima.";
 
 function changesSince(
 	previous: HealthFormDetail["previous"],
@@ -86,9 +89,15 @@ function sendable(fields: DraftFields, lastSent: DraftFields, today: IsoDate) {
 export function HealthFormEditor({
 	clinic,
 	form,
+	startAt,
+	onStep,
 }: {
 	clinic: string;
 	form: HealthFormDetail;
+	/** The step to open on; without one, the first not gone through yet. */
+	startAt?: string;
+	/** Tells the step the person is on, for the form to open there when reloaded. */
+	onStep: (id: string) => void;
 }) {
 	const router = useRouter();
 	const { today } = useClinicOptions();
@@ -102,6 +111,7 @@ export function HealthFormEditor({
 	});
 	const [stepId, setStepId] = useState(
 		() =>
+			steps.find((step) => step.id === startAt)?.id ??
 			steps.find((step) => !form.reviewedSections.includes(step.id))?.id ??
 			CONCLUSION.id,
 	);
@@ -135,12 +145,15 @@ export function HealthFormEditor({
 			"O que foi digitado aqui e ainda não foi salvo será perdido. Recarregar?";
 		if (saver.isUnsaved() && !window.confirm(loses)) return;
 		saver.abandon();
+		// Also when nobody changed sections: by itself it would open on the first to go through.
+		onStep(stepId);
 		await router.invalidate();
 		focusSectionTitle();
 	}
 
 	function goTo(id: string) {
 		setStepId(id);
+		onStep(id);
 		requestAnimationFrame(() => {
 			heading.current?.focus({ preventScroll: true });
 			heading.current?.scrollIntoView({ block: "start" });
@@ -218,6 +231,7 @@ export function HealthFormEditor({
 							questionnaire={questionnaire}
 							onChange={update}
 							onBack={goBack}
+							onSection={goTo}
 							flush={saver.flush}
 						/>
 					)}
@@ -262,7 +276,7 @@ function StepList({
 								type="button"
 								aria-current={step.id === current ? "step" : undefined}
 								onClick={() => onStep(step.id)}
-								className="flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=step]:bg-secondary aria-[current=step]:text-secondary-foreground"
+								className="tap-height flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=step]:bg-secondary aria-[current=step]:text-secondary-foreground"
 							>
 								{reviewed.includes(step.id) ? (
 									<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-status-paid text-status-paid-foreground">
@@ -349,6 +363,7 @@ function ConclusionStep({
 	questionnaire,
 	onChange,
 	onBack,
+	onSection,
 	flush,
 }: {
 	clinic: string;
@@ -358,6 +373,7 @@ function ConclusionStep({
 	questionnaire: Questionnaire;
 	onChange: (changes: Partial<DraftFields>) => void;
 	onBack: () => void;
+	onSection: (id: string) => void;
 	flush: () => Promise<number | null>;
 }) {
 	const navigate = useNavigate();
@@ -391,6 +407,7 @@ function ConclusionStep({
 
 	async function onComplete() {
 		if (pending || refusal.refuseInvalid(conclusionProblems(fields, today))) return;
+		if (toReview.length > 0) return refusal.refuse({ error: SECTIONS_LEFT });
 		setPending(true);
 		try {
 			const problem = await complete();
@@ -413,7 +430,8 @@ function ConclusionStep({
 						date={fields.date}
 						today={today}
 						respondent={fields.respondent}
-						toReview={toReview.map((section) => section.title)}
+						toReview={toReview}
+						onSection={onSection}
 						unansweredCount={
 							unanswered(questionsOf(questionnaire), fields.answers).length
 						}

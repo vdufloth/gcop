@@ -1,6 +1,14 @@
+import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import { formatDate } from "../core/domain/dates.ts";
 import type { HealthWarnings } from "../core/use-cases/health-forms.ts";
+import { useIsCut } from "./use-is-cut.ts";
+
+/** Whose the alerts are, for the way to the form that says so. */
+interface AlertsOf {
+	clinic: string;
+	patientId: string;
+}
 
 /**
  * What the patient's latest completed health form warns about, on top of the
@@ -8,9 +16,15 @@ import type { HealthWarnings } from "../core/use-cases/health-forms.ts";
  * no alert must never read as "no allergy" when nobody answered about it.
  * Without a completed form nothing shows, since nobody asked yet.
  *
- * Example: `<HealthAlerts warnings={health.warnings} />`.
+ * Every alert is always there. A long one is held to two lines, ends in "…" and
+ * has "ver ficha" beside it, which leads to the whole of it; on paper it is whole.
+ *
+ * Example: `<HealthAlerts warnings={health.warnings} clinic={clinic} patientId={id} />`.
  */
-export function HealthAlerts({ warnings }: { warnings: HealthWarnings | null }) {
+export function HealthAlerts({
+	warnings,
+	...of
+}: AlertsOf & { warnings: HealthWarnings | null }) {
 	if (warnings === null) return null;
 	const source = `ficha de ${formatDate(warnings.formDate)}`;
 	const { alerts, unanswered } = warnings;
@@ -41,16 +55,40 @@ export function HealthAlerts({ warnings }: { warnings: HealthWarnings | null }) 
 			</h2>
 			<ul className="contents">
 				{alerts.map((alert) => (
-					<li
-						key={alert}
-						className="max-w-full rounded-full border border-destructive/40 bg-background px-3 py-0.5 text-sm font-medium wrap-anywhere text-destructive"
-					>
-						{alert}
-					</li>
+					<Alert key={alert} text={alert} formId={warnings.formId} {...of} />
 				))}
 			</ul>
 			<span className="text-sm text-muted-foreground">da {source}</span>
 			{missing ? <p className="w-full text-sm wrap-anywhere">{missing}.</p> : null}
 		</section>
+	);
+}
+
+function Alert({
+	text,
+	formId,
+	clinic,
+	patientId,
+}: AlertsOf & { text: string; formId: string }) {
+	const { ref, isCut } = useIsCut<HTMLSpanElement>(text);
+	return (
+		<li className="flex max-w-full items-end gap-3 rounded-md border border-destructive/40 bg-background px-3 py-0.5 text-sm font-medium text-destructive">
+			<span
+				ref={ref}
+				className="line-clamp-2 min-w-0 wrap-anywhere print:line-clamp-none"
+			>
+				{text}
+			</span>
+			{isCut ? (
+				<Link
+					to="/$clinic/pacientes/$patientId/fichas/$formId"
+					params={{ clinic, patientId, formId }}
+					aria-label={`ver ficha, com o alerta inteiro: ${text}`}
+					className="tap-height flex shrink-0 items-end font-semibold underline underline-offset-4 print:hidden"
+				>
+					ver ficha
+				</Link>
+			) : null}
+		</li>
 	);
 }

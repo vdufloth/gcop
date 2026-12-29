@@ -78,8 +78,10 @@ export function healthAlerts(questionnaire: Questionnaire, answers: Answers): st
 	if (anesthesia && !NO_PROBLEM.includes(searchKey(anesthesia))) {
 		alerts.push(`Anestesia: ${anesthesia}`);
 	}
-	for (const { name } of namedOptions(questionnaire, answers, "conditions")) {
-		alerts.push(name);
+	for (const { name, isTyped } of namedOptions(questionnaire, answers, "conditions")) {
+		// What was typed under "Outra" says nothing by itself of what it is.
+		if (!isTyped) alerts.push(name);
+		else if (!alerts.includes(name)) alerts.push(`Doença: ${name}`);
 	}
 	for (const { name } of namedOptions(questionnaire, answers, "special_needs")) {
 		alerts.push(`Necessidade especial: ${name}`);
@@ -93,13 +95,14 @@ function namedOptions(
 	questionnaire: Questionnaire,
 	answers: Answers,
 	questionId: string,
-): { id: string; name: string }[] {
+): { id: string; name: string; isTyped: boolean }[] {
 	const question = questionsOf(questionnaire).find((each) => each.id === questionId);
 	const marked = markedOptions(answers, questionId);
 	return (question?.options ?? [])
 		.filter((option) => marked.includes(option.id) && !option.exclusive)
 		.map(({ id, label }) => {
 			const detail = question?.details.find((each) => each.when === id);
-			return { id, name: (detail && textOf(answers, detail.id)) || label };
+			const typed = detail ? textOf(answers, detail.id) : "";
+			return { id, name: typed || label, isTyped: typed !== "" };
 		});
 }

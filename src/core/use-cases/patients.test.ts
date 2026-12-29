@@ -100,10 +100,16 @@ describe("createPatient and getPatient", () => {
 			{ name: "Paciente Teste", birthDate: "2020-02-30" },
 			{ name: "Paciente Teste", birthDate: "17/05/2020" },
 			{ name: "Paciente Teste", birthDate: nextYear },
-			{ name: "Paciente Teste", guardianPhone: "98765" },
 		]) {
 			await expect(createPatient(app.repos, context, bad)).rejects.toThrow();
 		}
+		// The form checks it too, with words of its own; this is the server's refusal.
+		await expect(
+			createPatient(app.repos, context, {
+				name: "Paciente Teste",
+				guardianPhone: "98765",
+			}),
+		).rejects.toThrow("WhatsApp inválido: informe o DDD e o número.");
 		expect(await namesFor("")).toEqual([]);
 	});
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeCpf } from "../domain/cpf.ts";
-import { formatDate, type IsoDate } from "../domain/dates.ts";
+import { clockIn, formatDate, type IsoDate, todayIn } from "../domain/dates.ts";
 import {
 	GUARDIAN_RELATIONSHIPS,
 	type GuardianRelationship,
@@ -101,6 +101,13 @@ export type SaveHealthFormInput = z.input<typeof saveHealthFormInput>;
 export type CompleteHealthFormInput = z.input<typeof completeHealthFormInput>;
 export type ArchiveHealthFormInput = z.input<typeof archiveHealthFormInput>;
 
+/** When a form was completed, in the clinic's time zone. */
+export interface Completion {
+	date: IsoDate;
+	/** "14:05". */
+	time: string;
+}
+
 /** A form as the patient's list shows it. */
 export interface HealthFormSummary {
 	id: string;
@@ -109,6 +116,8 @@ export interface HealthFormSummary {
 	version: number;
 	archivedOn: IsoDate | null;
 	respondent: Pick<Respondent, "name" | "relationship">;
+	/** Only when another completed form has the same date: it tells them apart. */
+	completion: Completion | null;
 	reviewedCount: number;
 	sectionCount: number;
 	/** The completed form it started from, and what is different from it. */
@@ -122,6 +131,8 @@ export interface HealthFormSummary {
 
 /** What the latest completed form warns about; null while there is none. */
 export interface HealthWarnings {
+	/** The form that says so, to read the whole of it. */
+	formId: string;
 	formDate: IsoDate;
 	alerts: string[];
 	/** What was not answered: without alerts, nothing is known about these. */
@@ -134,7 +145,8 @@ export interface PatientHealth {
 }
 
 /** A form as its own page, the paper and the editor show it. */
-export interface HealthFormDetail extends Omit<HealthForm, "identity"> {
+export interface HealthFormDetail extends Omit<HealthForm, "identity" | "completedAt"> {
+	completion: Completion | null;
 	/** The registration on completion; of a draft, the current one. */
 	identity: FormIdentity;
 	alerts: string[];
@@ -147,7 +159,7 @@ function latestCompleted(forms: readonly HealthForm[]): HealthForm | undefined {
 	return forms.find((form) => form.status === "completed");
 }
 
-function warningsOf(form: HealthForm): Omit<HealthWarnings, "formDate"> {
+function warningsOf(form: HealthForm): Pick<HealthWarnings, "alerts" | "unanswered"> {
 	const { questionnaire, answers } = readable(form);
 	return {
 		alerts: healthAlerts(questionnaire, answers),
@@ -162,7 +174,27 @@ function readable(form: HealthForm) {
 	};
 }
 
-function summaryOf(form: HealthForm, forms: readonly HealthForm[]): HealthFormSummary {
+function completionOf(
+	{ completedAt }: HealthForm,
+	{ clinic: { timeZone } }: ClinicContext,
+): Completion | null {
+	if (completedAt === null) return null;
+	return { date: todayIn(timeZone, completedAt), time: clockIn(timeZone, completedAt) };
+}
+
+/** Whether another completed form has the date of this one. */
+function isDateShared(form: HealthForm, forms: readonly HealthForm[]): boolean {
+	return forms.some(
+		(each) =>
+			each.id !== form.id && each.status === "completed" && each.date === form.date,
+	);
+}
+
+function summaryOf(
+	form: HealthForm,
+	forms: readonly HealthForm[],
+	context: ClinicContext,
+): HealthFormSummary {
 	// A paper of an earlier day may be typed in later: nothing "changed since" then.
 	const previous = forms.find(
 		(each) => each.id === form.previousFormId && each.date <= form.date,
@@ -178,6 +210,7 @@ function summaryOf(form: HealthForm, forms: readonly HealthForm[]): HealthFormSu
 			name: form.respondent.name,
 			relationship: form.respondent.relationship,
 		},
+		completion: isDateShared(form, forms) ? completionOf(form, context) : null,
 		reviewedCount: form.reviewedSections.length,
 		sectionCount: sections.length,
 		previous: previous ? changesSince(previous, form) : null,
@@ -204,7 +237,7 @@ function changesSince(
  * one warns about. A draft never counts for the warnings.
  *
  * Example: `getPatientHealth(repos, context, { patientId })` →
- * `{ forms: [...], warnings: { formDate: "2027-03-01", alerts: ["Asma"], unanswered: [] } }`.
+ * `{ forms: [...], warnings: { formId, formDate: "2027-03-01", alerts: ["Asma"], unanswered: [] } }`.
  */
 export async function getPatientHealth(
 	repos: Repos,
@@ -214,14 +247,15 @@ export async function getPatientHealth(
 	const { patientId } = patientHealthInput.parse(rawInput);
 	const forms = await repos.healthForms.listOf(context.clinic.id, patientId);
 	return {
-		forms: forms.map((form) => summaryOf(form, forms)),
+		forms: forms.map((form) => summaryOf(form, forms, context)),
 		warnings: latestWarnings(forms),
 	};
 }
 
 function latestWarnings(forms: readonly HealthForm[]): HealthWarnings | null {
 	const latest = latestCompleted(forms);
-	return latest ? { formDate: latest.date, ...warningsOf(latest) } : null;
+	if (!latest) return null;
+	return { formId: latest.id, formDate: latest.date, ...warningsOf(latest) };
 }
 
 /** Only what the latest completed form warns about, for the screens of a visit. */
@@ -276,9 +310,11 @@ export async function getHealthForm(
 			: null,
 	]);
 	const warnings = warningsOf(form);
+	const { completedAt: _instant, ...shown } = form;
 	return {
-		...form,
+		...shown,
 		identity,
+		completion: completionOf(form, context),
 		alerts: warnings.alerts,
 		unansweredAlerts: warnings.unanswered,
 		previous: previous && {

@@ -121,11 +121,15 @@ test.describe("list and search", () => {
 			name: ownName(testInfo),
 			guardianPhone: "123",
 		});
+		// Said on leaving the field, as on "Editar cadastro", and again on saving.
+		const phone = dialog.getByLabel("WhatsApp do responsável");
+		await dialog.getByLabel("Nome", { exact: true }).focus();
+		await expect(dialog.getByText("Informe o DDD e o número.")).toBeVisible();
 		await dialog.getByRole("button", { name: "Cadastrar" }).click();
-		await expectRefused(
-			dialog.getByLabel("WhatsApp do responsável"),
-			"WhatsApp inválido: informe o DDD e o número.",
-		);
+		await expectRefused(phone, "Informe o DDD e o número.");
+		await phone.fill("11987654321");
+		await dialog.getByLabel("Nome", { exact: true }).focus();
+		await expect(phone).toHaveValue("(11) 98765-4321");
 		await fillPatient(dialog, { guardianPhone: "" });
 		await dialog.getByRole("button", { name: "Cadastrar" }).click();
 		await expect(page.getByText("Paciente cadastrado.")).toBeVisible();

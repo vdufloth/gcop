@@ -79,7 +79,11 @@ function AppointmentDetail() {
 					<SettlementBadge status={appointment.settlement.status} />
 					{missingInvoiceCents > 0 ? <PendingInvoiceBadge /> : null}
 				</PageHeader>
-				<HealthAlerts warnings={clinical.warnings} />
+				<HealthAlerts
+					warnings={clinical.warnings}
+					clinic={clinic}
+					patientId={appointment.patientId}
+				/>
 				<AppointmentActions
 					clinic={clinic}
 					appointment={appointment}
@@ -324,24 +328,35 @@ function AppointmentActions({
 	onPlanFollowUp: () => void;
 }) {
 	return (
-		<div className="flex flex-wrap gap-2">
-			<Button size="sm" onClick={onReceive}>
+		// One line on a phone, for what comes below to be closer: the first button
+		// keeps its words, the others only their icons.
+		<div className="flex gap-2 sm:flex-wrap">
+			<Button
+				size="sm"
+				onClick={onReceive}
+				className="max-sm:h-auto max-sm:min-w-0 max-sm:flex-1 max-sm:leading-tight max-sm:whitespace-normal"
+			>
 				<Plus aria-hidden="true" />
 				Registrar recebimento
 			</Button>
-			<Button size="sm" variant="outline" asChild>
+			<Button size="sm" variant="outline" className="max-sm:w-11" asChild>
 				<Link
 					to="/$clinic/atendimentos/$appointmentId/editar"
 					params={{ clinic, appointmentId: appointment.id }}
 					preload={false}
 				>
 					<Pencil aria-hidden="true" />
-					Editar
+					<span className="max-sm:sr-only">Editar</span>
 				</Link>
 			</Button>
-			<Button size="sm" variant="outline" onClick={onPlanFollowUp}>
+			<Button
+				size="sm"
+				variant="outline"
+				className="max-sm:w-11"
+				onClick={onPlanFollowUp}
+			>
 				<CalendarPlus aria-hidden="true" />
-				Agendar retorno
+				<span className="max-sm:sr-only">Agendar retorno</span>
 			</Button>
 			<DeleteAppointmentButton
 				clinic={clinic}
@@ -387,9 +402,14 @@ function DeleteAppointmentButton({
 
 	return (
 		<>
-			<Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+			<Button
+				size="sm"
+				variant="outline"
+				className="max-sm:w-11"
+				onClick={() => setOpen(true)}
+			>
 				<Trash2 aria-hidden="true" />
-				Excluir
+				<span className="max-sm:sr-only">Excluir</span>
 			</Button>
 			{blocked ? (
 				<NoticeDialog
