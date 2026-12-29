@@ -15,7 +15,7 @@ import {
 	insert,
 	seedRegistry,
 	stamps,
-	withTransferPayments,
+	withLaterMigrations,
 } from "../../test-support/old-rows.ts";
 import { databaseAt } from "../../test-support/old-schema.ts";
 import { createTestApp } from "../../test-support/test-app.ts";
@@ -132,9 +132,9 @@ describe.each(["0010_appointments", "0012_procedure_default_amount"])(
 			runMigrations(db);
 			const after = everything(db);
 			expect(Object.keys(after)).toEqual(
-				Object.keys(withTransferPayments(before)).sort(),
+				Object.keys(withLaterMigrations(before)).sort(),
 			);
-			for (const [table, rows] of Object.entries(withTransferPayments(before))) {
+			for (const [table, rows] of Object.entries(withLaterMigrations(before))) {
 				// From 0010, the migrations between add empty columns of their own.
 				expect(after[table], table).toHaveLength(rows.length);
 				expect(after[table], table).toMatchObject(rows);

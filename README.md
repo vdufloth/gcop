@@ -260,12 +260,35 @@ docker compose exec gcop node scripts/create-user.ts \
   https, `Strict-Transport-Security`. Os arquivos estáticos saem com
   `X-Content-Type-Options`. O proxy não precisa acrescentar nenhum.
 - Verificação de saúde: `GET /api/health`.
-- **Custos fixos → despesas (fase 11):** ao subir, depois das migrations, os custos fixos
-  de cada clínica viram despesas (uma vez só; meses passados ficam pagos no
-  vencimento). Depois do deploy, confira no servidor que nenhum mês do Resumo mudou:
-  `node scripts/verify-expenses.ts --clinic <slug>` (no container; fora dele,
-  `mise run expenses:verify -- --clinic <slug>`) diz "igual" ou "diferente" por mês,
-  sem valores.
+- **Voltar de versão exige o backup.** As migrations só andam para a frente. A partir da
+  `0014_drop_fixed_costs` (fase 11c), que apaga as tabelas dos custos fixos antigos, uma
+  imagem anterior não sobe com o banco novo (`no such table: fixed_costs`): para voltar,
+  restaure junto o backup do volume feito antes da atualização.
+- **Custos fixos não convertidos:** se alguma clínica tiver custos fixos antigos (de antes
+  da fase 11) sem prova de que viraram despesas, a subida para com "Migração interrompida,
+  nada foi gravado" e só contagens. O banco fica como estava. Para seguir, com um backup
+  feito:
+  1. suba de novo a mesma versão que estava rodando antes: ao subir, ela converte os
+     custos fixos de toda clínica que não tenha **nenhuma** despesa nem recorrência.
+     Confira com `node scripts/verify-expenses.ts --clinic <slug>`, daquela versão, e
+     atualize outra vez. Serve também para quem tinha convertido e excluído todas as
+     despesas: elas voltam, e podem ser excluídas de novo depois da atualização;
+  2. se a clínica já tem despesas e a parada continua, a versão anterior não converte
+     nada: rode o `verify-expenses` dela. Mês "diferente" se compara com Despesas, e o que
+     faltar é lançado ali. Com todos os meses iguais ou explicados, apague os custos
+     fixos antigos daquela clínica com o app parado (no container, com o volume do banco) e
+     atualize:
+
+     ```bash
+     node -e '
+     const db = require("better-sqlite3")(process.env.DATABASE_URL, { fileMustExist: true });
+     const ofClinic = "where clinic_id in (select id from clinics where slug = ?)";
+     db.transaction((slug) => {
+       db.prepare("delete from fixed_cost_overrides " + ofClinic).run(slug);
+       console.log(db.prepare("delete from fixed_costs " + ofClinic).run(slug).changes);
+     })(process.argv[1]);
+     ' minha-clinica
+     ```
 - **Contratos → outras receitas e notas fiscais (fase 13):** a conversão é feita pelas
   migrations, ao subir. Contrato com material, retorno, anotação ou sem valor interrompe
   a migração, sem gravar nada.

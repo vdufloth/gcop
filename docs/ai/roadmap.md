@@ -29,7 +29,7 @@ commit.
 | 10b | Implantação (repositório Ansible do mantenedor): container atrás do Cloudflare Tunnel, deploy contínuo a cada push no `main` com CI verde (um publicador no servidor segue a tag `main`, copia o banco antes, espera ficar saudável e volta sozinho banco e versão em caso de falha), backup diário do banco, importação real de 2026 com paridade conferida | feito |
 | 11a | Despesas no lugar dos custos fixos: plano de contas em 2 níveis (grupo → categoria, padrão em toda clínica), despesa com vencimento e "pago em", recorrência que gera uma despesa por mês ("só este" / "este e os seguintes", encerrar, gerar até), tela Despesas, Configurações → Plano de contas, Resumo lendo despesas pelo vencimento, conversão dos custos fixos ao subir (meses passados pagos no vencimento; mesmo total mês a mês), importação e paridade pela mesma conversão, `expenses:verify` | feito |
 | 11b | Fluxo de caixa (DFC): entradas por forma de pagamento, repasses calculados, despesas por grupo e categoria pelo dia do pagamento, previsão pelo vencimento, saldo e acumulado, imposto calculado como referência, "Por grupo / Geral", um mês por vez no celular; `/custos-fixos` redireciona para cá | feito |
-| 11c | Limpeza: depois de `expenses:verify` dar todos os meses iguais em produção, migration que apaga `fixed_costs` e `fixed_cost_overrides` e remoção da conversão, do domínio, dos casos de uso e dos repositórios de custos fixos | pendente |
+| 11c | Limpeza: a migration `0014_drop_fixed_costs` apaga `fixed_costs` e `fixed_cost_overrides` (com uma trava que para a subida, sem gravar nada, se houver custo fixo não convertido) e saem do código a conversão, `expenses:verify`, o domínio, os casos de uso e o repositório de custos fixos | feito |
 | 12a | Cadastro completo do paciente: sexo, CPF, endereço, mãe, pai e outros responsáveis (`patient_guardians`), um deles o contato; página "Editar cadastro"; cadastro rápido continua curto | feito |
 | 12b | Ficha de saúde: questionário por data, rascunho e conclusão, alertas na página do paciente, impressão para assinar e arquivar (`health_forms`) | feito |
 | 12c | Anotações clínicas por atendimento e histórico do paciente em linha do tempo (`clinical_notes`) | feito |
@@ -65,11 +65,6 @@ e `infra/db/repositories`, `infra/db/schema.ts` e a lista `NAV` de
 caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 ## Depois
-
-- **Guarda da conversão dos custos fixos** (até a 11c): ela roda numa clínica que tem
-  custos fixos e nenhuma despesa nem recorrência; se a clínica excluir todas as
-  despesas antes da 11c, o próximo início converte de novo. A 11c apaga as tabelas
-  antigas e fecha isso.
 
 **Fases futuras** (o dono decidiu em 2026-12-28 deixar para depois, sem data):
 

@@ -308,7 +308,7 @@ describe("getYearlyStatement", () => {
 
 	/*
 	 * TEST_NOW is 15/03/2027: January to March have happened, April on is a
-	 * forecast. The fixed costs of the months ahead must not show up as a loss
+	 * forecast. The expenses of the months ahead must not show up as a loss
 	 * already made.
 	 */
 	it("totals the current year only up to the current month", async () => {
@@ -487,7 +487,7 @@ describe("getMonthStatement", () => {
 		expect(march.summary.receivedCents).toBe(60_000);
 	});
 
-	it("breaks the month down by procedure, payment method, partner and fixed cost", async () => {
+	it("breaks the month down by procedure, payment method, partner and expense", async () => {
 		const procedure = await createProcedure(app.repos, context, { name: "Limpeza" });
 		const pix = await createPaymentMethod(app.repos, context, { name: "Pix" });
 		const first = await seedAppointment(app, context, mine, {

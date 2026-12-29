@@ -4,7 +4,7 @@ import {
 	insert,
 	seedRegistry,
 	stamps,
-	withTransferPayments,
+	withLaterMigrations,
 } from "../../test-support/old-rows.ts";
 import { databaseAt } from "../../test-support/old-schema.ts";
 import { runMigrations } from "./migrate.ts";
@@ -45,7 +45,7 @@ it("adds the day empty to every follow-up and changes nothing else", async () =>
 	runMigrations(db);
 
 	expect(everything(db)).toEqual({
-		...withTransferPayments(before),
+		...withLaterMigrations(before),
 		follow_ups: before.follow_ups?.map((row) => ({ ...row, closed_on: null })),
 	});
 	// The app reads them, in the order they had: the last changed first.

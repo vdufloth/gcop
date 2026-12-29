@@ -88,16 +88,17 @@ export async function listChartOfAccounts(
 
 /**
  * Writes `DEFAULT_CHART` for a clinic that has no group yet; a clinic that has
- * one keeps what it has. Runs inside the caller's transaction.
+ * one keeps what it has. Answers whether it wrote it. Runs inside the caller's
+ * transaction.
  *
  * Example: `await seedDefaultChart(tx, clinic.id)` right after creating the clinic.
  */
 export async function seedDefaultChart(
 	repos: ChartRepos,
 	clinicId: string,
-): Promise<void> {
+): Promise<boolean> {
 	const existing = await repos.chartOfAccounts.listGroups(clinicId);
-	if (existing.length > 0) return;
+	if (existing.length > 0) return false;
 	for (const [index, group] of DEFAULT_CHART.entries()) {
 		const groupId = newId();
 		await repos.chartOfAccounts.insertGroup(clinicId, {
@@ -116,6 +117,7 @@ export async function seedDefaultChart(
 			});
 		}
 	}
+	return true;
 }
 
 async function findGroup(repos: ChartRepos, clinicId: string, id: string) {

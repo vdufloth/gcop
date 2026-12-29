@@ -240,7 +240,7 @@ export function transferOf(
 
 /**
  * Whether a month is still ahead of the clinic's current one: its figures are
- * a forecast (fixed costs already count there), not a result.
+ * a forecast (recurring expenses already count there), not a result.
  *
  * Example: `isForecastMonth("2027-04", "2027-03")` → `true`.
  */

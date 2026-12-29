@@ -81,7 +81,7 @@ function useCounter<Control extends HTMLInputElement | HTMLTextAreaElement>(
 /**
  * An `Input` with a character limit and its counter.
  *
- * Example: `<LimitedInput id="cost-category" name="category" limit={TEXT_LIMITS.category} />`.
+ * Example: `<LimitedInput id="expense-description" name="description" limit={TEXT_LIMITS.name} />`.
  */
 export function LimitedInput({
 	limit,

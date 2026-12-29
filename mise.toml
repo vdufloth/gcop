@@ -56,7 +56,3 @@ run = "pnpm db:seed"
 [tasks."user:create"]
 description = "Create a user and link it to a clinic"
 run = "pnpm user:create"
-
-[tasks."expenses:verify"]
-description = "Phase 11: check that the fixed costs became expenses without changing the Resumo: mise run expenses:verify -- --clinic <slug>"
-run = "pnpm expenses:verify"

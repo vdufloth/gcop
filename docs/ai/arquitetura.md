@@ -54,7 +54,7 @@ paralelo sem editar os mesmos arquivos.
 
 Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
 `patient`, `payer`, `appointment`, `receipt`, `other-revenue`, `follow-up`, `chart-of-accounts`, `expense`,
-`expense-series`, `transfer-payment`, `fixed-cost` (só leitura, até a 11c), mais a porta
+`expense-series`, `transfer-payment`, mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`); `procedure` acrescenta o preço
@@ -105,11 +105,23 @@ encerramento em `closedOnAfter` e a linha da data em `dueLine`),
 `domain/whatsapp.ts` (endereço `wa.me`) e `use-cases/follow-ups.ts`. Despesas (fase
 11): `domain/expense.ts`, `domain/expense-series.ts`, `domain/chart-of-accounts.ts`,
 `use-cases/expenses.ts`, `use-cases/expense-series.ts`, `use-cases/expense-categories.ts`.
-A conversão dos custos fixos antigos (`domain/fixed-cost-conversion.ts`,
-`use-cases/expense-migration.ts`) roda em `scripts/migrate.ts`, ao subir, depois das
-migrations: é uma migração de dados assíncrona pelos casos de uso, numa transação por
-clínica, que não faz nada na segunda vez. `domain/fixed-cost.ts` e
-`use-cases/fixed-costs.ts` ficam só para ela e para `expenses:verify` até a 11c.
+Toda clínica tem um plano de contas: a nova recebe o padrão ao ser criada
+(`clinic-access.ts`) e `scripts/migrate.ts`, ao subir, o dá a quem não tem nenhum grupo
+(`seedDefaultChart`, numa transação por clínica).
+
+**Travas antes das migrations** (`infra/db/migration-guards.ts`, chamadas por
+`runMigrations`): o que uma migration jogaria fora em silêncio interrompe a subida antes de
+qualquer gravação, também a das migrations anteriores na fila, com uma mensagem só de
+contagens; o banco fica igual e a versão anterior continua abrindo.
+
+- `assertContractsCanLeave` (0008): contrato que perderia alguma coisa.
+- `assertFixedCostsConverted` (0014, que apaga `fixed_costs`): clínica com custo fixo de
+  algum valor sem prova de que ele virou despesa. A conversão nunca deixou uma marca no
+  banco, mas fazia a clínica inteira numa transação; então basta **uma** despesa ou
+  recorrência com a descrição de um dos custos fixos da clínica, e nenhum custo (ou valor
+  de mês) gravado depois dela. Renomear ou excluir algumas despesas não atrapalha. Na
+  dúvida, para: quem converteu e depois excluiu tudo parece quem nunca converteu. Custo sem
+  valor em mês nenhum não conta, porque nunca virou despesa. A saída está no README.
 
 **Migração de dados que acontece uma vez só** (`use-cases/past-transfers.ts`): também em
 `scripts/migrate.ts`, depois das migrations, porque precisa dos cálculos do domínio. Numa
@@ -600,7 +612,7 @@ lança. Regras:
 - hoje são transacionais: criar/editar/excluir atendimento, registrar/editar/excluir
   recebimento, criar/editar/ativar cadastros, criar/editar/excluir retorno,
   criar/editar/pagar/excluir despesa, criar/editar/encerrar/estender recorrência (com
-  as despesas dela), o plano de contas, a conversão dos custos fixos, trocar o logo da
+  as despesas dela), o plano de contas, trocar o logo da
   clínica (apaga o anterior e grava o novo) e `grantClinicAccess`. Este grava também a conta de
   login: roda sobre a porta `AccessStore` (`createAccessStore`, `infra/auth/accounts.ts`),
   cuja transação entrega os repositórios e as contas juntos. A senha é lida antes de a
@@ -631,8 +643,8 @@ de `infra/db` muda.
   `(clinic_id, x_id) → pai (clinic_id, id)`. Uma linha não consegue apontar para
   registro de outra clínica, faça a aplicação o que fizer. Tabela nova segue o mesmo
   padrão. As referências são `ON DELETE RESTRICT` (inclusive `receipts.appointment_id` e
-  `follow_ups.appointment_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`);
-  só `fixed_cost_overrides` acompanha a exclusão do custo fixo. `expenses.series_id`
+  `follow_ups.appointment_id`: com chave composta, `SET NULL` apagaria também o `clinic_id`).
+  `expenses.series_id`
   aponta para a recorrência (`RESTRICT`) e `(series_id, series_month)` é único: um mês
   não é gerado duas vezes; um CHECK exige os dois juntos ou nenhum.
 - `clinic_logos` tem o próprio `clinic_id` como chave primária (um logo por clínica) e

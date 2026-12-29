@@ -425,30 +425,17 @@ O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa 
 - Mês depois do atual é previsão, e o total de um ano com meses futuros os inclui (a
   tela diz "com previsão"). Recorrências que faltam: `missingRecurring`, acima.
 
-### Migração dos custos fixos — `core/domain/fixed-cost-conversion.ts`, `core/use-cases/expense-migration.ts`
+### Os custos fixos antigos
 
-Temporária (sai na 11c, com as tabelas `fixed_costs`). Ao subir (`scripts/migrate.ts`),
-cada clínica ganha o plano padrão e, se tem custos fixos e nenhuma despesa, eles viram
-despesas numa transação (`migrateClinicToExpenses`):
-
-- cada mês em que o custo contava (`fixedCostCell` > 0) vira uma despesa de mesmo
-  valor, com **vencimento no último dia do mês**; meses **antes do atual** saem
-  **pagos no vencimento**; do mês atual em diante, a pagar; zero não vira despesa;
-- custo com valor padrão que ainda conta agora ou depois vira **recorrência** (dia 31,
-  do primeiro mês ao último), e as despesas dele ficam ligadas a ela; valor digitado
-  vira a despesa daquele mês com outro valor;
-- categoria de texto vira categoria do plano: a de mesmo nome que já existe num grupo
-  "entra no resultado", ou uma nova no grupo "Custos fixos (migrados)". Nome de uma
-  categoria "só no caixa" (ex.: "Equipamentos") vira "<nome> (custo fixo)": o custo
-  fixo descontava do lucro e continua descontando. Sem categoria, "Outras despesas";
-- custo sem primeiro mês começa no mês mais antigo que os custos da clínica conhecem
-  (um primeiro mês ou um valor digitado), e nunca depois de janeiro do ano atual: a
-  conversão lê o início dos dados, não só do relógio, e rodar em janeiro não apaga o
-  ano anterior.
-
-Resultado: o total de despesas de cada mês no Resumo é **igual** ao dos custos fixos
-antes da migração. `verifyExpenseMigration` (`mise run expenses:verify -- --clinic
-<slug>`) confere mês a mês no banco real e diz só "igual" ou "diferente".
+Até a fase 11 as despesas eram "custos fixos" (valor padrão, período e valores digitados
+por mês). Cada um virou despesas de mesmo valor, com vencimento no último dia do mês
+(pagas no vencimento, nos meses que já tinham passado), e uma recorrência no dia 31 quando
+ainda contava; nenhum mês do Resumo mudou, o que foi conferido em produção. Categoria que
+não existia no plano de contas ficou no grupo "Custos fixos (migrados)", e a que tinha nome
+de categoria "só no caixa" virou "<nome> (custo fixo)": são nomes comuns, que a clínica
+pode mudar. A migration `0014_drop_fixed_costs` apagou as tabelas antigas e a conversão
+saiu do código (fase 11c). Um banco com custos fixos ainda não convertidos não passa dela:
+ver "Travas" em `arquitetura.md`.
 
 ## Início — `core/domain/home.ts`, `core/use-cases/home.ts`
 

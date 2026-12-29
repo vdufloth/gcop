@@ -757,60 +757,6 @@ export const followUps = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
-// Fixed costs
-// ---------------------------------------------------------------------------
-
-export const fixedCosts = sqliteTable(
-	"fixed_costs",
-	{
-		id: text("id").primaryKey(),
-		clinicId: clinicId(),
-		description: text("description").notNull(),
-		category: text("category"),
-		/** Standard monthly amount; null when it varies every month. */
-		defaultCents: integer("default_cents"),
-		/** Months ("YYYY-MM", inclusive) in which the standard amount applies. */
-		activeFrom: text("active_from"),
-		activeUntil: text("active_until"),
-		version: version(),
-		...timestamps,
-	},
-	(table) => [
-		unique("fixed_costs_clinic_id_key").on(table.clinicId, table.id),
-		check(
-			"fixed_costs_default_check",
-			sql`${table.defaultCents} is null or ${table.defaultCents} >= 0`,
-		),
-	],
-);
-
-/** Amount typed for one specific month; wins over the standard amount. */
-export const fixedCostOverrides = sqliteTable(
-	"fixed_cost_overrides",
-	{
-		id: text("id").primaryKey(),
-		clinicId: clinicId(),
-		fixedCostId: text("fixed_cost_id").notNull(),
-		month: text("month").notNull(),
-		amountCents: integer("amount_cents").notNull(),
-		...timestamps,
-	},
-	(table) => [
-		foreignKey({
-			name: "fixed_cost_overrides_cost_fk",
-			columns: [table.clinicId, table.fixedCostId],
-			foreignColumns: [fixedCosts.clinicId, fixedCosts.id],
-		}).onDelete("cascade"),
-		notNegative("fixed_cost_overrides_amount_check", table.amountCents),
-		uniqueIndex("fixed_cost_overrides_cost_month_idx").on(
-			table.fixedCostId,
-			table.month,
-		),
-		index("fixed_cost_overrides_clinic_month_idx").on(table.clinicId, table.month),
-	],
-);
-
-// ---------------------------------------------------------------------------
 // Expenses (saídas): chart of accounts, recurring expenses and the expenses
 // ---------------------------------------------------------------------------
 

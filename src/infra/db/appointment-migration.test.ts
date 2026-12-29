@@ -104,11 +104,14 @@ describe("migration of entries to appointments", () => {
 	});
 
 	it("leaves the old name nowhere but in the names of the checks", () => {
-		const before = db.$client
-			.prepare(
-				"select count(*) as n from sqlite_master where type = 'index' and tbl_name <> 'transfer_payments'",
-			)
-			.get();
+		// Without the tables that later migrations add (0013) and delete (0014).
+		const countIndexes = () =>
+			db.$client
+				.prepare(
+					"select count(*) as n from sqlite_master where type = 'index' and tbl_name not in ('transfer_payments', 'fixed_costs', 'fixed_cost_overrides')",
+				)
+				.get();
+		const before = countIndexes();
 		runMigrations(db);
 		const schema = db.$client
 			.prepare("select name, sql from sqlite_master where sql is not null")
@@ -117,11 +120,7 @@ describe("migration of entries to appointments", () => {
 			/entr(y|ies)/.test(name + sql.replace(/"entries_\w+_check"/g, "")),
 		);
 		expect(old).toEqual([]);
-		const after = db.$client
-			.prepare(
-				"select count(*) as n from sqlite_master where type = 'index' and tbl_name <> 'transfer_payments'",
-			)
-			.get();
+		const after = countIndexes();
 		expect(after).toEqual(before);
 	});
 });

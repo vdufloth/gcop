@@ -181,7 +181,7 @@ export function addYears(date: IsoDate, count: number): IsoDate {
 
 /**
  * The years the app works with. Every bound is derived from these two: the
- * month and year pickers, the yearly screens and the fixed-cost periods.
+ * month and year pickers, the yearly screens and the recurring expenses.
  */
 export const FIRST_YEAR = 2000;
 export const LAST_YEAR = 2099;

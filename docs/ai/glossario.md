@@ -56,7 +56,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Entra no resultado / Só no caixa | `kind` = `result` / `cash_only` | tipo do grupo: se desconta do lucro do Resumo ou só aparece no fluxo de caixa |
 | Fluxo de caixa (DFC) | `getCashFlow` / `CashFlowYear` | entradas, saídas e saldo por mês, pelo dinheiro (pago em), com previsão depois do mês atual |
 | Ainda a pagar | `unpaid` (`expenseCells`) | despesas vencendo até o mês atual sem pagamento e o que falta de repasses pagos a menos: fora do saldo |
-| Custo fixo (até a fase 11) | `fixedCost` (`fixed_costs`) | o modelo antigo, convertido em despesas (`convertFixedCosts`, `migrateClinicToExpenses`); sai na 11c |
+| Custo fixo (até a fase 11) | — | o modelo antigo, convertido em despesas; as tabelas foram apagadas na 11c (`0014_drop_fixed_costs`) |
 | Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | as despesas que vencem nele já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do atendimento |
 | Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de atendimento sem parceiro: sai do lucro e não vai para o relatório de ninguém |
 | Desfazer (retorno) | `useQuickStatus` | grava de volta a situação anterior depois de uma mudança com um toque |

@@ -82,13 +82,5 @@ export function createExpenseRepository(db: Db): ExpenseRepository {
 		async delete(clinicId, expenseId) {
 			await db.delete(expenses).where(byId(clinicId, expenseId));
 		},
-		async hasAny(clinicId) {
-			const [row] = await db
-				.select({ id: expenses.id })
-				.from(expenses)
-				.where(eq(expenses.clinicId, clinicId))
-				.limit(1);
-			return row !== undefined;
-		},
 	};
 }

@@ -99,6 +99,13 @@
       "when": 1798499640243,
       "tag": "0013_transfer_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798517864441,
+      "tag": "0014_drop_fixed_costs",
+      "breakpoints": true
     }
   ]
 }

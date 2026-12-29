@@ -20,8 +20,7 @@
 		"db:seed": "node e2e/server/seed.ts",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node scripts/migrate.ts",
-		"user:create": "node scripts/create-user.ts",
-		"expenses:verify": "node scripts/verify-expenses.ts"
+		"user:create": "node scripts/create-user.ts"
 	},
 	"dependencies": {
 		"better-auth": "^1.7.30",

@@ -124,14 +124,16 @@ export function everything(db: Db): Record<string, Row[]> {
 }
 
 /**
- * What migration 0013 adds to every clinic of an older database, and its new
- * table, for the tests of the migrations before it.
+ * What the last migrations do to any older database, for the tests of the
+ * migrations before them: 0013 adds two columns to every clinic and a table,
+ * 0014 deletes the old fixed costs.
  */
-export function withTransferPayments(
+export function withLaterMigrations(
 	tables: Record<string, Row[]>,
 ): Record<string, Row[]> {
+	const { fixed_costs: _, fixed_cost_overrides: __, ...kept } = tables;
 	return {
-		...tables,
+		...kept,
 		clinics: (tables.clinics ?? []).map((row) => ({
 			...row,
 			transfer_due_day: 10,

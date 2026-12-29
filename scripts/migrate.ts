@@ -3,7 +3,7 @@ import { type IsoDate, todayIn } from "../src/core/domain/dates.ts";
 import { counted } from "../src/core/domain/text.ts";
 import type { Clinic } from "../src/core/ports/index.ts";
 import { DomainError } from "../src/core/use-cases/context.ts";
-import { migrateClinicToExpenses } from "../src/core/use-cases/expense-migration.ts";
+import { seedDefaultChart } from "../src/core/use-cases/expense-categories.ts";
 import { markPastTransfersPaid } from "../src/core/use-cases/past-transfers.ts";
 import { createDb } from "../src/infra/db/client.ts";
 import { runMigrations } from "../src/infra/db/migrate.ts";
@@ -36,18 +36,12 @@ async function stepOf<Done>(
 	}
 }
 
-/** Phase 11: chart of accounts and fixed costs as expenses, once per clinic. */
-async function convertExpenses(clinic: Clinic, today: IsoDate): Promise<void> {
-	const done = await stepOf(clinic, "conversão dos custos fixos", () =>
-		migrateClinicToExpenses(repos, clinic, today),
+/** Every clinic has a chart of accounts: the default one, when it has none. */
+async function ensureChart(clinic: Clinic): Promise<void> {
+	const seeded = await stepOf(clinic, "criação do plano de contas", () =>
+		repos.transaction((tx) => seedDefaultChart(tx, clinic.id)),
 	);
-	if (done.chartSeeded) console.log(`${clinic.slug}: plano de contas padrão criado`);
-	if (done.converted) {
-		const { series, expenses } = done.converted;
-		console.log(
-			`${clinic.slug}: custos fixos convertidos em ${counted(expenses, "despesa", "despesas")} e ${counted(series, "despesa recorrente", "despesas recorrentes")}`,
-		);
-	}
+	if (seeded) console.log(`${clinic.slug}: plano de contas padrão criado`);
 }
 
 /** Phase 15.9: the transfers already due are marked as paid, once per clinic. */
@@ -62,7 +56,6 @@ async function settlePastTransfers(clinic: Clinic, today: IsoDate): Promise<void
 }
 
 for (const clinic of await repos.clinics.listAll()) {
-	const today = todayIn(clinic.timeZone);
-	await convertExpenses(clinic, today);
-	await settlePastTransfers(clinic, today);
+	await ensureChart(clinic);
+	await settlePastTransfers(clinic, todayIn(clinic.timeZone));
 }

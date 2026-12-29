@@ -54,6 +54,4 @@ export interface ExpenseRepository {
 		expectedVersion: number,
 	): Promise<boolean>;
 	delete(clinicId: string, expenseId: string): Promise<void>;
-	/** Whether the clinic has any expense at all. */
-	hasAny(clinicId: string): Promise<boolean>;
 }

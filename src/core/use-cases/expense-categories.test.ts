@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { categoryNamed } from "../../test-support/expense-fixtures.ts";
 import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import { DEFAULT_CHART } from "../domain/chart-of-accounts.ts";
+import { CLINIC_DEFAULTS } from "../domain/clinic.ts";
 import type { ClinicContext } from "./context.ts";
 import {
 	createExpenseCategory,
@@ -23,7 +24,7 @@ beforeEach(async () => {
 
 describe("the chart of accounts", () => {
 	it("starts with the default chart, in its order, once", async () => {
-		await seedDefaultChart(app.repos, context.clinic.id);
+		expect(await seedDefaultChart(app.repos, context.clinic.id)).toBe(false);
 		const { groups } = await listChartOfAccounts(app.repos, context);
 		expect(groups.map((group) => group.name)).toEqual(
 			DEFAULT_CHART.map((group) => group.name),
@@ -77,4 +78,17 @@ describe("the chart of accounts", () => {
 			createExpenseCategory(app.repos, context, { name: "Nova", groupId: tax.id }),
 		).rejects.toThrow("Este grupo está inativo.");
 	});
+});
+
+it("gives the default chart to a clinic older than it, once", async () => {
+	await app.repos.clinics.insert({
+		...CLINIC_DEFAULTS,
+		id: "old",
+		slug: "antiga",
+		name: "Clínica Antiga",
+	});
+	expect(await seedDefaultChart(app.repos, "old")).toBe(true);
+	expect(await seedDefaultChart(app.repos, "old")).toBe(false);
+	const groups = await app.repos.chartOfAccounts.listGroups("old");
+	expect(groups).toHaveLength(DEFAULT_CHART.length);
 });

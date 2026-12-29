@@ -1,5 +1,3 @@
-import { searchKey } from "./text.ts";
-
 /**
  * What a group of expenses means for the monthly result. "result": its
  * expenses come out of the net profit of the Resumo. "cash_only": they are
@@ -16,12 +14,6 @@ export interface DefaultGroup {
 	kind: ExpenseGroupKind;
 	categories: readonly string[];
 }
-
-/** The category every expense without one goes to (the migration, the import). */
-export const OTHER_EXPENSES = "Outras despesas";
-
-/** Where the migration puts the categories of the old fixed costs it cannot place. */
-export const MIGRATED_GROUP = "Custos fixos (migrados)";
 
 /**
  * The chart of accounts every clinic starts with. Generic on purpose: the
@@ -56,7 +48,7 @@ export const DEFAULT_CHART: readonly DefaultGroup[] = [
 			"Sistemas e assinaturas",
 			"Tarifas bancárias e maquininha",
 			"Taxas e anuidades",
-			OTHER_EXPENSES,
+			"Outras despesas",
 		],
 	},
 	{ name: "Marketing", kind: "result", categories: ["Marketing e anúncios"] },
@@ -67,23 +59,6 @@ export const DEFAULT_CHART: readonly DefaultGroup[] = [
 		categories: ["Equipamentos", "Distribuição de lucros"],
 	},
 ];
-
-/**
- * The default category of `name` (case and accents ignored) that counts in
- * the result, or null. A migrated category only reuses those: reusing a
- * "cash_only" one would take it out of the Resumo and change past months.
- *
- * Example: `defaultResultCategory("ALUGUEL E CONDOMINIO")` → `"Aluguel e condomínio"`.
- */
-export function defaultResultCategory(name: string): string | null {
-	const key = searchKey(name);
-	for (const group of DEFAULT_CHART) {
-		if (group.kind !== "result") continue;
-		const found = group.categories.find((category) => searchKey(category) === key);
-		if (found) return found;
-	}
-	return null;
-}
 
 /**
  * The kind of each category, through its group.
