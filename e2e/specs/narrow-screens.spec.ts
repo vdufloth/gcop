@@ -31,7 +31,9 @@ async function everyScreen(page: Page): Promise<string[]> {
 	const patient = await hrefOf(main.getByRole("link", { name: "Ágata Exemplo" }));
 	await page.goto(`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`);
 	const report = await hrefOf(
-		main.getByRole("link", { name: new RegExp(`^${PARTNERS[0].name}`) }),
+		main.getByRole("link", {
+			name: new RegExp(`^Ver relatório de ${PARTNERS[0].name}`),
+		}),
 	);
 	await page.goto(`${HOME}/configuracoes`);
 	const tabs = [`${HOME}/configuracoes`];

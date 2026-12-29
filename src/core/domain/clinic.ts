@@ -6,12 +6,15 @@ export const CLINIC_DEFAULTS: {
 	followUpAlertDays: number;
 	timeZone: string;
 	theme: ClinicTheme;
+	transferDueDay: number;
 } = {
 	/** Tax on invoiced revenue: 6%. */
 	taxRateBps: 600,
 	followUpAlertDays: 15,
 	timeZone: "America/Sao_Paulo",
 	theme: DEFAULT_CLINIC_THEME,
+	/** A partner's transfer falls due on this day of the month after it. */
+	transferDueDay: 10,
 };
 
 export const CLINIC_SLUG_MAX_LENGTH = 80;

@@ -204,6 +204,7 @@ describe("updateAppointment: frozen rates", () => {
 			taxRateBps: 900,
 			followUpAlertDays: 15,
 			theme: "lavanda",
+			transferDueDay: 10,
 		});
 		context = await resolveClinicContext(app.repos, {
 			clinicSlug: "exemplo",

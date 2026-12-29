@@ -25,6 +25,8 @@ import {
 	type PatientKey,
 	TAX_RATE_BPS,
 	TODAY,
+	TRANSFER_DUE_DAY,
+	TRANSFER_PAYMENTS,
 } from "./dataset.ts";
 
 /** A partner's key, or "none" for material of appointments without partner. */
@@ -343,8 +345,13 @@ export interface CashFlowGroupModel {
 export interface CashFlowModel {
 	inflows: number[];
 	byMethod: Record<string, number[]>;
+	/** Transfers with a payment, in the month they were paid. */
+	paidTransfers: number[];
+	/** The others, in the month they are of. */
 	commission: number[];
 	material: number[];
+	/** Material of appointments without a partner, which nobody is paid for. */
+	unassigned: number[];
 	transfers: number[];
 	/** Only the groups with movement, by name. */
 	groups: Record<string, CashFlowGroupModel>;
@@ -352,6 +359,8 @@ export interface CashFlowModel {
 	balance: number[];
 	cumulative: number[];
 	unpaid: number[];
+	/** What December's short payments lack: due in the next year. */
+	missingNextYear: number;
 	/** Open charges, for reference: in no other figure. */
 	receivable: number[];
 	tax: number[];
@@ -372,6 +381,82 @@ function receivableOf(months: string[]): number[] {
 		};
 		return sum(charges.filter(isHere).map((charge) => charge.amount));
 	});
+}
+
+export interface TransferPaid {
+	/** "none": nothing to pay. */
+	status: "none" | "due" | "overdue" | "paid" | "underpaid" | "overpaid";
+	due: string;
+	daysLate: number;
+	paid: { on: string; amount: number } | null;
+	missing: number;
+	excess: number;
+}
+
+/** How a partner's transfer of a month stands today, against its payment. */
+export function transferPaid(partner: PartnerKey, month: string): TransferPaid {
+	const total = monthSummary(month).transfers[partner]?.total ?? 0;
+	const due = dueDateIn(nextMonth(month), TRANSFER_DUE_DAY);
+	const found = TRANSFER_PAYMENTS.find(
+		(each) => each.partner === partner && each.month === month,
+	);
+	const rest = { due, daysLate: 0, paid: null, missing: 0, excess: 0 };
+	if (!found) {
+		if (total === 0) return { ...rest, status: "none" };
+		const daysLate = Math.max(0, -daysFromToday(due));
+		return {
+			...rest,
+			status: daysLate > 0 ? "overdue" : "due",
+			daysLate,
+			missing: total,
+		};
+	}
+	const missing = Math.max(0, total - found.amount);
+	const excess = Math.max(0, found.amount - total);
+	const status = missing > 0 ? "underpaid" : excess > 0 ? "overpaid" : "paid";
+	const paid = { on: found.paid, amount: found.amount };
+	return { ...rest, status, paid, missing, excess };
+}
+
+/** The transfers in the cash flow of these months, and what short payments lack. */
+function transfersInCash(months: string[]) {
+	const zeros = () => months.map(() => 0);
+	const paid = zeros();
+	const missing = zeros();
+	const add = (cells: number[], month: string, amount: number) => {
+		const at = months.indexOf(month);
+		if (at >= 0) cells[at] = (cells[at] ?? 0) + amount;
+	};
+	for (const payment of TRANSFER_PAYMENTS) {
+		add(paid, payment.paid.slice(0, 7), payment.amount);
+		const settled = transferPaid(payment.partner, payment.month);
+		// What was not paid is in no month's balance: it waits where it fell due.
+		add(missing, settled.due.slice(0, 7), settled.missing);
+	}
+	const unpaidOf = (month: string, part: "commission" | "material") =>
+		sum(
+			Object.entries(monthSummary(month).transfers)
+				.filter(
+					([key]) =>
+						key !== "none" &&
+						!TRANSFER_PAYMENTS.some(
+							(each) => each.partner === key && each.month === month,
+						),
+				)
+				.map(([, line]) => line[part]),
+		);
+	return {
+		paid,
+		missing,
+		commission: months.map((month) => unpaidOf(month, "commission")),
+		material: months.map((month) => unpaidOf(month, "material")),
+		unassigned: months.map((month) => monthSummary(month).transfers.none?.total ?? 0),
+		missingNextYear: sum(
+			TRANSFER_PAYMENTS.filter((each) => each.month === months.at(-1)).map(
+				(each) => transferPaid(each.partner, each.month).missing,
+			),
+		),
+	};
 }
 
 /** The cash flow of a year (docs/ai/regras-de-negocio.md, "Fluxo de caixa"). */
@@ -405,9 +490,17 @@ export function cashFlow(year: number): CashFlowModel {
 		group.categories[expense.category] = category;
 		groups[expense.group] = group;
 	}
-	const commission = summaries.map((month) => month.commission);
-	const material = summaries.map((month) => month.material);
-	const transfers = months.map((_, at) => (commission[at] ?? 0) + (material[at] ?? 0));
+	const {
+		paid: paidTransfers,
+		missing,
+		commission,
+		material,
+		unassigned,
+		missingNextYear,
+	} = transfersInCash(months);
+	const transfers = months.map((_, at) =>
+		sum([paidTransfers, commission, material, unassigned].map((row) => row[at] ?? 0)),
+	);
 	const outflows = months.map(
 		(_, at) =>
 			(transfers[at] ?? 0) +
@@ -423,14 +516,17 @@ export function cashFlow(year: number): CashFlowModel {
 	return {
 		inflows,
 		byMethod,
+		paidTransfers,
 		commission,
 		material,
+		unassigned,
 		transfers,
 		groups,
 		outflows,
 		balance,
 		cumulative,
-		unpaid,
+		unpaid: unpaid.map((cents, at) => cents + (missing[at] ?? 0)),
+		missingNextYear,
 		receivable: receivableOf(months),
 		// Due in the month after the invoices: January pays December's.
 		tax: [`${year - 1}-12`, ...months.slice(0, -1)].map(

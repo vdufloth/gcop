@@ -15,8 +15,16 @@ import {
 	type ReportReceipt,
 } from "../domain/partner-report.ts";
 import {
+	missingTotal,
+	type TransferSettlement,
+	transferDueDate,
+	transferSettlement,
+} from "../domain/transfer-payment.ts";
+import {
+	type PartnerTransfer,
 	partnerTransfers,
 	type TransferRow,
+	transferLine,
 	transferRows,
 	transferTotal,
 } from "../domain/transfers.ts";
@@ -25,12 +33,16 @@ import type {
 	Partner,
 	ReceiptListItem,
 	Repositories,
+	TransferPayment,
 } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
 import { readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth, recordId } from "./shared.ts";
 
-type Repos = Pick<Repositories, "partners" | "appointments" | "receipts" | "invoices">;
+type Repos = Pick<
+	Repositories,
+	"partners" | "appointments" | "receipts" | "invoices" | "transferPayments"
+>;
 
 const PARTNER_NOT_FOUND = "Parceiro não encontrado.";
 
@@ -56,8 +68,14 @@ interface LineSubject {
 export type CommissionRow = CommissionLine & LineSubject;
 export type MaterialRow = MaterialLine & LineSubject;
 
+/** Whether and how a partner's transfer of a month was paid. */
+export interface TransferPaidView {
+	payment: Pick<TransferPayment, "id" | "version" | "paidDate" | "amountCents"> | null;
+	settlement: TransferSettlement;
+}
+
 /** What the clinic owes one partner for one month, ready to show and print. */
-export interface PartnerReportView {
+export interface PartnerReportView extends TransferPaidView {
 	month: YearMonth;
 	partner: Pick<Partner, "id" | "name" | "active">;
 	clinicName: string;
@@ -76,15 +94,27 @@ export interface PartnerReportView {
 	totalCents: Cents;
 }
 
+/** A line of the overview; the one without a partner is owed to nobody, so never paid. */
+export interface TransferOverviewRow extends TransferRow {
+	paid: TransferPaidView | null;
+}
+
 /** Every partner's total of a month: the overview above the single reports. */
 export interface PartnerTransfers {
 	month: YearMonth;
+	clinicName: string;
+	/** Today in the clinic's time zone: the date printed on the overview. */
+	generatedOn: IsoDate;
 	/**
-	 * By name (`transferRows`): partners with movement in the month or active,
-	 * then the line without partner when it has an amount. The same rows, to the
-	 * cent, as "Repasse por parceiro" of the month statement.
+	 * By name (`transferRows`): partners with movement in the month, paid for it
+	 * or active, then the line without partner when it has an amount. The same
+	 * figures, to the cent, as "Repasse por parceiro" of the month statement.
 	 */
-	rows: TransferRow[];
+	rows: TransferOverviewRow[];
+	/** When the transfers of the month fall due. */
+	dueDate: IsoDate;
+	/** What is still to pay to the partners, short payments included. */
+	missingCents: Cents;
 	commissionCents: Cents;
 	materialCents: Cents;
 	/** Sum of `rows`: the month's commissions plus material. */
@@ -163,6 +193,27 @@ function sumOf<Line>(lines: Line[], cents: (line: Line) => Cents): Cents {
 	return lines.reduce((total, line) => total + cents(line), 0);
 }
 
+function paidView(
+	context: ClinicContext,
+	owed: { month: YearMonth; totalCents: Cents },
+	found: TransferPayment | null,
+): TransferPaidView {
+	const payment = found && {
+		id: found.id,
+		version: found.version,
+		paidDate: found.paidDate,
+		amountCents: found.amountCents,
+	};
+	const dueDay = context.clinic.transferDueDay;
+	const settlement = transferSettlement({
+		...owed,
+		payment,
+		dueDay,
+		today: context.today,
+	});
+	return { payment, settlement };
+}
+
 /**
  * What one partner is owed for a month (default: the clinic's current month):
  * commission on each receipt of the month that was registered with this
@@ -183,14 +234,19 @@ export async function getPartnerReport(
 	const partner = await repos.partners.findById(clinicId, input.partnerId);
 	if (!partner) throw new DomainError("not_found", PARTNER_NOT_FOUND);
 	const month = input.month ?? currentMonth(context);
-	const records = await monthRecords(repos, clinicId, month);
+	const [records, payment] = await Promise.all([
+		monthRecords(repos, clinicId, month),
+		repos.transferPayments.findOf(clinicId, partner.id, month),
+	]);
+	const lines = reportLines(records, partner.id, input.hidePatientNames);
 	return {
 		month,
 		partner: { id: partner.id, name: partner.name, active: partner.active },
 		clinicName: context.clinic.name,
 		generatedOn: context.today,
 		patientNamesHidden: input.hidePatientNames,
-		...reportLines(records, partner.id, input.hidePatientNames),
+		...lines,
+		...paidView(context, { month, totalCents: lines.totalCents }, payment),
 	};
 }
 
@@ -230,6 +286,22 @@ function reportLines(
 }
 
 /**
+ * The transfers of a month plus a line of zeros for each partner that was paid
+ * for it and has no movement in it any more, who must still be listed.
+ */
+function withPaidPartners(
+	transfers: PartnerTransfer[],
+	payments: readonly TransferPayment[],
+): PartnerTransfer[] {
+	const moved = new Set(transfers.map((row) => row.partnerId));
+	const gone = payments.filter((payment) => !moved.has(payment.partnerId));
+	return [
+		...transfers,
+		...gone.map(({ partnerId }) => transferLine(transfers, partnerId)),
+	];
+}
+
+/**
  * What every partner is owed for a month (default: the clinic's current
  * month), from the same records and the same function as the monthly summary
  * (`partnerTransfers`): each row is that partner's "repasse" there and that
@@ -246,14 +318,25 @@ export async function listPartnerTransfers(
 	const month =
 		listPartnerTransfersInput.parse(rawInput).month ?? currentMonth(context);
 	const clinicId = context.clinic.id;
-	const [partners, records] = await Promise.all([
+	const [partners, records, payments] = await Promise.all([
 		repos.partners.list(clinicId),
 		readPeriodRecords(repos, clinicId, [month]),
+		repos.transferPayments.listOfMonths(clinicId, { from: month, to: month }),
 	]);
-	const rows = transferRows(partners, partnerTransfers({ month, ...records }));
+	const transfers = withPaidPartners(partnerTransfers({ month, ...records }), payments);
+	const rows = transferRows(partners, transfers).map((row): TransferOverviewRow => {
+		if (row.partner === null) return { ...row, paid: null };
+		const found = payments.find((payment) => payment.partnerId === row.partnerId);
+		const owed = { month, totalCents: row.transferCents };
+		return { ...row, paid: paidView(context, owed, found ?? null) };
+	});
 	return {
 		month,
+		clinicName: context.clinic.name,
+		generatedOn: context.today,
 		rows,
+		dueDate: transferDueDate(month, context.clinic.transferDueDay),
+		missingCents: missingTotal(rows.flatMap((row) => row.paid?.settlement ?? [])),
 		commissionCents: sumOf(rows, (row) => row.commissionCents),
 		materialCents: sumOf(rows, (row) => row.materialCents),
 		totalCents: transferTotal(rows),

@@ -4,6 +4,7 @@ import {
 	insert,
 	seedRegistry,
 	stamps,
+	withTransferPayments,
 } from "../../test-support/old-rows.ts";
 import { databaseAt } from "../../test-support/old-schema.ts";
 import { runMigrations } from "./migrate.ts";
@@ -60,7 +61,7 @@ it("adds the price empty to every procedure and changes nothing else", async () 
 	runMigrations(db);
 
 	expect(everything(db)).toEqual({
-		...before,
+		...withTransferPayments(before),
 		procedures: before.procedures?.map((row) => ({
 			...row,
 			default_amount_cents: null,

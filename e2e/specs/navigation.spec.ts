@@ -511,7 +511,7 @@ test.describe("document titles", () => {
 		await page.goto(`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`);
 		await page
 			.getByRole("main")
-			.getByRole("link", { name: new RegExp(`^${partner}`) })
+			.getByRole("link", { name: new RegExp(`^Ver relatório de ${partner}`) })
 			.click();
 		await expect(page).toHaveTitle(`Repasse – ${partner} – ${CURRENT_MONTH}`);
 	});

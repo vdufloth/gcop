@@ -11,6 +11,7 @@ import { useUnsavedInput } from "../../../components/use-dirty-guard.ts";
 import { SAVE_FAILED } from "../../../components/use-one-tap.ts";
 import { useRefusal } from "../../../components/use-refusal.ts";
 import type { ClinicTheme } from "../../../core/domain/clinic-theme.ts";
+import { MAX_DUE_DAY, MIN_DUE_DAY } from "../../../core/domain/expense-series.ts";
 import type { BasisPoints } from "../../../core/domain/money.ts";
 import { TEXT_LIMITS } from "../../../core/domain/text.ts";
 import { failureText } from "../../../lib/session-gate.ts";
@@ -28,6 +29,7 @@ export function ClinicForm({
 		taxRateBps: number;
 		followUpAlertDays: number;
 		theme: ClinicTheme;
+		transferDueDay: number;
 	};
 }) {
 	const router = useRouter();
@@ -40,6 +42,7 @@ export function ClinicForm({
 		name: "clinic-name",
 		taxRateBps: "clinic-tax-rate",
 		followUpAlertDays: "clinic-alert-days",
+		transferDueDay: "clinic-transfer-due-day",
 	};
 
 	/** Set synchronously: two taps in the same tick must not save twice. */
@@ -56,6 +59,7 @@ export function ClinicForm({
 					followUpAlertDays: Number(form.get("followUpAlertDays")),
 					// Checked by the use case against the offered themes.
 					theme: String(form.get("theme") ?? "") as ClinicTheme,
+					transferDueDay: Number(form.get("transferDueDay")),
 				},
 			},
 		});
@@ -137,6 +141,24 @@ export function ClinicForm({
 						defaultValue={settings.followUpAlertDays}
 						required
 						data-missing="Informe um número de 0 a 365."
+					/>
+				</FormField>
+				<FormField
+					label="Dia do vencimento do repasse"
+					htmlFor="clinic-transfer-due-day"
+					hint="Dia do mês seguinte em que o repasse vence: o de março vence em abril. Se o mês for mais curto, vale o último dia."
+				>
+					<FormInput
+						id="clinic-transfer-due-day"
+						name="transferDueDay"
+						type="number"
+						inputMode="numeric"
+						min={MIN_DUE_DAY}
+						max={MAX_DUE_DAY}
+						step={1}
+						defaultValue={settings.transferDueDay}
+						required
+						data-missing="Informe um dia de 1 a 31."
 					/>
 				</FormField>
 			</FieldErrorsProvider>

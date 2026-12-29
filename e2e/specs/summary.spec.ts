@@ -15,6 +15,7 @@ import {
 import { CLINIC, CURRENT_MONTH, CURRENT_YEAR, PARTNERS } from "../model/dataset.ts";
 import { brl, monthName, plain } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
+import { keepLastRows, readPdfText } from "../support/pdf-text.ts";
 import { PAID_AHEAD } from "../support/recurring-data.ts";
 import {
 	accountMenu,
@@ -27,6 +28,7 @@ import {
 	readTable,
 	sectionOf,
 } from "../support/screen.ts";
+import { LONG_MONTH } from "../support/transfer-data.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
 /*
@@ -463,7 +465,11 @@ test.describe("month detail", () => {
 		const january = monthSummary("2027-01");
 		expect(january.overpaid).toBeGreaterThan(0);
 		await openMonth(page, "2027-01");
-		await expect(page.getByText(`pago a mais ${brl(january.overpaid)}`)).toBeVisible();
+		// The sheet for the paper, hidden on screen, says it too.
+		const note = page
+			.getByText(`pago a mais ${brl(january.overpaid)}`)
+			.filter({ visible: true });
+		await expect(note).toHaveCount(1);
 		await openMonth(page, CURRENT_MONTH);
 		await expect(page.getByText(/pago a mais/)).toHaveCount(0);
 	});
@@ -585,3 +591,109 @@ async function expectExpenses(page: Page, month: string): Promise<void> {
 	await expect(lineOf(expenses, "Total", brl(total))).toBeVisible();
 	await expect(expenses.getByRole("listitem")).toHaveCount(lines.length + 1);
 }
+
+/** Without spaces: where a PDF puts them is layout, not content. */
+const dense = (text: string) => text.replace(/\s+/g, "");
+
+async function printed(page: Page) {
+	const pdf = readPdfText(await page.pdf({ format: "A4", preferCSSPageSize: true }));
+	return { ...pdf, pages: pdf.pages.map(dense) };
+}
+
+test.describe("on paper", () => {
+	test("the year lies down on one A4, with every row and forecast month whatever the screen @phone", async ({
+		page,
+	}) => {
+		const statement = yearStatement(CURRENT_YEAR);
+		const keys = transferKeysOf(statement.months);
+		await openYear(page, CURRENT_YEAR);
+		await expect(
+			page.getByRole("button", { name: "Imprimir / salvar PDF" }),
+		).toBeVisible();
+		const { pages, size } = await printed(page);
+		expect([size.width, size.height].map(Math.round)).toEqual([842, 595]);
+		expect(pages).toHaveLength(1);
+		const [paper] = pages;
+		const lines = [...HEADLINE_LINES, ...detailLines(keys, statement.overpaid)];
+		for (const text of [
+			CLINIC.name,
+			`Resumo mensal de ${CURRENT_YEAR}`,
+			"Total de 2027 até março · Gerado em 15/03/2027",
+			...lines.map((line) => gridRow(line, statement).join(" ")),
+			"Dezembro previsão",
+			"Página 1 de 1",
+		]) {
+			expect(paper, text).toContain(dense(text));
+		}
+		for (const text of ["Imprimir", "Detalhes", "Ver previsão", "Clique no mês"]) {
+			expect(paper).not.toContain(dense(text));
+		}
+	});
+
+	test("the month stands on one A4, with every section of the screen @phone", async ({
+		page,
+	}) => {
+		const month = monthSummary(CURRENT_MONTH);
+		await openMonth(page, CURRENT_MONTH);
+		const { pages, size } = await printed(page);
+		expect([size.width, size.height].map(Math.round)).toEqual([595, 842]);
+		expect(pages).toHaveLength(1);
+		const [paper] = pages;
+		const methods = Object.entries(receivedByMethod(CURRENT_MONTH));
+		for (const text of [
+			CLINIC.name,
+			`Resumo de ${monthName(CURRENT_MONTH)}`,
+			"Gerado em 15/03/2027",
+			`Faturamento ${brl(month.revenue)}`,
+			`Em aberto ${brl(month.open)}`,
+			`(=) Lucro antes das despesas ${brl(month.profitBeforeExpenses)}`,
+			`(=) Lucro líquido ${brl(month.netProfit)}`,
+			`Total comissões + material ${brl(month.transferTotal)}`,
+			"Notas fiscais do mês",
+			"Recebido por origem",
+			"Recebido por forma de pagamento",
+			...methods.map(([, line]) => brl(line.received)),
+			`Total ${brl(month.value)}`,
+			...expenseLines(CURRENT_MONTH).map((line) => line.category),
+			`Total ${brl(month.expenses)}`,
+			"Página 1 de 1",
+		]) {
+			expect(paper, text).toContain(dense(text));
+		}
+		expect(paper).not.toContain("Imprimir");
+	});
+
+	test("a month with long lists: no blank page, no title nor total left alone", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		await openScreen(
+			page,
+			`/${WORKSHOPS.transfers.slug}/resumo/${LONG_MONTH.month}`,
+			/^Resumo de outubro/,
+		);
+		const lists = page.locator("article.paper-sheet table");
+		const keep = (title: string, rows: number) =>
+			keepLastRows(lists.filter({ hasText: title }).locator("tbody"), rows);
+		const full = await printed(page);
+		expect(full.pages.length).toBeGreaterThan(1);
+		// The left column out of the way, the expenses get one line less each time.
+		await keep("Repasse por parceiro", 3);
+		const counts = new Set<number>();
+		for (let left = LONG_MONTH.categories.length + 1; left > 2; left -= 1) {
+			await keep("Despesas do mês", left);
+			const { pages } = await printed(page);
+			counts.add(pages.length);
+			const linesOn = pages.map((text) => text.split("1despesa").length - 1);
+			expect(linesOn.reduce((sum, lines) => sum + lines, 0)).toBe(left - 1);
+			pages.forEach((text, at) => {
+				// The title is on every page that has its lines, and on no other.
+				expect(text.includes(dense("Despesas do mês")), `${left} rows, ${at + 1}`).toBe(
+					(linesOn[at] ?? 0) > 0,
+				);
+			});
+			expect(linesOn.at(-1), `${left} rows: the last page`).toBeGreaterThan(1);
+		}
+		expect([...counts].sort()).toEqual([1, 2]);
+	});
+});

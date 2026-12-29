@@ -14,6 +14,7 @@ const clinicColumns = {
 	taxRateBps: clinics.taxRateBps,
 	followUpAlertDays: clinics.followUpAlertDays,
 	theme: clinics.theme,
+	transferDueDay: clinics.transferDueDay,
 };
 
 export function createClinicRepository(db: Db): ClinicRepository {
@@ -32,7 +33,7 @@ export function createClinicRepository(db: Db): ClinicRepository {
 		},
 		async insert(clinic) {
 			await rejecting("unique", "Já existe uma clínica com esse endereço.", () =>
-				db.insert(clinics).values(clinic),
+				db.insert(clinics).values({ ...clinic, pastTransfersMarked: true }),
 			);
 		},
 		async roleOf(clinicId, userId) {
@@ -56,7 +57,21 @@ export function createClinicRepository(db: Db): ClinicRepository {
 					taxRateBps: settings.taxRateBps,
 					followUpAlertDays: settings.followUpAlertDays,
 					theme: settings.theme,
+					transferDueDay: settings.transferDueDay,
 				})
+				.where(eq(clinics.id, clinicId));
+		},
+		async arePastTransfersMarked(clinicId) {
+			const [row] = await db
+				.select({ marked: clinics.pastTransfersMarked })
+				.from(clinics)
+				.where(eq(clinics.id, clinicId));
+			return row?.marked ?? false;
+		},
+		async setPastTransfersMarked(clinicId) {
+			await db
+				.update(clinics)
+				.set({ pastTransfersMarked: true })
 				.where(eq(clinics.id, clinicId));
 		},
 		async listMembers(clinicId) {

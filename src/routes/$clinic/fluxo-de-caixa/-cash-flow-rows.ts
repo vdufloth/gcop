@@ -1,4 +1,4 @@
-import type { Cents } from "../../../core/domain/money.ts";
+import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type {
 	CashFlowGroup,
 	CashFlowLine,
@@ -74,6 +74,40 @@ export function hasReceivable(flow: Pick<CashFlowYear, "receivable">): boolean {
 /** What "A receber" is and why it is in no sum. */
 export const RECEIVABLE_NOTE =
 	"“A receber” são as cobranças em aberto de atendimentos e de outras receitas, só para referência: não entram no saldo, no acumulado nem no total. As atrasadas e as de meses passados aparecem no mês atual; as futuras, no mês da data.";
+
+/** Where a transfer counts, by whether its payment was registered. */
+const TRANSFERS_NOTE =
+	"Repasse com pagamento registrado conta no mês do pagamento; sem registro, conta como saída no mês em que está no Resumo mensal, mesmo que ainda não tenha sido pago.";
+const MISSING_TRANSFERS_NOTE =
+	"O que falta de um repasse pago a menos aparece em “Ainda a pagar”, no mês em que ele vence.";
+
+/**
+ * How transfers count in this cash flow; null in a year without any.
+ *
+ * Example: `transfersNote(flow2027)` → `"Repasse com pagamento registrado conta …"`.
+ */
+export function transfersNote(
+	flow: Pick<CashFlowYear, "transfers" | "missingTransfersCents">,
+): string | null {
+	const missing = flow.missingTransfersCents > 0;
+	if (!missing && flow.transfers.categories.length === 0) return null;
+	return missing ? `${TRANSFERS_NOTE} ${MISSING_TRANSFERS_NOTE}` : TRANSFERS_NOTE;
+}
+
+/**
+ * What December's transfers paid short lack, which this year shows nowhere
+ * else; null when nothing.
+ *
+ * Example: `nextYearNote({ year: 2026, missingNextYearCents: 4000 })` → `"De
+ * repasses de dezembro pagos a menos, falta pagar R$ 40,00: …"`.
+ */
+export function nextYearNote({
+	year,
+	missingNextYearCents,
+}: Pick<CashFlowYear, "year" | "missingNextYearCents">): string | null {
+	if (missingNextYearCents === 0) return null;
+	return `De repasses de dezembro pagos a menos, falta pagar ${formatBRL(missingNextYearCents)}: vence em janeiro e aparece em “Ainda a pagar” de janeiro de ${year + 1}.`;
+}
 
 /**
  * How much of the year's total is still a forecast, for the total's header.

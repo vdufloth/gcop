@@ -74,7 +74,7 @@ test.describe("axe", () => {
 		const report =
 			(await page
 				.getByRole("main")
-				.getByRole("link", { name: new RegExp(`^${partner}`) })
+				.getByRole("link", { name: new RegExp(`^Ver relatório de ${partner}`) })
 				.getAttribute("href")) ?? "";
 		for (const path of [
 			HOME,
@@ -165,6 +165,14 @@ test.describe("axe", () => {
 		expect(await axeViolations(page), "Recebi").toEqual([]);
 		await page.keyboard.press("Escape");
 
+		await page.goto(`${HOME}/relatorios/parceiro?month=2027-02`);
+		await screenReady(page);
+		const change = page.getByRole("button", { name: /^Alterar pagamento/ });
+		await change.first().click();
+		await expect(page.getByRole("dialog", { name: "Alterar pagamento" })).toBeVisible();
+		expect(await axeViolations(page), "Alterar pagamento").toEqual([]);
+		await page.keyboard.press("Escape");
+
 		await accountMenu(page).click();
 		await expect(page.getByRole("menuitem", { name: "Minha conta" })).toBeVisible();
 		expect(await axeViolations(page, "[role=menu]"), "account menu").toEqual([]);
@@ -226,6 +234,7 @@ test.describe("axe in every theme", () => {
 				patient,
 				`${HOME}/retornos`,
 				`${HOME}/relatorios/parceiro?month=${CURRENT_MONTH}`,
+				`${HOME}/relatorios/parceiro?month=2027-02`,
 				`${HOME}/resumo`,
 				`${HOME}/fluxo-de-caixa`,
 				`${HOME}/configuracoes`,

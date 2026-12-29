@@ -519,10 +519,14 @@ Os diálogos são abertos por `useExpenseDialogs` (`-expense-dialogs.tsx`).
 antigo `/custos-fixos` (com `?year=`/`?month=`) redireciona para cá.
 
 - Linhas (`-cash-flow-rows.ts`): **Entradas** — Recebimentos (abre por forma de
-  pagamento); **Saídas** — "Repasses a parceiros" (abre em comissões e material) e
+  pagamento); **Saídas** — "Repasses a parceiros" (abre em pagos no mês,
+  comissões e material sem pagamento registrado, e "Material sem parceiro", que não vai
+  para ninguém; a legenda diz onde cada um conta) e
   cada grupo do plano com movimento no ano (abre nas categorias); "Total de saídas",
   "Saldo do mês", "Acumulado no ano"; "Ainda a pagar (não entra no saldo)" quando há
-  despesa vencendo até o mês atual sem pagamento; "A receber (não entra no saldo)", antes
+  despesa sem pagamento vencendo até o mês atual ou repasse pago a menos (o que falta fica no
+  mês do vencimento, o seguinte ao do repasse, que pode ser depois do atual; o de dezembro cai
+  no ano seguinte, e o ano que acabou diz quanto é e onde está); "A receber (não entra no saldo)", antes
   dela, quando há cobrança em aberto no ano, sem valor na coluna do total e com a regra
   explicada na legenda; "Imposto das notas do mês
   anterior (referência)".
@@ -601,6 +605,13 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   traz o aviso de que é previsão. Mês fora de 2000–2099 ou malformado na URL mostra
   "Página não encontrada".
 
+- **Imprimir / salvar PDF** (os dois): uma folha própria (`-year-paper.tsx`,
+  `-month-paper.tsx`), com o logo e a mesma em qualquer aparelho. Ano: A4 paisagem, a
+  grade com **todas** as linhas e os doze meses, a previsão em cinza e itálico, estejam
+  "Detalhes" e "Ver previsão" abertos ou não. Mês: A4 retrato, os quatro números e as
+  seções da tela em duas colunas; a seção que passa de página repete o título, que nunca
+  fica sem linha abaixo, nem o total sozinho.
+
 O "Lucro líquido" do Início leva ao detalhe do mês corrente e mostra o mesmo número, ao
 centavo (mesmo cálculo: `monthlySummary`).
 
@@ -611,9 +622,11 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
 (`?partner=<id>`, nunca o nome) e, só junto com um parceiro, `?names=initials`
 (`-report-search.ts`).
 
-- **Todos os parceiros** (sem `partner`): três cartões (comissões, material e total a
-  repassar no mês, iguais aos do Resumo) e uma linha por parceiro (comissões,
-  material, total) que abre o relatório dele no mesmo mês. Aparecem os parceiros
+- **Todos os parceiros** (sem `partner`): cartões (comissões, material e total a
+  repassar no mês, iguais aos do Resumo, e "Falta pagar", com o vencimento) e uma linha
+  por parceiro: selo da situação (A pagar, Vencido há N dias, Pago, Pago a menos, Pago a
+  mais), comissões, material, total, o pagamento ou o vencimento, "Ver relatório" (o
+  dele no mesmo mês) e "Registrar pagamento" ou "Alterar pagamento". Aparecem os parceiros
   ativos e os inativos que têm algo no mês — as mesmas linhas do "Repasse por
   parceiro" do Resumo — e, quando há material de atendimento sem parceiro, a linha
   "Sem parceiro" (sem link, com a explicação), para o total fechar. Sem parceiros:
@@ -626,6 +639,10 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
   (`-statement.tsx` renderiza as duas e mostra uma). Parceiro inativo continua na
   escolha, marcado "(inativo)". Mês sem nada: "Nada a repassar…". Id de parceiro que
   não é da clínica: "Página não encontrada".
+- **Pagamento do repasse** (`-payment-dialogs.tsx`, nas duas visões; em um parceiro, um
+  quadro abaixo dos cartões): "Registrar pagamento" abre com hoje e o total do mês, e diz
+  em que mês conta no fluxo de caixa; "Alterar pagamento" mostra a diferença para o total
+  de agora, com "Usar o total de agora", e tem "Desfazer pagamento…", que confirma.
 - **Ocultar nomes dos pacientes:** troca o nome do paciente pelas iniciais ("P. T.")
   na tela e no PDF; o servidor já devolve só as iniciais. Pagador de outra receita mantém o
   nome. O padrão é mostrar o nome completo: o parceiro atendeu aqueles pacientes (a
@@ -637,21 +654,26 @@ por parceiro" do Resumo do mês). O endereço guarda o mês
   total a receber.
 - **Imprimir / salvar PDF:** botão que abre a impressão do navegador na mesma página,
   depois que as imagens carregaram (`printPage`). No papel: A4 com margens de 15 mm ×
-  12 mm (`-print-style.tsx`, montado só nesta tela); no topo da primeira página, o
+  12 mm (`PaperStyle` e `-print-style.tsx`, montados só nesta tela); no topo da primeira página, o
   logo da clínica (até 18 mm de altura; sem logo, só o nome) e o nome; sem cabeçalho
   do app, navegação, título da tela, filtros e botões; o cabeçalho das tabelas se
   repete em cada página e nenhuma linha se parte entre páginas. Logo abaixo do
-  cabeçalho da primeira página vai "Total a receber: … (comissões … + material …)";
+  cabeçalho da primeira página vai "Total a receber: … (comissões … + material …)" e se o repasse foi pago, quando e quanto
+  (ou o vencimento);
   as páginas são numeradas ("Página 2 de 3") e, da segunda em diante, levam no topo
   "<parceiro> – <mês>" (caixas de margem do `@page`: Chrome e Edge imprimem, outros
-  navegadores omitem). O quadro de totais nunca fica sozinho na última página: leva
-  junto as duas últimas linhas da tabela (e a seção de material, quando ela é só um
-  aviso de que não há material). Não há rota `/imprimir`: o que se vê é o que se imprime, e o celular
-  imprime o mesmo documento.
+  navegadores omitem). As colunas têm largura fixa, a mesma em todos os meses. O
+  quadro de totais é só da tela: no papel o "Total a receber" é a última linha da última
+  tabela (sem material, a das comissões, com "Material a repassar: nenhum no mês" antes dele), que nunca vai para outra página sem ao menos uma linha do mês. "Todos os
+  parceiros" também se imprime (`-overview-paper.tsx`): uma tabela com uma linha por
+  parceiro e o pagamento, que ali diz "Vencido há N dias" quando é o caso (o relatório de um
+  parceiro só diz que não foi pago e o vencimento). É uma folha à parte da tela, como a do
+  Resumo; o relatório de um parceiro é a própria tela. Não há rota `/imprimir`, e o celular
+  imprime os mesmos documentos.
 
 ## 10. Configurações
 Abas: Clínica (nome, alíquota de nota fiscal em %, antecedência do alerta de retorno, que
-vale também para os atendimentos de "Próximos atendimentos", tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos (nome e preço padrão, opcional), Formas de pagamento, Plano de contas e Usuários (lista
+vale também para os atendimentos de "Próximos atendimentos", dia do vencimento do repasse, tema e o logo), Parceiros (nome e % de comissão), Pagadores (nome e observações), Procedimentos (nome e preço padrão, opcional), Formas de pagamento, Plano de contas e Usuários (lista
 somente leitura: nome, e-mail e papel, no celular com o e-mail embaixo do nome; com o link para "Minha conta"). Itens não são excluídos: são desativados com a
 chave "Ativo", somem das listas de escolha e continuam aqui com o selo "Inativo". A
 ordem é a do nome, aqui, nos formulários e nos filtros. A troca da chave confirma com um aviso ("Parceiro desativado.", "Procedimento

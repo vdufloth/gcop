@@ -131,6 +131,21 @@ export const clinics = sqliteTable(
 		 * theme from `CLINIC_DEFAULTS`).
 		 */
 		theme: text("theme").notNull().default("lavanda"),
+		/**
+		 * Day of the month after in which a partner's transfer falls due, 1 to 31
+		 * (checked by the use case: a CHECK on an existing table would rebuild
+		 * it). The default is for the clinics from before the column and must stay
+		 * equal to `CLINIC_DEFAULTS.transferDueDay`.
+		 */
+		transferDueDay: integer("transfer_due_day").notNull().default(10),
+		/**
+		 * Whether the transfers from before the control of payments were already
+		 * marked as paid (`markPastTransfersPaid`), which happens once per clinic.
+		 * False only in clinics from before the column: a new one is written true.
+		 */
+		pastTransfersMarked: integer("past_transfers_marked", { mode: "boolean" })
+			.notNull()
+			.default(false),
 		...timestamps,
 	},
 	(table) => [
@@ -926,5 +941,39 @@ export const expenses = sqliteTable(
 		index("expenses_clinic_due_idx").on(table.clinicId, table.dueDate),
 		index("expenses_clinic_paid_idx").on(table.clinicId, table.paidDate),
 		index("expenses_series_idx").on(table.clinicId, table.seriesId),
+	],
+);
+
+/**
+ * What the clinic paid a partner for a month ("repasse pago"): one payment per
+ * partner and month. The amount owed is never stored: it is always computed.
+ */
+export const transferPayments = sqliteTable(
+	"transfer_payments",
+	{
+		id: text("id").primaryKey(),
+		clinicId: clinicId(),
+		partnerId: text("partner_id").notNull(),
+		/** The month of the transfer ("YYYY-MM"), not of the payment. */
+		month: text("month").notNull(),
+		paidDate: text("paid_date").notNull(),
+		amountCents: integer("amount_cents").notNull(),
+		version: version(),
+		...timestamps,
+	},
+	(table) => [
+		foreignKey({
+			name: "transfer_payments_partner_fk",
+			columns: [table.clinicId, table.partnerId],
+			foreignColumns: [partners.clinicId, partners.id],
+		}).onDelete("restrict"),
+		check("transfer_payments_amount_check", sql`${table.amountCents} > 0`),
+		unique("transfer_payments_partner_month_key").on(
+			table.clinicId,
+			table.partnerId,
+			table.month,
+		),
+		index("transfer_payments_clinic_month_idx").on(table.clinicId, table.month),
+		index("transfer_payments_clinic_paid_idx").on(table.clinicId, table.paidDate),
 	],
 );

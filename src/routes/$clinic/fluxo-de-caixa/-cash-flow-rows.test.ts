@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
-import { displayRows, totalNote } from "./-cash-flow-rows.ts";
+import { displayRows, nextYearNote, totalNote } from "./-cash-flow-rows.ts";
 
 const cells = (value: number) => Array.from({ length: 12 }, () => value);
 const line = (id: string, label: string, value: number) => ({
@@ -83,5 +83,14 @@ describe("totalNote", () => {
 		expect(totalNote({ forecast: months(0) })).toBeNull();
 		expect(totalNote({ forecast: months(9) })).toBe("com previsão");
 		expect(totalNote({ forecast: months(12) })).toBe("previsão");
+	});
+});
+
+describe("nextYearNote", () => {
+	it("says what December lacks and where it shows, only when it lacks something", () => {
+		expect(nextYearNote({ year: 2026, missingNextYearCents: 0 })).toBeNull();
+		expect(nextYearNote({ year: 2026, missingNextYearCents: 4000 })).toBe(
+			"De repasses de dezembro pagos a menos, falta pagar R$\u00a040,00: vence em janeiro e aparece em “Ainda a pagar” de janeiro de 2027.",
+		);
 	});
 });

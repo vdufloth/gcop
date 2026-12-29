@@ -100,7 +100,7 @@ test("no name of a hundred letters makes a screen or a table wider, nor breaks i
 	await openScreen(page, report, "Relatório do parceiro");
 	const ofPartner = await page
 		.getByRole("main")
-		.getByRole("link", { name: new RegExp(`^${LONG_NAMES.partner}`) })
+		.getByRole("link", { name: new RegExp(`^Ver relatório de ${LONG_NAMES.partner}`) })
 		.first()
 		.getAttribute("href");
 	if (!ofPartner) throw new Error("Expected a link to the partner's report.");

@@ -277,6 +277,18 @@ test("the home lists the open charges, late first, with the total of the full vi
 	await expect(figureOf(page, "A receber")).toHaveText(brl(total));
 });
 
+test("on paper a phone lists all it leaves out of the screen @phone-only", async ({
+	page,
+}) => {
+	const all = Math.min(openCharges().charges.length, 5);
+	expect(all).toBeGreaterThan(3);
+	await openScreen(page, HOME, "Início");
+	const shown = rowsOf(page, CHARGES).filter({ visible: true });
+	await expect(shown).toHaveCount(3);
+	await page.emulateMedia({ media: "print" });
+	await expect(shown).toHaveCount(all);
+});
+
 test("the rows of the two lists line up side by side", async ({ page }) => {
 	await openScreen(page, HOME, "Início");
 	const topsOf = async (title: string) =>

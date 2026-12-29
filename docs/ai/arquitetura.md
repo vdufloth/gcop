@@ -54,7 +54,7 @@ paralelo sem editar os mesmos arquivos.
 
 Agregados hoje: `clinic`, `clinic-logo`, `partner`, `procedure`, `payment-method`,
 `patient`, `payer`, `appointment`, `receipt`, `other-revenue`, `follow-up`, `chart-of-accounts`, `expense`,
-`expense-series`, `fixed-cost` (só leitura, até a 11c), mais a porta
+`expense-series`, `transfer-payment`, `fixed-cost` (só leitura, até a 11c), mais a porta
 `account` (contas de login, implementada sobre o better-auth). `procedure` e `payment-method` são o mesmo contrato
 (`ports/named-item.ts`) com uma implementação só em cada camada
 (`use-cases/named-items.ts`, `repositories/named-item.ts`); `procedure` acrescenta o preço
@@ -91,8 +91,9 @@ que já existem:
   total do relatório é, por construção, o "Repasse <parceiro>" do Resumo do mesmo mês
   (há teste de caso de uso que compara os dois);
 - `cash-flow.ts`: o fluxo de caixa do ano (`getCashFlow`), sobre `domain/cash-flow.ts`,
-  `readPeriodRecords` e as despesas pagas ou vencendo no ano. Comissões e material
-  saem de `monthlySummaries`: os mesmos números do Resumo; o imposto de referência, das
+  `readPeriodRecords` e as despesas pagas ou vencendo no ano. Os repasses saem de
+  `partnerTransfers` (os mesmos números do Resumo) e, quando pagos, de
+  `transfer_payments` (`transferCells`, `domain/transfer-payment.ts`); o imposto de referência, das
   notas do mês anterior;
 - `year.ts`: o ano das telas anuais (`knownYear`, `optionalYear`, `currentYear`). Os
   limites de mês e ano do app (2000 a 2099) são definidos uma vez, em
@@ -109,6 +110,12 @@ A conversão dos custos fixos antigos (`domain/fixed-cost-conversion.ts`,
 migrations: é uma migração de dados assíncrona pelos casos de uso, numa transação por
 clínica, que não faz nada na segunda vez. `domain/fixed-cost.ts` e
 `use-cases/fixed-costs.ts` ficam só para ela e para `expenses:verify` até a 11c.
+
+**Migração de dados que acontece uma vez só** (`use-cases/past-transfers.ts`): também em
+`scripts/migrate.ts`, depois das migrations, porque precisa dos cálculos do domínio. Numa
+transação por clínica, ela lê a marca `clinics.past_transfers_marked`, grava e liga a
+marca. A marca, e não "ainda não há nenhum", é o que a impede de refazer o que uma
+pessoa desfez. Clínica nova nasce com a marca. O log diz só quantos.
 
 Um agregado novo acrescenta **uma linha** em cada ponto de montagem — e só esses
 arquivos são compartilhados entre fases:
@@ -306,14 +313,20 @@ Padrões de tela que as próximas fases devem repetir:
   `clinicHead("<tela>", match.context)`, **depois** do `loader` na declaração da rota
   (antes dele, a inferência de tipos do carregador se perde). Telas de um paciente ou
   de um atendimento usam um título genérico.
-- **Tela que se imprime** (relatório do parceiro e ficha de saúde): não há rota de impressão; o que se
-  vê é o que vai para o papel. O cabeçalho do app, o menu lateral e a barra inferior têm
+- **Tela que se imprime** (relatório do parceiro, Resumo e ficha de saúde): não há rota de impressão; a
+  própria tela vai para o papel. O cabeçalho do app, o menu lateral e a barra inferior têm
   `print:hidden` no layout da clínica, em todas as telas; a tela marca com
   `print:hidden` os próprios controles (título da página, filtros, botões) e com
   `hidden print:block` o que só existe no papel (nome e logo da clínica). Regras que
   o Tailwind não expressa (`@page`, repetir `thead`, não partir linha) ficam em um
   `<style>` montado só naquela tela (`-print-style.tsx`). Listas que viram cartões no
-  celular são renderizadas duas vezes (cartões e tabela) e o papel usa a tabela. O
+  celular são renderizadas duas vezes (cartões e tabela) e o papel usa a tabela. O relatório e
+  o Resumo usam `components/paper.tsx`: `PaperStyle` (página, orientação, numeração, topo das
+  páginas seguintes, últimas linhas de cada tabela sempre juntas), `PaperLetterhead` (logo e nome) e `PrintButton`, com o conteúdo em
+  `.paper-sheet`. Quando o papel é diferente da tela (Resumo, "Todos os parceiros"), há uma
+  folha à parte, `hidden print:block`, e a tela fica `print:hidden`: nos specs, um texto que
+  está nas duas pede `filter({ visible: true })`. O que se esconde por largura leva
+  `not-print:`: o papel é estreito como um celular. O
   botão chama `printPage()`, que espera as imagens.
 - **Envio de arquivo:** a server function recebe um formulário (`FormData`) em vez de
   JSON: a tela monta com `clinicUploadForm(slug, arquivo)`, a função usa
@@ -770,7 +783,7 @@ servidor, e passa `now` a `resolveClinicContext`.
 **Dados.** `model/dataset.ts` descreve a clínica `exemplo` (parceiras com percentuais
 diferentes, atendimentos com e sem nota e parceiro, parcial, pago, em aberto, pago a
 mais, recebimento em outro mês e em outro ano, troca de parceiro depois do primeiro
-recebimento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber, custos
+recebimento, repasses em todas as situações de pagamento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber, custos
 fixos com valor do mês, sucessor e item encerrado, retornos em todos os grupos,
 homônimos, paciente inativo) e `seed/example-clinic.ts` grava isso **pelos casos de
 uso**, nunca por SQL. A clínica `outra`, de outro usuário, serve para conferir o

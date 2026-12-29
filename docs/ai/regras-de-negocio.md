@@ -285,6 +285,39 @@ Uma única implementação para o Resumo (mês e ano) e para o Relatório do par
   parceiro, parceiro inativo, recebimento a 0%, material e a linha sem parceiro, que
   cada linha da visão geral é igual à do resumo e que os totais batem.
 
+### Pagamento do repasse — `core/domain/transfer-payment.ts`, `core/use-cases/transfer-payments.ts`
+
+O que se deve é sempre calculado; o que se guarda (`transfer_payments`) é **um
+pagamento por parceiro e mês**: data e valor pago. O total não é guardado: por isso uma
+mudança posterior do mês aparece como diferença.
+
+- **Vencimento** (`transferDueDate`): dia do mês seguinte escolhido em Configurações →
+  Clínica (`transferDueDay`, 1 a 31, padrão 10); em mês mais curto, o último dia. Mudar
+  o dia muda o vencimento do que não foi pago, inclusive de meses passados.
+- **Situação** (`transferSettlement`): **A pagar** (até o dia do vencimento, inclusive),
+  **Vencido há N dias**, **Pago** (valor igual ao total), **Pago a menos** e **Pago a
+  mais**. Mês sem nada a repassar e sem pagamento não tem situação. "Sem parceiro" não
+  vai para ninguém e nunca tem pagamento.
+- **Total que muda depois:** a tela diz a diferença ("Faltam R$ …", "São R$ … a mais"),
+  e ela é corrigida no valor **desse mesmo pagamento**, com a mesma data
+  (`updateTransferPayment`). O app não sabe se o total mudou ou se o valor foi
+  digitado assim, e por isso não diz a causa.
+- **Registrar** (`registerTransferPayment`): só com total maior que zero; valor maior
+  que zero; data de 2000 até hoje. Pode ser antes de o mês acabar (a tela avisa que o
+  total pode mudar). `id` do formulário: repetir não duplica; um segundo pagamento do
+  mesmo parceiro e mês é conflito, no caso de uso e no banco. **Alterar** e **desfazer**
+  (`undoTransferPayment`, apaga) exigem a `version` lida.
+- Resumo, lucro e comissões não olham pagamento nenhum: seguem iguais.
+- **Falta pagar** (visão geral) = o total dos não pagos + o que falta dos pagos a menos.
+  O pago a mais de um parceiro não abate o que falta de outro.
+
+**Repasses de antes do controle** (`markPastTransfersPaid`, `core/use-cases/past-transfers.ts`):
+ao subir (`scripts/migrate.ts`), cada clínica tem marcados como pagos, **no vencimento e
+pelo total calculado do mês**, todos os repasses com vencimento até hoje (no fuso dela).
+Uma vez só: a marca `clinics.past_transfers_marked` é gravada na mesma transação. Quem
+decide é a marca, não a falta de pagamentos: subir de novo não refaz o que alguém desfez
+ou alterou, nem marca o que venceu depois. Clínica nova já nasce com a marca.
+
 ## Despesas — `core/domain/expense.ts`, `core/use-cases/expenses.ts`
 
 Fase 11: substituem os "custos fixos" que vieram da planilha (item com valor padrão,
@@ -358,12 +391,27 @@ O Resumo é o **resultado** do mês (despesa pelo vencimento); o fluxo de caixa 
 **dinheiro** do mês. Por ano, mês a mês:
 
 - **Entradas:** recebimentos pela data, abertos por forma de pagamento.
-- **Saídas:** "Repasses a parceiros" (comissões pela data do recebimento + material
-  pela data do atendimento, iguais ao Resumo, centavo a centavo; **sem controle de
-  repasse pago**) e as despesas por grupo e categoria. Despesa paga conta no mês do
+- **Saídas:** "Repasses a parceiros" (`transferCells`; ver "Pagamento do repasse"):
+  o repasse **com pagamento registrado** conta no mês da **data do pagamento**, pelo
+  **valor pago** ("Pagos no mês, pela data do pagamento"); o **sem pagamento** fica no
+  mês em que está no Resumo (comissões pela data do recebimento + material pela data
+  do atendimento, "… sem pagamento registrado"), mesmo que ainda não tenha sido pago. O material de
+  atendimento sem parceiro tem linha própria ("Material sem parceiro"), no mês do
+  atendimento: não vai para ninguém e nunca terá pagamento. Mais as despesas por grupo e categoria,
+  assim: despesa paga conta no mês do
   **pagamento**; despesa a pagar que vence **depois** do mês atual conta no mês do
   vencimento (previsão); a pagar que vence até o mês atual não conta (o dinheiro não
   saiu) e aparece em "Ainda a pagar" (`expenseCells`).
+- **Pago a menos no fluxo de caixa:** só o que foi pago sai do saldo. O que falta não
+  saiu do caixa: aparece em "Ainda a pagar (não entra no saldo)", no mês em que o
+  repasse vence, até o pagamento ser corrigido. Corrigido, passa a contar no mês da
+  data do pagamento e some dali. Nunca está nos dois lugares. **Pago a mais:** conta o
+  valor pago inteiro.
+- **Virada de ano:** o repasse de dezembro pago em janeiro sai do ano que acabou e
+  conta em janeiro do seguinte; por isso o ano lê também o dezembro anterior, e o que
+  falta de um dezembro pago a menos aparece em janeiro (a tela do ano que acabou avisa quanto é e
+  para onde vai: `missingNextYearCents`, `nextYearNote`). Pago pelo total, o saldo dos dois anos juntos
+  não muda.
 - **Saldo do mês** = entradas − saídas, e o **acumulado no ano**.
 - **Imposto das notas do mês anterior**: o que vence no mês (janeiro lê dezembro).
   Referência, não soma (a guia paga é lançada como despesa do grupo Impostos).
@@ -532,7 +580,8 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   mês, comissões, material e total) pela folha de compartilhamento do aparelho ou,
   sem ela, copia o texto.
 - "Gerado em" é `context.today` (fuso da clínica).
-- Não há registro de "repasse pago": o relatório é sempre recalculado.
+- O relatório é sempre recalculado; só o pagamento é guardado (ver "Pagamento do
+  repasse"), e o papel diz se o repasse foi pago, quando e quanto.
 
 ## Dinheiro e arredondamento
 
@@ -587,6 +636,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   altera atendimentos existentes (ver "Valores congelados no atendimento").
 - **Antecedência do alerta de retorno:** inteiro de 0 a 365 dias. Vale para os retornos
   próximos e para os atendimentos de "Próximos atendimentos".
+- **Dia do vencimento do repasse:** inteiro de 1 a 31 (ver "Pagamento do repasse").
 - **Paciente:** só o nome é obrigatório. Nascimento não pode ser data futura (no fuso da
   clínica) nem anterior a 1900. O WhatsApp do responsável aceita qualquer pontuação e é guardado só com
   dígitos (10 a 13: DDD + número, com ou sem 55) — `normalizePhone`.
@@ -715,7 +765,7 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   `api`, `login`, `logout`, `assets` e outros da raiz). Um endereço fora do formato
   ou reservado responde como clínica inexistente, e `user:create` o recusa.
 - **Clínica nova** nasce com alíquota de 6% (600 pontos-base), alerta de retorno de 15
-  dias e fuso `America/Sao_Paulo` (`CLINIC_DEFAULTS`, a única fonte desses valores).
+  dias, repasse vencendo no dia 10 e fuso `America/Sao_Paulo` (`CLINIC_DEFAULTS`, a única fonte desses valores).
 - **Dar acesso** (`grantClinicAccess`, usado por `mise run user:create`): o e-mail é
   guardado em minúsculas; a senha (10 a 128 caracteres) só é pedida para conta nova e é
   conferida antes de qualquer gravação; clínica e vínculo são gravados juntos ou não

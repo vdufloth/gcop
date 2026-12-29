@@ -70,6 +70,7 @@ describe("createAppointment", () => {
 			taxRateBps: 900,
 			followUpAlertDays: 15,
 			theme: "lavanda",
+			transferDueDay: 10,
 		});
 
 		const saved = await repos.appointments.findById(context.clinic.id, id);

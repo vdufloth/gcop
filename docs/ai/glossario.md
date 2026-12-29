@@ -26,6 +26,9 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Comissão | `commission` | % do parceiro sobre cada recebimento, com o percentual guardado no recebimento |
 | Material a repassar | `material` | adiantado pelo parceiro; conta no mês do atendimento |
 | Repasse | `transfer` (`partnerTransfers`, `transferRows`) | comissão + material; o que o parceiro tem a receber no mês |
+| Pagamento do repasse | `transferPayment` (`transfer_payments`) | um por parceiro e mês: data e valor pago |
+| Situação do repasse | `TransferStatus` / `transferSettlement` | A pagar `due`, Vencido `overdue`, Pago `paid`, Pago a menos `underpaid`, Pago a mais `overpaid` |
+| Dia do vencimento do repasse | `transferDueDay` | dia do mês seguinte; padrão 10 |
 | Relatório do parceiro | `partnerReport` / `PartnerReportView` | linhas de comissão (`CommissionLine`), de material (`MaterialLine`) e o total, que é o repasse |
 | Ocultar nomes dos pacientes | `hidePatientNames` / `nameInitials()` | "Paciente Teste" → "P. T." |
 | Nota fiscal | `invoice` (`invoices`) | emitida: data, valor, número, alíquota; de um atendimento ou outra receita |
@@ -52,7 +55,7 @@ O código é em inglês; a interface e a conversa com quem usa são em portuguê
 | Plano de contas | `chartOfAccounts` | grupos (`expense_groups`) e categorias (`expense_categories`); padrão em `DEFAULT_CHART` |
 | Entra no resultado / Só no caixa | `kind` = `result` / `cash_only` | tipo do grupo: se desconta do lucro do Resumo ou só aparece no fluxo de caixa |
 | Fluxo de caixa (DFC) | `getCashFlow` / `CashFlowYear` | entradas, saídas e saldo por mês, pelo dinheiro (pago em), com previsão depois do mês atual |
-| Ainda a pagar | `unpaid` (`expenseCells`) | despesas vencendo até o mês atual sem pagamento: fora do saldo |
+| Ainda a pagar | `unpaid` (`expenseCells`) | despesas vencendo até o mês atual sem pagamento e o que falta de repasses pagos a menos: fora do saldo |
 | Custo fixo (até a fase 11) | `fixedCost` (`fixed_costs`) | o modelo antigo, convertido em despesas (`convertFixedCosts`, `migrateClinicToExpenses`); sai na 11c |
 | Previsão (mês que ainda não chegou) | `forecast` (`StatementMonth`), `isForecastMonth` | as despesas que vencem nele já contam; fica fora do total do ano (`realizedTotals`). Não confundir com o "Previsto" do atendimento |
 | Sem parceiro | `partnerId: null` (`PartnerTransfer`, `TransferRow`) | material de atendimento sem parceiro: sai do lucro e não vai para o relatório de ninguém |

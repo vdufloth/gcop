@@ -46,6 +46,7 @@ describe("clinic settings", () => {
 			taxRateBps: 650,
 			followUpAlertDays: 30,
 			theme: "ceu",
+			transferDueDay: 10,
 		});
 		const fresh = await resolveClinicContext(app.repos, {
 			clinicSlug: "exemplo",
@@ -56,6 +57,7 @@ describe("clinic settings", () => {
 			taxRateBps: 650,
 			followUpAlertDays: 30,
 			theme: "ceu",
+			transferDueDay: 10,
 		});
 		const untouched = await app.repos.clinics.findBySlug(other.clinic.slug);
 		expect(untouched).toMatchObject({
@@ -75,6 +77,7 @@ describe("clinic settings", () => {
 			taxRateBps: 600,
 			followUpAlertDays: 15,
 			theme: "menta",
+			transferDueDay: 10,
 		};
 		for (const bad of [
 			{ taxRateBps: -1 },
@@ -86,6 +89,10 @@ describe("clinic settings", () => {
 			{ theme: "pessego" },
 			{ theme: "Lavanda" },
 			{ theme: undefined },
+			{ transferDueDay: 0 },
+			{ transferDueDay: 32 },
+			{ transferDueDay: 10.5 },
+			{ transferDueDay: undefined },
 		]) {
 			await expect(
 				updateClinicSettings(app.repos, context, { ...valid, ...bad }),
@@ -195,6 +202,7 @@ describe("partners", () => {
 			taxRateBps: 900,
 			followUpAlertDays: 15,
 			theme: "lavanda",
+			transferDueDay: 10,
 		});
 		expect(await app.repos.appointments.findById(context.clinic.id, id)).toMatchObject({
 			taxRateBps: 600,

@@ -9,6 +9,7 @@ import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type { MonthlySummary } from "../../../core/domain/summary.ts";
 import { counted } from "../../../core/domain/text.ts";
 import type { MonthStatement } from "../../../core/use-cases/summaries.ts";
+import { invoicesNote, resultFigures, transferNote } from "./-month-figures.ts";
 
 const linkStyle = "underline underline-offset-4";
 
@@ -53,46 +54,14 @@ function Lines({ children }: { children: ReactNode }) {
 	return <ul className="divide-y rounded-lg border text-sm">{children}</ul>;
 }
 
-/**
- * The month's result from what was received down to net profit: each line is
- * a column of the yearly table. A deduction says so once, in its label
- * ("(−) Imposto"), and shows the amount as it is.
- */
+/** The month's result, from what was received down to net profit (`resultFigures`). */
 export function ResultLines({ summary }: { summary: MonthlySummary }) {
 	return (
 		<Section title="Resultado do mês">
 			<Lines>
-				<Line
-					label="Recebido"
-					note="pela data do pagamento"
-					cents={summary.receivedCents}
-				/>
-				<Line
-					label="(−) Imposto"
-					note="das notas emitidas no mês; vence no mês seguinte"
-					cents={summary.taxCents}
-				/>
-				<Line
-					label="(−) Comissões"
-					note="sobre os recebimentos do mês"
-					cents={summary.commissionCents}
-				/>
-				<Line
-					label="(−) Material repassado"
-					note="dos atendimentos do mês"
-					cents={summary.materialCents}
-				/>
-				<Line
-					label="(=) Lucro antes das despesas"
-					cents={summary.profitBeforeExpensesCents}
-					strong
-				/>
-				<Line
-					label="(−) Despesas"
-					note="vencendo no mês, pagas ou não"
-					cents={summary.expensesCents}
-				/>
-				<Line label="(=) Lucro líquido" cents={summary.netProfitCents} strong />
+				{resultFigures(summary).map((figure) => (
+					<Line key={figure.label} {...figure} />
+				))}
 			</Lines>
 		</Section>
 	);
@@ -124,11 +93,7 @@ export function InvoiceLines({
 							Faturamento
 						</Link>
 					}
-					note={
-						count === 0
-							? "nenhuma nota emitida"
-							: counted(count, "nota emitida", "notas emitidas")
-					}
+					note={invoicesNote(count)}
 					cents={summary.invoicedCents}
 				/>
 				<Line label="Imposto das notas" cents={summary.taxCents} />
@@ -236,10 +201,6 @@ export function MethodLines({ rows }: { rows: MonthStatement["byMethod"] }) {
 }
 
 type TransferRowView = MonthStatement["transfers"][number];
-
-function transferNote(row: TransferRowView): string {
-	return `comissão ${formatBRL(row.commissionCents)} + material ${formatBRL(row.materialCents)}`;
-}
 
 /** A partner's line: the whole row opens that partner's report of the month. */
 function PartnerTransferLine({

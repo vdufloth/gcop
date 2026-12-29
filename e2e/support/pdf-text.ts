@@ -1,4 +1,5 @@
 import { inflateSync } from "node:zlib";
+import type { Locator } from "@playwright/test";
 
 /*
  * Reads the text of a PDF printed by Chromium, with nothing but Node: enough
@@ -198,4 +199,34 @@ export function readPdfText(bytes: Uint8Array): PdfText {
 		pages: pages.map((page) => pageText(objects, page)),
 		size: sizeOf(pages[0]),
 	};
+}
+
+/**
+ * How many pictures the PDF holds: an image drawn on two pages is one, and the
+ * separate mask of a transparent one does not count.
+ *
+ * Example: a report with the clinic's logo → `1`.
+ */
+export function countImages(bytes: Uint8Array): number {
+	const objects = readObjects(latin1(bytes));
+	const pictures = [...objects.values()].filter((body) =>
+		/\/Subtype \/Image\b/.test(body.split("stream")[0] ?? ""),
+	);
+	const masks = pictures.filter((body) => /\/SMask \d+ 0 R/.test(body)).length;
+	return pictures.length - masks;
+}
+
+/**
+ * Hides the first rows of a table's body, so one page prints lists of many
+ * lengths. Hidden, not taken out: React still finds its own elements.
+ *
+ * Example: `await keepLastRows(page.locator("article tbody"), 12)`.
+ */
+export async function keepLastRows(body: Locator, count: number): Promise<void> {
+	await body.evaluate((node, kept) => {
+		const rows = [...node.children] as HTMLElement[];
+		rows.forEach((row, at) => {
+			row.style.display = at < rows.length - kept ? "none" : "";
+		});
+	}, count);
 }

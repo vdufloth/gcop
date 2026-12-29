@@ -5,6 +5,7 @@ import {
 	partnerReport,
 	type TransferKey,
 	transferKeysOf,
+	transferPaid,
 } from "../model/calculator.ts";
 import {
 	APPOINTMENTS,
@@ -15,6 +16,7 @@ import {
 	PATIENTS,
 	PAYER,
 	type PartnerKey,
+	TODAY,
 } from "../model/dataset.ts";
 import { brDate, brl, monthName, percent } from "../model/money.ts";
 import { escapeRegExp } from "./screen.ts";
@@ -147,6 +149,51 @@ export function expectedStatement(
 		commissionTotal: brl(report.commissionTotal),
 		materialTotal: brl(report.materialTotal),
 		total: brl(report.total),
+	};
+}
+
+export interface ExpectedPayment {
+	/** What the badge says; null when nothing is owed. */
+	badge: string | null;
+	/** The payment, or the due date. */
+	when: string;
+	/** What the payment lacks or has beyond the month's total. */
+	difference: string | null;
+	/** The line on paper; `overviewPaper`, where "Todos os parceiros" words it otherwise. */
+	paper: string;
+	overviewPaper?: string;
+}
+
+/** How the screens and the paper word the payment of a partner's transfer. */
+export function expectedPayment(partner: PartnerKey, month: string): ExpectedPayment {
+	const { status, due, daysLate, paid, missing, excess } = transferPaid(partner, month);
+	const total = brl(monthSummary(month).transfers[partner]?.total ?? 0);
+	if (status === "none") return { badge: null, when: "", difference: null, paper: "" };
+	if (paid === null) {
+		const late = due < TODAY;
+		return {
+			badge: late
+				? `Vencido há ${daysLate} ${daysLate === 1 ? "dia" : "dias"}`
+				: "A pagar",
+			when: `${late ? "Venceu" : "Vence"} em ${brDate(due)}`,
+			difference: null,
+			paper: `Repasse ainda não pago. Vencimento: ${brDate(due)}.`,
+			overviewPaper: `${late ? `Vencido há ${daysLate} ${daysLate === 1 ? "dia" : "dias"}, ainda` : "Repasse ainda"} não pago. Vencimento: ${brDate(due)}.`,
+		};
+	}
+	const now = `o total do mês, que agora é ${total}.`;
+	const difference =
+		missing > 0
+			? `Faltam ${brl(missing)} para ${now}`
+			: excess > 0
+				? `São ${brl(excess)} a mais que ${now}`
+				: null;
+	const when = `Pago em ${brDate(paid.on)}: ${brl(paid.amount)}`;
+	return {
+		badge: missing > 0 ? "Pago a menos" : excess > 0 ? "Pago a mais" : "Pago",
+		when,
+		difference,
+		paper: [`Repasse p${when.slice(1)}.`, difference].filter(Boolean).join(" "),
 	};
 }
 

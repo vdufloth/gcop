@@ -124,13 +124,13 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 ## Impressão
 - [x] Folha de estilo de impressão do relatório do parceiro (A4 retrato, cabeçalho
       das tabelas repetido, sem navegação, logo da clínica no topo).
-- [ ] Relatório do parceiro em PDF: larguras fixas de coluna (hoje variam com o
-      conteúdo de cada mês).
+- [x] Relatório do parceiro em PDF: larguras fixas de coluna (hoje variam com o
+      conteúdo de cada mês). (15.9)
 - [x] Nome do arquivo do PDF: vem de `document.title`, que agora é
       "Repasse – <parceiro> – <AAAA-MM>" (feito na rodada 7.2, conferido na 9.2a).
-- [ ] Visão "Todos os parceiros" do relatório não tem leiaute de impressão.
-- [ ] O quadro de totais do relatório pode cair sozinho na última página.
-- [ ] Resumo (ano e mês) sem impressão nem exportação; quando tiver, levar o logo.
+- [x] Visão "Todos os parceiros" do relatório não tem leiaute de impressão. (15.9)
+- [x] O quadro de totais do relatório pode cair sozinho na última página. (15.9)
+- [x] Resumo (ano e mês) sem impressão nem exportação; quando tiver, levar o logo. (15.9: só impressão e PDF, por decisão do dono)
 
 ## Acessibilidade
 - [x] Foco visível (anel sólido em `:focus-visible` para links e controles do app),
@@ -259,7 +259,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Lista de abas (`tablist`) sem rótulo: `ScrollTabsList` com `aria-label` (9.2a).
 - [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
       custos em uma tela só).
-- [ ] Marcar o repasse como pago (ver "repasse pago em <data>" no roadmap).
+- [x] Marcar o repasse como pago. (15.9)
 - [x] "Compareceu" direto nos próximos atendimentos do Início (hoje as ações ficam na
       tela de Retornos). (15.5: só em "Próximos atendimentos", nos retornos de hoje)
 - [x] Retornos concluídos não dizem quando foram concluídos (precisa de `closedOn`;

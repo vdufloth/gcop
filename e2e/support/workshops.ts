@@ -33,6 +33,7 @@ export const WORKSHOPS = {
 	longLists: { slug: "oficina-listas", name: "Oficina Listas" },
 	theme: { slug: "oficina-tema", name: "Oficina Tema" },
 	longNames: { slug: "oficina-nomes", name: "Oficina Nomes" },
+	transfers: { slug: "oficina-repasses", name: "Oficina Repasses" },
 	prices: { slug: "oficina-precos", name: "Oficina Preços" },
 } satisfies Record<string, Workshop>;
 

@@ -31,6 +31,7 @@ import type { PaymentMethodRepository } from "./payment-method.ts";
 import type { ProcedureRepository } from "./procedure.ts";
 import type { ReceiptRepository } from "./receipt.ts";
 import type { ToothRecordRepository } from "./tooth-record.ts";
+import type { TransferPaymentRepository } from "./transfer-payment.ts";
 
 export type * from "./account.ts";
 export type * from "./appointment.ts";
@@ -53,6 +54,7 @@ export type * from "./payment-method.ts";
 export type * from "./procedure.ts";
 export type * from "./receipt.ts";
 export type * from "./tooth-record.ts";
+export type * from "./transfer-payment.ts";
 
 export interface Repositories {
 	clinics: ClinicRepository;
@@ -74,6 +76,7 @@ export interface Repositories {
 	chartOfAccounts: ChartOfAccountsRepository;
 	expenses: ExpenseRepository;
 	expenseSeries: ExpenseSeriesRepository;
+	transferPayments: TransferPaymentRepository;
 	/**
 	 * Runs `work` atomically: everything it writes through the repositories it
 	 * receives is committed together, or nothing is when it throws. Inside

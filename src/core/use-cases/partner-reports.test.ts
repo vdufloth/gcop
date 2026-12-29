@@ -60,7 +60,7 @@ function reportOf(partnerId: string, month: string) {
 async function expectSummaryAgrees(month: string): Promise<void> {
 	const statement = await getMonthStatement(app.repos, context, { month });
 	const transfers = await listPartnerTransfers(app.repos, context, { month });
-	expect(transfers.rows).toEqual(statement.transfers);
+	expect(transfers.rows.map(({ paid: _, ...row }) => row)).toEqual(statement.transfers);
 	expect(transfers.totalCents).toBe(statement.summary.transferTotalCents);
 	expect(transfers.totalCents).toBe(
 		statement.summary.commissionCents + statement.summary.materialCents,
@@ -342,12 +342,24 @@ describe("listPartnerTransfers", () => {
 		const transfers = await listPartnerTransfers(app.repos, context, { month: MARCH });
 		const partnerA = { id: mine.partnerId, name: "Parceira A", active: true };
 		const partnerB = { id: mine.otherPartnerId, name: "Parceira B", active: true };
+		const settlement = {
+			status: "none",
+			dueDate: "2027-04-10",
+			daysLate: 0,
+			missingCents: 0,
+			excessCents: 0,
+		};
+		const paid = { payment: null, settlement };
 		expect(transfers).toEqual({
 			month: MARCH,
+			clinicName: "Clínica exemplo",
+			generatedOn: "2027-03-15",
 			rows: [
-				{ partnerId: mine.partnerId, partner: partnerA, ...idle },
-				{ partnerId: mine.otherPartnerId, partner: partnerB, ...idle },
+				{ partnerId: mine.partnerId, partner: partnerA, ...idle, paid },
+				{ partnerId: mine.otherPartnerId, partner: partnerB, ...idle, paid },
 			],
+			dueDate: "2027-04-10",
+			missingCents: 0,
 			commissionCents: 0,
 			materialCents: 0,
 			totalCents: 0,

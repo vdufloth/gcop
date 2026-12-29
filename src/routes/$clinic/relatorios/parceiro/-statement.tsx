@@ -1,20 +1,21 @@
-import { getRouteApi } from "@tanstack/react-router";
-import { ClinicLogo } from "../../../../components/clinic-logo.tsx";
 import { EmptyState } from "../../../../components/empty-state.tsx";
+import { PaperLetterhead } from "../../../../components/paper.tsx";
 import { Section } from "../../../../components/section.tsx";
 import { StatCards } from "../../../../components/stat-cards.tsx";
 import { InactiveBadge } from "../../../../components/status-badge.tsx";
+import { useClinicOptions } from "../../../../components/use-clinic.ts";
 import { WideOrStacked } from "../../../../components/wide-table.tsx";
 import { formatDate, formatMonth } from "../../../../core/domain/dates.ts";
-import { formatBRL, formatPercent } from "../../../../core/domain/money.ts";
+import { type Cents, formatBRL, formatPercent } from "../../../../core/domain/money.ts";
 import type {
 	CommissionRow,
 	MaterialRow,
 	PartnerReportView,
 } from "../../../../core/use-cases/partner-reports.ts";
+import { TransferStatusBadge } from "./-payment-badge.tsx";
+import { PaymentButton, useTransferPaymentDialogs } from "./-payment-dialogs.tsx";
+import { differenceText, paidText, paperPaidText } from "./-payment-text.ts";
 import { appointmentOrigin } from "./-report-labels.ts";
-
-const clinicRoute = getRouteApi("/$clinic");
 
 /*
  * Each list is rendered twice (`WideOrStacked`): stacked rows for narrow
@@ -22,9 +23,9 @@ const clinicRoute = getRouteApi("/$clinic");
  */
 const STACKED = "divide-y rounded-lg border";
 // On paper: a smaller type and tighter cells, so a name fits its line on A4.
-const TABLE = "w-full border-collapse text-sm print:text-[9pt]";
+const TABLE = "w-full border-collapse text-sm print:table-fixed print:text-[9pt]";
 const HEAD =
-	"border-b px-2 py-1.5 text-left align-bottom font-medium whitespace-nowrap print:px-1.5 print:py-1";
+	"border-b px-2 py-1.5 text-left align-bottom font-medium whitespace-nowrap print:px-1.5 print:py-1 print:whitespace-normal";
 const CELL = "border-b px-2 py-1.5 align-top wrap-anywhere print:px-1.5 print:py-1";
 const MONEY = "text-right whitespace-nowrap tabular-nums";
 
@@ -32,12 +33,18 @@ const MONEY = "text-right whitespace-nowrap tabular-nums";
  * One partner's report of a month: commissions, material and the total to
  * receive. It is the printable area (`.partner-report`, see `-print-style.tsx`).
  *
- * Example: `<PartnerStatement report={report} />`.
+ * Example: `<PartnerStatement clinic="exemplo" report={report} />`.
  */
-export function PartnerStatement({ report }: { report: PartnerReportView }) {
+export function PartnerStatement({
+	clinic,
+	report,
+}: {
+	clinic: string;
+	report: PartnerReportView;
+}) {
 	const empty = report.commissions.length === 0 && report.materials.length === 0;
 	return (
-		<article className="partner-report flex flex-col gap-4">
+		<article className="paper-sheet partner-report flex flex-col gap-4">
 			<StatementHeading report={report} />
 			<div className="print:hidden">
 				<StatCards
@@ -48,6 +55,7 @@ export function PartnerStatement({ report }: { report: PartnerReportView }) {
 					]}
 				/>
 			</div>
+			<PaymentBox clinic={clinic} report={report} />
 			{empty ? (
 				<EmptyState
 					title={`Nada a repassar para ${report.partner.name} em ${formatMonth(report.month)}.`}
@@ -57,7 +65,10 @@ export function PartnerStatement({ report }: { report: PartnerReportView }) {
 			) : (
 				<>
 					<CommissionSection report={report} />
-					<MaterialSection report={report} />
+					{/* Without material, paper says so in the commissions' table. */}
+					<div className={report.materials.length === 0 ? "print:hidden" : "contents"}>
+						<MaterialSection report={report} />
+					</div>
 					<StatementTotals report={report} />
 				</>
 			)}
@@ -65,28 +76,44 @@ export function PartnerStatement({ report }: { report: PartnerReportView }) {
 	);
 }
 
-/**
- * On paper the report opens with the clinic: its logo (when it has one) and
- * its name. On screen the app's header already shows both.
- */
-function PaperLetterhead({ name }: { name: string }) {
-	const { shell } = clinicRoute.useRouteContext();
+/** Whether the transfer was paid, and the way to say so; not in a month with nothing to pay. */
+function PaymentBox({ clinic, report }: { clinic: string; report: PartnerReportView }) {
+	const { today } = useClinicOptions();
+	const payments = useTransferPaymentDialogs({ clinic, today });
+	const difference = differenceText(report.settlement, report.totalCents);
+	const paid = paidText(report, today);
 	return (
-		<div className="report-letterhead hidden items-center gap-3 print:flex">
-			<ClinicLogo
-				src={shell.clinic.logoUrl}
-				name={name}
-				className="max-h-[18mm] max-w-[50mm]"
-			/>
-			<p className="text-sm">{name}</p>
-		</div>
+		<>
+			{paid === null ? null : (
+				<section
+					aria-label="Pagamento do repasse"
+					className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between print:hidden"
+				>
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<div className="flex flex-wrap items-center gap-2">
+							<h3 className="font-medium">Pagamento do repasse</h3>
+							<TransferStatusBadge settlement={report.settlement} />
+						</div>
+						<p className="text-sm">{paid}</p>
+						{difference ? (
+							<p className="text-sm text-muted-foreground">{difference}</p>
+						) : null}
+					</div>
+					<div className="shrink-0">
+						<PaymentButton transfer={report} onPay={payments.pay} />
+					</div>
+				</section>
+			)}
+			{payments.dialogs}
+		</>
 	);
 }
 
 function StatementHeading({ report }: { report: PartnerReportView }) {
+	const paidOnPaper = paperPaidText(report, report.totalCents);
 	return (
 		<div className="flex flex-col gap-1">
-			<PaperLetterhead name={report.clinicName} />
+			<PaperLetterhead />
 			{/* The badge sits beside the heading, not in it: the heading's name is the partner's. */}
 			<div className="flex flex-wrap items-center gap-2">
 				<h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
@@ -121,6 +148,7 @@ function StatementHeading({ report }: { report: PartnerReportView }) {
 					{formatBRL(report.materialTotalCents)})
 				</span>
 			</p>
+			{paidOnPaper ? <p className="hidden text-sm print:block">{paidOnPaper}</p> : null}
 		</div>
 	);
 }
@@ -173,6 +201,71 @@ function CommissionItem({ line }: { line: CommissionRow }) {
 	);
 }
 
+/**
+ * The widths of a table's columns on paper, the same whatever the month has:
+ * dates and amounts take what they need and the names share the rest (186 mm
+ * between the margins). On screen the browser sizes them.
+ */
+function PaperWidths({ columns }: { columns: readonly (readonly [string, string])[] }) {
+	return (
+		<colgroup>
+			{columns.map(([name, width]) => (
+				<col key={name} className={width} />
+			))}
+		</colgroup>
+	);
+}
+
+const COMMISSION_WIDTHS = [
+	["received-on", "print:w-[23mm]"],
+	["billed-to", ""],
+	["what", ""],
+	["attended-on", "print:w-[23mm]"],
+	["received", "print:w-[25mm]"],
+	["rate", "print:w-[15mm]"],
+	["commission", "print:w-[25mm]"],
+] as const;
+
+const MATERIAL_WIDTHS = [
+	["attended-on", "print:w-[23mm]"],
+	["billed-to", ""],
+	["what", ""],
+	["material", "print:w-[25mm]"],
+] as const;
+
+/**
+ * The total to receive as the last row of the last table, on paper only: a box
+ * after the table could fall alone on a page, a row never comes without others.
+ */
+function PaperTotalRow({ cents, columns }: { cents: Cents; columns: number }) {
+	return (
+		<tr className="report-total hidden font-bold print:table-row">
+			<th scope="row" className={`${CELL} text-left`} colSpan={columns - 1}>
+				Total a receber
+			</th>
+			<td className={`${CELL} ${MONEY}`}>{formatBRL(cents)}</td>
+		</tr>
+	);
+}
+
+/**
+ * The end of the commissions in a month without material, on paper only: it
+ * says so in a row, in place of the empty section, so the total comes last.
+ */
+function PaperNoMaterialRows({ cents }: { cents: Cents }) {
+	return (
+		<>
+			<tr className="hidden print:table-row">
+				<th scope="row" className={`${CELL} text-left font-medium`} colSpan={6}>
+					Material a repassar: nenhum no mês
+				</th>
+				<td className={`${CELL} ${MONEY}`}>{formatBRL(0)}</td>
+			</tr>
+			<PaperTotalRow cents={cents} columns={7} />
+		</>
+	);
+}
+
 /** Names a table for screen readers; the section's heading already shows it. */
 function Caption({ children }: { children: string }) {
 	return <caption className="sr-only">{children}</caption>;
@@ -182,6 +275,7 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 	return (
 		<table className={TABLE}>
 			<Caption>{`Comissões de ${report.partner.name} em ${formatMonth(report.month)}`}</Caption>
+			<PaperWidths columns={COMMISSION_WIDTHS} />
 			<thead>
 				<tr>
 					<th scope="col" className={HEAD}>
@@ -235,6 +329,9 @@ function CommissionTable({ report }: { report: PartnerReportView }) {
 						{formatBRL(report.commissionTotalCents)}
 					</td>
 				</tr>
+				{report.materials.length === 0 ? (
+					<PaperNoMaterialRows cents={report.totalCents} />
+				) : null}
 			</tbody>
 		</table>
 	);
@@ -288,6 +385,7 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 	return (
 		<table className={TABLE}>
 			<Caption>{`Material a repassar a ${report.partner.name} em ${formatMonth(report.month)}`}</Caption>
+			<PaperWidths columns={MATERIAL_WIDTHS} />
 			<thead>
 				<tr>
 					<th scope="col" className={HEAD}>
@@ -321,18 +419,20 @@ function MaterialTable({ report }: { report: PartnerReportView }) {
 					</th>
 					<td className={`${CELL} ${MONEY}`}>{formatBRL(report.materialTotalCents)}</td>
 				</tr>
+				<PaperTotalRow cents={report.totalCents} columns={4} />
 			</tbody>
 		</table>
 	);
 }
 
+/** The month's total after the lists, on screen; paper has it in the last table. */
 function StatementTotals({ report }: { report: PartnerReportView }) {
 	const rows: [string, number][] = [
 		["Comissões", report.commissionTotalCents],
 		["Material", report.materialTotalCents],
 	];
 	return (
-		<dl className="report-totals w-full rounded-lg border p-4 text-sm sm:ml-auto sm:max-w-xs print:ml-auto print:max-w-xs">
+		<dl className="w-full rounded-lg border p-4 text-sm sm:ml-auto sm:max-w-xs print:hidden">
 			{rows.map(([label, cents]) => (
 				<div key={label} className="flex justify-between gap-4 py-0.5">
 					<dt>{label}</dt>

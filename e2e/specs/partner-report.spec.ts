@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
-import { monthSummary, partnerReport } from "../model/calculator.ts";
-import { CLINIC, CURRENT_MONTH, PATIENTS, PAYER } from "../model/dataset.ts";
+import { monthSummary, partnerReport, transferPaid } from "../model/calculator.ts";
+import {
+	CLINIC,
+	CURRENT_MONTH,
+	PARTNERS,
+	PATIENTS,
+	PAYER,
+	type PartnerKey,
+} from "../model/dataset.ts";
 import { brl, monthName } from "../model/money.ts";
 import { expect, test } from "../support/fixtures.ts";
 import {
@@ -9,6 +16,7 @@ import {
 	type ExpectedOverviewRow,
 	type ExpectedStatement,
 	expectedOverviewRows,
+	expectedPayment,
 	expectedStatement,
 	inOrder,
 	mainItems,
@@ -30,13 +38,24 @@ const MONTHS = ["2027-01", "2027-02", "2027-03"];
 const UNASSIGNED_NOTE =
 	"Material de atendimentos sem parceiro: sai do lucro, mas não entra no relatório de nenhum parceiro.";
 
-function overviewRowText(row: ExpectedOverviewRow): RegExp {
+function overviewRowText(row: ExpectedOverviewRow, month: string): RegExp {
 	const amounts = `Comissões ${brl(row.commission)} · Material ${brl(row.material)}`;
 	if (row.key === "none") {
 		return inOrder(row.name, amounts, UNASSIGNED_NOTE, brl(row.total));
 	}
 	const name = row.active ? [row.name] : [row.name, "Inativo"];
-	return inOrder(...name, amounts, "Ver relatório", brl(row.total));
+	const { badge, when, difference } = expectedPayment(row.key, month);
+	const standing = [when, difference].filter(Boolean).join(". ");
+	const action = when.startsWith("Pago") ? "Alterar pagamento" : "Registrar pagamento";
+	return inOrder(
+		...name,
+		badge ?? "",
+		amounts,
+		standing,
+		`Ver relatório de ${row.name}`,
+		brl(row.total),
+		badge === null ? "" : `${action} de ${row.name}`,
+	);
 }
 
 async function expectOverview(page: Page, month: string): Promise<void> {
@@ -46,8 +65,11 @@ async function expectOverview(page: Page, month: string): Promise<void> {
 	await expect(figureOf(page, "Total a repassar")).toHaveText(
 		brl(summary.transferTotal),
 	);
+	const missing = PARTNERS.map(({ key }) => transferPaid(key, month).missing);
+	const left = missing.reduce((total, cents) => total + cents, 0);
+	await expect(figureOf(page, "Falta pagar")).toHaveText(brl(left));
 	await expect(mainItems(page)).toHaveText(
-		expectedOverviewRows(month).map(overviewRowText),
+		expectedOverviewRows(month).map((row) => overviewRowText(row, month)),
 	);
 }
 
@@ -119,8 +141,17 @@ async function expectRows(rows: Locator, expected: string[][]): Promise<void> {
 	}
 }
 
-/** Wide screens: one table per section, with its total row. */
-async function expectTables(page: Page, expected: ExpectedStatement): Promise<void> {
+/**
+ * Wide screens: one table per section, with its total row. On paper the last
+ * table ends with the total to receive, which the screen has in a box.
+ */
+async function expectTables(
+	page: Page,
+	expected: ExpectedStatement,
+	onPaper = false,
+): Promise<void> {
+	const grandTotal = onPaper ? [["Total a receber", expected.total]] : [];
+	const noMaterial = onPaper ? [["Material a repassar: nenhum no mês", "R$ 0,00"]] : [];
 	const commissions = page.getByRole("region", { name: "Comissões" });
 	if (expected.commissions.length === 0) {
 		await expect(
@@ -137,10 +168,13 @@ async function expectTables(page: Page, expected: ExpectedStatement): Promise<vo
 		await expectRows(bodyRows(commissions), [
 			...expected.commissions.map(commissionCells),
 			total,
+			...(expected.materials.length === 0 ? [...noMaterial, ...grandTotal] : []),
 		]);
 	}
 	const materials = page.getByRole("region", { name: "Material a repassar" });
 	if (expected.materials.length === 0) {
+		// Paper says so in the commissions' table, over the total.
+		if (onPaper) return expect(materials).toBeHidden();
 		await expect(
 			materials.getByText("Nenhum material deste parceiro no mês."),
 		).toBeVisible();
@@ -153,7 +187,7 @@ async function expectTables(page: Page, expected: ExpectedStatement): Promise<vo
 		line.material,
 	]);
 	const total = [`Total do material (${lines.length})`, expected.materialTotal];
-	await expectRows(bodyRows(materials), [...lines, total]);
+	await expectRows(bodyRows(materials), [...lines, total, ...grandTotal]);
 }
 
 /** Narrow screens: the same lines, stacked. */
@@ -179,6 +213,27 @@ async function expectTotals(page: Page, expected: ExpectedStatement): Promise<vo
 	}
 }
 
+async function expectPayment(
+	page: Page,
+	partner: PartnerKey,
+	month: string,
+): Promise<void> {
+	const { badge, when, difference } = expectedPayment(partner, month);
+	const box = page.getByRole("region", { name: "Pagamento do repasse" });
+	await expect(box).toContainText(badge ?? "");
+	await expect(box.getByText(inOrder(when))).toBeVisible();
+	if (difference) await expect(box.getByText(inOrder(difference))).toBeVisible();
+}
+
+test("the dataset has a transfer in every state", () => {
+	const states = PARTNERS.flatMap(({ key }) =>
+		MONTHS.map((month) => transferPaid(key, month).status),
+	);
+	expect(new Set(states)).toEqual(
+		new Set(["none", "due", "overdue", "paid", "underpaid", "overpaid"]),
+	);
+});
+
 for (const { partner, month } of STATEMENTS) {
 	test(`statement of Parceira ${partner} in ${month}: every line and total @phone`, async ({
 		page,
@@ -191,6 +246,7 @@ for (const { partner, month } of STATEMENTS) {
 		).toBeVisible();
 		await expect(page).toHaveTitle(`Repasse – ${expected.partner} – ${month}`);
 		await expectTotals(page, expected);
+		await expectPayment(page, partner, month);
 		if (isPhone) await expectStacks(page, expected);
 		else await expectTables(page, expected);
 	});
@@ -381,7 +437,7 @@ test("print: on paper the app's chrome is gone and the total comes first @phone"
 	const summary = `Total a receber: ${expected.total} (comissões ${expected.commissionTotal} + material ${expected.materialTotal})`;
 	await expect(page.getByText(inOrder(summary))).toBeVisible();
 	// Paper always gets the tables, whatever the screen's width.
-	await expectTables(page, expected);
+	await expectTables(page, expected, true);
 });
 
 test("the month detail of the Resumo shows each partner's total and leads to her report @phone", async ({

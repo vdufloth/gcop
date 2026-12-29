@@ -113,11 +113,12 @@ export function UpcomingList({
 }
 
 /**
- * The rows of a list inside a card of the home; a phone shows the first three.
+ * The rows of a list inside a card of the home; a phone shows the first three
+ * (on screen only: paper is as narrow as one and has them all).
  * One height for both lists, so their dividers line up side by side.
  */
 export const HOME_ROWS =
-	"md:divide-y md:border-t md:[&>li]:min-h-16.5 max-md:[&>li:nth-child(n+4)]:hidden";
+	"md:divide-y md:border-t md:[&>li]:min-h-16.5 not-print:max-md:[&>li:nth-child(n+4)]:hidden";
 /** The three of `HOME_ROWS`. */
 const PHONE_ROWS = 3;
 
@@ -127,13 +128,13 @@ const PHONE_ROWS = 3;
  * count, and a phone shows fewer of them.
  *
  * Example: with an "Ana" first and another patient "ana" fourth →
- * `["max-md:hidden", undefined, undefined, "max-md:hidden"]`.
+ * `["not-print:max-md:hidden", undefined, undefined, "not-print:max-md:hidden"]`.
  */
 export function homeHintLooks(rows: readonly NamedRow[]): (string | undefined)[] {
 	const onPhone = haveHomonym(rows.slice(0, PHONE_ROWS));
 	return haveHomonym(rows).map((hasHomonym, index) => {
 		if (!hasHomonym) return undefined;
-		return onPhone[index] ? "" : "max-md:hidden";
+		return onPhone[index] ? "" : "not-print:max-md:hidden";
 	});
 }
 

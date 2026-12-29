@@ -19,6 +19,7 @@ import { createPaymentMethodRepository } from "./payment-method.ts";
 import { createProcedureRepository } from "./procedure.ts";
 import { createReceiptRepository } from "./receipt.ts";
 import { createToothRecordRepository } from "./tooth-record.ts";
+import { createTransferPaymentRepository } from "./transfer-payment.ts";
 
 type AggregateRepositories = Omit<Repositories, "transaction">;
 
@@ -43,6 +44,7 @@ function aggregateRepositories(db: Db): AggregateRepositories {
 		chartOfAccounts: createChartOfAccountsRepository(db),
 		expenses: createExpenseRepository(db),
 		expenseSeries: createExpenseSeriesRepository(db),
+		transferPayments: createTransferPaymentRepository(db),
 	};
 }
 

@@ -134,6 +134,7 @@ describe("listUserClinics", () => {
 			taxRateBps: 600,
 			followUpAlertDays: 15,
 			theme: "menta",
+			transferDueDay: 10,
 		});
 		await app.repos.clinics.addMember("clinic-a", "user-1", "admin");
 		await app.seedClinic("outra", "user-2");
@@ -173,6 +174,7 @@ describe("signInLanding", () => {
 			taxRateBps: 600,
 			followUpAlertDays: 15,
 			theme: "lavanda",
+			transferDueDay: 10,
 		});
 		await app.repos.clinics.addMember("clinic-exemplo", "user-1", "admin");
 	}

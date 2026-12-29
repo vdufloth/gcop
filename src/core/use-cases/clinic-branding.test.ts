@@ -19,6 +19,7 @@ describe("loginBranding", () => {
 			taxRateBps: 600,
 			followUpAlertDays: 15,
 			theme: "menta",
+			transferDueDay: 10,
 		});
 		const { token } = await saveClinicLogo(app.repos, context, {
 			bytes: pngImage(8, 8),

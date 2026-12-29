@@ -50,6 +50,7 @@ commit.
 | 15.6 | Atendimentos e tabelas: formulário em duas colunas a partir de 1024 px com a prévia como conta, tabelas de cinco colunas de 768 a 1023 px, nomes sem espaço que quebram em todas as tabelas, totais que preenchem a linha, "NF a emitir"/"NF emitida" na lista e no alto do atendimento, preço padrão por procedimento (`0012_procedure_default_amount`), procedimentos e formas de pagamento em ordem alfabética, opções relidas depois de 1 minuto | feito |
 | 15.7 | Despesas, Fluxo de caixa e Resumo: "Só no caixa" marcado, valor zero recusado em despesa nova, "A receber" como referência no fluxo de caixa, um seletor só no celular, previsão visível na grade e no total, aviso de recorrências por gerar também no Resumo e além do limite, "Previsão" recolhida no celular | feito |
 | 15.8 | Notas fiscais e outras receitas: chaves no formulário de outra receita, botão que diz quantas notas há e se falta emitir, "Previsto para" e "Outra data" em Notas a emitir, lista recolhida nas 3 primeiras no celular com "Ver todas" | feito |
+| 15.9 | Repasse ao parceiro e impressão: pagamento do repasse por parceiro e mês, com vencimento configurável e aviso de diferença (`0013_transfer_payments`; os repasses já vencidos são marcados como pagos uma vez, ao subir), fluxo de caixa pela data do pagamento, relatório em PDF com colunas fixas e totais na tabela, "Todos os parceiros" e Resumo (ano e mês) em papel | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja
@@ -62,11 +63,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 
 ## Depois
 
-- **Controle de repasse pago** (fase 11, decidido deixar para depois): o repasse de
-  cada parceiro no mês como conta a pagar consolidada (vencimento num dia do mês
-  seguinte), com data e valor pagos e a diferença quando um recebimento muda depois.
-  Hoje o fluxo de caixa mostra comissões e material calculados no mês do recebimento
-  e do lançamento.
 - **Guarda da conversão dos custos fixos** (até a 11c): ela roda numa clínica que tem
   custos fixos e nenhuma despesa nem recorrência; se a clínica excluir todas as
   despesas antes da 11c, o próximo início converte de novo. A 11c apaga as tabelas
@@ -103,8 +99,6 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
 - Testes de navegador (`e2e/`, fase 8.1): o que **não** está coberto, por decisão ou
   por depender de dados em massa:
   - comparação de imagem (o tema vai mudar; a configuração já está pronta);
-  - relatório do parceiro com mais de uma página (numeração, cabeçalho repetido,
-    quadro de totais que não fica sozinho) e o logo no papel;
   - limites de lista: o teto de 500 em "Em aberto" e o corte
     "5 primeiros" das listas do Início (só em teste de caso de uso);
   - `user:create` (coberto pelo job `docker` do CI);
@@ -157,14 +151,9 @@ caso de uso que grava segue as regras de "Transações" em `arquitetura.md`.
   recebimentos e pacientes, limites de data e valor, "recebido agora", visão "Em
   aberto", excluir/desativar paciente.
 - Fases 5 a 7 e integração, deixado para depois:
-  - **"repasse pago em <data>"** por parceiro e mês, guardando o valor pago, para o
-    relatório avisar quando o total do mês mudar depois do pagamento (um recebimento
-    editado ou lançado com data antiga). Precisa de tabela nova. Em aberto: existem
-    pagamentos parciais de repasse?
   - o valor de um custo fixo em um mês vale o último que gravou (não há `version` por
     mês; o item em si tem);
-  - o Resumo não tem exportação nem folha de impressão (quando tiver, o logo da
-    clínica entra no topo, como no relatório do parceiro);
+  - o Resumo não tem exportação para planilha (imprime e salva em PDF desde a 15.9);
   - o logo é conferido pelo cabeçalho do arquivo (formato e tamanho em pixels); os
     pixels não são decodificados no servidor. A resposta da imagem vai com `nosniff`
     e CSP `default-src 'none'; sandbox`;

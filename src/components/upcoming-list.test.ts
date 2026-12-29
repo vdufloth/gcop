@@ -16,10 +16,10 @@ describe("homeHintLooks", () => {
 
 	it("keeps it off a phone when the other row is not there", () => {
 		expect(homeHintLooks(rowsOf("Ana", "Bia", "Caio", "Aná"))).toEqual([
-			"max-md:hidden",
+			"not-print:max-md:hidden",
 			undefined,
 			undefined,
-			"max-md:hidden",
+			"not-print:max-md:hidden",
 		]);
 	});
 

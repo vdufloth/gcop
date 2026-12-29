@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Printer, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ClinicNotFound } from "../../../../components/clinic-not-found.tsx";
 import { MonthPicker } from "../../../../components/month-picker.tsx";
 import { OptionSelect } from "../../../../components/option-select.tsx";
 import { PageHeader } from "../../../../components/page-header.tsx";
+import { PrintButton } from "../../../../components/paper.tsx";
 import { Button } from "../../../../components/ui/button.tsx";
 import { Label } from "../../../../components/ui/label.tsx";
 import { Switch } from "../../../../components/ui/switch.tsx";
@@ -16,7 +17,6 @@ import { useSearchFilters } from "../../../../components/use-search-filters.ts";
 import { monthOf } from "../../../../core/domain/dates.ts";
 import type { PartnerReportView } from "../../../../core/use-cases/partner-reports.ts";
 import { clinicHead } from "../../../../lib/page-title.ts";
-import { printPage } from "../../../../lib/print-page.ts";
 import { shareOrCopy } from "../../../../lib/share-text.ts";
 import { toast } from "../../../../lib/toasts.ts";
 import {
@@ -98,6 +98,7 @@ function PartnerReportPage() {
 					description="Comissões dos recebimentos do mês e material dos atendimentos do mês."
 				>
 					{report ? <ReportActions report={report} /> : null}
+					{transfers && transfers.rows.length > 0 ? <PrintButton /> : null}
 				</PageHeader>
 			</div>
 			<ReportControls
@@ -108,7 +109,7 @@ function PartnerReportPage() {
 				onPartner={showPartner}
 				onNames={showNames}
 			/>
-			{report ? <PartnerStatement report={report} /> : null}
+			{report ? <PartnerStatement clinic={clinic} report={report} /> : null}
 			{transfers ? (
 				<TransfersOverview
 					clinic={clinic}
@@ -159,10 +160,7 @@ function ReportActions({ report }: { report: PartnerReportView }) {
 				<Share2 aria-hidden="true" />
 				Compartilhar
 			</Button>
-			<Button size="sm" onClick={printPage}>
-				<Printer aria-hidden="true" />
-				Imprimir / salvar PDF
-			</Button>
+			<PrintButton />
 		</div>
 	);
 }

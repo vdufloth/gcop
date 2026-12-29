@@ -173,3 +173,24 @@ export function gridRows(columns: StatementColumn[]): GridRows {
 	const details = columns.filter((column) => !HEADLINE_KEYS.includes(column.key));
 	return { headlines, details };
 }
+
+const BASIS =
+	"Valores em R$. Faturamento e imposto seguem a emissão das notas fiscais; recebido e comissões, a data do pagamento; atendimentos, material e em aberto, a data do atendimento.";
+
+/**
+ * What the figures of the year follow, and what its months ahead are; `tip` is
+ * what only the screen can say.
+ *
+ * Example: `yearNote(statement2026)` → "Valores em R$. Faturamento e imposto …".
+ */
+export function yearNote(
+	statement: Pick<YearlyStatement, "months" | "totals">,
+	tip?: string,
+): string {
+	const forecast = statement.months.some((month) => month.forecast)
+		? statement.totals === null
+			? "O ano ainda não começou: todos os meses são previsão e não há total realizado."
+			: "Os meses em itálico ainda não chegaram: são previsão (as despesas já registradas contam) e ficam fora do total."
+		: null;
+	return [BASIS, tip, forecast].filter(Boolean).join(" ");
+}

@@ -28,6 +28,7 @@ import { createPayer } from "../../../src/core/use-cases/payers.ts";
 import { createPaymentMethod } from "../../../src/core/use-cases/payment-methods.ts";
 import { createProcedure } from "../../../src/core/use-cases/procedures.ts";
 import { registerReceipt } from "../../../src/core/use-cases/receipts.ts";
+import { registerTransferPayment } from "../../../src/core/use-cases/transfer-payments.ts";
 import {
 	APPOINTMENTS,
 	CLINIC,
@@ -47,6 +48,7 @@ import {
 	PAYMENT_METHODS,
 	PROCEDURES,
 	TODAY,
+	TRANSFER_PAYMENTS,
 } from "../../model/dataset.ts";
 import { MAIN_USER, OTHER_USER } from "../../support/accounts.ts";
 import { type SeedKit, seedPatient } from "./seed-kit.ts";
@@ -196,6 +198,21 @@ async function seedInvoices(
 	}
 }
 
+async function seedTransferPayments(
+	repos: Repos,
+	context: ClinicContext,
+	ids: Ids,
+): Promise<void> {
+	for (const { partner, month, paid, amount } of TRANSFER_PAYMENTS) {
+		await registerTransferPayment(repos, context, {
+			partnerId: idOf(ids, `partner:${partner}`),
+			month,
+			paidDate: paid,
+			amountCents: amount,
+		});
+	}
+}
+
 async function categoryIds(repos: Repos, context: ClinicContext): Promise<Ids> {
 	const categories = await repos.chartOfAccounts.listCategories(context.clinic.id);
 	return new Map(
@@ -334,6 +351,7 @@ export async function seedExampleClinics(kit: SeedKit): Promise<void> {
 		await seedRevenue(kit.repos, context, ids, revenue);
 	}
 	await seedInvoices(kit.repos, context, ids);
+	await seedTransferPayments(kit.repos, context, ids);
 	await seedExpenses(kit.repos, context);
 	for (const followUp of FOLLOW_UPS)
 		await seedFollowUp(kit.repos, context, ids, followUp);

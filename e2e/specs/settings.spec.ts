@@ -33,13 +33,20 @@ const SAVED_CLINIC = {
 };
 
 test.describe("clinic data", () => {
-	test("saves name, tax rate and alert days, and keeps them after a reload", async ({
+	test("saves name, tax rate, alert days and the transfer's due day, and keeps them after a reload", async ({
 		page,
 	}) => {
 		await openSettings(page, SLUG);
 		await page.getByLabel("Nome da clínica").fill(SAVED_CLINIC.name);
 		await page.getByLabel("Alíquota de nota fiscal").fill(SAVED_CLINIC.taxRate);
 		await page.getByLabel("Antecedência do alerta de retorno (dias)").fill("20");
+		// Out of the days a month has: refused at the field.
+		const dueDay = page.getByLabel("Dia do vencimento do repasse");
+		await expect(dueDay).toHaveValue(/^(10|31)$/);
+		await dueDay.fill("32");
+		await page.getByRole("button", { name: "Salvar", exact: true }).click();
+		await expect(dueDay).toHaveAttribute("aria-invalid", "true");
+		await dueDay.fill("31");
 		await page.getByRole("button", { name: "Salvar", exact: true }).click();
 		await expect(page.getByText("Configurações salvas.").first()).toBeVisible();
 		// The header shows the new name without a reload.
@@ -51,6 +58,7 @@ test.describe("clinic data", () => {
 		await expect(
 			page.getByLabel("Antecedência do alerta de retorno (dias)"),
 		).toHaveValue(SAVED_CLINIC.alertDays);
+		await expect(page.getByLabel("Dia do vencimento do repasse")).toHaveValue("31");
 		await expect(page).toHaveTitle(`Configurações · ${SAVED_CLINIC.name} · GCOP`);
 	});
 

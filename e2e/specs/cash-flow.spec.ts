@@ -101,6 +101,54 @@ test.describe("the year's grid", () => {
 		expect(headers.at(-1)).toMatch(/^Total\s*com previsão$/);
 	});
 
+	test("a paid transfer counts in the month of its payment; the others stay in theirs", async ({
+		page,
+	}) => {
+		const flow = cashFlow(CURRENT_YEAR);
+		// Guards the dataset: December's in January, January's in February, and a
+		// February both paid short and not paid at all.
+		expect(flow.paidTransfers.slice(0, 3)).toEqual([500, 19_004, 8469 + 9500]);
+		expect(flow.commission[1]).toBeGreaterThan(0);
+		expect(flow.unpaid[MARCH]).toBeGreaterThanOrEqual(4000);
+		await openCashFlow(page, "?view=all");
+		const table = page.getByRole("table");
+		const { rows } = await readTable(table);
+		expect(rows).toContainEqual(
+			row("Pagos no mês, pela data do pagamento", flow.paidTransfers),
+		);
+		expect(rows).toContainEqual(
+			row("Comissões sem pagamento registrado", flow.commission),
+		);
+		// February has a partner's material not paid; March's is of no partner.
+		expect(flow.material[1]).toBeGreaterThan(0);
+		expect(flow.unassigned[MARCH]).toBeGreaterThan(0);
+		expect(rows).toContainEqual(
+			row("Material sem pagamento registrado", flow.material),
+		);
+		expect(rows).toContainEqual(row("Material sem parceiro", flow.unassigned));
+		await expect(table).toHaveAccessibleDescription(
+			/pagamento registrado conta no mês do pagamento; sem registro, conta como saída.*mesmo que ainda não tenha sido pago.*O que falta de um repasse pago a menos/,
+		);
+	});
+
+	test("what December lacks is told in its year and is still to pay in the next @phone", async ({
+		page,
+		isPhone,
+	}) => {
+		const { missingNextYear } = cashFlow(2026);
+		expect(missingNextYear).toBe(200);
+		expect(cashFlow(CURRENT_YEAR).unpaid[0]).toBeGreaterThanOrEqual(200);
+		await openCashFlow(page, isPhone ? "?month=2026-12" : "?year=2026");
+		const note = page
+			.getByText(/De repasses de dezembro pagos a menos/)
+			.filter({ visible: true });
+		await expect(note).toContainText(
+			`falta pagar ${brl(missingNextYear).replace(" ", "\u00a0")}: vence em janeiro e aparece em “Ainda a pagar” de janeiro de 2027.`,
+		);
+		await openCashFlow(page, `?year=${CURRENT_YEAR}`);
+		await expect(note).toHaveCount(0);
+	});
+
 	test("open charges are a reference: what is late counts now, and no total has them", async ({
 		page,
 	}) => {

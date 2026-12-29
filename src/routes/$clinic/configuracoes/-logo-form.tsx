@@ -86,9 +86,9 @@ export function LogoForm({
 					Logo da clínica
 				</h2>
 				<p className="text-xs text-muted-foreground">
-					Aparece no alto do app, na tela de entrada e no relatório do parceiro. É
-					pública: quem tiver o endereço da clínica vê o logo e o nome. PNG, JPEG ou
-					WebP; imagens grandes são reduzidas ao enviar.
+					Aparece no alto do app, na tela de entrada e no que se imprime do relatório do
+					parceiro e do Resumo. É pública: quem tiver o endereço da clínica vê o logo e
+					o nome. PNG, JPEG ou WebP; imagens grandes são reduzidas ao enviar.
 				</p>
 			</div>
 			<div className="flex min-h-24 items-center justify-center rounded-lg border bg-white p-3">

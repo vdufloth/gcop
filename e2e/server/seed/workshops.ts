@@ -23,6 +23,7 @@ import { seedReceiptsWorkshop } from "./workshop-receipts.ts";
 import { seedRecurringWorkshop } from "./workshop-recurring.ts";
 import { seedSettingsWorkshop } from "./workshop-settings.ts";
 import { seedThemeWorkshop } from "./workshop-theme.ts";
+import { seedTransfersWorkshop } from "./workshop-transfers.ts";
 
 type WorkshopSeeder = (
 	kit: SeedKit,
@@ -56,6 +57,7 @@ const AREA_SEEDERS: Record<WorkshopKey, WorkshopSeeder> = {
 	longLists: seedLongListsWorkshop,
 	theme: seedThemeWorkshop,
 	longNames: seedLongNamesWorkshop,
+	transfers: seedTransfersWorkshop,
 	// The prices are typed in the tests, on procedures of their own.
 	prices: async () => {},
 };

@@ -472,6 +472,30 @@ export const ONE_OFF_EXPENSES: ModelExpense[] = [
 	},
 ];
 
+/** Day of the month after in which a transfer falls due (the clinic's setting). */
+export const TRANSFER_DUE_DAY = 10;
+
+export interface ModelTransferPayment {
+	partner: PartnerKey;
+	/** The month of the transfer, not of the payment. */
+	month: string;
+	paid: string;
+	amount: number;
+}
+
+/**
+ * Transfers paid: the older ones whole, but December's, in the year after and
+ * R$ 2,00 short; in February one short by R$ 40,00 and Parceira B's not paid; one of March paid
+ * R$ 5,00 beyond, before the month is over.
+ */
+export const TRANSFER_PAYMENTS: ModelTransferPayment[] = [
+	{ partner: "B", month: "2026-11", paid: "2026-12-10", amount: 1250 },
+	{ partner: "A", month: "2026-12", paid: "2027-01-10", amount: 500 },
+	{ partner: "A", month: "2027-01", paid: "2027-02-10", amount: 19_004 },
+	{ partner: "A", month: "2027-02", paid: "2027-03-10", amount: 8469 },
+	{ partner: "C", month: "2027-03", paid: "2027-03-12", amount: 9500 },
+];
+
 export type FollowUpStatus = "unscheduled" | "scheduled" | "attended" | "dropped";
 
 export interface ModelFollowUp {

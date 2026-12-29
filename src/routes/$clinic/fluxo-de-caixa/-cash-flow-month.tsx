@@ -6,7 +6,13 @@ import type { YearMonth } from "../../../core/domain/dates.ts";
 import { type Cents, formatBRL } from "../../../core/domain/money.ts";
 import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
 import { RowLabel } from "./-cash-flow-grid.tsx";
-import { type DisplayRow, hasReceivable, RECEIVABLE_NOTE } from "./-cash-flow-rows.ts";
+import {
+	type DisplayRow,
+	hasReceivable,
+	nextYearNote,
+	RECEIVABLE_NOTE,
+	transfersNote,
+} from "./-cash-flow-rows.ts";
 
 const LINE_LOOK: Record<DisplayRow["style"], string> = {
 	section: "bg-muted text-xs font-semibold text-muted-foreground",
@@ -40,6 +46,11 @@ export function CashFlowMonth({
 	const at = Math.max(0, flow.months.indexOf(month));
 	const forecast = flow.forecast[at] === true;
 	const value = (cells: number[] | null) => cells?.[at] ?? 0;
+	const notes = [
+		transfersNote(flow),
+		nextYearNote(flow),
+		hasReceivable(flow) ? RECEIVABLE_NOTE : null,
+	].filter((note) => note !== null);
 	return (
 		<div className="flex flex-col gap-4">
 			{forecast ? (
@@ -82,9 +93,11 @@ export function CashFlowMonth({
 					</li>
 				))}
 			</ul>
-			{hasReceivable(flow) ? (
-				<p className="text-xs text-muted-foreground">{RECEIVABLE_NOTE}</p>
-			) : null}
+			{notes.map((note) => (
+				<p key={note} className="text-xs text-muted-foreground">
+					{note}
+				</p>
+			))}
 		</div>
 	);
 }

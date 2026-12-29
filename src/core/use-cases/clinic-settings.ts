@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CLINIC_THEME_IDS, type ClinicTheme } from "../domain/clinic-theme.ts";
+import { MAX_DUE_DAY, MIN_DUE_DAY } from "../domain/expense-series.ts";
 import { compareNames } from "../domain/text.ts";
 import type { ClinicMember, ClinicSettings, Repositories } from "../ports/index.ts";
 import { type ClinicContext, DomainError } from "./context.ts";
@@ -18,13 +19,19 @@ export const updateClinicSettingsInput = z.object({
 	theme: z.enum(CLINIC_THEME_IDS as [ClinicTheme, ...ClinicTheme[]], {
 		error: "Escolha um dos temas oferecidos.",
 	}),
+	/** Day of the month after in which a partner's transfer falls due. */
+	transferDueDay: z
+		.number({ error: "Informe o dia do vencimento do repasse." })
+		.int("O dia do vencimento deve ficar entre 1 e 31.")
+		.min(MIN_DUE_DAY, "O dia do vencimento deve ficar entre 1 e 31.")
+		.max(MAX_DUE_DAY, "O dia do vencimento deve ficar entre 1 e 31."),
 });
 
 export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsInput>;
 
 export function getClinicSettings(context: ClinicContext): ClinicSettings {
-	const { name, taxRateBps, followUpAlertDays, theme } = context.clinic;
-	return { name, taxRateBps, followUpAlertDays, theme };
+	const { name, taxRateBps, followUpAlertDays, theme, transferDueDay } = context.clinic;
+	return { name, taxRateBps, followUpAlertDays, theme, transferDueDay };
 }
 
 /**

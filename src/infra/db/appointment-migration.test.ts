@@ -105,7 +105,9 @@ describe("migration of entries to appointments", () => {
 
 	it("leaves the old name nowhere but in the names of the checks", () => {
 		const before = db.$client
-			.prepare("select count(*) as n from sqlite_master where type = 'index'")
+			.prepare(
+				"select count(*) as n from sqlite_master where type = 'index' and tbl_name <> 'transfer_payments'",
+			)
 			.get();
 		runMigrations(db);
 		const schema = db.$client
@@ -116,7 +118,9 @@ describe("migration of entries to appointments", () => {
 		);
 		expect(old).toEqual([]);
 		const after = db.$client
-			.prepare("select count(*) as n from sqlite_master where type = 'index'")
+			.prepare(
+				"select count(*) as n from sqlite_master where type = 'index' and tbl_name <> 'transfer_payments'",
+			)
 			.get();
 		expect(after).toEqual(before);
 	});

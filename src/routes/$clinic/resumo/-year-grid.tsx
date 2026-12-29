@@ -13,7 +13,7 @@ import type {
 	StatementMonth,
 	YearlyStatement,
 } from "../../../core/use-cases/summaries.ts";
-import { gridRows, type StatementColumn, totalsLabel } from "./-columns.ts";
+import { gridRows, type StatementColumn, totalsLabel, yearNote } from "./-columns.ts";
 
 const stickyFirst = `${STICKY_FIRST} min-w-52 px-3 py-2`;
 
@@ -28,7 +28,7 @@ function monthShade(statement: YearlyStatement, month: StatementMonth): string {
  * dash, losses in red. A forecast is never red: a loss that has not happened
  * is not shown as one.
  */
-function Figure({
+export function Figure({
 	column,
 	row,
 	forecast,
@@ -112,17 +112,6 @@ function MonthHeader({
 			) : null}
 		</th>
 	);
-}
-
-function legend(statement: YearlyStatement): string {
-	const basis =
-		"Valores em R$. Faturamento e imposto seguem a emissão das notas fiscais; recebido e comissões, a data do pagamento; atendimentos, material e em aberto, a data do atendimento. Clique no mês para ver de onde vem cada número.";
-	if (!statement.months.some((month) => month.forecast)) return basis;
-	const forecast =
-		statement.totals === null
-			? " O ano ainda não começou: todos os meses são previsão e não há total realizado."
-			: " Os meses em itálico ainda não chegaram: são previsão (as despesas já registradas contam) e ficam fora do total.";
-	return basis + forecast;
 }
 
 /**
@@ -209,7 +198,7 @@ export function YearGrid({
 				</tbody>
 			</table>
 			<p id={legendId} className="px-3 py-2 text-xs text-muted-foreground">
-				{legend(statement)}
+				{yearNote(statement, "Clique no mês para ver de onde vem cada número.")}
 			</p>
 		</WideTableFrame>
 	);

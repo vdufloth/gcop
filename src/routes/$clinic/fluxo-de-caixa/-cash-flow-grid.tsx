@@ -13,9 +13,11 @@ import type { CashFlowYear } from "../../../core/use-cases/cash-flow.ts";
 import {
 	type DisplayRow,
 	hasReceivable,
+	nextYearNote,
 	RECEIVABLE_NOTE,
 	type RowStyle,
 	totalNote,
+	transfersNote,
 } from "./-cash-flow-rows.ts";
 
 const ROW_LOOK: Record<RowStyle, string> = {
@@ -36,7 +38,7 @@ export function RowLabel({
 	onToggle: (key: string) => void;
 }) {
 	if (!row.toggle) {
-		return <span className={row.nested ? "pl-6" : ""}>{row.label}</span>;
+		return <span className={row.nested ? "block pl-6" : ""}>{row.label}</span>;
 	}
 	const Icon = row.toggle.open ? ChevronDown : ChevronRight;
 	const key = row.toggle.key;
@@ -104,7 +106,8 @@ function legend(flow: CashFlowYear): string {
 		flow.forecast.includes(true)
 			? "Os meses em itálico são previsão: as despesas que vencem neles. O total do ano soma também esses meses."
 			: null,
-		"Comissões e material, como no Resumo mensal.",
+		transfersNote(flow),
+		nextYearNote(flow),
 		hasReceivable(flow) ? RECEIVABLE_NOTE : null,
 		"Clique no valor de uma categoria para ver as despesas.",
 	]

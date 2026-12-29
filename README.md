@@ -49,8 +49,8 @@ Disponível hoje:
   grupos e categorias, com um padrão para começar; o que é "só no caixa" (guia de
   imposto, por exemplo) vem marcado.
 - Fluxo de caixa: entradas por forma de pagamento, repasses a parceiros e despesas por
-  grupo e categoria, saldo do mês e acumulado no ano; o que foi pago conta no dia do
-  pagamento e os meses futuros aparecem como previsão. As cobranças em aberto
+  grupo e categoria, saldo do mês e acumulado no ano; o que foi pago (despesa ou
+  repasse) conta no dia do pagamento e os meses futuros aparecem como previsão. As cobranças em aberto
   aparecem à parte, sem entrar no saldo. Por grupo ou geral, com a grade
   do ano no computador e um mês por vez no celular.
 - Resumo mensal: faturamento, recebido, em aberto e lucro
@@ -58,12 +58,15 @@ Disponível hoje:
   material, repasse por parceiro, despesas e pago a mais) a um toque, e o detalhe de cada
   mês, por origem, procedimento, forma de pagamento e parceiro. O total do ano soma só
   os meses até o atual; os meses futuros aparecem como previsão, com aviso quando faltam
-  despesas recorrentes por gerar.
+  despesas recorrentes por gerar. O ano e o mês se imprimem ou viram PDF, com o logo.
 - Relatório de comissão do parceiro por mês, com opção de ocultar os nomes dos
   pacientes, compartilhamento do resumo e impressão ou PDF direto do navegador, com
-  páginas numeradas.
+  páginas numeradas, de um parceiro ou de todos.
+- Pagamento do repasse: data e valor pago por parceiro e mês, vencimento no dia escolhido
+  em Configurações, aviso do que está vencido e da diferença quando o total do mês muda
+  depois do pagamento.
 - Logo da clínica: enviado em Configurações (PNG, JPEG ou WebP), aparece no cabeçalho,
-  na tela de entrada e no topo do relatório do parceiro impresso. É público (a tela
+  na tela de entrada e no topo do relatório do parceiro e do Resumo impressos. É público (a tela
   de entrada o mostra antes do login), num endereço impossível de adivinhar que muda
   a cada envio.
 - Tema por clínica, escolhido em Configurações: Lavanda (padrão), Rosa Algodão, Menta

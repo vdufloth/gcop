@@ -35,6 +35,7 @@ export async function seedThemeWorkshop(
 			taxRateBps: brand.clinic.taxRateBps,
 			followUpAlertDays: brand.clinic.followUpAlertDays,
 			theme: clinic.theme,
+			transferDueDay: brand.clinic.transferDueDay,
 		});
 		if (clinic.withLogo) {
 			await saveClinicLogo(kit.repos, brand, { bytes: pngFile(240, 96, 0x40) });

@@ -2,6 +2,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ExtendSeries } from "../../../components/extend-series.tsx";
 import { yearFromSearch } from "../../../components/month-labels.ts";
 import { PageHeader } from "../../../components/page-header.tsx";
+import { PrintButton } from "../../../components/paper.tsx";
+import { useClinicOptions } from "../../../components/use-clinic.ts";
 import { useSearchFilters } from "../../../components/use-search-filters.ts";
 import { WideOrStacked } from "../../../components/wide-table.tsx";
 import { YearPicker } from "../../../components/year-picker.tsx";
@@ -11,6 +13,7 @@ import { getYearStatement } from "../../../server/summaries.functions.ts";
 import { hasOverpayment, statementColumns } from "./-columns.ts";
 import { MonthCards } from "./-month-cards.tsx";
 import { YearGrid } from "./-year-grid.tsx";
+import { YearPaper } from "./-year-paper.tsx";
 
 interface StatementSearch {
 	year?: number;
@@ -31,6 +34,7 @@ export const Route = createFileRoute("/$clinic/resumo/")({
 function YearStatement() {
 	const statement = Route.useLoaderData();
 	const { clinic } = Route.useParams();
+	const options = useClinicOptions();
 	const navigate = useNavigate();
 	const { shown, show } = useSearchFilters<StatementSearch>(
 		{ year: statement.year },
@@ -48,25 +52,32 @@ function YearStatement() {
 	});
 
 	return (
-		<section className="flex flex-col gap-4">
-			<PageHeader
-				title="Resumo mensal"
-				description="Faturamento, recebido, em aberto e lucro líquido de cada mês do ano. Abra um mês para ver de onde vem cada número."
-			/>
-			<YearPicker
-				year={shown.year ?? statement.year}
-				currentYear={yearOf(statement.currentMonth)}
-				onChange={(year) => show({ year })}
-			/>
-			<ExtendSeries
-				clinic={clinic}
-				missing={statement.missingRecurring}
-				period="deste ano"
-			/>
-			<WideOrStacked
-				stacked={<MonthCards clinic={clinic} statement={statement} columns={columns} />}
-				wide={<YearGrid clinic={clinic} statement={statement} columns={columns} />}
-			/>
-		</section>
+		<>
+			<section className="flex flex-col gap-4 print:hidden">
+				<PageHeader
+					title="Resumo mensal"
+					description="Faturamento, recebido, em aberto e lucro líquido de cada mês do ano. Abra um mês para ver de onde vem cada número."
+				>
+					<PrintButton />
+				</PageHeader>
+				<YearPicker
+					year={shown.year ?? statement.year}
+					currentYear={yearOf(statement.currentMonth)}
+					onChange={(year) => show({ year })}
+				/>
+				<ExtendSeries
+					clinic={clinic}
+					missing={statement.missingRecurring}
+					period="deste ano"
+				/>
+				<WideOrStacked
+					stacked={
+						<MonthCards clinic={clinic} statement={statement} columns={columns} />
+					}
+					wide={<YearGrid clinic={clinic} statement={statement} columns={columns} />}
+				/>
+			</section>
+			<YearPaper statement={statement} columns={columns} today={options.today} />
+		</>
 	);
 }
