@@ -272,18 +272,22 @@ for (const { name, path, tabs: param } of [
 	});
 }
 
-test("the chosen tab stays in sight after “back” and after the End key @phone-only", async ({
-	page,
-}) => {
-	await page.goto(`${HOME}/pacientes`);
-	const patient = await hrefOf(
-		page.getByRole("main").getByRole("link", { name: "Ágata Exemplo" }),
-	);
-	for (const [address, name] of [
-		[patient, "Áreas do paciente"],
-		[`${HOME}/retornos`, "Retornos por situação"],
-	]) {
-		for (const width of [360, 390]) {
+// One test for each list and width: together they take longer than a test may.
+for (const { of, path, name } of [
+	{ of: "the patient", path: "patient", name: "Áreas do paciente" },
+	{ of: "the follow-ups", path: "/retornos", name: "Retornos por situação" },
+]) {
+	for (const width of [360, 390]) {
+		test(`the chosen tab of ${of} stays in sight after “back” and after the End key at ${width} px @phone-only`, async ({
+			page,
+		}) => {
+			const isPatient = path === "patient";
+			let address = `${HOME}${path}`;
+			if (isPatient) {
+				await page.goto(`${HOME}/pacientes`);
+				const main = page.getByRole("main");
+				address = await hrefOf(main.getByRole("link", { name: "Ágata Exemplo" }));
+			}
 			await page.setViewportSize({ width, height: 700 });
 			await page.goto(address);
 			const tabs = page.getByRole("tablist", { name });
@@ -298,12 +302,12 @@ test("the chosen tab stays in sight after “back” and after the End key @phon
 				await expect(tab).toHaveAttribute("aria-selected", "true");
 				// The screen has loaded: the router has put its scroll positions back.
 				await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
-				await expectChosenStays(tabs, `${about}, ${name} at ${width}`);
+				await expectChosenStays(tabs, about);
 			};
 			await choose(last, "last", () => last.click());
 			await choose(first, "first", () => first.click());
 			await choose(last, "last again", () => last.click());
-			if (address === patient) {
+			if (isPatient) {
 				// There each tab is a step of "back".
 				await choose(first, "back", () => page.goBack());
 				await choose(last, "back twice", () => page.goBack());
@@ -317,9 +321,9 @@ test("the chosen tab stays in sight after “back” and after the End key @phon
 			await choose(last, "End", () => page.keyboard.press("End"));
 			await choose(first, "Home", () => page.keyboard.press("Home"));
 			await choose(last, "End again", () => page.keyboard.press("End"));
-		}
+		});
 	}
-});
+}
 
 test("at 360 px the arrow brings the hidden tabs fully in sight; the fade lets taps through @phone-only", async ({
 	page,
