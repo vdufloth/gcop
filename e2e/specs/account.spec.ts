@@ -8,6 +8,7 @@ import {
 import { SUITE_PASSWORD, type SuiteUser } from "../support/accounts.ts";
 import { expect, test } from "../support/fixtures.ts";
 import { accountMenu, expectRefused, figureOf, openScreen } from "../support/screen.ts";
+import { hasSession } from "../support/session-screen.ts";
 import { SIGNED_OUT } from "../support/sessions.ts";
 
 /*
@@ -174,8 +175,8 @@ test("changing the password keeps this session, ends the others and retires the 
 	await expect(
 		other.getByRole("dialog", { name: "Sua sessão terminou" }),
 	).toBeVisible();
-	const session = await other.context().request.get("/api/auth/get-session");
-	expect(await session.text()).toBe("null");
+	expect(await hasSession(other.context().request)).toBe(false);
+	expect(await hasSession(page.request)).toBe(true);
 
 	await fillSignIn(other, user, old);
 	await expect(other.getByRole("alert")).toHaveText("E-mail ou senha incorretos.");

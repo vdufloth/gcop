@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { SessionAccount } from "../core/ports/index.ts";
-import { createAccountRegistry } from "../infra/auth/accounts.ts";
+import type { AccessStore, SessionAccount } from "../core/ports/index.ts";
+import { createAccessStore, createAccountRegistry } from "../infra/auth/accounts.ts";
 import {
 	createPasswordAttempts,
 	type PasswordAttemptRules,
@@ -18,6 +18,15 @@ import type { TestApp } from "./test-app.ts";
 
 /** Invented, for tests only. */
 const TEST_SECRET = "test-secret-test-secret-test-secret-0000";
+
+/**
+ * What `grantClinicAccess` runs on: the auth library over the test database.
+ *
+ * Example: `createTestAccessStore(app)`.
+ */
+export function createTestAccessStore({ db }: Pick<TestApp, "db">): AccessStore {
+	return createAccessStore(db, TEST_SECRET);
+}
 
 /** A signed-in browser, as far as the server sees one: its cookies. */
 export type TestSession = Headers;

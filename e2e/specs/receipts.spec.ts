@@ -309,7 +309,7 @@ test.describe("registering", () => {
 		);
 	});
 
-	test("a partial and then a full receipt move the appointment from Em aberto to Parcial to Pago", async ({
+	test("a partial and then a full receipt move the appointment from Em aberto to Parcial to Pago @webkit", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Parcelas");

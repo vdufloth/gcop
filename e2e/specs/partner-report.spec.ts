@@ -398,7 +398,7 @@ test("share: the device's share sheet gets the same text and the report's title"
 	expect(spaced(shared.text)).toBe(shareText("A", "2027-03"));
 });
 
-test("print: the button opens the browser's print once", async ({ page }) => {
+test("print: the button opens the browser's print once @webkit", async ({ page }) => {
 	await page.addInitScript(() => {
 		Object.assign(window, { printsByTest: 0 });
 		window.print = () => {
@@ -412,7 +412,7 @@ test("print: the button opens the browser's print once", async ({ page }) => {
 	await expect.poll(prints).toBe(1);
 });
 
-test("print: on paper the app's chrome is gone and the total comes first @phone", async ({
+test("print: on paper the app's chrome is gone and the total comes first @phone @webkit", async ({
 	page,
 }) => {
 	const expected = expectedStatement("A", "2027-03");

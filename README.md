@@ -110,7 +110,7 @@ Disponível hoje:
 - Uso pelo teclado e por leitor de tela: link "Pular para o conteúdo", foco que volta
   ao botão que abriu um diálogo, busca de paciente com setas, prévia do atendimento
   lida em voz alta, tabelas com legenda; um link aberto sem sessão volta à mesma
-  página depois de entrar. Se a sessão termina ao salvar, o app pede para entrar por cima
+  página depois de entrar. Se a sessão termina ao trocar de tela, o login diz isso; ao salvar, o app pede para entrar por cima
   da tela e o salvar continua, sem perder o que foi digitado; campos com problema são
   apontados todos de uma vez, cada um com a sua mensagem. Verificado automaticamente (axe, contraste incluído) em
   todas as telas e em cada tema.
@@ -125,10 +125,10 @@ Disponível hoje:
   fiscal, comissão de parceiros, material a repassar, situação de pagamento, resumo
   mensal, despesas e recorrências, fluxo de caixa, urgência de retornos e relatório de comissão por parceiro.
 
-Planejado (em ordem):
+Planejado para depois, sem data:
 
-- Refinamento visual e de uso no celular.
 - API e servidor MCP para integrações.
+- Novas clínicas e troca de clínica pela interface.
 
 ## Tecnologias
 
@@ -152,7 +152,7 @@ mise run dev                 # http://localhost:3000
 
 O comando `user:create` pede a senha no terminal sem mostrá-la (10 a 128 caracteres;
 também aceita a variável `GCOP_PASSWORD`), cria a clínica se ela ainda não existir e dá
-acesso ao usuário. Ele e o servidor exigem `BETTER_AUTH_SECRET` com 32 caracteres ou
+acesso ao usuário, tudo junto: se algo falhar, nada fica gravado. Ele e o servidor exigem `BETTER_AUTH_SECRET` com 32 caracteres ou
 mais e não sobem sem isso.
 
 > **Banco local antigo:** as migrations foram refeitas em uma só antes da primeira
@@ -166,6 +166,7 @@ Outros comandos:
 |---|---|
 | `mise run check` | lint, verificação de tipos e testes |
 | `mise run e2e` | testes de navegador (ver abaixo) |
+| `mise run e2e:webkit` | os poucos deles que rodam também no motor do Safari |
 | `mise run format` | formata o código |
 | `mise run icons` | gera os PNG do ícone do app a partir de `public/icons/icon.svg` |
 | `mise run build` / `mise run start` | build e execução de produção |
@@ -179,6 +180,9 @@ Outros comandos:
 pnpm exec playwright install chromium   # uma vez (no Linux, com --with-deps)
 mise run e2e                            # build de produção + Playwright
 pnpm e2e e2e/specs/summary.spec.ts      # um arquivo, sobre o build que já existe
+
+pnpm exec playwright install --with-deps webkit   # opcional: o motor do Safari
+mise run e2e:webkit                               # os poucos testes marcados @webkit
 ```
 
 A suíte sobe o build de produção em uma porta própria (`E2E_PORT`, padrão 43117),
@@ -252,7 +256,8 @@ docker compose exec gcop node scripts/create-user.ts \
   *nonce* por página (scripts só do próprio site ou com o *nonce*),
   `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
   `Permissions-Policy`, `Cross-Origin-Opener-Policy` e, quando `BETTER_AUTH_URL` é
-  https, `Strict-Transport-Security`. O proxy não precisa acrescentar nenhum.
+  https, `Strict-Transport-Security`. Os arquivos estáticos saem com
+  `X-Content-Type-Options`. O proxy não precisa acrescentar nenhum.
 - Verificação de saúde: `GET /api/health`.
 - **Custos fixos → despesas (fase 11):** ao subir, depois das migrations, os custos fixos
   de cada clínica viram despesas (uma vez só; meses passados ficam pagos no
@@ -260,11 +265,9 @@ docker compose exec gcop node scripts/create-user.ts \
   `node scripts/verify-expenses.ts --clinic <slug>` (no container; fora dele,
   `mise run expenses:verify -- --clinic <slug>`) diz "igual" ou "diferente" por mês,
   sem valores.
-- **Contratos → outras receitas e notas fiscais (fase 13):** confira **antes** do deploy,
-  com o código novo e o banco ainda antigo (o contêiner novo migra assim que sobe):
-  `node scripts/verify-revenue-migration.ts --database <arquivo.db>`. O script migra uma
-  cópia temporária e diz "igual" ou "diferente" por mês, sem nomes nem valores. Contrato
-  com material, retorno, anotação ou sem valor interrompe a migração, sem gravar nada.
+- **Contratos → outras receitas e notas fiscais (fase 13):** a conversão é feita pelas
+  migrations, ao subir. Contrato com material, retorno, anotação ou sem valor interrompe
+  a migração, sem gravar nada.
 - Variáveis de ambiente:
 
 | Variável | Descrição |
@@ -278,7 +281,8 @@ docker compose exec gcop node scripts/create-user.ts \
 ### Imagem publicada
 
 O CI publica a imagem em `ghcr.io/vdufloth/gcop` a cada push em `main`, depois que
-os testes, os testes de navegador e o teste do container passam:
+os testes, os testes de navegador (Chromium) e o teste do container passam (os do motor do
+Safari rodam à parte e não seguram a publicação):
 
 - `sha-<7 primeiros caracteres do commit>`: uma por commit, nunca muda;
 - `main`: acompanha o último commit de `main`;

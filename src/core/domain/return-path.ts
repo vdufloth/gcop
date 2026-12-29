@@ -104,12 +104,17 @@ export function returnPath(raw: unknown, memberOf: readonly string[]): string {
 /**
  * The login page's address for someone who was on `current` (path and query
  * of the page) when the session ended: it carries the way back when there is
- * one worth keeping.
+ * one worth keeping. `ended`: the page was in use, so the login says that the
+ * session ended; an address opened without a session has nothing to explain.
  *
  * Example: `loginPath("/exemplo/resumo?year=2027")` →
- * `"/login?redirect=%2Fexemplo%2Fresumo%3Fyear%3D2027"`; `loginPath("/")` → `"/login"`.
+ * `"/login?redirect=%2Fexemplo%2Fresumo%3Fyear%3D2027"`; `loginPath("/")` → `"/login"`;
+ * `loginPath("/", { ended: true })` → `"/login?ended=true"`.
  */
-export function loginPath(current: string): string {
+export function loginPath(current: string, { ended = false } = {}): string {
 	const shape = returnPathShape(current);
-	return shape === null ? "/login" : `/login?redirect=${encodeURIComponent(shape)}`;
+	const search = new URLSearchParams();
+	if (shape !== null) search.set("redirect", shape);
+	if (ended) search.set("ended", "true");
+	return search.size === 0 ? "/login" : `/login?${search}`;
 }

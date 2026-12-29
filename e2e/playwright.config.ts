@@ -14,6 +14,8 @@ const runSuffix = process.env.E2E_PORT ? `-${suitePort()}` : "";
  * The browser suite. `webServer` starts the production build over a fresh
  * temporary database with invented data and a pinned clock (server/launch.ts);
  * the "setup" project signs each user in once and the others reuse the session.
+ * Chromium only: the few specs that also run on WebKit have a configuration of
+ * their own (playwright.webkit.config.ts).
  */
 export default defineConfig({
 	testDir: "./specs",

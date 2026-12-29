@@ -98,7 +98,9 @@ function onFetch(event) {
 		event.respondWith(openPage(event));
 		return;
 	}
-	if (url.search === "" && PRECACHED.has(url.pathname)) {
+	// Whole, query included: the list has the icons with their `?v=`, and the same
+	// path with any other query is another file, never answered from here.
+	if (PRECACHED.has(url.pathname + url.search)) {
 		event.respondWith(staticFile(request));
 	}
 }

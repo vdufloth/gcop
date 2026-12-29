@@ -136,10 +136,10 @@ export function dialogReady(): () => void {
 	};
 }
 
-/** The login page, which comes back to the page shown now. */
+/** The login page, which says that the session ended and comes back to the page shown now. */
 export function currentLoginPath(): string {
 	const { pathname, search } = window.location;
-	return loginPath(`${pathname}${search}`);
+	return loginPath(`${pathname}${search}`, { ended: true });
 }
 
 /** Loads the login page: nothing this page held in memory survives. */

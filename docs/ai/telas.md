@@ -72,7 +72,9 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
 - **Entrar volta à página pedida:** um endereço da clínica aberto sem sessão leva a
   `/login?redirect=<caminho>`; depois de entrar, abre aquela página (com `?month=`,
   `?year=` e afins), se for de uma clínica do usuário. Qualquer outra coisa vai a `/`.
-  O mesmo vale ao trocar de tela com a sessão encerrada.
+  O mesmo vale ao trocar de tela com a sessão encerrada; aí o login diz "Sua sessão
+  terminou. Entre de novo para continuar." (`?ended=true`), o que não aparece para quem só
+  abriu um endereço sem sessão.
 - **Sessão encerrada ao salvar:** abre "Sua sessão terminou", com o e-mail preenchido
   e a página encoberta; o que foi digitado continua lá. Entrou: o salvar continua sozinho. Outra conta: a página
   recarrega na clínica dela, sem nada do que estava na tela. "Cancelar" vai ao login,
@@ -85,7 +87,7 @@ Teclado e leitor de tela (fase 9.2b, detalhes em "Acessibilidade" de
   uma. Filtros, visões, abas de Retornos e de Configurações, "Ver mais" e "Mostrar
   inativos" não criam passo. Voltando a uma lista, ela está como foi deixada: linhas,
   rolagem, filtro por nome, busca e painel "Filtros" (que só ficam na memória da página);
-  cada mês tem o seu filtro por nome. Salvar um atendimento ou o cadastro do paciente tira
+  cada mês tem o seu filtro por nome. Salvar um atendimento ou o cadastro do paciente, ou concluir uma ficha de saúde, tira
   o formulário do caminho: o "voltar" não o reabre.
 - **O link "← Atendimentos"** (e os outros acima do título) volta à lista de onde a pessoa
   veio, como foi deixada; vindo de outro lugar, em aba nova ou depois de recarregar, é um
@@ -607,7 +609,8 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   o cartão abre o detalhe, que tem todas as figuras. O cartão de um mês com pagamento
   a mais diz "Pago a mais R$ …" abaixo dos quatro números, como o cartão "Em aberto"
   do detalhe.
-- **Mês** (`/$clinic/resumo/$month`): os quatro cartões (faturamento, recebido, em aberto e lucro líquido); "Resultado do mês"
+- **Mês** (`/$clinic/resumo/$month`): os quatro cartões (faturamento, recebido, em aberto e lucro líquido, em vermelho quando
+  negativo); "Resultado do mês"
   (recebido − imposto − comissões − material = lucro antes das despesas; − despesas
   = lucro líquido; as deduções aparecem como valores positivos com "(−)" no
   rótulo); logo depois, "Repasse por parceiro" (comissão + material; a linha inteira
@@ -769,7 +772,8 @@ Não aparece quando o app já roda instalado nem em navegador que não instala.
 
 `/offline.html`, estático, mostrado pelo service worker no lugar de qualquer página
 quando falta conexão ao abrir um endereço: "Sem conexão", uma frase e "Tentar de
-novo" (recarrega o mesmo endereço). Não mostra nada da clínica.
+novo" (recarrega o mesmo endereço, o que também acontece sozinho quando a conexão
+volta). Não mostra nada da clínica.
 
 Trocando de tela dentro do app sem conexão, a tela dá lugar ao aviso "Sem conexão"
 com "Tentar de novo" (`components/app-error.tsx`), com o cabeçalho e o menu no lugar;

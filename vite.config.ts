@@ -15,11 +15,19 @@ import { serviceWorker } from "./tools/service-worker-plugin.ts";
  */
 const REVALIDATE = { headers: { "cache-control": "no-cache" } };
 
+/**
+ * On every answer, for the static files: the server hands them out before the
+ * app's entry, whose own headers (`src/server/security-headers.ts`) they never
+ * get. It says nothing about caching, which stays as each file has it.
+ */
+const NO_SNIFFING = { headers: { "x-content-type-options": "nosniff" } };
+
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
 	plugins: [
 		nitro({
 			routeRules: {
+				"/**": NO_SNIFFING,
 				"/sw.js": REVALIDATE,
 				"/manifest.webmanifest": REVALIDATE,
 				"/offline.html": REVALIDATE,

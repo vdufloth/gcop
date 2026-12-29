@@ -89,6 +89,19 @@ test("fills in, completes and files a form; its alerts show on the patient @phon
 	await expect(item).not.toContainText("Falta arquivar");
 });
 
+test("“back” from a completed form leads to the patient, not to the draft @phone", async ({
+	page,
+}, testInfo) => {
+	const name = ownName(testInfo);
+	await registerPatient(page, WORKSHOP, { name });
+	await startForm(page);
+	await reviewFrom(page, "Consulta");
+	await completeForm(page);
+	await page.goBack();
+	await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+	expect(new URL(page.url()).pathname).toMatch(/\/pacientes\/[^/]+$/);
+});
+
 test("“Nenhuma” stands alone, and “Não” drops what was typed under “Sim”", async ({
 	page,
 }, testInfo) => {

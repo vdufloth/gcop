@@ -135,6 +135,7 @@ describe("HTTP routes of the auth library", () => {
 		// Samples of what must be on the list for the test below to mean anything.
 		expect(paths).toEqual(
 			expect.arrayContaining([
+				"/get-session",
 				"/verify-password",
 				"/change-password",
 				"/sign-up/email",
@@ -153,6 +154,32 @@ describe("HTTP routes of the auth library", () => {
 			}
 		}
 		expect([...new Set(open)].sort()).toEqual([...SERVED_AUTH_PATHS].sort());
+	});
+
+	it("do not hand the session, with its token, to whoever is signed in", async () => {
+		await createAccountRegistry(db, TEST_SECRET).register(account);
+		const { email, password } = account;
+		const { headers } = await auth.api.signInEmail({
+			body: { email, password },
+			returnHeaders: true,
+		});
+		const cookie = headers
+			.getSetCookie()
+			.map((each) => each.split(";")[0])
+			.join("; ");
+		// The cookie is a good one: the server itself reads the session with it.
+		const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+		expect(session?.user.email).toBe(email);
+		for (const method of ["GET", "POST"]) {
+			const response = await auth.handler(
+				new Request(`${BASE}/get-session`, {
+					method,
+					headers: { cookie, origin: "http://localhost:3000" },
+				}),
+			);
+			expect(response.status, method).toBe(404);
+			expect(await response.text(), method).toBe("");
+		}
 	});
 
 	it("answer 404 to other spellings and to paths the library does not have", async () => {

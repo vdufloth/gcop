@@ -58,21 +58,31 @@ function nextClientAddress(testInfo: TestInfo): string {
 }
 
 /**
+ * How each browser names a request it gave up on by itself because the page
+ * moved on: Chromium, then WebKit.
+ */
+const GIVEN_UP = /^net::ERR_ABORTED$|cancelled$/i;
+
+/** What WebKit also writes to the console about a `fetch` it gave up on that way. */
+const GIVEN_UP_LOG = /^Fetch API cannot load \S+ due to access control checks\.$/;
+
+/**
  * Collects what went wrong in the pages of a context. A request the browser
- * itself gave up on because the page moved on (`net::ERR_ABORTED`) is not a
- * problem of the app, and the console line Chromium writes for every HTTP
- * error repeats the response that is already recorded.
+ * itself gave up on is not a problem of the app, and the console line browsers
+ * write for every HTTP error repeats the response that is already recorded.
  */
 function watchProblems(context: BrowserContext, problems: string[]): void {
+	const isWebKit = context.browser()?.browserType().name() === "webkit";
 	context.on("weberror", (error) => problems.push(`page error: ${error.error()}`));
 	context.on("console", (message) => {
 		if (message.type() !== "error") return;
 		if (message.text().startsWith("Failed to load resource")) return;
+		if (isWebKit && GIVEN_UP_LOG.test(message.text())) return;
 		problems.push(`console error: ${message.text()} (${message.page()?.url()})`);
 	});
 	context.on("requestfailed", (request) => {
 		const reason = request.failure()?.errorText ?? "";
-		if (reason === "net::ERR_ABORTED") return;
+		if (GIVEN_UP.test(reason)) return;
 		problems.push(`request failed: ${request.method()} ${request.url()} ${reason}`);
 	});
 	context.on("response", (response) => {
@@ -119,7 +129,7 @@ function waitForApp(context: BrowserContext): void {
 }
 
 interface SuiteFixtures {
-	/** Whether the test runs in the phone project (390 px wide). */
+	/** Whether the test runs in a phone project (390 px wide). */
 	isPhone: boolean;
 	/**
 	 * Declares a problem the test causes on purpose (a refused sign-in, a 404
@@ -159,7 +169,7 @@ export const test = base.extend<SuiteFixtures>({
 	},
 
 	isPhone: async ({}, use, testInfo) => {
-		await use(testInfo.project.name === "phone");
+		await use(testInfo.project.name.startsWith("phone"));
 	},
 
 	problems: [

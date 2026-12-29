@@ -9,7 +9,7 @@ import {
 	verifyExpenseMigration,
 } from "./expense-migration.ts";
 import { createFixedCost, setFixedCostMonth } from "./fixed-costs.ts";
-import { getYearlySummary } from "./summaries.ts";
+import { getYearlyStatement } from "./summaries.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -62,7 +62,7 @@ describe("migrateClinicToExpenses", () => {
 
 		expect(done.converted).toEqual({ series: 1, expenses: 36 + 4 });
 		for (const year of [2026, 2027, 2028]) {
-			const months = await getYearlySummary(app.repos, context, { year });
+			const { months } = await getYearlyStatement(app.repos, context, { year });
 			for (const month of months) {
 				expect(month.expensesCents, month.month).toBe(before.get(month.month));
 			}
@@ -150,7 +150,9 @@ describe("migrateClinicToExpenses", () => {
 
 		await migrateClinicToExpenses(app.repos, context.clinic, "2027-01-10");
 
-		const year = await getYearlySummary(app.repos, context, { year: 2026 });
+		const { months: year } = await getYearlyStatement(app.repos, context, {
+			year: 2026,
+		});
 		for (const month of year) {
 			expect(month.expensesCents, month.month).toBe(before.get(month.month));
 		}

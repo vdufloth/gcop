@@ -100,33 +100,6 @@ export function openUrgency(
 	return remaining <= alertDays ? "upcoming" : "later";
 }
 
-export interface FollowUpPanel {
-	overdue: number;
-	unscheduled: number;
-	scheduled: number;
-	attended: number;
-	dropped: number;
-}
-
-export function followUpPanel(
-	followUps: Iterable<FollowUp>,
-	today: IsoDate,
-): FollowUpPanel {
-	const panel: FollowUpPanel = {
-		overdue: 0,
-		unscheduled: 0,
-		scheduled: 0,
-		attended: 0,
-		dropped: 0,
-	};
-	for (const followUp of followUps) {
-		panel[followUp.status] += 1;
-		const remaining = daysRemaining(followUp, today);
-		if (remaining !== null && remaining < 0) panel.overdue += 1;
-	}
-	return panel;
-}
-
 /** The open follow-ups of a clinic, split by how soon they are due. */
 export interface FollowUpGroups<Item extends FollowUp> {
 	/** Most overdue first. */

@@ -5,8 +5,9 @@ import { newId } from "../domain/id.ts";
 import { clinicOfReturnPath, returnPath } from "../domain/return-path.ts";
 import { compareNames } from "../domain/text.ts";
 import type {
-	AccountRegistry,
+	AccessStore,
 	Clinic,
+	NewAccount,
 	Repositories,
 	UserClinic,
 } from "../ports/index.ts";
@@ -134,42 +135,44 @@ async function findOrCreateClinic(
  * again changes nothing.
  *
  * The password is asked for (`readPassword`) only when the account is new, and
- * is checked before anything is written. The clinic and the membership are
- * written together or not at all.
+ * is checked before anything is written: whoever types it holds no
+ * transaction open. The account, the clinic and the membership are written
+ * together or not at all: a failure never leaves an account without a clinic.
  *
- * Example: `grantClinicAccess({ repos, accounts }, { email: "pessoa@example.test",
+ * Example: `grantClinicAccess(store, { email: "pessoa@example.test",
  * name: "Pessoa Teste", clinicSlug: "exemplo", role: "owner" }, readPassword)`.
  */
 export async function grantClinicAccess(
-	ports: { repos: Pick<Repositories, "transaction">; accounts: AccountRegistry },
+	store: AccessStore,
 	rawInput: unknown,
 	readPassword: () => Promise<string>,
 ): Promise<ClinicAccessResult> {
 	const grant = grantClinicAccessInput.parse(rawInput);
-	const existingUserId = await ports.accounts.findUserIdByEmail(grant.email);
-	const userId =
-		existingUserId ?? (await registerAccount(ports.accounts, grant, readPassword));
+	const known = await store.accounts.findUserIdByEmail(grant.email);
+	const person = known ?? (await askAccount(grant, readPassword));
+	const isNew = typeof person !== "string";
 
-	return ports.repos.transaction(async (tx) => {
-		const { clinic, created } = await findOrCreateClinic(tx, grant);
-		const hasAccess = (await tx.clinics.roleOf(clinic.id, userId)) !== null;
-		if (!hasAccess) await tx.clinics.addMember(clinic.id, userId, grant.role);
+	return store.transaction(async ({ accounts, repos }) => {
+		const { clinic, created } = await findOrCreateClinic(repos, grant);
+		const userId = isNew ? await accounts.register(person) : person;
+		const hasAccess = (await repos.clinics.roleOf(clinic.id, userId)) !== null;
+		if (!hasAccess) await repos.clinics.addMember(clinic.id, userId, grant.role);
 		return {
 			clinicSlug: clinic.slug,
 			email: grant.email,
 			clinicCreated: created,
-			accountCreated: existingUserId === null,
+			accountCreated: isNew,
 			accessGranted: !hasAccess,
 		};
 	});
 }
 
-async function registerAccount(
-	accounts: AccountRegistry,
+/** The account to create, with a password already checked. */
+async function askAccount(
 	grant: AccessGrant,
 	readPassword: () => Promise<string>,
-): Promise<string> {
+): Promise<NewAccount> {
 	const password = await readPassword();
 	assertPassword(password);
-	return accounts.register({ email: grant.email, name: grant.name, password });
+	return { email: grant.email, name: grant.name, password };
 }

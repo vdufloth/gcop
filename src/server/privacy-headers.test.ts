@@ -27,10 +27,8 @@ describe("withPrivacyHeaders", () => {
 			"cache-control": "max-age=60",
 		});
 		expect(fn.headers.get("cache-control")).toBe("no-store");
-		const session = answer("/api/auth/get-session", {
-			"content-type": "application/json",
-		});
-		expect(session.headers.get("cache-control")).toBe("no-store");
+		const api = answer("/api/auth/ok", { "content-type": "application/json" });
+		expect(api.headers.get("cache-control")).toBe("no-store");
 	});
 
 	it("leaves the public logo's own caching alone, and nothing else under /api", () => {

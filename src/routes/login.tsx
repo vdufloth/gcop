@@ -15,15 +15,19 @@ import { getLoginBranding, loginLanding } from "../server/clinic.functions.ts";
 /**
  * `redirect`: the page asked for before the session was asked for. Kept as
  * text here; only the server decides whether it is followed (see
- * `core/domain/return-path.ts`).
+ * `core/domain/return-path.ts`). `ended`: the session ended with the app in
+ * use, and the page says why it is here.
  */
 interface LoginSearch {
 	redirect?: string;
+	ended?: true;
 }
 
 export const Route = createFileRoute("/login")({
-	validateSearch: (search: Record<string, unknown>): LoginSearch =>
-		typeof search.redirect === "string" ? { redirect: search.redirect } : {},
+	validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+		...(typeof search.redirect === "string" ? { redirect: search.redirect } : {}),
+		...(search.ended === true ? { ended: true } : {}),
+	}),
 	// Already signed in (a bookmark, "back" after entering): on to the page
 	// asked for, or to the clinic, which `/` picks (or says that the user has none).
 	// Otherwise the form, with the clinic's name, logo and theme when the page
@@ -153,6 +157,13 @@ function LoginForm() {
 			onSubmit={onSubmit}
 			onChange={(event) => refusal.edited(event.target)}
 		>
+			{/* The router leaves in `search` what the address had before validating
+			    (`?ended=1`): only the app's own `true` counts. */}
+			{search.ended === true ? (
+				<p className="rounded-md border bg-muted px-3 py-2 text-sm text-foreground">
+					Sua sessão terminou. Entre de novo para continuar.
+				</p>
+			) : null}
 			<FieldErrorsProvider value={refusal.fieldErrors}>
 				<CredentialFields />
 			</FieldErrorsProvider>

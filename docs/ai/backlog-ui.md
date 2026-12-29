@@ -1,7 +1,9 @@
 # Backlog de interface (fase 9)
 
-Itens registrados para detalhar **no fim**, depois que todas as telas existirem. Até
-lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
+Refinamentos de tela, da fase 9 à 15. Todos foram tratados em dezembro de 2026: o que
+está marcado foi feito, já não existe ou foi aceito como está pelo dono (2026-12-28,
+com o motivo ao lado). O que sobra depende de alguém de fora do código e está em
+"Esperando fora do código", no fim. Item novo entra na seção da sua tela.
 
 ## Identidade visual
 - [x] **Tema por clínica, escolhido em Configurações → Clínica** (decidido em
@@ -42,16 +44,18 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 - [x] Logo no cabeçalho: sem tema escuro por enquanto; o logo fica sobre uma placa
       clara na faixa do cabeçalho, então um logo de traço escuro com fundo
       transparente continua visível (9.3).
-- [ ] Logo e nome do app instalado por clínica: hoje "GCOP" e o dente para todas
-      (decisão de 2026-12-20; o manifesto é um só). Rever depois.
+- [x] Logo e nome do app instalado por clínica: hoje "GCOP" e o dente para todas
+      (decisão de 2026-12-20; o manifesto é um só). (aceito: um ícone neutro serve a
+      todas; rever só com novas clínicas)
 
 ## Posicionamento e navegação
 - [x] Navegação: barra inferior no celular, lateral no desktop; quais itens ficam na
       barra e quais em "Mais" (14a).
 - [x] Botão de ação principal (novo atendimento) sempre ao alcance do polegar: o "+"
       no meio da barra inferior (14a).
-- [ ] Tabelas largas (resumo anual, custos fixos) no celular: cartões por mês ou
-      rolagem horizontal com primeira coluna fixa.
+- [x] Tabelas largas (resumo anual, custos fixos) no celular: cartões por mês ou
+      rolagem horizontal com primeira coluna fixa. (resolvido: abaixo de 1280 px o Resumo
+      usa cartões por mês e o Fluxo de caixa, um mês por vez; nada rola de lado)
 - [x] Formulários: ordem dos campos, teclado numérico para valores, máscara de moeda
       e de telefone. (15.10)
 - [x] Estados vazios, carregando e erro em todas as telas. (15.4)
@@ -60,10 +64,10 @@ lá as telas usam os componentes padrão do shadcn/ui, sem acabamento.
 - [x] Revisão de todas as telas em 360 px de largura. (15.4)
 - [x] Áreas de toque de pelo menos 44 px (9.2a: campos, selects, botões, botões de
       ícone, abas, interruptores e o X do diálogo, por `data-slot` em `styles.css`).
-      Falta conferir em aparelho de verdade.
+      Em aparelho de verdade: "Esperando fora do código".
 - [x] Áreas seguras (notch, barra de gestos): `viewport-fit=cover` e
       `env(safe-area-inset-*)` no cabeçalho, no `main` e na barra inferior (9.1).
-      Falta conferir em aparelho de verdade.
+      Em aparelho de verdade: "Esperando fora do código".
 
 ## Web-app instalável (PWA)
 Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
@@ -75,8 +79,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       dados); sem conexão, página de aviso "Sem conexão" com "Tentar de novo".
 - [x] Convite de instalação no Android ("Instalar app" em "Mais" e em "Minha conta")
       e instruções para iOS.
-- [ ] Manifesto por clínica (nome e logo da clínica no ícone), quando houver troca
-      de clínica na interface.
+- [x] Manifesto por clínica (nome e logo da clínica no ícone), quando houver troca
+      de clínica na interface. (aceito como está, igual a "Logo e nome do app instalado
+      por clínica")
 - [x] Depois de um deploy, uma página aberta pode pedir um pedaço de código que não
       existe mais: recarrega uma vez no `vite:preloadError`, sem laço
       (`lib/stale-build.ts`, 9.2a).
@@ -90,8 +95,6 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       o formulário como GET, com o que foi digitado no endereço): `body` ocupado
       até o app assumir (`lib/app-ready.ts`).
 - [x] Homônimos na lista de pacientes: a segunda linha traz "Nasc. dd/mm/aaaa".
-- [ ] Conferir num iPhone de verdade: zoom ao focar (16 px), áreas de toque, toasts
-      acima da barra e da área segura, rodapé fixo dos diálogos com o teclado aberto.
 
 ## Da revisão da fase 9.2a
 - [x] **Fazer logo:** depois de entrar, voltar à página pedida: `/login?redirect=`
@@ -105,8 +108,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Rótulos da barra inferior encostados uns nos outros a 360 px (14a).
 - [x] Depois de Esc em "Sair da conta?", o foco volta ao `body`: volta a "Sair"
       (`useReturnFocus`, 9.2b).
-- [ ] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
-      TanStack Router expuser isso.
+- [x] `lib/page-title.ts` lê `_notFound`, campo privado do roteador: trocar quando o
+      TanStack Router expuser isso. (aceito: não há alternativa pública; o acesso está num
+      lugar só e tem teste)
 - [x] Ativar/desativar repete o mesmo tratador em parceiros, pagadores e listas de
       nomes: extrair um `useToggleActive`. (15.11)
 - [x] Ano do `MonthSelect` com o teclado: cada seta carrega a lista de novo;
@@ -142,8 +146,6 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] O anel de foco (`--ring`) passou de ~1,5:1 para ao menos 3,98:1 sobre todas as
       superfícies (branco, tons do tema, flores do cabeçalho) em todos os temas; o
       dos componentes shadcn é desenhado sólido (9.3).
-- [ ] Conferir com leitor de tela de verdade (VoiceOver no iPhone, TalkBack no
-      Android): a busca com setas, a prévia lida, o foco depois dos diálogos.
 
 ## Achados da revisão da fase 4 (QA em navegador)
 
@@ -202,8 +204,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       seis e um menu "Mais" a partir de `lg`, e a barra inferior abaixo disso
       (rodada 7.2). Desde a 14a, menu lateral em grupos a partir de `xl` e
       barra inferior abaixo disso.
-- [ ] Avaliar promover Retornos à barra inferior do celular (hoje fica em "Mais",
-      com o selo).
+- [x] Avaliar promover Retornos à barra inferior do celular (hoje fica em "Mais",
+      com o selo). (aceito: fica a barra aprovada na 14a)
 - [x] Rótulos da barra inferior encostando um no outro em 360 px ("Atendimentos" e
       "Recebimentos"): Recebimentos saiu da barra (14a).
 - [x] Toasts no topo cobrem o cabeçalho e parte da navegação por alguns segundos (9.2a).
@@ -222,17 +224,19 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       empilhada (rodada 7.2).
 
 ### Custos fixos
-- [ ] Grade: agrupar por categoria, com subtotal.
-- [ ] Grade: navegação por teclado entre as células (setas).
-- [ ] Diálogo do valor do mês: setas para ir ao mês anterior e ao próximo sem fechar.
+A tela não existe mais (fase 11): `/custos-fixos` só redireciona ao Fluxo de caixa.
+
+- [x] Grade: agrupar por categoria, com subtotal. (não existe mais; o Fluxo de caixa
+      agrupa por grupo e categoria, com subtotal)
+- [x] Grade: navegação por teclado entre as células (setas). (não existe mais)
+- [x] Diálogo do valor do mês: setas para ir ao mês anterior e ao próximo sem fechar.
+      (não existe mais)
 
 ### Campos
 - [x] `type="month"` e `type="date"` sem alternativa fora do Chromium (viram texto
       livre no Firefox e no Safari de computador). Mês: `MonthSelect` (9.2a). Data:
       fica `type="date"`, que hoje tem seletor no Firefox e no Safari de computador e
       abre o do sistema no celular.
-- [ ] Conferir `type="date"` num iPhone de verdade (roda do sistema, idioma, campo
-      vazio opcional).
 
 ### Logo
 - [x] O envio é imediato ao escolher o arquivo, sem recorte nem prévia antes de
@@ -257,8 +261,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       cabeçalho; também o mês do Resumo e as tabelas de Configurações (9.2b).
 - [x] Falta o link "Pular para o conteúdo" (9.2b).
 - [x] Lista de abas (`tablist`) sem rótulo: `ScrollTabsList` com `aria-label` (9.2a).
-- [ ] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
-      custos em uma tela só).
+- [x] Uma visão única de "fechamento do mês" para o celular (resultado, repasses e
+      custos em uma tela só). (resolvido: `/resumo/<mês>` reúne tudo isso)
 - [x] Marcar o repasse como pago. (15.9)
 - [x] "Compareceu" direto nos próximos atendimentos do Início (hoje as ações ficam na
       tela de Retornos). (15.5: só em "Próximos atendimentos", nos retornos de hoje)
@@ -268,8 +272,9 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       X do canto e o botão): o X fica fora do Tab e do leitor de tela (9.2b).
 - [x] O selo "Inativo" ficava dentro do `<h2>` (relatório do parceiro, cartão do
       pagador em Contratos): fica ao lado (9.2b).
-- [ ] Custos fixos: item dividido por "a partir de" aparece em duas linhas; avaliar
-      uma linha só com o histórico de valores no detalhe.
+- [x] Custos fixos: item dividido por "a partir de" aparece em duas linhas; avaliar
+      uma linha só com o histórico de valores no detalhe. (não existe mais: "este e os
+      seguintes" altera a mesma recorrência)
 
 ## Listas em tabela e rolagem infinita (pedido do dono, dez/2026)
 
@@ -289,15 +294,16 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 - [x] Pacientes: voltar zera a busca e "Mostrar inativos" (o interruptor poderia ir
       para a URL; o nome nunca). (15.3)
 - [x] Recebimentos: voltar perde o filtro de forma de pagamento. (15.3)
-- [ ] Nomes que terminam em número ordenam como texto ("…67" antes de "…7"); já
-      era assim antes das tabelas.
+- [x] Nomes que terminam em número ordenam como texto ("…67" antes de "…7"); já
+      era assim antes das tabelas. (aceito: nome de pessoa não termina em número)
 - [x] Pacientes em 800 px: nomes e responsáveis quebram em 2–3 linhas enquanto as
       colunas de data sobram. (15.6)
 
 
 ## Despesas e fluxo de caixa (revisão de interface da fase 11)
-- [ ] Fluxo de caixa em 1280: a grade é mais larga que o cartão branco e passa dos
-      dois lados; caber nele ou alargar o cartão de propósito.
+- [x] Fluxo de caixa em 1280: a grade é mais larga que o cartão branco e passa dos
+      dois lados; caber nele ou alargar o cartão de propósito. (resolvido: a grade cabe
+      dentro do painel a 1280 e a 1344)
 - [x] Sombreado de "previsão" nas colunas futuras quase invisível, e a legenda diz
       "meses em cinza"; reforçar o sombreado ou mudar a frase. (15.7)
 - [x] Mês a mês (abaixo de `xl`): "Saldo do mês" e "Acumulado no ano" negativos não
@@ -336,12 +342,14 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Menu e Resumo mensal em grade (revisão de interface, dez/2026)
 
-- [ ] Painel largo em exatamente 1280 px (Resumo mensal, Fluxo de caixa) e qualquer
+- [x] Painel largo em exatamente 1280 px (Resumo mensal, Fluxo de caixa) e qualquer
       tela em 1024: o painel encosta nas bordas com os cantos de cima arredondados e
       uma fresta lilás. Cantos retos quando ocupa a largura toda, ou ~16 px de margem
-      (a grade precisa de ~1214 px úteis).
-- [ ] Grade do Resumo mensal: em "Lucro líquido", negativos realizados em vermelho e
-      previstos em cinza itálico lado a lado ficam carregados.
+      (a grade precisa de ~1214 px úteis). (resolvido: cantos retos quando ocupa a
+      largura toda)
+- [x] Grade do Resumo mensal: em "Lucro líquido", negativos realizados em vermelho e
+      previstos em cinza itálico lado a lado ficam carregados. (aceito: a diferença entre
+      realizado e previsto importa mais)
 - [x] Ícones verde/vermelho do menu continuam na cor própria com o item ativo (o rótulo
       fica roxo): no menu lateral os ícones têm a cor do rótulo; as cores ficam nas
       folhas "Mais" e "Registrar" (14a).
@@ -353,8 +361,8 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 ## Cadastro completo do paciente (revisão de interface, dez/2026)
 
-- [ ] Dois responsáveis com o mesmo parentesco (duas "Mãe") são aceitos sem aviso;
-      avaliar um aviso que não impeça de salvar.
+- [x] Dois responsáveis com o mesmo parentesco (duas "Mãe") são aceitos sem aviso;
+      avaliar um aviso que não impeça de salvar. (aceito: duas mães é um caso comum)
 - [x] Depois de "Recarregar" num conflito, voltar ao topo e levar o foco ao título. (15.2)
 - [x] Vários "Outro responsável": numerar as legendas, dar nome próprio a cada
       "Remover" e pedir confirmação quando o bloco estiver preenchido. (15.10)
@@ -408,9 +416,7 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
       botão fixo, lista de condições mais compacta ou recolher "Preencher a boca toda". (15.10)
 - [x] Data diferente de hoje vai de um dente para o outro: destacar. (15.10)
 - [x] Histórico: agrupar as marcações do dia por dente. (15.10)
-- [ ] Tabela de erupção (`core/domain/odontogram/eruption.ts`), que só alimenta o atalho
-      "Comum com X anos": esperando a dentista conferir dente por dente. Não mudar antes.
-- [ ] O aviso de "salvo" ainda cobre por 2 s o que está no canto.
+- [x] O aviso de "salvo" ainda cobre por 2 s o que está no canto. (aceito: some sozinho)
 
 ## Outras receitas (revisão de interface, dez/2026)
 
@@ -452,3 +458,30 @@ Feito na fase 9.1 (detalhes em "Web-app instalável" de `arquitetura.md`):
 
 - [x] Folha "Mais" a 320×568 e no celular deitado: nada indica que há mais itens abaixo. (15.4)
 - [x] Seletor de mês a 320 px: o ano aparece cortado ("202"). Anterior à 14a. (15.4)
+- [x] Aparelho com a sessão encerrada que toca num link caía no login sem explicação: o
+      login diz "Sua sessão terminou. Entre de novo para continuar." (15.13)
+- [x] No Safari, o que se digitava logo depois de a página abrir podia se perder: a página
+      só deixa de estar ocupada quando todos os campos funcionam. (15.13)
+- [x] "Sem conexão" ficava com a imagem quebrada depois de "Sair" e não tentava de novo
+      sozinha quando a conexão voltava. (15.13)
+- [x] O primeiro "voltar" de uma ficha de saúde concluída parecia não fazer nada (o
+      formulário continuava no histórico). (15.13)
+- [x] Resumo do mês: prejuízo no cartão do alto em vermelho, e a nota dele cita imposto e
+      comissões. (15.13)
+
+## Esperando fora do código
+
+Nada a mudar antes da resposta; um defeito encontrado vira item novo na seção da tela.
+
+- [ ] Conferir num iPhone de verdade: zoom ao focar (16 px), áreas de toque, avisos
+      acima da barra e da área segura, rodapé fixo dos diálogos com o teclado aberto.
+- [ ] Conferir com leitor de tela de verdade (VoiceOver no iPhone, TalkBack no
+      Android): a busca de paciente, a prévia lida, o foco depois dos diálogos.
+- [ ] Conferir `type="date"` num iPhone de verdade (roda do sistema, idioma, campo
+      vazio opcional).
+- [ ] Conferir o app instalado, no Android e no iPhone: instalação, ícone no lançador,
+      áreas seguras, "Sem conexão", troca dos arquivos depois de um deploy.
+- [ ] Conferir em aparelho o "voltar" fechando uma folha ou um diálogo (até aqui só
+      simulado no Chromium).
+- [ ] Tabela de erupção dos dentes (`core/domain/odontogram/eruption.ts`), que só alimenta
+      o atalho "Comum com X anos": esperando a dentista conferir dente por dente.

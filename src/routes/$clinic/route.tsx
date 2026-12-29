@@ -59,9 +59,12 @@ export const Route = createFileRoute("/$clinic")({
 			// plain root page answers instead of this route's own "not found".
 			if (isNotFound(error)) throw notFound({ routeId: rootRouteId });
 			// No session: the login page, which comes back here afterwards. A whole
-			// page load, so nothing of this one is left in memory.
+			// page load, so nothing of this one is left in memory. Found out in the
+			// browser, the session ended with the app in use, and the login says so.
 			if (isRedirect(error)) {
-				throw redirect({ href: loginPath(location.href), reloadDocument: true });
+				const ended = typeof window !== "undefined";
+				const href = loginPath(location.href, { ended });
+				throw redirect({ href, reloadDocument: true });
 			}
 			throw error;
 		}

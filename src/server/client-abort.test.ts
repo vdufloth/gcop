@@ -94,7 +94,7 @@ describe("quietOnClientAbort", () => {
 
 describe("wholeRequest", () => {
 	it("hands back a request without body as it is", async () => {
-		const request = new Request("http://localhost/api/auth/get-session");
+		const request = new Request("http://localhost/api/auth/ok");
 		expect(await wholeRequest(request)).toBe(request);
 	});
 

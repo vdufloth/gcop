@@ -105,7 +105,10 @@ function MonthDetail() {
 						{
 							label: "Lucro líquido",
 							valueCents: summary.netProfitCents,
-							note: statement.forecast ? "previsão" : "após material e despesas",
+							redBelowZero: true,
+							note: statement.forecast
+								? "previsão"
+								: "após imposto, comissões, material e despesas",
 						},
 					]}
 				/>

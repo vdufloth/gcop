@@ -53,7 +53,7 @@ const REFUSED_SIGN_IN = /HTTP 401: POST .*\/api\/auth\/sign-in\/email/;
 
 test.beforeEach(async ({ page }) => signIn(page, MAIN_USER));
 
-test("a dialog keeps what was typed and saves after signing in again @phone", async ({
+test("a dialog keeps what was typed and saves after signing in again @phone @webkit", async ({
 	page,
 	isPhone,
 	expectProblem,
@@ -84,7 +84,7 @@ test("a dialog keeps what was typed and saves after signing in again @phone", as
 	await expect(figureOf(page, "Observações")).toHaveText("Digitado antes.");
 });
 
-test("a page form keeps what was typed and saves once after signing in again", async ({
+test("a page form keeps what was typed and saves once after signing in again @webkit", async ({
 	page,
 }, testInfo) => {
 	const patient = uniqueName(testInfo, "Paciente Sessão");
@@ -360,7 +360,9 @@ test("the mouse over a link does not take the person off a form; following it do
 	expect(new URL(page.url()).pathname).toBe(`/${SLUG}/atendimentos/novo`);
 	page.once("dialog", (question) => question.accept());
 	await link.click();
-	await page.waitForURL(/\/login\?redirect=%2Foficina-sessao%2Fatendimentos$/);
+	await page.waitForURL(
+		/\/login\?redirect=%2Foficina-sessao%2Fatendimentos&ended=true$/,
+	);
 });
 
 test("nor does the mouse over a screen that is read by POST", async ({
@@ -384,7 +386,7 @@ test("nor does the mouse over a screen that is read by POST", async ({
 	await expect(signInDialog(page)).toHaveCount(0);
 	page.once("dialog", (question) => question.accept());
 	await link.click();
-	await page.waitForURL(/\/login\?redirect=%2Foficina-sessao%2Fpacientes$/);
+	await page.waitForURL(/\/login\?redirect=%2Foficina-sessao%2Fpacientes&ended=true$/);
 });
 
 test("after signing in, the address comes back whole: category, basis, view and day", async ({

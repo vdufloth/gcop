@@ -6,7 +6,6 @@ import {
 	dueLine,
 	dueText,
 	type FollowUp,
-	followUpPanel,
 	groupByUrgency,
 	openUrgency,
 	urgency,
@@ -49,27 +48,6 @@ describe("follow-ups", () => {
 		const past = { dueDate: "2027-01-01", status: "attended" as const };
 		expect(urgency(past, today, 15)).toBe("done");
 		expect(daysRemaining(past, today)).toBeNull();
-	});
-
-	it("counts the panel", () => {
-		const panel = followUpPanel(
-			[
-				{ dueDate: "2027-03-01", status: "scheduled" },
-				{ dueDate: "2027-03-01", status: "unscheduled" },
-				{ dueDate: null, status: "unscheduled" },
-				{ dueDate: "2027-04-01", status: "scheduled" },
-				{ dueDate: "2027-01-01", status: "attended" },
-				{ dueDate: "2027-01-01", status: "dropped" },
-			],
-			today,
-		);
-		expect(panel).toEqual({
-			overdue: 2,
-			unscheduled: 2,
-			scheduled: 2,
-			attended: 1,
-			dropped: 1,
-		});
 	});
 });
 

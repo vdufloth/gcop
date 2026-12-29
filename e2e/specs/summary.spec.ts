@@ -458,6 +458,23 @@ test.describe("month detail", () => {
 		expect(inTable).toEqual(detail.map((text) => text.replace(/\s+/g, " ")));
 	});
 
+	test("a loss is red in the card as in its line, which says all that is taken out @phone", async ({
+		page,
+	}) => {
+		expect(monthSummary(CURRENT_MONTH).netProfit).toBeLessThan(0);
+		await openMonth(page, CURRENT_MONTH);
+		const colorOf = (amount: Locator) =>
+			amount.evaluate((node) => getComputedStyle(node).color);
+		const loss = brl(monthSummary(CURRENT_MONTH).netProfit);
+		const line = lineOf(sectionOf(page, "Resultado do mês"), "(=) Lucro líquido", loss);
+		const red = await colorOf(line.getByText(loss, { exact: true }));
+		expect(await colorOf(figureOf(page, "Lucro líquido"))).toBe(red);
+		expect(await colorOf(figureOf(page, "Recebido"))).not.toBe(red);
+		await expect(
+			page.getByText("após imposto, comissões, material e despesas"),
+		).toBeVisible();
+	});
+
 	test("the overpaid note shows only in the month of the overpaid appointment", async ({
 		page,
 	}) => {

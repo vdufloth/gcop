@@ -142,6 +142,13 @@ describe("loginPath", () => {
 		expect(loginPath("/login")).toBe("/login");
 		expect(loginPath("//evil.com")).toBe("/login");
 	});
+
+	it("says that the session ended when the page was in use", () => {
+		expect(loginPath("/exemplo/resumo", { ended: true })).toBe(
+			"/login?redirect=%2Fexemplo%2Fresumo&ended=true",
+		);
+		expect(loginPath("/", { ended: true })).toBe("/login?ended=true");
+	});
 });
 
 describe("clinicOfReturnPath", () => {

@@ -16,7 +16,7 @@ import { getHomeOverview } from "./home.ts";
 import { createOtherRevenue } from "./other-revenues.ts";
 import { createPaymentMethod } from "./payment-methods.ts";
 import { registerReceipt } from "./receipts.ts";
-import { getYearlySummary } from "./summaries.ts";
+import { getYearlyStatement } from "./summaries.ts";
 
 let app: TestApp;
 let context: ClinicContext;
@@ -57,9 +57,8 @@ describe("getCashFlow", () => {
 		});
 
 		const flow = await getCashFlow(app.repos, context, { year: 2027 });
-		const [resumo] = (await getYearlySummary(app.repos, context, { year: 2027 })).slice(
-			MARCH,
-		);
+		const { months } = await getYearlyStatement(app.repos, context, { year: 2027 });
+		const resumo = months[MARCH];
 
 		expect(flow.inflows.cells[MARCH]).toBe(40_000);
 		expect(flow.byMethod).toEqual([

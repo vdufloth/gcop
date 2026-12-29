@@ -3,6 +3,7 @@ import { CLINIC, OTHER_CLINIC, OTHER_CLINIC_DATA } from "../model/dataset.ts";
 import { MAIN_USER, SUITE_PASSWORD } from "../support/accounts.ts";
 import { expect, signIn, signOut, test } from "../support/fixtures.ts";
 import { accountMenu, askToSignOut } from "../support/screen.ts";
+import { hasSession } from "../support/session-screen.ts";
 import { OTHER_STATE, SIGNED_OUT } from "../support/sessions.ts";
 import { suiteBaseUrl } from "../support/suite-env.ts";
 
@@ -13,6 +14,7 @@ import { suiteBaseUrl } from "../support/suite-env.ts";
 
 const REFUSED_SIGN_IN = /HTTP 401: POST .*\/api\/auth\/sign-in\/email/;
 const WRONG_CREDENTIALS = "E-mail ou senha incorretos.";
+const SESSION_ENDED = "Sua sessão terminou. Entre de novo para continuar.";
 const NOT_FOUND = "Página não encontrada";
 /** The library refuses a state-changing request without an Origin, as a browser never sends one. */
 const SAME_ORIGIN = { origin: suiteBaseUrl() };
@@ -52,7 +54,9 @@ function attemptSignIn(
 test.describe("signed out", () => {
 	test.use({ storageState: SIGNED_OUT });
 
-	test("the right password opens the user's clinic @phone", async ({ page }) => {
+	test("the right password opens the user's clinic @phone @webkit", async ({
+		page,
+	}) => {
 		await page.goto("/login");
 		await expect(page).toHaveTitle("Entrar · GCOP");
 		await signIn(page, MAIN_USER);
@@ -70,8 +74,7 @@ test.describe("signed out", () => {
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
 		await fillSignIn(page, "ninguem@example.com", SUITE_PASSWORD);
 		await expect(page.getByRole("alert")).toHaveText(WRONG_CREDENTIALS);
-		const session = await page.request.get("/api/auth/get-session");
-		expect(await session.text()).toBe("null");
+		expect(await hasSession(page.request)).toBe(false);
 	});
 
 	test("every address asks for sign-in first", async ({ page }) => {
@@ -83,11 +86,26 @@ test.describe("signed out", () => {
 			await page.goto(path);
 			await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 			expect(new URL(page.url()).pathname).toBe("/login");
+			// Nobody was using the app: there is no session to say it ended.
+			await expect(page.getByText(SESSION_ENDED)).toHaveCount(0);
 		}
 		await expect(page.getByText("Paciente Teste")).toHaveCount(0);
 	});
 
-	test("after signing in, the page asked for opens @phone", async ({ page }) => {
+	test("only the app's own address says that the session ended", async ({ page }) => {
+		for (const ended of ["1", "<b>", "%22true%22", "false"]) {
+			await page.goto(`/login?ended=${ended}`);
+			await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+			await expect(page.locator("body")).not.toHaveAttribute("aria-busy", "true");
+			await expect(page.getByText(SESSION_ENDED), ended).toHaveCount(0);
+		}
+		await page.goto("/login?ended=true");
+		await expect(page.getByText(SESSION_ENDED)).toBeVisible();
+	});
+
+	test("after signing in, the page asked for opens @phone @webkit", async ({
+		page,
+	}) => {
 		const asked = `/${CLINIC.slug}/atendimentos?month=2027-02`;
 		await page.goto(asked);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
@@ -101,23 +119,24 @@ test.describe("signed out", () => {
 		expect(`${landed.pathname}${landed.search}`).toBe(asked);
 	});
 
-	test("a session that ends while moving between screens comes back to the screen", async ({
+	test("a session that ends while moving between screens says so and comes back to the screen @phone @webkit", async ({
 		page,
 	}) => {
 		await signIn(page, MAIN_USER);
 		await page.context().clearCookies();
 		await page
 			.getByRole("navigation", { name: "Navegação principal" })
-			.getByRole("link", { name: "Recebimentos" })
+			.getByRole("link", { name: "Atendimentos" })
 			.click();
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+		await expect(page.getByText(SESSION_ENDED)).toBeVisible();
 		await page.getByLabel("E-mail").fill(MAIN_USER.email);
 		await page.getByLabel("Senha").fill(SUITE_PASSWORD);
 		await page.getByRole("button", { name: "Entrar" }).click();
 		await expect(
-			page.getByRole("heading", { name: "Recebimentos", level: 1 }),
+			page.getByRole("heading", { name: "Atendimentos", level: 1 }),
 		).toBeVisible();
-		expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}/recebimentos`);
+		expect(new URL(page.url()).pathname).toBe(`/${CLINIC.slug}/atendimentos`);
 	});
 
 	test("a way back that leaves the app, or the user's clinics, lands on the clinic's home", async ({
@@ -143,8 +162,11 @@ test.describe("signed out", () => {
 		}
 	});
 
-	test("signing out asks first and ends the session @phone", async ({ page }) => {
+	test("signing out asks first and ends the session @phone @webkit", async ({
+		page,
+	}) => {
 		await signIn(page, MAIN_USER);
+		expect(await hasSession(page.request)).toBe(true);
 		// One "Sair" per layout, in the account menu.
 		await expect(accountMenu(page)).toHaveCount(1);
 		// A slip of the thumb is undone with "Cancelar".
@@ -155,8 +177,7 @@ test.describe("signed out", () => {
 
 		await signOut(page);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
-		const session = await page.request.get("/api/auth/get-session");
-		expect(await session.text()).toBe("null");
+		expect(await hasSession(page.request)).toBe(false);
 		await page.goto(`/${CLINIC.slug}`);
 		await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 	});
@@ -263,6 +284,8 @@ test.describe("between clinics", () => {
 
 test.describe("library routes", () => {
 	const CLOSED: [method: "GET" | "POST", path: string][] = [
+		["GET", "/get-session"],
+		["POST", "/get-session"],
 		["POST", "/sign-up/email"],
 		["POST", "/change-password"],
 		["POST", "/verify-password"],
@@ -307,7 +330,7 @@ test.describe("library routes", () => {
 	}
 
 	// With the signed-in session: these routes are closed to members too.
-	test("only sign-in, sign-out, session, ok and error answer", async ({ page }) => {
+	test("only sign-in, sign-out, ok and error answer", async ({ page }) => {
 		const open: string[] = [];
 		for (const [method, path] of CLOSED) {
 			const status = await statusOf(page.request, method, path);
@@ -316,7 +339,7 @@ test.describe("library routes", () => {
 		expect(open).toEqual([]);
 		expect(await statusOf(page.request, "GET", "/ok")).toBe(200);
 		expect(await statusOf(page.request, "GET", "/error")).toBe(200);
-		const session = await page.request.get("/api/auth/get-session");
-		expect((await session.json()).user.email).toBe(MAIN_USER.email);
+		// The 404s above were not for want of a session.
+		expect(await hasSession(page.request)).toBe(true);
 	});
 });

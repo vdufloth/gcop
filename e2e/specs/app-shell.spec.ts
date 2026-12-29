@@ -209,3 +209,28 @@ test("the month switcher names the months in Portuguese and moves by month and y
 	await expect(months).toHaveValue("03");
 	await expect(years).toHaveValue("2027");
 });
+
+test("the page stops being busy only when every field of the screen works @phone @webkit", async ({
+	page,
+}) => {
+	// Looks at the very moment the mark goes: React keeps `__react…` properties
+	// on what it has taken over, and what is typed in the rest is lost.
+	await page.addInitScript(() => {
+		new MutationObserver((_, observer) => {
+			const { body } = document;
+			if (body === null || body.getAttribute("aria-busy") === "true") return;
+			observer.disconnect();
+			const fields = [...document.querySelectorAll("main input, main select")];
+			const dead = fields.filter(
+				(field) => !Object.keys(field).some((key) => key.startsWith("__reactProps")),
+			);
+			body.dataset.fields = String(fields.length);
+			body.dataset.deadFields = String(dead.length);
+		}).observe(document, { subtree: true, attributeFilter: ["aria-busy"] });
+	});
+	for (const path of ["/atendimentos/novo", "/atendimentos", "/conta"]) {
+		await page.goto(clinicPath(CLINIC.slug, path));
+		await expect(body(page)).toHaveAttribute("data-fields", /^[1-9]/);
+		await expect(body(page), path).toHaveAttribute("data-dead-fields", "0");
+	}
+});

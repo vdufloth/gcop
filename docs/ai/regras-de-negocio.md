@@ -247,7 +247,6 @@ Casos de uso (`core/use-cases/summaries.ts`):
   procedimento ficam em "Sem procedimento"), recebido por forma de pagamento (`totalsByMethod`), repasse
   por parceiro (`transfers`, as linhas de `transferRows`) e as despesas do mês por
   categoria (`expensesByCategory`: só grupos "entra no resultado", da maior para a menor).
-- `getYearlySummary` (só os doze meses) continua disponível.
 
 O lucro líquido e a contagem de atendimentos do Início, a tabela do ano e o detalhe do mês
 usam a mesma função (`monthlySummary`) sobre os mesmos dados: os números são iguais ao
@@ -502,7 +501,6 @@ marcada com o responsável.
   atendimentos" usam `listUpcomingVisits` (ver "Início"); o selo do menu usa
   `countOverdueFollowUps` (a mesma regra de "atrasado", contada no banco). Testes
   conferem que as leituras batem.
-  `followUpPanel` (contagem por status) continua no domínio, sem tela.
 - "Hoje" vem de `context.today` (fuso da clínica).
 
 Criar (`createFollowUp`):
@@ -773,6 +771,6 @@ Para um parceiro e um mês (`core/domain/partner-report.ts`; casos de uso em
   dias, repasse vencendo no dia 10 e fuso `America/Sao_Paulo` (`CLINIC_DEFAULTS`, a única fonte desses valores).
 - **Dar acesso** (`grantClinicAccess`, usado por `mise run user:create`): o e-mail é
   guardado em minúsculas; a senha (10 a 128 caracteres) só é pedida para conta nova e é
-  conferida antes de qualquer gravação; clínica e vínculo são gravados juntos ou não
-  são gravados; rodar de novo não muda nada.
+  conferida antes de qualquer gravação; conta, clínica e vínculo são gravados juntos ou
+  nenhum é; rodar de novo não muda nada.
 - **Clínicas do usuário** (`listUserClinics`): em ordem de nome; "/" abre a primeira.

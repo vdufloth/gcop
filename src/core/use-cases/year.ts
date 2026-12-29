@@ -14,7 +14,7 @@ export const knownYear = z
 	.refine(isKnownYear, "Ano inválido.");
 
 /**
- * The year of a yearly screen (fixed costs, statement); absent means the
+ * The year of a yearly screen (cash flow, statement); absent means the
  * clinic's current year. Same range as the month pickers.
  *
  * Example: `z.object({ year: optionalYear }).parse({ year: 2027 })`.

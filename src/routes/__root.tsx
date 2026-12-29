@@ -8,7 +8,11 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { AppError } from "../components/app-error.tsx";
 import { appIcon } from "../lib/app-icons.ts";
-import { HOLD_INPUT_SCRIPT, useAppStarted } from "../lib/app-ready.ts";
+import {
+	AppStartedContext,
+	HOLD_INPUT_SCRIPT,
+	useAppStarted,
+} from "../lib/app-ready.ts";
 import {
 	THEME_COLORS,
 	THEME_TEXT_FONTS,
@@ -120,7 +124,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				/>
 			</head>
 			<body aria-busy={started ? undefined : true}>
-				{children}
+				<AppStartedContext value={started}>{children}</AppStartedContext>
 				<Scripts />
 			</body>
 		</html>

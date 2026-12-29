@@ -5,7 +5,7 @@ import type { Repositories } from "../ports/index.ts";
 import { createAppointment } from "./appointments.ts";
 import { type ClinicContext, resolveClinicContext } from "./context.ts";
 import { registerReceipt } from "./receipts.ts";
-import { getMonthlySummary, getYearlySummary } from "./summaries.ts";
+import { getMonthlySummary, getYearlyStatement } from "./summaries.ts";
 
 /** Runs against a real in-memory SQLite database with the real migrations. */
 let app: TestApp;
@@ -124,7 +124,7 @@ describe("createAppointment", () => {
 	});
 });
 
-describe("registerReceipt and getYearlySummary", () => {
+describe("registerReceipt and getYearlyStatement", () => {
 	it("tracks the balance and books each installment in its month", async () => {
 		const { id: appointmentId } = await createAppointment(repos, context, {
 			date: "2027-03-10",
@@ -149,7 +149,7 @@ describe("registerReceipt and getYearlySummary", () => {
 		});
 		expect(second.settlement).toMatchObject({ status: "paid", openCents: 0 });
 
-		const year = await getYearlySummary(repos, context, { year: 2027 });
+		const { months: year } = await getYearlyStatement(repos, context, { year: 2027 });
 		expect(year).toHaveLength(12);
 		expect(year[2]).toMatchObject({
 			month: "2027-03",
@@ -169,10 +169,10 @@ describe("registerReceipt and getYearlySummary", () => {
 
 		// One month alone gives the same statement as that month of the year;
 		// without a month it is the clinic's current one (March 2027 in tests).
-		expect(await getMonthlySummary(repos, context, { month: "2027-04" })).toEqual(
-			year[3],
-		);
-		expect(await getMonthlySummary(repos, context)).toEqual(year[2]);
+		const april = await getMonthlySummary(repos, context, { month: "2027-04" });
+		expect(year[3]).toEqual({ ...april, forecast: true });
+		const march = await getMonthlySummary(repos, context);
+		expect(year[2]).toEqual({ ...march, forecast: false });
 		await expect(getMonthlySummary(repos, context, { month: "abril" })).rejects.toThrow(
 			"Mês inválido.",
 		);
@@ -186,7 +186,7 @@ describe("registerReceipt and getYearlySummary", () => {
 			hasInvoice: false,
 		});
 		const other = await app.seedClinic("outra", "user-2");
-		const year = await getYearlySummary(repos, other, { year: 2027 });
+		const { months: year } = await getYearlyStatement(repos, other, { year: 2027 });
 		expect(year.every((month) => month.billedCents === 0)).toBe(true);
 	});
 

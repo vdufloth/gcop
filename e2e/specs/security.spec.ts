@@ -121,6 +121,31 @@ test("full page loads break no rule of the CSP, not even silently", async ({
 	expect(await violationsOf(page)).toEqual([]);
 });
 
+test("static files refuse to be read as another type, and keep their own caching", async ({
+	request,
+}) => {
+	const login = await (await request.get("/login")).text();
+	const script = /\/assets\/[^"' ]+\.js/.exec(login)?.[0];
+	const style = /\/assets\/[^"' ]+\.css/.exec(login)?.[0];
+	if (!script || !style) throw new Error("the login names no script or style");
+	const FOREVER = "public, max-age=31536000, immutable";
+	const caching: [path: string, cacheControl: string | undefined][] = [
+		[script, FOREVER],
+		[style, FOREVER],
+		["/sw.js", "no-cache"],
+		["/manifest.webmanifest", "no-cache"],
+		["/offline.html", "no-cache"],
+		["/offline.js", "no-cache"],
+		["/icons/icon.svg", undefined],
+	];
+	for (const [path, cacheControl] of caching) {
+		const response = await request.get(path);
+		expect(response.status(), path).toBe(200);
+		expect(response.headers()["x-content-type-options"], path).toBe("nosniff");
+		expect(response.headers()["cache-control"], path).toBe(cacheControl);
+	}
+});
+
 test("a new nonce on every page", async ({ request }) => {
 	const first = nonceOf(
 		(await request.get("/exemplo")).headers()["content-security-policy"],

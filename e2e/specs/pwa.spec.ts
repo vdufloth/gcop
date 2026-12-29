@@ -163,6 +163,10 @@ test("without connection a page shows the offline notice, and it retries @phone"
 }) => {
 	// The worker's own attempt to reach the server, answered by the offline page.
 	expectProblem(/request failed: GET .*\/atendimentos net::ERR_INTERNET_DISCONNECTED/);
+	// The button by itself: no page is told that the connection is back.
+	await page.addInitScript(() =>
+		window.addEventListener("online", (event) => event.stopImmediatePropagation()),
+	);
 	await openScreen(page, HOME, HOME_HEADING);
 	await waitForServiceWorker(page);
 
@@ -177,6 +181,61 @@ test("without connection a page shows the offline notice, and it retries @phone"
 	await expect(
 		page.getByRole("heading", { name: "Atendimentos" }).first(),
 	).toBeVisible();
+});
+
+test("the offline notice opens the page by itself when the connection is back @phone", async ({
+	page,
+	context,
+	expectProblem,
+}) => {
+	expectProblem(/request failed: GET .*\/atendimentos net::ERR_INTERNET_DISCONNECTED/);
+	await openScreen(page, HOME, HOME_HEADING);
+	await waitForServiceWorker(page);
+	await context.setOffline(true);
+	await navigateTo(page, APPOINTMENTS);
+	await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
+
+	await context.setOffline(false);
+	await expect(
+		page.getByRole("heading", { name: "Atendimentos" }).first(),
+	).toBeVisible();
+});
+
+test("after 'Sair' the offline notice still has its image, and only the listed address of it", async ({
+	openBrowser,
+	expectProblem,
+}) => {
+	expectProblem(/request failed: GET .*ERR_INTERNET_DISCONNECTED/);
+	expectProblem(
+		/console error: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/,
+	);
+	const page = await openBrowser({ storageState: SIGNED_OUT });
+	await signIn(page, MAIN_USER);
+	await waitForServiceWorker(page);
+	// Empties the browser's HTTP cache: the worker's own is what is left.
+	await signOut(page);
+	await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+
+	await page.context().setOffline(true);
+	await navigateTo(page, APPOINTMENTS);
+	await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
+	const image = page.locator("main img");
+	await expect
+		.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+
+	const answers = (path: string) =>
+		page.evaluate(
+			(target) =>
+				fetch(target).then(
+					() => true,
+					() => false,
+				),
+			path,
+		);
+	expect(await answers(`/icons/icon.svg?v=${APP_ICON_VERSION}`)).toBe(true);
+	for (const other of ["/icons/icon.svg", "/icons/icon.svg?v=outra", "/offline.js?a=1"])
+		expect(await answers(other), other).toBe(false);
 });
 
 test("moving between screens without connection keeps the menu and retries when back online @phone-only", async ({
@@ -222,7 +281,7 @@ test("pages, server functions and the API are never stored", async ({ page }) =>
 	).toBeVisible();
 	expect((await serverCall).headers()["cache-control"]).toBe("no-store");
 
-	for (const path of [HOME, APPOINTMENTS, "/login", "/api/auth/get-session"]) {
+	for (const path of [HOME, APPOINTMENTS, "/login", "/api/auth/ok"]) {
 		const response = await page.request.get(path);
 		expect(response.headers()["cache-control"], path).toBe("no-store");
 	}

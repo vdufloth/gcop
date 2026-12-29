@@ -1,3 +1,5 @@
+import type { Repositories } from "./index.ts";
+
 /** A sign-in account, as far as granting access to a clinic needs it. */
 export interface NewAccount {
 	/** Lowercase. */
@@ -15,6 +17,21 @@ export interface AccountRegistry {
 	findUserIdByEmail(email: string): Promise<string | null>;
 	/** Creates the account and returns its user id. Never signs it in. */
 	register(account: NewAccount): Promise<string>;
+}
+
+/**
+ * Accounts and records together, for what must create a sign-in account and
+ * give it a clinic in one go.
+ */
+export interface AccessStore {
+	accounts: AccountRegistry;
+	/**
+	 * Runs `work` in one transaction: the account and the records are written
+	 * together, or none is when it throws. `work` uses only what it receives.
+	 */
+	transaction<T>(
+		work: (tx: { accounts: AccountRegistry; repos: Repositories }) => Promise<T>,
+	): Promise<T>;
 }
 
 /** A signed-in user replacing their own password. */

@@ -1,8 +1,21 @@
-import type { Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { MAIN_USER, SUITE_PASSWORD } from "./accounts.ts";
 
 /* Steps of a session that ends while a screen is in use, by role and text only. */
+
+/**
+ * Whether the server takes this browser's cookies for a session that is on:
+ * "/" sends whoever has one to their clinic, and anyone else to the login.
+ *
+ * Example: `expect(await hasSession(page.request)).toBe(false)`.
+ */
+export async function hasSession(request: APIRequestContext): Promise<boolean> {
+	const answer = await request.get("/", { maxRedirects: 0 });
+	const target = answer.headers().location;
+	if (!target) throw new Error(`"/" answered ${answer.status()}, not a redirect`);
+	return new URL(target, answer.url()).pathname !== "/login";
+}
 
 /** The page's session is over: its cookies are gone. Never on a shared session. */
 export const endSession = (page: Page): Promise<void> => page.context().clearCookies();

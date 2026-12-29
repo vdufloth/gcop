@@ -83,7 +83,7 @@ que já existem:
 - `home.ts`: o Início inteiro em uma leitura (`getHomeOverview`) e os próximos
   atendimentos (`listUpcomingVisits`), com as regras de junção e ordem em
   `domain/home.ts`;
-- `summaries.ts`: resumo do mês e do ano (`getMonthlySummary`, `getYearlySummary`) e
+- `summaries.ts`: resumo do mês (`getMonthlySummary`) e
   os extratos das telas de Resumo (`getYearlyStatement`, `getMonthStatement`), com as
   quebras de `domain/statement.ts` (por tipo e por procedimento);
 - `partner-reports.ts`: relatório de um parceiro e o total de todos
@@ -183,7 +183,7 @@ Desde as fases 5 a 7:
 | `useSaved` (`use-saved.ts`) + `elsewhere` (`saved-elsewhere.ts`) | recarrega e avisa depois de gravar; quando o registro foi para um mês que a tela não mostra, o aviso diz o mês e oferece "Ver o mês" |
 | `Section` (`section.tsx`) | bloco com título (`h2`/`h3`), linha de apoio e conteúdo, rotulado para leitores de tela |
 | `WideOrStacked`, `WideTableFrame`, `STICKY_FIRST` (`wide-table.tsx`) | "tabela no largo, linhas empilhadas no estreito", com um único ponto de troca (ver "Tabela larga") |
-| `StepSwitcher` (`step-switcher.tsx`) | "anterior · rótulo · próximo"; base do `MonthPicker`, do `YearPicker` e da troca de mês dos custos fixos |
+| `StepSwitcher` (`step-switcher.tsx`) | "anterior · rótulo · próximo"; base do `MonthPicker` e do `YearPicker` |
 | `FormDialog` com `exits` | ações que saem do formulário para outro diálogo ("Encerrar…", "Excluir…") passam pela mesma pergunta "Descartar alterações?" do fechar |
 | `formatAmount` (`core/domain/money.ts`) | dinheiro sem "R$" para células de tabela; `moneyInputValue` usa a mesma função |
 | `pageTitle`, `clinicHead` (`lib/page-title.ts`) | título do documento por tela ("Atendimentos · Clínica Exemplo · GCOP"); nunca leva nome de paciente |
@@ -561,7 +561,10 @@ lança. Regras:
   recebimento, criar/editar/ativar cadastros, criar/editar/excluir retorno,
   criar/editar/pagar/excluir despesa, criar/editar/encerrar/estender recorrência (com
   as despesas dela), o plano de contas, a conversão dos custos fixos, trocar o logo da
-  clínica (apaga o anterior e grava o novo) e `grantClinicAccess`.
+  clínica (apaga o anterior e grava o novo) e `grantClinicAccess`. Este grava também a conta de
+  login: roda sobre a porta `AccessStore` (`createAccessStore`, `infra/auth/accounts.ts`),
+  cuja transação entrega os repositórios e as contas juntos. A senha é lida antes de a
+  transação abrir.
 
 Implementação (`infra/db/client.ts`, `connection-gate.ts`): o `db.transaction()` do
 Drizzle para better-sqlite3 é síncrono e confirma antes de um callback assíncrono
@@ -674,9 +677,9 @@ auth, gerar novas migrations e copiar os dados. Somas (`sum`) passam a vir como
 
 better-auth com e-mail e senha, sessão em cookie. O cadastro público é desligado;
 usuários são criados por `mise run user:create`, que chama o caso de uso
-`grantClinicAccess` com as portas `Repositories` e `AccountRegistry`
-(`infra/auth/accounts.ts`). Papéis hoje: `owner` e `admin` (sem diferença de permissão
-ainda).
+`grantClinicAccess` com a porta `AccessStore` (`infra/auth/accounts.ts`): conta, clínica e
+vínculo numa transação só, então uma falha não deixa conta sem clínica. Papéis: `owner` e
+`admin`, sem diferença de permissão.
 
 - `createAuth` exige o segredo explícito e falha na subida se `BETTER_AUTH_SECRET`
   faltar ou tiver menos de 32 caracteres (a mensagem mostra só o tamanho).
@@ -698,11 +701,14 @@ ainda).
   IP, o better-auth usa um balde único por rota (avisa no log), ou seja, o limite de
   login passa a valer para todos os usuários juntos.
 - **Rotas da biblioteca:** por HTTP, `/api/auth/*` responde só o que está em
-  `SERVED_AUTH_PATHS` (`infra/auth/served-routes.ts`): `/sign-in/email`, `/sign-out`,
-  `/get-session` (o que o cliente de autenticação do navegador usa), `/ok` e `/error`.
+  `SERVED_AUTH_PATHS` (`infra/auth/served-routes.ts`): `/sign-in/email`, `/sign-out`
+  (o que o cliente de autenticação do navegador usa), `/ok` e `/error`.
   Todo o resto que a biblioteca define responde 404 (plugin `onlyServedRoutes`):
   conferir senha, trocar senha ou e-mail, alterar ou excluir o usuário, listar e
-  revogar sessões, redefinição de senha, contas sociais, cadastro. Cada uma seria um
+  revogar sessões, redefinição de senha, contas sociais, cadastro. `/get-session` também:
+  devolve o **token** da própria sessão, o endereço e o e-mail a qualquer script da página, e o
+  app só lê a sessão no servidor (`auth.api.getSession`). Não use `useSession` nem
+  `authClient.getSession` nas telas. Cada uma seria um
   caminho por fora das regras do app; `/verify-password`, por exemplo, diria se um
   palpite é a senha atual sem passar pelo limite da troca de senha. É lista do que
   abre, não do que fecha: rota nova de uma atualização da biblioteca nasce fechada. O
@@ -758,6 +764,7 @@ rápido) e roda no CI como job próprio.
 ```
 e2e/
   playwright.config.ts  projetos: setup (login), desktop (1280 px), phone (390 px)
+  playwright.webkit.config.ts  os testes `@webkit`, no motor do Safari
   server/
     launch.ts           o `webServer`: banco novo, seed e servidor; monta o ambiente
     preload.ts          `node --import`: confere o banco e fixa o relógio do servidor
@@ -803,8 +810,9 @@ servidor, e passa `now` a `resolveClinicContext`.
 **Dados.** `model/dataset.ts` descreve a clínica `exemplo` (parceiras com percentuais
 diferentes, atendimentos com e sem nota e parceiro, parcial, pago, em aberto, pago a
 mais, recebimento em outro mês e em outro ano, troca de parceiro depois do primeiro
-recebimento, repasses em todas as situações de pagamento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber, custos
-fixos com valor do mês, sucessor e item encerrado, retornos em todos os grupos,
+recebimento, repasses em todas as situações de pagamento, material sem parceiro, parceira inativa com movimento, outras receitas recebidas e a receber,
+despesas
+avulsas e recorrentes (uma com valor só de um mês, uma encerrada), retornos em todos os grupos,
 homônimos, paciente inativo) e `seed/example-clinic.ts` grava isso **pelos casos de
 uso**, nunca por SQL. A clínica `outra`, de outro usuário, serve para conferir o
 isolamento.
@@ -851,6 +859,19 @@ de `support/screen.ts`; para sair, `signOut` de `fixtures.ts`.
 **Projetos.** Sem marca, o teste roda só no `desktop`; com `@phone` no título, nos
 dois; com `@phone-only`, só no celular.
 
+**WebKit** (o motor do Safari). Os testes marcados `@webkit` rodam também nele, em
+1280 px e, os que têm `@phone`, em 390: entrar e sair, os campos prontos quando a página deixa de estar ocupada, o atendimento e o
+recebimento com data e valor, o relatório do parceiro no papel e a sessão que termina no meio de um formulário. A configuração é à parte
+(`e2e/playwright.webkit.config.ts`, `mise run e2e:webkit`), para o `mise run e2e` nunca
+exigir o WebKit, que pede bibliotecas do sistema (`pnpm exec playwright install --with-deps
+webkit`). No CI é o job `e2e-webkit`: uma falha aparece em vermelho, com o relatório, mas não
+segura a publicação (`publish` não depende dele). Quando ele se mostrar estável, basta
+acrescentá-lo ao `needs` de `publish`. O que é só do Chromium (`page.pdf()`) não recebe a
+marca. Sem as bibliotecas no computador, eles rodam num container da imagem
+`mcr.microsoft.com/playwright` da mesma versão do `@playwright/test`, sobre uma cópia só dos
+arquivos versionados (nunca a pasta do projeto: ela tem `data/` e `.env`). WebKit no Linux não é um iPhone: teclado, áreas seguras e app instalado se conferem
+no aparelho.
+
 **Banco de demonstração.** O mesmo seed serve para uma demonstração local:
 `GCOP_PASSWORD=<senha> "$(mise which node)" e2e/server/seed.ts --database <arquivo>`
 (pelo `node` direto: no `mise run db:seed` o `.env` vence as variáveis exportadas). O
@@ -871,7 +892,11 @@ celular lento isso dura o bastante para alguém tocar. A solução é uma só, p
 
 - `RootDocument` renderiza `<body aria-busy="true">` no servidor e no primeiro render
   do navegador (os dois precisam bater) e tira o atributo no efeito que roda quando
-  o app assumiu (`useAppStarted` em `lib/app-ready.ts`). Leitores de tela anunciam a
+  o app assumiu (`useAppStarted` em `lib/app-ready.ts`). O React assume a página em
+  partes: primeiro a moldura e, quando sobra tempo, o que está dentro de um `<Suspense>` (o
+  roteador põe cada tela em um). O que se digitava nesse intervalo se perdia, o que
+  aparecia no WebKit. `AppStartedContext`, em volta de tudo, faz o React assumir
+  todas as partes antes de tirar o atributo; não o remova por "ninguém lê". Leitores de tela anunciam a
   página como carregando;
 - `styles.css`: com o `body` ocupado, botões, campos, selects, rótulos, abas,
   interruptores e combos têm `pointer-events: none` (o toque não chega) e o cursor é
@@ -1373,7 +1398,9 @@ O app pode ser instalado na tela inicial (Android/Chromium e iOS). As peças:
     functions (`/_serverFn`), `/api/*` (logo da clínica incluído) ou qualquer dado.
   - **Pedidos:** navegação vai sempre à rede (com *navigation preload*); sem
     conexão, responde `offline.html` ("Sem conexão", "Tentar de novo" recarrega o
-    mesmo endereço). Arquivo da lista vem do cache (ou da rede, se faltar). O resto
+    mesmo endereço, e `offline.js` faz o mesmo sozinho no evento `online`). Arquivo da
+    lista vem do cache (ou da rede, se faltar), comparado pelo endereço inteiro: os ícones
+    estão nela com o `?v=`, e o mesmo caminho com outra consulta vai à rede. O resto
     não é tocado pelo worker. Escrita sem conexão falha como antes; nada é
     enfileirado.
   - **Atualização:** a versão é um hash (com separador `\0`) dos nomes do bundle (que já têm hash), do
@@ -1482,8 +1509,9 @@ tela do relatório monta o seu (`-print-style.tsx`). Um *nonce* em `style-src`
 desligaria o `'unsafe-inline'` e quebraria os atributos.
 
 **Arquivos estáticos** (`/assets/*`, `/sw.js`, ícones, manifesto, `offline.html` e
-`offline.js`) são servidos pelo Nitro antes da entrada do app e saem **sem nenhum**
-desses cabeçalhos (nem `nosniff`); nenhum leva dado. `offline.html` não tem script
+`offline.js`) são servidos pelo Nitro antes da entrada do app e saem só com o `nosniff`,
+posto pela regra `"/**"` de `routeRules` (`vite.config.ts`), que não mexe no cache deles;
+os outros cabeçalhos não chegam ali, e nenhum desses arquivos leva dado. `offline.html` não tem script
 inline (o "Tentar de novo" está em `offline.js`, guardado pelo worker junto com a
 página), para uma CSP posta ali um dia não quebrá-lo.
 
@@ -1510,7 +1538,17 @@ server function.
 ## Observações da stack
 
 - Versões fixadas em `mise.toml` (Node, pnpm) e no `pnpm-lock.yaml`.
-- O Nitro (servidor de produção usado pelo TanStack Start) está em versão *release
-  candidate*; é a única dependência que não é estável. Atualizar quando sair a 3.0.
+- O Nitro (servidor de produção usado pelo TanStack Start) está na versão estável desde a
+  15.13. A numeração leva a data (`3.0.26122300`: 23/12/2026).
+- **Atualizações:** o Dependabot (`.github/dependabot.yml`) abre pull requests toda
+  segunda-feira, para o npm e para as actions do CI: um com tudo o que não é versão
+  *major* e um para cada *major*. Uma versão espera sete dias antes de ser proposta. Aceitar um é publicar: o
+  `main` vai para produção. Node e pnpm (`mise.toml` e `Dockerfile`) não entram; mudam à mão, juntos.
+- **Sem `pnpm audit`.** Ele falharia também por aviso que ainda não tem correção, e
+  travaria a publicação por algo que ninguém pode resolver. Quem avisa de falha conhecida são
+  os alertas do Dependabot, que leem o `pnpm-lock.yaml` no próprio GitHub; eles e as
+  correções automáticas precisam ser ligados nas configurações do repositório.
+- **Actions do CI fixadas por commit** (SHA completo), com a versão no comentário: uma tag
+  pode ser movida para outro código, um commit não. Action nova entra do mesmo jeito.
 - Em `package.json`, `dependencies` contém só o que os scripts precisam em produção;
   o resto é empacotado no build e fica em `devDependencies`.

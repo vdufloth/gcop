@@ -47,7 +47,7 @@ const RATE_A_BPS = 4000;
 const preview = (page: Page) => page.getByRole("region", { name: "Prévia" });
 
 test.describe("new appointment", () => {
-	test("the preview follows what is typed and the appointment is saved with it @phone", async ({
+	test("the preview follows what is typed and the appointment is saved with it @phone @webkit", async ({
 		page,
 	}, testInfo) => {
 		const patient = uniqueName(testInfo, "Paciente Prévia");

@@ -26,7 +26,6 @@ import {
 	getMonthlySummary,
 	getMonthStatement,
 	getYearlyStatement,
-	getYearlySummary,
 	type StatementMonth,
 } from "./summaries.ts";
 
@@ -418,13 +417,13 @@ describe("getYearlyStatement", () => {
 		]);
 	});
 
-	it("defaults to the current year and agrees with getYearlySummary", async () => {
+	it("defaults to the current year", async () => {
 		await seedAppointment(app, context, mine);
 		const statement = await getYearlyStatement(app.repos, context);
 		expect(statement.year).toBe(2027);
 		expect(statement.currentMonth).toBe("2027-03");
-		expect(statement.months.map(({ forecast: _forecast, ...month }) => month)).toEqual(
-			await getYearlySummary(app.repos, context, { year: 2027 }),
+		expect(statement).toEqual(
+			await getYearlyStatement(app.repos, context, { year: 2027 }),
 		);
 	});
 

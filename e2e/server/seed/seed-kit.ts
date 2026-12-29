@@ -8,7 +8,7 @@ import { createPatient } from "../../../src/core/use-cases/patients.ts";
 import { createPayer } from "../../../src/core/use-cases/payers.ts";
 import { createPaymentMethod } from "../../../src/core/use-cases/payment-methods.ts";
 import { createProcedure } from "../../../src/core/use-cases/procedures.ts";
-import { createAccountRegistry } from "../../../src/infra/auth/accounts.ts";
+import { createAccessStore } from "../../../src/infra/auth/accounts.ts";
 import type { Db } from "../../../src/infra/db/client.ts";
 import { createRepositories } from "../../../src/infra/db/repositories/index.ts";
 import type { SuiteUser } from "../../support/accounts.ts";
@@ -36,16 +36,16 @@ export interface SeedKit {
 /** Example: `const kit = createSeedKit(db, secret, password)`. */
 export function createSeedKit(db: Db, secret: string, password: string): SeedKit {
 	const repos = createRepositories(db);
-	const accounts = createAccountRegistry(db, secret);
+	const store = createAccessStore(db, secret);
 	return {
 		repos,
 		async openClinic(clinic, user) {
 			await grantClinicAccess(
-				{ repos, accounts },
+				store,
 				{ ...user, clinicSlug: clinic.slug, clinicName: clinic.name, role: "owner" },
 				async () => password,
 			);
-			const userId = await accounts.findUserIdByEmail(user.email);
+			const userId = await store.accounts.findUserIdByEmail(user.email);
 			if (!userId) {
 				throw new Error(`Seed: no account for "${user.email}" after granting access.`);
 			}

@@ -1,14 +1,15 @@
 import type { BetterAuthPlugin } from "better-auth";
 
 /**
- * The library routes the app serves under `/api/auth`: sign in, sign out and
- * reading the session (the browser's auth client), plus the library's health
- * and error pages. Everything else the library defines is closed.
+ * The library routes the app serves under `/api/auth`: sign in and sign out
+ * (the browser's auth client), plus the library's health and error pages.
+ * Everything else the library defines is closed, `/get-session` included: it
+ * answers the session's own token, address and e-mail to any script of the
+ * page, and the app reads the session only on the server (`auth.api`).
  */
 export const SERVED_AUTH_PATHS: readonly string[] = [
 	"/sign-in/email",
 	"/sign-out",
-	"/get-session",
 	"/ok",
 	"/error",
 ];

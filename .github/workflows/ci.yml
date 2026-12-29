@@ -10,11 +10,14 @@ on:
 permissions:
   contents: read
 
+# Actions are pinned to a commit, with the release it is in the comment: a tag can
+# be moved to other code, a commit cannot. Dependabot (.github/dependabot.yml)
+# updates both.
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: No data files in the repository
         # Same list as .gitignore and .dockerignore.
         run: |
@@ -35,7 +38,7 @@ jobs:
             echo "Images and PDFs may only be committed under public/icons/ or e2e/specs/__screenshots__/." >&2
             exit 1
           fi
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - run: mise run install
       - run: mise run check
       - run: mise run build
@@ -47,15 +50,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - run: mise run install
       - name: Install Chromium and its system libraries
         run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: mise run e2e
       - name: Keep the report and the traces
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report
           path: |
@@ -69,7 +72,7 @@ jobs:
       # Throwaway values, generated for this run only.
       SMOKE_PORT: "3900"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --tag gcop:ci .
       - name: Start the container
         run: |
@@ -133,13 +136,36 @@ jobs:
         if: always()
         run: docker rm --force gcop-smoke
 
+  e2e-webkit:
+    # The few browser tests marked @webkit, on Safari's engine
+    # (e2e/playwright.webkit.config.ts). Not in the `needs` of "publish" for
+    # now: a failure shows as a red job, with its report, and holds no deploy.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run install
+      - name: Install WebKit and its system libraries
+        run: pnpm exec playwright install --with-deps webkit
+      - run: mise run e2e:webkit
+      - name: Keep the report and the traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-webkit-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
   publish:
     # The production image, on GitHub Container Registry. Only for a push to
     # main or a version tag, and only after the checks, the browser suite and
-    # the container smoke test passed. Tags: `sha-<7 chars>` (one per commit,
-    # never moved), `main` (moves with the branch) and, for a tag `v*`, the
-    # tag's own name. The deploy pins `tag@sha256:<digest>`; the digest is in
-    # the job summary.
+    # the container smoke test passed ("e2e-webkit" does not count).
+    # Tags: `sha-<7 chars>` (one per commit, never moved), `main` (moves with
+    # the branch) and, for a tag `v*`, the tag's own name. The deploy pins
+    # `tag@sha256:<digest>`; the digest is in the job summary.
     if: github.event_name == 'push' && github.repository == 'vdufloth/gcop'
     needs: [check, e2e, docker]
     # Production deploys whatever :main points at: an older run must never
@@ -154,7 +180,7 @@ jobs:
     env:
       IMAGE: ghcr.io/vdufloth/gcop
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Is this commit still the head of main?
         # The concurrency group cancels an older publish still running, but an
         # older run whose checks finished late would start after a newer one
@@ -163,14 +189,14 @@ jobs:
         run: |
           head="$(git ls-remote origin refs/heads/main | cut -f1)"
           if [ "$head" = "$GITHUB_SHA" ]; then echo "main=true"; else echo "main=false"; fi >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -184,7 +210,7 @@ jobs:
             org.opencontainers.image.description=Gestão de clínica odontopediátrica
             org.opencontainers.image.licenses=MIT
       - id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64

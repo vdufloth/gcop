@@ -1,0 +1,38 @@
+# Weekly updates, few pull requests: everything that is not a major version
+# comes in one per ecosystem, and each major version comes alone, to be read.
+#
+# Merging one is a deploy: every push to main that passes the CI goes to
+# production. The CI runs on the pull request first.
+#
+# Not covered: Node and pnpm (mise.toml, Dockerfile), updated by hand together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/Sao_Paulo
+    # A version published by mistake or by someone else is usually taken back
+    # within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  # Pinned to a commit in the workflow; the version in the comment follows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/Sao_Paulo
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        update-types: [minor, patch]

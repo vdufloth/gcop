@@ -400,6 +400,8 @@ function ConclusionStep({
 		await navigate({
 			to: "/$clinic/pacientes/$patientId/fichas/$formId",
 			params: { clinic, patientId: form.patientId, formId: form.id },
+			// "Back" skips the draft, which now only leads here again.
+			replace: true,
 		});
 		toast.success("Ficha concluída. Imprima para assinar e arquivar.");
 		return null;

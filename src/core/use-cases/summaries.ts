@@ -36,7 +36,7 @@ import type { ClinicContext } from "./context.ts";
 import { type MissingRecurring, missingRecurring } from "./expense-series.ts";
 import { type PeriodRecords, readPeriodRecords } from "./period-records.ts";
 import { currentMonth, optionalMonth } from "./shared.ts";
-import { currentYear, knownYear, optionalYear } from "./year.ts";
+import { currentYear, optionalYear } from "./year.ts";
 
 type Repos = Pick<
 	Repositories,
@@ -46,11 +46,9 @@ type StatementRepos = Repos & Pick<Repositories, "partners" | "expenseSeries">;
 type MonthRepos = StatementRepos & Pick<Repositories, "procedures" | "paymentMethods">;
 
 export const getMonthlySummaryInput = z.object({ month: optionalMonth }).default({});
-export const getYearlySummaryInput = z.object({ year: knownYear });
 export const getYearlyStatementInput = z.object({ year: optionalYear }).default({});
 
 export type GetMonthlySummaryInput = z.input<typeof getMonthlySummaryInput>;
-export type GetYearlySummaryInput = z.input<typeof getYearlySummaryInput>;
 export type GetYearlyStatementInput = z.input<typeof getYearlyStatementInput>;
 
 interface PeriodExpenses {
@@ -141,16 +139,6 @@ async function summariesOfYear(
 		invoices,
 		expensesOf: (month) => resultExpensesIn(byMonth.get(month) ?? [], month, kindOf),
 	});
-}
-
-/** The twelve monthly statements of a year. */
-export async function getYearlySummary(
-	repos: Repos,
-	context: ClinicContext,
-	rawInput: unknown,
-): Promise<MonthlySummary[]> {
-	const { year } = getYearlySummaryInput.parse(rawInput);
-	return summariesOfYear(repos, context.clinic.id, year);
 }
 
 /** A transfer column of the yearly table; `partnerId: null` is "sem parceiro". */
