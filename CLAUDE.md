@@ -1,7 +1,7 @@
 # GCOP
 
 Gestão de clínica odontopediátrica: atendimentos, recebimentos, comissões de parceiros,
-retornos, custos fixos e resumo mensal. Substitui uma planilha. Código em inglês,
+retornos, despesas e resumo mensal. Substitui uma planilha. Código em inglês,
 interface em pt-BR.
 
 ## Comandos
@@ -12,6 +12,7 @@ mise run install        # dependências
 mise run dev            # http://localhost:3000 (lê .env)
 mise run check          # lint + tipos + testes — rode antes de concluir qualquer tarefa
 mise run e2e            # build + testes de navegador (Playwright); `pnpm e2e <arquivo>` roda um spec
+mise run e2e:webkit     # os poucos testes @webkit, no motor do Safari (pede o WebKit do Playwright instalado)
 mise run format         # formata e aplica correções seguras
 mise run icons          # PNG do ícone do app a partir de public/icons/icon.svg
                         # mudou o desenho? troque APP_ICON_VERSION (src/lib/app-icons.ts)
