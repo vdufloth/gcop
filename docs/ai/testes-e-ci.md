@@ -142,6 +142,9 @@ diretório: duas execuções na mesma porta não se atropelam (use `E2E_PORT`).
   segunda-feira, para o npm e para as actions do CI: um com tudo o que não é versão
   *major* e um para cada *major*. Uma versão espera sete dias antes de ser proposta. Aceitar um é publicar: o
   `main` vai para produção. Node e pnpm (`mise.toml` e `Dockerfile`) não entram; mudam à mão, juntos.
+- **Falha numa dependência indireta:** primeiro, atualizar a direta; se ela ainda traz a
+  versão com falha, `overrides` em `pnpm-workspace.yaml`, limitado ao pacote que a traz
+  (`"pai>filho"`), com um comentário dizendo quando remover.
 - **Sem `pnpm audit`.** Ele falharia também por aviso que ainda não tem correção, e
   travaria a publicação por algo que ninguém pode resolver. Quem avisa de falha conhecida são
   os alertas do Dependabot, que leem o `pnpm-lock.yaml` no próprio GitHub; eles e as
