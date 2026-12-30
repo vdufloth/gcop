@@ -94,7 +94,8 @@ do recebido ficam em `infra/db/repositories/revenue-sql.ts`. Dados de teste comu
 Leituras que cruzam agregados não têm porta própria; são casos de uso sobre as portas
 que já existem:
 
-- `home.ts`: o Início inteiro em uma leitura (`getHomeOverview`) e os próximos
+- `home.ts`: o Início inteiro em uma leitura (`getHomeOverview`), os dois números de um
+  mês (`getHomeMonth`, para comparar meses) e os próximos
   atendimentos (`listUpcomingVisits`), com as regras de junção e ordem em
   `domain/home.ts`;
 - `summaries.ts`: resumo do mês (`getMonthlySummary`) e

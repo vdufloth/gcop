@@ -8,7 +8,7 @@ import {
 	ReceiptText,
 } from "lucide-react";
 import { MONEY_IN } from "../../components/clinic-nav.tsx";
-import { monthName } from "../../components/month-labels.ts";
+import { monthName, shortMonthYear } from "../../components/month-labels.ts";
 import { useReceiptDialogs } from "../../components/receipt-dialogs.tsx";
 import { Badge } from "../../components/ui/badge.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -17,7 +17,10 @@ import {
 	addDays,
 	formatDate,
 	formatLongDate,
+	formatMonth,
 	type IsoDate,
+	type YearMonth,
+	yearOf,
 } from "../../core/domain/dates.ts";
 import { nothingUpcoming, upcomingTip } from "../../core/domain/home.ts";
 import { formatBRL } from "../../core/domain/money.ts";
@@ -28,6 +31,7 @@ import { getHome } from "../../server/home.functions.ts";
 import { ChargeList } from "./-charge-list.tsx";
 import { type Kpi, KpiCards } from "./-kpi-card.tsx";
 import { ALL_LINK, ListCard, NothingHere } from "./-list-card.tsx";
+import { type MonthView, useHomeMonth } from "./-use-home-month.ts";
 
 export const Route = createFileRoute("/$clinic/")({
 	staticData: { cardsPage: true },
@@ -40,10 +44,15 @@ export const Route = createFileRoute("/$clinic/")({
 function Home() {
 	const home = Route.useLoaderData();
 	const { clinic } = Route.useParams();
+	const view = useHomeMonth(clinic, home);
 	return (
 		<div className="flex flex-col gap-2.5 xl:gap-5">
 			<HomeHeader clinic={clinic} today={home.today} />
-			<KpiCards kpis={kpisOf(clinic, home)} />
+			<KpiCards
+				kpis={kpisOf(clinic, home, view)}
+				view={view}
+				announce={announcementOf(view)}
+			/>
 			{home.isNew ? (
 				<FirstSteps clinic={clinic} />
 			) : (
@@ -86,22 +95,40 @@ function HomeHeader({ clinic, today }: { clinic: string; today: IsoDate }) {
 	);
 }
 
+/** "em março", or "dez/26" when it is of another year than the current month. */
+function inMonth(month: YearMonth, today: IsoDate): string {
+	if (yearOf(month) !== yearOf(today)) return shortMonthYear(month);
+	return `em ${monthName(month).toLowerCase()}`;
+}
+
+/** What screen readers hear once the figures of another month are on screen. */
+function announcementOf({ figures, direction, isWaiting }: MonthView): string {
+	if (direction === 0 || isWaiting) return "";
+	const { month, netProfitCents, appointmentCount } = figures;
+	const appointments = counted(appointmentCount, "atendimento", "atendimentos");
+	return `${formatMonth(month)}: lucro líquido ${formatBRL(netProfitCents)}, ${appointments}.`;
+}
+
 function kpisOf(
 	clinic: string,
-	{ today, month, upcoming, charges }: HomeOverview,
+	{ today, upcoming, charges }: HomeOverview,
+	{ month, figures, monthsBack }: MonthView,
 ): Kpi[] {
-	const inMonth = `em ${monthName(month.month).toLowerCase()}`;
+	const { netProfitCents, appointmentCount } = figures;
+	// `preload={false}`: a finger that turns the month would load a whole screen each time.
 	return [
 		{
 			tone: "profit",
 			icon: ChartColumn,
-			figure: formatBRL(month.netProfitCents),
-			negative: month.netProfitCents < 0,
-			context: inMonth,
+			figure: formatBRL(netProfitCents),
+			negative: netProfitCents < 0,
+			ofMonth: true,
+			context: inMonth(month, today),
 			link: (className) => (
 				<Link
 					to="/$clinic/resumo/$month"
-					params={{ clinic, month: month.month }}
+					params={{ clinic, month }}
+					preload={false}
 					className={className}
 				>
 					Lucro líquido
@@ -111,10 +138,17 @@ function kpisOf(
 		{
 			tone: "appointments",
 			icon: ReceiptText,
-			figure: String(month.appointmentCount),
-			context: inMonth,
+			figure: String(appointmentCount),
+			ofMonth: true,
+			context: inMonth(month, today),
 			link: (className) => (
-				<Link to="/$clinic/atendimentos" params={{ clinic }} className={className}>
+				<Link
+					to="/$clinic/atendimentos"
+					params={{ clinic }}
+					search={monthsBack > 0 ? { month } : {}}
+					preload={false}
+					className={className}
+				>
 					Atendimentos
 				</Link>
 			),
@@ -145,7 +179,7 @@ function kpisOf(
 					params={{ clinic }}
 					className={className}
 				>
-					Cobranças<span className="@max-[9.2rem]:sr-only"> em aberto</span>
+					Cobranças em aberto
 				</Link>
 			),
 		},

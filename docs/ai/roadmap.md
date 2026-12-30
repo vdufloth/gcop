@@ -54,6 +54,7 @@ commit.
 | 15.11 | Configurações, conta e marca: lista "Área" no lugar das abas abaixo de 1024 px, chave "Ativo/Inativo" com alvo de 44 px nos cinco cadastros, plano de contas com nome comprido no celular, prévia do logo antes de salvar, sessões abertas em Minha conta com "Encerrar" e "Encerrar as outras". Sem migration | feito |
 | 15.12 | "Voltar" com um diálogo aberto: fecha o diálogo (um de cada vez) em vez de sair da tela, com a pergunta de sempre se houver algo digitado; vale para todos, pelo `FormDialog`, e para o menu da conta; paciente ou atendimento excluído sai do caminho do "voltar". Feita depois da 15.13. Sem migration | feito |
 | 15.13 | Base técnica e fechamento do backlog: Nitro estável, testes no WebKit num job do CI que não trava a publicação, Dependabot semanal, actions do CI fixadas por commit, `create-user.ts` numa transação só, `nosniff` nos arquivos estáticos, `/api/auth/get-session` fechada, "Sua sessão terminou" no login, sobras da fase 13 removidas. Sem migration | feito |
+| 16 | Início: comparar meses em Lucro líquido e Atendimentos, deslizando no celular (pontinhos) e com setas no computador; "Cobranças em aberto" por extenso no celular. Sem migration | feito |
 
 As fases 5, 6 e 7 foram feitas em paralelo, cada uma no seu agregado (ver "Onde cada
 coisa entra" em `arquitetura.md`), e depois integradas (7.1). Uma fase nova que seja

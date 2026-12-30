@@ -15,6 +15,7 @@ import {
 	lastDayOf,
 	latestRecordDate,
 	monthOf,
+	monthsBetween,
 	monthsOfYear,
 	todayIn,
 	weekdayOf,
@@ -60,6 +61,15 @@ describe("dates", () => {
 describe("formatDate", () => {
 	it("shows the date as day/month/year", () => {
 		expect(formatDate("2027-03-10")).toBe("10/03/2027");
+	});
+});
+
+describe("monthsBetween", () => {
+	it("counts across years, either way", () => {
+		expect(monthsBetween("2026-12", "2027-03")).toBe(3);
+		expect(monthsBetween("2027-03", "2026-12")).toBe(-3);
+		expect(monthsBetween("2027-03", "2027-03")).toBe(0);
+		expect(monthsBetween("2000-01", "2027-03")).toBe(326);
 	});
 });
 

@@ -439,6 +439,8 @@ ver "Travas" em `arquitetura.md`.
 
 ## Início — `core/domain/home.ts`, `core/use-cases/home.ts`
 
+- **Lucro líquido e Atendimentos** (`getHomeMonth`): os do Resumo do mesmo mês
+  (`getMonthlySummary`); sem mês pedido, o corrente.
 - **Próximos atendimentos** (`listUpcomingVisits`): retornos abertos com data de hoje até
   hoje + `followUpAlertDays`, mais atendimentos com data de amanhã até o mesmo dia
   (`upcomingWindow`; o de hoje está sendo registrado, não esperado). Com antecedência 0,

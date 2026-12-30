@@ -102,7 +102,9 @@ Desde a fase 14b (Início):
 
 | Componente | Para quê |
 |---|---|
-| `KpiCards` (`routes/$clinic/-kpi-card.tsx`) | os quatro indicadores: ícone sobre a flor (`--kpi-*`), número, contexto no canto; o link do rótulo cobre o cartão |
+| `KpiCards` (`routes/$clinic/-kpi-card.tsx`) | os quatro indicadores: ícone sobre a flor (`--kpi-*`), número, contexto no canto; o link do rótulo cobre o cartão. Os dois do mês (`ofMonth`) trocam de mês |
+| `useHomeMonth` (`-use-home-month.ts`), `MonthDots`, `MonthArrows` (`-month-step.tsx`) | o mês à vista nos dois primeiros indicadores: os meses já lidos (esquecidos quando a tela recarrega), os pontinhos do toque e as setas do mouse |
+| `useSwipe`, `SWIPES` (`use-swipe.ts`), `lib/swipe.ts` | deslizar o dedo para o lado como um passo; rolar e ampliar continuam com o navegador, e o fim do gesto não conta como toque. Quem usa oferece também botões, para o mouse, o teclado e o leitor de tela |
 | `ListCard`, `NothingHere` (`-list-card.tsx`) | cartão de lista do Início, com título, dica e link para tudo; o texto de quando está vazio |
 | `ChargeList` (`-charge-list.tsx`) | cobranças com "Receber" / "Recebi", com os diálogos de `useReceiptDialogs` |
 | `UpcomingList` (`upcoming-list.tsx`) | próximos atendimentos, no Início e, com `detailed`, na tela própria |

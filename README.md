@@ -18,6 +18,8 @@ Disponível hoje:
 - Tela inicial com quatro indicadores (lucro líquido e atendimentos do mês, próximos
   atendimentos e cobranças em aberto), cada um levando à sua tela, a lista de quem vem
   nos próximos dias e a do que falta receber, com o recebimento a um toque.
+  Lucro e atendimentos voltam mês a mês ali mesmo, deslizando no celular ou pelas
+  setas no computador, para comparar.
 - Atendimentos: lista por mês com filtros
   por situação, parceiro e nome (tabela no computador e no tablet, cartões no celular,
   50 por vez com rolagem infinita), visão "Em aberto" de tudo que falta receber, próximos atendimentos,

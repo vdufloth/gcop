@@ -9,7 +9,12 @@ import { createTestApp, type TestApp } from "../../test-support/test-app.ts";
 import { addDays } from "../domain/dates.ts";
 import type { ClinicContext } from "./context.ts";
 import { createFollowUp, listFollowUps } from "./follow-ups.ts";
-import { getHomeOverview, HOME_LIST_SHOWN, listUpcomingVisits } from "./home.ts";
+import {
+	getHomeMonth,
+	getHomeOverview,
+	HOME_LIST_SHOWN,
+	listUpcomingVisits,
+} from "./home.ts";
 import { createOtherRevenue } from "./other-revenues.ts";
 import { createPatient, setPatientActive } from "./patients.ts";
 import { registerReceipt } from "./receipts.ts";
@@ -120,6 +125,35 @@ describe("the month", () => {
 			appointmentCount: 1,
 		});
 		expect(summary.netProfitCents).toBe(6000);
+	});
+
+	it("reads another month as its Resumo does, and the current one by default", async () => {
+		const appointmentId = await seedAppointment(app, context, mine, {
+			date: "2026-12-10",
+		});
+		await registerReceipt(app.repos, context, {
+			appointmentId,
+			date: "2026-12-11",
+			amountCents: 10_000,
+		});
+		const input = { month: "2026-12" };
+		const summary = await getMonthlySummary(app.repos, context, input);
+		expect(summary.netProfitCents).toBe(6000);
+		expect(await getHomeMonth(app.repos, context, input)).toEqual({
+			month: "2026-12",
+			netProfitCents: 6000,
+			appointmentCount: 1,
+		});
+		expect(await getHomeMonth(app.repos, context)).toEqual((await home()).month);
+		expect(await getHomeMonth(app.repos, other, input)).toEqual({
+			month: "2026-12",
+			netProfitCents: 0,
+			appointmentCount: 0,
+		});
+	});
+
+	it.each(["2026-13", "1999-12", "", 12])("refuses the month %j", async (month) => {
+		await expect(getHomeMonth(app.repos, context, { month })).rejects.toThrow();
 	});
 });
 

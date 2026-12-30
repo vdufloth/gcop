@@ -119,6 +119,16 @@ export function addMonths(month: YearMonth, count: number): YearMonth {
 	return `${newYear}-${String(index - newYear * 12 + 1).padStart(2, "0")}`;
 }
 
+/**
+ * How many months from `from` to `to` (positive when `to` is later).
+ *
+ * Example: `monthsBetween("2026-12", "2027-03")` → `3`.
+ */
+export function monthsBetween(from: YearMonth, to: YearMonth): number {
+	const years = yearOf(to) - yearOf(from);
+	return years * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+}
+
 const MONTH_NAMES = [
 	"janeiro",
 	"fevereiro",

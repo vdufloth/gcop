@@ -322,3 +322,32 @@ export async function expectNoticeOffTheBar(page: Page, text: string): Promise<v
 		})
 		.toBe(true);
 }
+
+/**
+ * A finger pressed on the middle of `target`, moved by `x` and `y` px and let
+ * go, as the touch screen sends it: the browser itself decides whether it
+ * scrolls the page. Chromium only.
+ *
+ * Example: `await swipe(page, card, { x: 80 })`.
+ */
+export async function swipe(
+	page: Page,
+	target: Locator,
+	{ x = 0, y = 0 }: { x?: number; y?: number },
+): Promise<void> {
+	const box = await target.boundingBox();
+	if (!box) throw new Error("What is swiped must be on screen.");
+	const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	const steps = 8;
+	const session = await page.context().newCDPSession(page);
+	const touch = (type: "touchStart" | "touchMove" | "touchEnd", part: number) =>
+		session.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints:
+				type === "touchEnd" ? [] : [{ x: from.x + x * part, y: from.y + y * part }],
+		});
+	await touch("touchStart", 0);
+	for (let step = 1; step <= steps; step += 1) await touch("touchMove", step / steps);
+	await touch("touchEnd", 1);
+	await session.detach();
+}

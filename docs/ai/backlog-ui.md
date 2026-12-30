@@ -24,6 +24,8 @@ defeito encontrado vira item novo.
       áreas seguras, "Sem conexão", troca dos arquivos depois de um deploy.
 - [ ] Conferir em aparelho o "voltar" fechando uma folha ou um diálogo (até aqui só
       simulado no Chromium).
+- [ ] Conferir em aparelho o deslizar dos meses no Início (fase 16): se não briga com o
+      "voltar" pela borda da tela, no iPhone e no Android.
 - [ ] Tabela de erupção dos dentes (`core/domain/odontogram/eruption.ts`), que só alimenta
       o atalho "Comum com X anos": esperando a dentista conferir dente por dente.
 

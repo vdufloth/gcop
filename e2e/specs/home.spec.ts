@@ -35,7 +35,13 @@ import {
 	TWINS,
 } from "../support/homonym-data.ts";
 import { registerRevenue } from "../support/revenue-screen.ts";
-import { figureOf, openScreen, sectionOf, uniqueName } from "../support/screen.ts";
+import {
+	figureOf,
+	openScreen,
+	sectionOf,
+	swipe,
+	uniqueName,
+} from "../support/screen.ts";
 import { brandClinic, DEFAULT_THEME, THEMES } from "../support/theme-clinics.ts";
 import { WORKSHOPS } from "../support/workshops.ts";
 
@@ -157,6 +163,205 @@ test.describe("the four figures", () => {
 				),
 			).toBeLessThanOrEqual(0);
 		}
+	});
+});
+
+test.describe("the month of the first two figures", () => {
+	const cardOf = (page: Page, label: string): Locator =>
+		figureOf(page, label).locator("xpath=..");
+
+	/** Both figures are of `month`, and the other two did not move. */
+	async function expectFigures(page: Page, month: string, said: string): Promise<void> {
+		const count = APPOINTMENTS.filter(({ date }) => date.startsWith(month)).length;
+		await expect(contextOf(page, "Lucro líquido")).toHaveText(said);
+		await expect(contextOf(page, "Atendimentos")).toHaveText(said);
+		await expect(figureOf(page, "Lucro líquido")).toHaveText(
+			brl(monthSummary(month).netProfit),
+		);
+		await expect(figureOf(page, "Atendimentos")).toHaveText(String(count));
+		await expect(figureOf(page, UPCOMING)).toHaveText(String(upcomingVisits().length));
+		await expect(figureOf(page, CHARGES)).toHaveText(brl(openCharges().total));
+	}
+
+	/** One tap, as a person gives it: Chromium makes no click of one that comes right after a swipe. */
+	async function tapInto(page: Page, label: string, heading: string): Promise<void> {
+		await page.waitForTimeout(350);
+		await cardOf(page, label).tap();
+		await expect(
+			page.getByRole("heading", { name: heading, exact: true, level: 1 }),
+		).toBeVisible();
+	}
+
+	test("turns with a finger, back and up to the current one @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		const profit = cardOf(page, "Lucro líquido");
+		const appointments = cardOf(page, "Atendimentos");
+		// Nothing after the current month, and a short drag is no step.
+		await swipe(page, profit, { x: -90 });
+		await swipe(page, profit, { x: 25 });
+		await expectFigures(page, CURRENT_MONTH, "em março");
+		await swipe(page, profit, { x: 90 });
+		await expectFigures(page, "2027-02", "em fevereiro");
+		await swipe(page, appointments, { x: 90 });
+		await expectFigures(page, "2027-01", "em janeiro");
+		await swipe(page, profit, { x: 90 });
+		await expectFigures(page, "2026-12", "dez/26");
+		await swipe(page, appointments, { x: -90 });
+		await expectFigures(page, "2027-01", "em janeiro");
+		// The other cards do not take the gesture, and no drag opened a screen.
+		await swipe(page, cardOf(page, CHARGES), { x: 90 });
+		await expectFigures(page, "2027-01", "em janeiro");
+		expect(new URL(page.url()).pathname).toBe(HOME);
+	});
+
+	test("quick turns add up, and leave the figures of the last one @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		const profit = cardOf(page, "Lucro líquido");
+		for (let turn = 0; turn < 3; turn += 1) await swipe(page, profit, { x: 90 });
+		await expectFigures(page, "2026-12", "dez/26");
+	});
+
+	test("a finger going up over the cards scrolls the page @phone-only", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 390, height: 420 });
+		await openReady(page, HOME, "Início");
+		await swipe(page, cardOf(page, "Lucro líquido"), { x: 30, y: -120 });
+		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+		await expectFigures(page, CURRENT_MONTH, "em março");
+	});
+
+	test("the cards open the month shown, and the home opens on the current one @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		await swipe(page, cardOf(page, "Lucro líquido"), { x: 90 });
+		await expectFigures(page, "2027-02", "em fevereiro");
+		await tapInto(page, "Lucro líquido", "Resumo de fevereiro de 2027");
+		await page.goBack();
+		await expectFigures(page, CURRENT_MONTH, "em março");
+		await swipe(page, cardOf(page, "Atendimentos"), { x: 90 });
+		await expectFigures(page, "2027-02", "em fevereiro");
+		await tapInto(page, "Atendimentos", "Atendimentos");
+		expect(new URL(page.url()).searchParams.get("month")).toBe("2027-02");
+	});
+
+	test("the keyboard opens a card right after a swipe @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		await swipe(page, cardOf(page, "Lucro líquido"), { x: 90 });
+		await page.getByRole("link", { name: "Lucro líquido" }).press("Enter");
+		await expect(
+			page.getByRole("heading", { name: "Resumo de fevereiro de 2027", level: 1 }),
+		).toBeVisible();
+	});
+
+	test("'Início' pressed on the home goes back to the current month @phone", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		await page.getByRole("button", { name: "Mês anterior" }).press("Enter");
+		await expectFigures(page, "2027-02", "em fevereiro");
+		await page
+			.getByRole("navigation")
+			.getByRole("link", { name: "Início" })
+			.filter({ visible: true })
+			.click();
+		await expectFigures(page, CURRENT_MONTH, "em março");
+	});
+
+	test("the dots are a sign for the finger: not on paper @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		const dots = sectionOf(page, "Indicadores").locator("> [aria-hidden='true']");
+		await expect(dots).toBeVisible();
+		await page.emulateMedia({ media: "print" });
+		await expect(dots).toBeHidden();
+	});
+
+	test("turns with the arrows on a computer, also from the keyboard", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		const figures = sectionOf(page, "Indicadores");
+		const previous = figures.getByRole("button", { name: "Mês anterior" });
+		const next = figures.getByRole("button", { name: "Próximo mês" });
+		await expect(next).toHaveCount(0);
+		await previous.click();
+		await expectFigures(page, "2027-02", "em fevereiro");
+		await expect(figures.locator("p[aria-live]")).toContainText(
+			"fevereiro de 2027: lucro líquido",
+		);
+		await previous.press("Enter");
+		await expectFigures(page, "2027-01", "em janeiro");
+		await next.press("Enter");
+		await next.press("Enter");
+		await expectFigures(page, CURRENT_MONTH, "em março");
+		// The arrow that went away leaves the focus on the other.
+		await expect(next).toHaveCount(0);
+		await expect(previous).toBeFocused();
+	});
+
+	test("the arrows are out of sight on a phone, and found by the keyboard @phone-only", async ({
+		page,
+	}) => {
+		await openReady(page, HOME, "Início");
+		const previous = page.getByRole("button", { name: "Mês anterior" });
+		expect((await previous.boundingBox())?.width).toBeLessThanOrEqual(1);
+		await previous.press("Enter");
+		await expectFigures(page, "2027-02", "em fevereiro");
+	});
+
+	test("one that does not come leaves the figures as they were, and says so", async ({
+		page,
+		expectProblem,
+	}) => {
+		expectProblem(/request failed: GET/);
+		await openReady(page, HOME, "Início");
+		await page.route("**/_serverFn/**", (route) => route.abort("failed"));
+		await page.getByRole("button", { name: "Mês anterior" }).click();
+		await expect(
+			page.getByText("Não foi possível abrir o mês. Tente de novo."),
+		).toBeVisible();
+		await expectFigures(page, CURRENT_MONTH, "em março");
+		await page.unroute("**/_serverFn/**");
+		await page.getByRole("button", { name: "Mês anterior" }).click();
+		await expectFigures(page, "2027-02", "em fevereiro");
+	});
+
+	test("one that fails late does not undo a later step", async ({
+		page,
+		expectProblem,
+	}) => {
+		expectProblem(/request failed: GET/);
+		await openReady(page, HOME, "Início");
+		let fail = () => {};
+		const held = new Promise<void>((resolve) => {
+			fail = resolve;
+		});
+		let asked = 0;
+		await page.route("**/_serverFn/**", async (route) => {
+			asked += 1;
+			if (asked > 1) return route.continue();
+			await held;
+			await route.abort("failed");
+		});
+		const previous = page.getByRole("button", { name: "Mês anterior" });
+		await previous.click();
+		await expect.poll(() => asked).toBe(1);
+		await previous.click();
+		await expectFigures(page, "2027-01", "em janeiro");
+		const failed = page.waitForEvent("requestfailed");
+		fail();
+		await failed;
+		await expectFigures(page, "2027-01", "em janeiro");
+		await expect(page.getByText("Não foi possível abrir o mês.")).toHaveCount(0);
 	});
 });
 
@@ -324,6 +529,14 @@ test.describe("narrow rows and homonyms", () => {
 				.size;
 		});
 
+	/** How wide the text of an element is as drawn, whatever its box. */
+	const textWidthOf = (text: Locator) =>
+		text.evaluate((node) => {
+			const range = document.createRange();
+			range.selectNodeContents(node.firstChild ?? node);
+			return range.getBoundingClientRect().width;
+		});
+
 	test("an amount of thousands, how late it is and the button fit one line, in every theme @phone-only", async ({
 		page,
 	}) => {
@@ -432,13 +645,16 @@ test.describe("narrow rows and homonyms", () => {
 				const tops: number[][] = [];
 				for (const label of labels) {
 					const box = await label.boundingBox();
-					// The text line is 17.5 px: two of them would be 35.
+					// The text line is at most 17.5 px: two of them would be 35.
 					expect(box?.height, at).toBeLessThan(20);
 					const figure = await label
 						.locator("xpath=../following-sibling::dd[1]")
 						.boundingBox();
 					tops.push([Math.round(box?.y ?? 0), Math.round(figure?.y ?? 0)]);
 				}
+				// Written whole, not only for screen readers.
+				const charges = figures.getByRole("link", { name: CHARGES, exact: true });
+				expect(await textWidthOf(charges), at).toBeGreaterThan(100);
 				const perRow = width < 768 ? 2 : 4;
 				for (let at0 = 0; at0 < 4; at0 += perRow) {
 					const row = tops.slice(at0, at0 + perRow).map(String);
@@ -493,6 +709,26 @@ test.describe("receiving from the home", () => {
 		await expect(page.getByText("Recebimento registrado.")).toBeVisible();
 		await expect(row).toHaveCount(0);
 		await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
+	});
+
+	test("the month being compared stays, read again, after a receipt", async ({
+		page,
+	}, testInfo) => {
+		const { slug } = WORKSHOPS.homeReceipts;
+		const payer = uniqueName(testInfo, "Pagador Mês");
+		await registerRevenue(page, slug, payer, { amount: "250", expected: "2027-03-14" });
+		await openReady(page, `/${slug}`, "Início");
+		await page.getByRole("button", { name: "Mês anterior" }).click();
+		await expect(contextOf(page, "Lucro líquido")).toHaveText("em fevereiro");
+		const before = await figureOf(page, "Lucro líquido").innerText();
+		const row = rowsOf(page, CHARGES).filter({ hasText: payer });
+		await row.getByRole("button", { name: /^Recebi/ }).click();
+		const dialog = page.getByRole("dialog", { name: `Recebido de ${payer}` });
+		await dialog.getByLabel("Recebido em").fill("2027-02-20");
+		await dialog.getByRole("button", { name: "Registrar recebimento" }).click();
+		await expect(dialog).toBeHidden();
+		await expect(contextOf(page, "Lucro líquido")).toHaveText("em fevereiro");
+		await expect(figureOf(page, "Lucro líquido")).not.toHaveText(before);
 	});
 
 	test("'Recebi' on all a clinic has leaves its lists, not the first steps", async ({

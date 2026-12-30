@@ -219,14 +219,28 @@ link:
 
 | Cartão | Número | No canto | Leva a |
 |---|---|---|---|
-| Lucro líquido | o do mês corrente, igual ao do Resumo | "em março" | `/resumo/$month` |
-| Atendimentos | quantos no mês corrente | "em março" | `/atendimentos` |
+| Lucro líquido | o do mês à vista, igual ao do Resumo | "em março" | `/resumo/$month` |
+| Atendimentos | quantos no mês à vista | "em março" | `/atendimentos` (`?month=` se não for o corrente) |
 | Próximos atendimentos | quem vem na antecedência de alerta da clínica | "1 é hoje" ou "até 30/03" | `/atendimentos/proximos` |
 | Cobranças em aberto | tudo que falta receber, de qualquer mês | "1 atrasada" ou "5 cobranças" | `/atendimentos/em-aberto` |
 
 Dois por linha no celular, os quatro em uma linha a partir de `md`. O rótulo fica sempre em
-uma linha: no cartão estreito aparece só "Próximos" ou "Cobranças", com o nome inteiro para
-o leitor de tela. Abaixo, lado a lado a
+uma linha a partir de 360 px (a letra encolhe até 12 px com o cartão; em 320 px, "Cobranças
+em aberto" pode usar duas, conforme o tema): no cartão estreito, "Próximos atendimentos" aparece só como "Próximos",
+com o nome inteiro para o leitor de tela.
+
+**Comparar meses (16):** a tela abre sempre no mês corrente. Lucro líquido e Atendimentos,
+e só eles, voltam mês a mês e avançam até o corrente, juntos. No celular e no tablet,
+deslizando o dedo sobre um dos dois (para a direita, o mês anterior); os pontinhos embaixo
+deles são só o sinal disso e mostram onde se está. No computador, pelas setas nas bordas
+dos dois cartões ("Mês anterior", "Próximo mês"); num aparelho de toque elas só aparecem
+com o foco do teclado, e o leitor de tela as encontra. Fora do mês corrente, o nome do mês
+fica na cor do tema, com o ano quando é outro ("dez/26"), e o cartão abre aquele mês. O número anterior
+espera esmaecido até o novo chegar; se não chegar, o mês volta ao que estava, com um aviso.
+O mês não vai para o endereço nem fica no aparelho: sair e voltar, ou tocar em "Início",
+mostra o corrente.
+
+Abaixo, lado a lado a
 partir de `lg`, os 5 primeiros de cada lista (3 no celular):
 
 - **Próximos atendimentos**: dia, paciente, "Sábado · Retorno" com a situação, ou
@@ -640,7 +654,7 @@ emitidas nele, com editar e excluir. Diálogos em `useInvoiceDialogs`
   seções da tela em duas colunas; a seção que passa de página repete o título, que nunca
   fica sem linha abaixo, nem o total sozinho.
 
-O "Lucro líquido" do Início leva ao detalhe do mês corrente e mostra o mesmo número, ao
+O "Lucro líquido" do Início leva ao detalhe do mês à vista e mostra o mesmo número, ao
 centavo (mesmo cálculo: `monthlySummary`).
 
 ## 9. Relatório do parceiro

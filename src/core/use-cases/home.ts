@@ -50,10 +50,17 @@ export type OpenCharge = { date: IsoDate; overdue: boolean; amountCents: Cents }
 	| { of: "other"; revenue: ExpectedRevenueView }
 );
 
+/** The home's figures of one month: the same as its Resumo. */
+export interface HomeMonth {
+	month: YearMonth;
+	netProfitCents: Cents;
+	appointmentCount: number;
+}
+
 export interface HomeOverview {
 	today: IsoDate;
-	/** The clinic's current month: the same figures as its Resumo. */
-	month: { month: YearMonth; netProfitCents: Cents; appointmentCount: number };
+	/** The clinic's current month. */
+	month: HomeMonth;
 	upcoming: {
 		alertDays: number;
 		count: number;
@@ -213,6 +220,25 @@ async function hasStarted(repos: HomeRepos, clinicId: string): Promise<boolean> 
 }
 
 /**
+ * The figures the home shows of one month (default: the clinic's current
+ * month), to compare it with others without leaving the screen.
+ *
+ * Example: `(await getHomeMonth(repos, context, { month: "2027-02" })).appointmentCount` → `12`.
+ */
+export async function getHomeMonth(
+	repos: Parameters<typeof getMonthlySummary>[0],
+	context: ClinicContext,
+	rawInput?: unknown,
+): Promise<HomeMonth> {
+	const { month, netProfitCents, appointmentCount } = await getMonthlySummary(
+		repos,
+		context,
+		rawInput,
+	);
+	return { month, netProfitCents, appointmentCount };
+}
+
+/**
  * Everything the home screen shows: the month's net profit and number of
  * appointments, who comes in the next days and what is still to be received,
  * of any month.
@@ -223,19 +249,15 @@ export async function getHomeOverview(
 	repos: HomeRepos,
 	context: ClinicContext,
 ): Promise<HomeOverview> {
-	const [summary, { today, alertDays, visits }, charges] = await Promise.all([
-		getMonthlySummary(repos, context),
+	const [month, { today, alertDays, visits }, charges] = await Promise.all([
+		getHomeMonth(repos, context),
 		listUpcomingVisits(repos, context),
 		openCharges(repos, context),
 	]);
 	const hasNothingToShow = visits.length === 0 && charges.count === 0;
 	return {
 		today,
-		month: {
-			month: summary.month,
-			netProfitCents: summary.netProfitCents,
-			appointmentCount: summary.appointmentCount,
-		},
+		month,
 		upcoming: {
 			alertDays,
 			count: visits.length,
